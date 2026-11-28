@@ -12989,14 +12989,17 @@ package com.meng52.game.module.avatar
       {
          if(!GameMap.currentMap) return null;
          var laneOnly:Boolean=health && camilleSoloInLane();
-         var best:Avatar=null;
+         var bestHero:Avatar=null;
+         var bestAny:Avatar=null;
          for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
          {
-            if(!foe || foe.hp<=0 || foe.getType()!=1 || foe.isManualSummonUnit) continue;
+            if(!foe || foe.hp<=0) continue;
             if(laneOnly && foe.line!=line) continue;
-            if(!best || (health ? foe.hpMax>best.hpMax : foe.getDamage()>best.getDamage())) best=foe;
+            if(!bestAny || (health ? foe.hpMax>bestAny.hpMax : foe.getDamage()>bestAny.getDamage())) bestAny=foe;
+            if(foe.getType()!=1 || foe.isManualSummonUnit) continue;
+            if(!bestHero || (health ? foe.hpMax>bestHero.hpMax : foe.getDamage()>bestHero.getDamage())) bestHero=foe;
          }
-         return best;
+         return bestHero ? bestHero : bestAny;
       }
 
       private function camilleCanCast(ability:String) : Boolean

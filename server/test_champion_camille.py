@@ -163,6 +163,31 @@ class ChampionCamilleTests(unittest.TestCase):
         self.assertEqual(owner['line'], 1)
         self.assertTrue(battle._buff(other_lane, 'camille_wild'))
 
+    def test_engage_and_smite_fall_back_to_non_hero_foes(self):
+        monster = self.unit('A_4014_5', 2, 0, .20)
+        monster.update(hp=100000, hp_max=100000, ap=5000)
+        battle = self.battle(enemies=[monster])
+        owner, foe = battle.a[0], battle.b[0]
+        self.assertTrue(battle._apply_native_skill(owner, battle.b))
+        self.assertEqual(battle._buff(foe, 'stun').round, 2)
+        self.assertEqual(len(battle.a), 2)
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertTrue(battle._buff(foe, 'camille_wild'))
+
+        hero = self.unit('A_1001_5', 2, 0, .25)
+        monster = self.unit('A_4014_5', 2, 0, .20)
+        hero.update(hp=10000, hp_max=10000, ap=100)
+        monster.update(hp=90000, hp_max=90000, ap=9000)
+        battle = self.battle(enemies=[monster, hero])
+        owner = battle.a[0]
+        foe_monster, foe_hero = battle.b
+        self.assertTrue(battle._apply_native_skill(owner, battle.b))
+        self.assertIsNotNone(battle._buff(foe_hero, 'stun'))
+        self.assertIsNone(battle._buff(foe_monster, 'stun'))
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertIsNotNone(battle._buff(foe_hero, 'camille_wild'))
+        self.assertIsNone(battle._buff(foe_monster, 'camille_wild'))
+
     def test_fmvp_requires_alive_crossing_and_has_opening_readiness(self):
         battle = self.battle()
         owner, source = battle.a[0], battle.b[0]

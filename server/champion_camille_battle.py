@@ -46,18 +46,17 @@ def execute(battle, owner, ability, action):
     if battle._rooted(owner):
         return False
     foes = battle.opponents(owner)
-    heroes = [unit for unit in foes if battle._get_type(unit) == 1 and not battle._buff(unit, 'summon')]
-    if not heroes:
+    if not foes:
         return False
     if ability == 'smite':
         allies = owner.get('_team') or (battle.a if battle._team_number(owner) == 1 else battle.b)
         solo = not any(unit is not owner and unit.get('hp', 0) > 0 and unit.get('line') == owner['line']
                        for unit in allies)
-        if solo:
-            heroes = [unit for unit in heroes if unit['line'] == owner['line']]
-            if not heroes:
-                return False
-        target = max(heroes, key=lambda unit: unit['hp_max'])
+        pool = [unit for unit in foes if unit['line'] == owner['line']] if solo else foes
+        if not pool:
+            return False
+        heroes = [unit for unit in pool if battle._get_type(unit) == 1 and not battle._buff(unit, 'summon')]
+        target = max(heroes or pool, key=lambda unit: unit['hp_max'])
         ratio, turns, forms = action[4:7]
         battle._add_buff(target, WILD, turns)
         if battle._buff(target, WILD) is not None:
@@ -68,7 +67,8 @@ def execute(battle, owner, ability, action):
         return True
 
     trophy_aid, p_atk, p_hp, t_atk, t_hp, radius, extra, stun, lifetime = action[4:13]
-    target = max(heroes, key=battle._get_damage)
+    heroes = [unit for unit in foes if battle._get_type(unit) == 1 and not battle._buff(unit, 'summon')]
+    target = max(heroes or foes, key=battle._get_damage)
     original_pos = owner['pos']
     trophy = battle._spawn_summon(owner, trophy_aid, 1, lifetime, bounded=True, skill_level=1)
     if trophy is None:

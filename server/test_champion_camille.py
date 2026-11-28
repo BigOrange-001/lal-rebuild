@@ -45,12 +45,16 @@ class ChampionCamilleTests(unittest.TestCase):
         for unit, ap in ((target, 100), (front, 10)):
             unit.update(ap=ap, hp=100000, hp_max=100000)
         self.assertEqual(owner['skill']['skills'][0][5:9], [2, .15, 4, .20])
-        self.assertEqual(owner['skill']['pl'][:2], [0, 3])
+        self.assertEqual(owner['skill']['pl'][:2], [0, 2])
+        self.assertEqual(owner['leader_skill']['pl'][:2], [1, 2])
+        self.assertEqual(owner['skillB']['pl'][:2], [0, 1])
         origin = owner['pos']
         with patch.object(battle, 'hit', wraps=battle.hit) as hit:
             self.assertTrue(battle._apply_native_skill(owner, battle.b))
             self.assertEqual([call.args[3] for call in hit.call_args_list], [1, 1, 3, 3])
         cup = battle.a[-1]
+        self.assertEqual(cup['skill']['pl'][:2], [1, 0])
+        self.assertEqual(cup['_skill_cd'], 1)
         self.assertEqual((owner['line'], cup['line'], cup['pos']), (1, 0, origin))
         self.assertGreater(target['pos'], front['pos'])
         self.assertEqual(battle._buff(target, 'stun').round, 2)
@@ -84,16 +88,24 @@ class ChampionCamilleTests(unittest.TestCase):
         for unit in (owner, friend, other, cup):
             unit.update(hp=500, hp_max=1000)
         battle._add_buff(owner, 'stun', 2)
-        self.assertTrue(battle._apply_native_skill(cup, battle.b))
+        sides = {1: battle.a, 2: battle.b}
+        self.assertTrue(battle._run_unit_turn(cup, sides, 1))
+        self.assertEqual(cup['_skill_cd'], 0)
+        self.assertEqual([unit['hp'] for unit in (owner, friend, other, cup)], [500, 500, 500, 500])
+        self.assertTrue(battle._buff(owner, 'stun'))
+        self.assertTrue(battle._run_unit_turn(cup, sides, 1))
+        self.assertEqual(cup['_skill_cd'], 0)
         self.assertEqual([unit['hp'] for unit in (owner, friend, other, cup)], [700, 700, 500, 700])
         self.assertEqual([battle._buff(u, 'purify').value for u in (owner, friend, cup)], [1, 2, 2])
         self.assertFalse(battle._buff(owner, 'stun'))
         self.assertFalse(battle._buff(owner, 'bless'))
+        self.assertTrue(battle._buff(cup, 'bless'))
+        self.assertTrue(battle._run_unit_turn(cup, sides, 1))
+        self.assertEqual([unit['hp'] for unit in (owner, friend, other, cup)], [900, 900, 500, 900])
         life = battle._buff(cup, 'summon')
-        self.assertEqual(life.round, 5)
-        for _ in range(4):
-            battle._settle_turn_buffs(cup)
-        self.assertEqual(cup['hp'], 700)
+        self.assertEqual(life.round, 2)
+        battle._settle_turn_buffs(cup)
+        self.assertEqual(cup['hp'], 900)
         self.assertEqual(life.round, 1)
         cup['hp'] = 0
         battle._resolve_lethal(cup)
@@ -134,7 +146,19 @@ class ChampionCamilleTests(unittest.TestCase):
         self.assertEqual(battle._buff(owner, 'purify').value, 1)
         self.assertEqual(battle._buff(owner, 'bless').round, 2)
         self.assertGreaterEqual(battle._buff_value(owner, 'shield'), 500)
-        self.assertEqual(owner['_skill_cd_b'], 2)
+        self.assertEqual(owner['_skill_cd_b'], 1)
+        battle._remove_buff(owner, 'shield')
+        owner['hp'] = 310
+        battle._tick_slot_cd(owner, '_skill_cd_b')
+        self.assertEqual(owner['_skill_cd_b'], 0)
+        battle._injured(owner, 21, 3, source=source, derived=True)
+        self.assertEqual(battle._buff_value(owner, 'shield'), 0)
+        owner['hp'] = 310
+        battle._tick_slot_cd(owner, '_skill_cd_b')
+        self.assertEqual(owner['_skill_cd_b'], -1)
+        battle._injured(owner, 21, 3, source=source, derived=True)
+        self.assertGreaterEqual(battle._buff_value(owner, 'shield'), 500)
+        self.assertEqual(owner['_skill_cd_b'], 1)
 
         battle = self.battle()
         owner, source = battle.a[0], battle.b[0]

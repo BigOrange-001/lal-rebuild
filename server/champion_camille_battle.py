@@ -66,6 +66,7 @@ def execute(battle, owner, ability, action):
     trophy = battle._spawn_summon(owner, trophy_aid, 1, lifetime, bounded=True, skill_level=1)
     if trophy is None:
         return False
+    trophy['_skill_cd'] = trophy['skill']['pl'][0]
     trophy['pos'] = original_pos
     trophy['ap'] = trophy['range'] = 0
     trophy['new_4attrs'] = dict.fromkeys(('hit', 'flee', 'crit', 'tough'), 0)

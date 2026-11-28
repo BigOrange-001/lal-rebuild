@@ -50,6 +50,13 @@ def execute(battle, owner, ability, action):
     if not heroes:
         return False
     if ability == 'smite':
+        allies = owner.get('_team') or (battle.a if battle._team_number(owner) == 1 else battle.b)
+        solo = not any(unit is not owner and unit.get('hp', 0) > 0 and unit.get('line') == owner['line']
+                       for unit in allies)
+        if solo:
+            heroes = [unit for unit in heroes if unit['line'] == owner['line']]
+            if not heroes:
+                return False
         target = max(heroes, key=lambda unit: unit['hp_max'])
         ratio, turns, forms = action[4:7]
         battle._add_buff(target, WILD, turns)

@@ -118,7 +118,7 @@ class ChampionCamilleTests(unittest.TestCase):
         self.assertEqual(cup['hp'], 0)
 
     def test_wild_form_keeps_stats_and_two_actions_and_can_be_purified(self):
-        battle = self.battle()
+        battle = self.battle(extra_allies=(self.unit('A_1001_5', 1, 0, .90),))
         owner = battle.a[0]
         target = max(battle.b, key=lambda unit: unit['hp_max'])
         stats = {key: target[key] for key in ('hp_max', 'ap', 'de_ph', 'de_ma', 'line')}
@@ -136,6 +136,32 @@ class ChampionCamilleTests(unittest.TestCase):
         battle.add_purify_charges(target, 1)
         self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
         self.assertFalse(battle._buff(target, 'camille_wild'))
+
+    def test_smite_stays_in_lane_when_camille_is_solo(self):
+        same_lane = self.unit('A_1001_5', 2, 0, .20)
+        other_lane = self.unit('A_1028_6', 2, 1, .20)
+        same_lane.update(hp=10000, hp_max=10000)
+        other_lane.update(hp=50000, hp_max=50000)
+        battle = self.battle(enemies=[same_lane, other_lane])
+        owner = battle.a[0]
+        same_lane, other_lane = battle.b
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertEqual(owner['line'], 0)
+        self.assertTrue(battle._buff(same_lane, 'camille_wild'))
+        self.assertIsNone(battle._buff(other_lane, 'camille_wild'))
+
+        battle = self.battle(enemies=[self.unit('A_1028_6', 2, 1, .20)])
+        owner, other_lane = battle.a[0], battle.b[0]
+        self.assertFalse(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertEqual(owner['line'], 0)
+        self.assertIsNone(battle._buff(other_lane, 'camille_wild'))
+
+        battle = self.battle(enemies=[self.unit('A_1028_6', 2, 1, .20)],
+                             extra_allies=(self.unit('A_1001_5', 1, 0, .90),))
+        owner, other_lane = battle.a[0], battle.b[0]
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertEqual(owner['line'], 1)
+        self.assertTrue(battle._buff(other_lane, 'camille_wild'))
 
     def test_fmvp_requires_alive_crossing_and_has_opening_readiness(self):
         battle = self.battle()
@@ -169,7 +195,7 @@ class ChampionCamilleTests(unittest.TestCase):
         self.assertFalse(owner.get('_camille_fmvp_fired'))
 
     def test_wild_form_keeps_demonblade_endless_rage_on_lethal_hit(self):
-        battle = self.battle(enemies=[self.unit('A_1803_6', 2, 1, .2)])
+        battle = self.battle(enemies=[self.unit('A_1803_6', 2, 0, .2)])
         owner, target = battle.a[0], battle.b[0]
         self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
         self.assertTrue(battle._buff(target, 'camille_wild'))
@@ -181,7 +207,7 @@ class ChampionCamilleTests(unittest.TestCase):
     def test_wild_form_blocks_direct_on_hit_passives_without_blocking_basic_damage(self):
         for aid in ('A_1086_6', 'A_1103_6'):
             with self.subTest(aid=aid):
-                battle = self.battle(enemies=[self.unit(aid, 2, 1, .2)])
+                battle = self.battle(enemies=[self.unit(aid, 2, 0, .2)])
                 owner, transformed = battle.a[0], battle.b[0]
                 self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
                 self.assertTrue(battle._buff(transformed, 'camille_wild'))

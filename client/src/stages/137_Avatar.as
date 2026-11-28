@@ -12977,13 +12977,23 @@ package com.meng52.game.module.avatar
          return action && action[0]=="manual_ability" && action[1]=="champion_camille_"+ability ? action : null;
       }
 
+      private function camilleSoloInLane() : Boolean
+      {
+         if(!GameMap.currentMap) return false;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            if(ally && ally!==this && ally.hp>0 && ally.line==line) return false;
+         return true;
+      }
+
       private function camilleTarget(health:Boolean) : Avatar
       {
          if(!GameMap.currentMap) return null;
+         var laneOnly:Boolean=health && camilleSoloInLane();
          var best:Avatar=null;
          for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
          {
             if(!foe || foe.hp<=0 || foe.getType()!=1 || foe.isManualSummonUnit) continue;
+            if(laneOnly && foe.line!=line) continue;
             if(!best || (health ? foe.hpMax>best.hpMax : foe.getDamage()>best.getDamage())) best=foe;
          }
          return best;

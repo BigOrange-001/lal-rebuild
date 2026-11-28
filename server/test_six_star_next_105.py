@@ -331,3 +331,20 @@ class NextSixStarTests(TestCase):
         self.assertAlmostEqual(row[4],3)
         self.assertAlmostEqual(row[5],1)
         self.assertAlmostEqual(self.fixture.snapshot(1211,13)['skills'][0][4],4)
+
+    def test_erlang_xinzhao_skill_balance(self):
+        normal = self.fixture.cfg['skill']['S_201226_6']
+        self.assertEqual(normal['skill'][0][:3], ['push_aoe', 3000, 275])
+        self.assertAlmostEqual(normal['skill'][1][1], 1.7144981712, places=7)
+        self.assertAlmostEqual(normal['skill'][2][1], 0.84044028, places=7)
+        self.assertAlmostEqual(normal['skill'][2][3], 0.105055035, places=7)
+        self.assertIn('275距离', normal['info'])
+        self.assertIn('171.4%', normal['info'])
+        self.assertIn('84.0%', normal['info'])
+        self.assertIn('10.5%', normal['info'])
+
+        passive = self.fixture.cfg['skill']['S_401226_6']
+        self.assertEqual(passive['skill'][0][:2], ['locked_sequence', 5])
+        for hit in passive['skill'][0][2:7]:
+            self.assertAlmostEqual(hit, 1.0421459472, places=7)
+        self.assertIn('104.2%', passive['info'])

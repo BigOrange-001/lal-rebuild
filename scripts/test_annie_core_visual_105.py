@@ -48,6 +48,7 @@ function cast(stun_enabled){
     const annie={...methods, team:1,otherTeam:2,line:0,pos:0,offset:0,hp:100,
         fightRes:{parent:true},skin2:{},manualOwnerActionSerial:0,abilityIndex:1,
         getDamage(){return 1000},s2AnnieCore(){return spec},flushParallelVisualBatch(){},
+        heroFxClaim106(){return false},
         removeAllDebuff(){seen.push(['purify',GameMap.actionDelay])}};
     roster=[annie,enemy('front',0),enemy('other lane',2),enemy('dead',1,0)];
     annie.s2AnnieStatus('burn');

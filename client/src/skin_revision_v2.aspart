@@ -37,19 +37,32 @@
          var launchTime:Number=castTime+0.45;
          var flightTime:Number=0.35;
          layer.delayCall(layer.infoLayer.showSkill,castTime,"不讲道理",this,team==1 ? "skill0Bg" : "skill1Bg");
-         for each(var target:Avatar in targets)
+         var allies:Vector.<Avatar>=map ? map.getAliveList(team) : null;
+         if(allies && layer.infoLayer && layer.infoLayer.popTextForAvatar != null)
          {
-            if(!target || target.hp<=0) continue;
-            var bullet:Object=DisplayTools.getAttrs("FX60_MAGIC");
-            if(!bullet) continue;
-            bullet.a1=this;
-            bullet.par=layer.effectLayer;
-            bullet.x1=GameMapConfig.lineToPixel(map.getShowLine(line),offset);
-            bullet.y1=GameMapConfig.posToPixel(pos);
-            bullet.x2=GameMapConfig.lineToPixel(map.getShowLine(target.line),target.offset);
-            bullet.y2=GameMapConfig.posToPixel(target.pos);
-            bullet.sp=Math.max(1,new Point(bullet.x2-bullet.x1,bullet.y2-bullet.y1).length/flightTime);
-            layer.delayCall(DisplayTools.addBullet,launchTime,bullet);
+            for each(var ally:Avatar in allies)
+            {
+               if(!ally || ally.hp<=0) continue;
+               layer.delayCall(layer.infoLayer.popTextForAvatar,castTime,"净化·免疫",ally,0x8CFFB0,-1,false);
+            }
+         }
+         var claimed:Boolean=heroFxClaim106("cast","1221_unreasonable",this,{allies:allies,enemies:targets,delay:launchTime-castTime});
+         if(!claimed)
+         {
+            for each(var target:Avatar in targets)
+            {
+               if(!target || target.hp<=0) continue;
+               var bullet:Object=DisplayTools.getAttrs("FX60_MAGIC");
+               if(!bullet) continue;
+               bullet.a1=this;
+               bullet.par=layer.effectLayer;
+               bullet.x1=GameMapConfig.lineToPixel(map.getShowLine(line),offset);
+               bullet.y1=GameMapConfig.posToPixel(pos);
+               bullet.x2=GameMapConfig.lineToPixel(map.getShowLine(target.line),target.offset);
+               bullet.y2=GameMapConfig.posToPixel(target.pos);
+               bullet.sp=Math.max(1,new Point(bullet.x2-bullet.x1,bullet.y2-bullet.y1).length/flightTime);
+               layer.delayCall(DisplayTools.addBullet,launchTime,bullet);
+            }
          }
          // Settle rules in the current action and schedule status visuals at impact.
          GameMap.actionDelay=launchTime+flightTime;

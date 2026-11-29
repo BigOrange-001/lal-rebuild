@@ -2197,6 +2197,7 @@ package com.meng52.game.module.map
          if(!abyssPassivesReady104)
          {
             abyssPassivesReady104 = true;
+            for each(var fighter:Avatar in team1List.concat(team2List)) fighter.ftOpening106();
             Avatar.abyssInitialize104(team1List,team2List);
          }
          for each(var statisticsUnit104:Avatar in team1List.concat(team2List)) Avatar.statisticsRow104(statisticsUnit104);

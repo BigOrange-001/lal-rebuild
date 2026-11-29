@@ -349,6 +349,8 @@ def execute(battle, owner, ability, action):
             if not battle._rooted(owner):
                 dest = max(0, min(battle._LINE_POS, front['pos'] + toward_owner * int(stand_dist)))
                 battle._reline(owner, owner['line'], dest)
+                if battle._skill_motion_interrupted(owner):
+                    return True
             nearby = sorted(
                 (u for u in lane_foes if u is not front and abs(u['pos'] - front['pos']) <= radius),
                 key=lambda u: abs(u['pos'] - front['pos']),

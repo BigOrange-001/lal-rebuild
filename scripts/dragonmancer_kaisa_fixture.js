@@ -42,6 +42,7 @@ function make(team=1,line=0,pos=2400,kaisa=true,add=true){
  .sort((a,b)=>(which===1?a.pos-b.pos:b.pos-a.pos)||a.abilityIndex-b.abilityIndex);
  u.getType=()=>1;u.getHpMax=()=>u.hpMax;u.getRange=()=>u.range;
  u.reline=(l,p)=>{u.line=l;u.pos=p};
+ u.ftCastInterrupted106=()=>false;
  u.goFight=(t,l,p,leader)=>{u.team=t;u.otherTeam=3-t;u.line=l;u.pos=p;u.isLeader=leader};
  u.inheritSummonPanel=(owner,ratio)=>{u.hp=u.hpMax=owner.hpMax*ratio;u.ap=owner.ap*ratio;u.isManualSummonUnit=true;return true};
  u.addBuff=(kind,round,value=0)=>{if(kind==='purify')for(let k of ['curse','evil','stun','silence','burn','poison'])delete u.buffs[k];if(kind==='shield'&&u.buffs.curse)return;u.buffs[kind]={round,value}};
@@ -98,6 +99,13 @@ for(let [n,hits] of [[1,[3]],[2,[2,1]],[3,[1,1,1]],[4,[1,1,1,0]]]){
  assert.equal(a.buffs.shield.round,3);assert.equal(clone.buffs.purify.round,3);
  assert.equal(clone.kaisaCanCast104('dragon_kaisa_c'),false);
  en[0].line=0;cast(clone);assert.equal(clone.kaisaCast104,1);assert.equal(a.kaisaCast104,3);cases++;
+}
+{
+ let {a,en}=fresh();en[0].line=1;en[0].addBuff("stun",1);
+ a.skill0.m_cooldownNum=8;a.skill1.m_cooldownNum=-1;a.ftCastInterrupted106=()=>true;
+ kaisaNotifyStun104(en[0]);
+ assert.equal(a.line,1);assert.equal(a.skill1.m_cooldownNum,3);assert.equal(a.skill0.m_cooldownNum,8);
+ assert(units.some(u=>u.kaisaRoot104===a));assert.equal(volleys.length,0);cases++;
 }
 {
  let {a,en}=fresh();let target=en[0];target.hp=target.hpMax=10000;

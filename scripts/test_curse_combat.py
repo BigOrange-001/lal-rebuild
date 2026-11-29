@@ -86,6 +86,7 @@ function unit(team,line,pos){
     refreshHp:noop,abilityRecordDamage:noop,resSwing:noop,queueRangePreview:noop,
     checkTalent(){return 0;},getEffectiveActionType(){return 1;},getSortOnFun(){return null;},
     isResolvingSkill(){return true;},isRangedSkillCaster(){return true;},
+    ftCastInterrupted106(){return false;},ftcTauntTarget106(){return null;},
     attackTween:noop,tickManualLethalFloors:noop,abilityClearStates:noop,clearManualSkillDots:noop,
     hasManualDamageOverTime(){return false;},hasManualDotKind(){return false;},
     checkMove(forward,distance,anchor){this.pos=forward?1500:(this.team===1?0:3000);},

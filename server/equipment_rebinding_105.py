@@ -33,6 +33,9 @@ def rebind_ordinary(cfg, plan):
 def rebind_six_star_components(cfg, plan):
     if not cfg.get('six_star_balance_105'):
         return
+    from six_star_fta_106 import FTA_IDS
+    from six_star_ftb_106 import FTB_IDS
+    from six_star_ftc_106 import EQUIP_CHANGES_FTC
     # Keep the original item's relative strength when its skill component
     # survives the rewrite. A removed component has no coefficient to boost.
     changes = {
@@ -69,6 +72,8 @@ def rebind_six_star_components(cfg, plan):
         'A_1114_6': [None, ('连锁闪电后续弹射伤害', 0, 5, ['manual_ability'])],
         'A_1127_6': [None, ()],
         'A_1205_6': [None, None],
+        **{aid: [None, None] for aid in FTA_IDS + FTB_IDS},
+        **EQUIP_CHANGES_FTC,
     }
     for aid, replacements in changes.items():
         for effect, change in zip(plan['heroes'][aid]['affinities'], replacements):
@@ -119,8 +124,13 @@ SIX_STAR_REDESIGNS = (
 
 
 def apply_six_star_redesigns(cfg, plan):
+    from six_star_fta_106 import SIX_STAR_REDESIGNS_FTA
+    from six_star_ftb_106 import SIX_STAR_REDESIGNS_FTB
+    from six_star_ftc_106 import SIX_STAR_REDESIGNS_FTC
     slots = {'normal': 10, 'captain': 11, 'passive': 13}
-    for aid, eid, slot, part, index, expected, targets, share in SIX_STAR_REDESIGNS:
+    redesigns = (*SIX_STAR_REDESIGNS, *SIX_STAR_REDESIGNS_FTA,
+                 *SIX_STAR_REDESIGNS_FTB, *SIX_STAR_REDESIGNS_FTC)
+    for aid, eid, slot, part, index, expected, targets, share in redesigns:
         effect = next(row for row in plan['heroes'][aid]['affinities'] if row['equipment'] == eid)
         source = cfg['skill'][cfg['avatar'][aid]['pl'][slots[slot]]]
         actions = source['skill']

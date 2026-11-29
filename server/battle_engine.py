@@ -1147,14 +1147,20 @@ class ReferenceBattle:
                                   int(u.get("hp", 0))))
         if not alive:
             return []
+        count = int(pl[4]) if len(pl) > 4 else 0
+        scoped = self._scoped_taunt_target(attacker) if count == 0 else None
+        if scoped is not None and any(unit is scoped for unit in alive):
+            return [scoped]
         # Taunt pulls targeting onto the taunting unit when one is reachable.
         for unit in alive:
             if self._buff(unit, "taunt") is not None:
                 return [unit]
-        count = int(pl[4]) if len(pl) > 4 else 0
         if count == -1:
             return alive
         return alive[:max(1, count + 1)]
+
+    def _scoped_taunt_target(self, attacker):
+        return None
 
     @staticmethod
     def _policy_max_targets(skill, index, default):
@@ -1632,8 +1638,12 @@ class ReferenceBattle:
         from abyss_equip_passives import casting
         with casting(self,attacker,slot):
             result=self._apply_native_skill_steps(attacker,enemies,slot)
-        if result and slot!='skillB':self._emit_mod_event(attacker,'skill_cast',attacker,attacker)
+        if result and slot != 'skillB' and not self._skill_motion_interrupted(attacker):
+            self._emit_mod_event(attacker, 'skill_cast', attacker, attacker)
         return result
+
+    def _skill_motion_interrupted(self, attacker):
+        return False
 
     def _six_star_setting(self, skill, name):
         return self._config.get('skill', {}).get(skill.get('skid'), {}).get('sixStar'+name+'105')
@@ -1709,6 +1719,8 @@ class ReferenceBattle:
         manual_seen=any(isinstance(a,list) and a and a[0]=='manual_ability' for a in actions)
         settled=False
         for index, action in enumerate(actions):
+            if self._skill_motion_interrupted(attacker):
+                return True
             if not isinstance(action, list) or not action:
                 return False
             handler = _ACTION_HANDLERS.get(str(action[0]))
@@ -1731,7 +1743,7 @@ class ReferenceBattle:
                 if action[0]!='manual_ability' or applied is True:settled=True
             except (TypeError, ValueError, IndexError, KeyError):
                 return False
-        return settled if manual_seen else True
+        return settled or self._skill_motion_interrupted(attacker) if manual_seen else True
 
     # --- individual action handlers -------------------------------------
 
@@ -3363,6 +3375,8 @@ class ReferenceBattle:
             requested = _to_int(target.get("pos", 0)) + (-125 if side == 1 else 125)
             destination = self._get_final_pos(side, int(target.get("line", 0)), requested)
             self._reline(attacker, int(target.get("line", 0)), destination, 0, forced=False)
+            if self._skill_motion_interrupted(attacker):
+                break
             total += self._native_damage(attacker, target, action[1], action[2])
             # 139_SkillSet.as:912 — the heal is the channel-4 base (getDamage() +
             # 10% hpMax) scaled by action[3] and the active-recovery multiplier,

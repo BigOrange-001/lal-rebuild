@@ -1964,7 +1964,7 @@ package com.meng52.game.module.avatar
                bonus = Tools.toInt(hpMax * Number(action[4]));
                hpMax += bonus;
                hp = Math.min(hpMax,hp + bonus);
-               abilityState.ftaDominus = {until:manualOwnerActionSerial+3,bonus:bonus,burn:Number(action[5]),amp:Number(action[6]),effect:effect};
+               abilityState.ftaDominus = {endSerial:manualOwnerActionSerial+3,bonus:bonus,burn:Number(action[5]),amp:Number(action[6]),effect:effect};
                queueVitalBar104();
                return true;
             case "six_fta_aatrox_n":
@@ -2043,7 +2043,7 @@ package com.meng52.game.module.avatar
          state = abilityState.ftaDominus;
          if(state)
          {
-            if(turn > state.until)
+            if(turn > state.endSerial)
             {
                delete abilityState.ftaDominus;
                hpMax = Math.max(1,hpMax - int(state.bonus));
@@ -2182,7 +2182,7 @@ package com.meng52.game.module.avatar
          if(kind >= 1 && kind <= 3 && !dotKind && source && source.team != team && !source.camilleWild && buffs.curse)
          {
             state = source.abilityState.ftaDominus;
-            if(state && state.until >= source.manualOwnerActionSerial) return Tools.toInt(amount * (1 + Number(state.amp)));
+            if(state && state.endSerial >= source.manualOwnerActionSerial) return Tools.toInt(amount * (1 + Number(state.amp)));
          }
          return amount;
       }
@@ -2373,6 +2373,8 @@ package com.meng52.game.module.avatar
       private function ftbCurrentTarget106(reach:int) : Avatar
       {
          var targets:Array = sixStarLane105(reach);
+         var compelled:Avatar = ftcTauntTarget106();
+         if(compelled && targets.indexOf(compelled) >= 0) return compelled;
          targets.sort(function(a:Avatar,b:Avatar):Number
          {
             return Math.abs(a.pos-pos) - Math.abs(b.pos-pos) || a.hp-b.hp || a.abilityIndex-b.abilityIndex;
@@ -2656,6 +2658,7 @@ package com.meng52.game.module.avatar
                                    raw:Number = -1, defenseBase:Number = -1, noCrit:Boolean = false, guaranteed:Boolean = false) : Boolean
       {
          if(hp<=0 || !target || target.hp<=0 || abilityState.ftcZacClump) return false;
+         if(type == 3 && raw < 0) ratio = trueSkillCoefficient104(ratio);
          return ftHit106(target,ratio,type,effect,hpMax*hpRatio,raw,defenseBase,noCrit,guaranteed);
       }
 

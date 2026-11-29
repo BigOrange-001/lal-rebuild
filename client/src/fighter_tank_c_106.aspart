@@ -24,6 +24,7 @@
                                    raw:Number = -1, defenseBase:Number = -1, noCrit:Boolean = false, guaranteed:Boolean = false) : Boolean
       {
          if(hp<=0 || !target || target.hp<=0 || abilityState.ftcZacClump) return false;
+         if(type == 3 && raw < 0) ratio = trueSkillCoefficient104(ratio);
          return ftHit106(target,ratio,type,effect,hpMax*hpRatio,raw,defenseBase,noCrit,guaranteed);
       }
 

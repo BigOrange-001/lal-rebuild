@@ -143,6 +143,8 @@
       private function ftbCurrentTarget106(reach:int) : Avatar
       {
          var targets:Array = sixStarLane105(reach);
+         var compelled:Avatar = ftcTauntTarget106();
+         if(compelled && targets.indexOf(compelled) >= 0) return compelled;
          targets.sort(function(a:Avatar,b:Avatar):Number
          {
             return Math.abs(a.pos-pos) - Math.abs(b.pos-pos) || a.hp-b.hp || a.abilityIndex-b.abilityIndex;

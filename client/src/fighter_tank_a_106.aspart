@@ -229,7 +229,7 @@
                bonus = Tools.toInt(hpMax * Number(action[4]));
                hpMax += bonus;
                hp = Math.min(hpMax,hp + bonus);
-               abilityState.ftaDominus = {until:manualOwnerActionSerial+3,bonus:bonus,burn:Number(action[5]),amp:Number(action[6]),effect:effect};
+               abilityState.ftaDominus = {endSerial:manualOwnerActionSerial+3,bonus:bonus,burn:Number(action[5]),amp:Number(action[6]),effect:effect};
                queueVitalBar104();
                return true;
             case "six_fta_aatrox_n":
@@ -308,7 +308,7 @@
          state = abilityState.ftaDominus;
          if(state)
          {
-            if(turn > state.until)
+            if(turn > state.endSerial)
             {
                delete abilityState.ftaDominus;
                hpMax = Math.max(1,hpMax - int(state.bonus));
@@ -447,7 +447,7 @@
          if(kind >= 1 && kind <= 3 && !dotKind && source && source.team != team && !source.camilleWild && buffs.curse)
          {
             state = source.abilityState.ftaDominus;
-            if(state && state.until >= source.manualOwnerActionSerial) return Tools.toInt(amount * (1 + Number(state.amp)));
+            if(state && state.endSerial >= source.manualOwnerActionSerial) return Tools.toInt(amount * (1 + Number(state.amp)));
          }
          return amount;
       }

@@ -1,0 +1,64 @@
+"""Code-painted effects for the fourteen six-star fighters and tanks reworked in 1.0.6 (group T): run every
+timeline in Node against the light budget and check that each kit hook lands on a drawn kind."""
+from pathlib import Path
+import re
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / 'scripts')]
+from test_champion_camille_fx_106 import assert_synced, run_timelines  # noqa: E402
+
+FX = ROOT / 'client/src/fighter_tank_fx_106.aspart'
+KITS = [ROOT / f'client/src/fighter_tank_{part}_106.aspart' for part in 'abc']
+HEROES = ['trynd', 'jayce', 'renekton', 'aatrox', 'illaoi', 'sejuani', 'amumu', 'malphite', 'alistar', 'gragas',
+          'zac', 'nunu', 'rammus', 'poppy']
+SOLID = ['rock', 'crystal', 'tentacle', 'barrel', 'blob', 'bandage', 'buckler', 'wing', 'spike', 'jaw']
+COVERAGE = dict(glow=.2, dot=.3, spark=.25, streak=.55, ring=.1, crescent=.3, flame=.35, bolt=.2, flake=.3, swirl=.12)
+
+
+def kinds():
+    fx = FX.read_text('utf-8')
+    body = fx[fx.index('public static function heroFxLifeT106('):fx.index('public static function heroFxSpritesT106(')]
+    return re.findall(r'case "(\w+)":', body)
+
+
+class FighterTankFxTimelineTests(unittest.TestCase):
+    def test_timelines_run_in_node(self):
+        run_timelines(self, FX, 'T', kinds(), SOLID, COVERAGE)
+
+
+class FighterTankFxWiringTests(unittest.TestCase):
+    def setUp(self):
+        self.kits = ''.join(path.read_text('utf-8') for path in KITS)
+        self.kinds = set(kinds())
+
+    def test_block_synced_into_avatar(self):
+        assert_synced(self, FX, '      // BEGIN FIGHTER TANK FX 106')
+        avatar = (ROOT / 'client/src/stages/137_Avatar.as').read_text('utf-8')
+        for path in KITS:
+            self.assertIn(path.read_text('utf-8').replace('\r\n', '\n').rstrip(), avatar)
+
+    def test_every_hook_has_a_drawn_kind(self):
+        pulses = set(re.findall(r'fxPulse104\("ft_(\w+)"', self.kits))
+        hits = {name.lower() for name in re.findall(r'"FX_FT_(\w+)"', self.kits)}
+        self.assertGreaterEqual(len(pulses), 40)
+        self.assertGreaterEqual(len(hits), 30)
+        self.assertFalse(pulses - self.kinds, 'pulses without a look')
+        self.assertFalse(hits - self.kinds, 'hits without a look')
+        # Every look is reachable: from a hook, or as a basic attack.
+        basics = {f'{hero}_basic' for hero in HEROES} | {'jayce_bolt', 'gragas_brew'}
+        self.assertEqual(self.kinds, pulses | hits | basics)
+        # The basic look is keyed by the six-star passive "six_ft<batch>_<hero>_p" the server defines.
+        server = ''.join((ROOT / f'server/six_star_ft{part}_106.py').read_text('utf-8') for part in 'abc')
+        self.assertEqual(set(re.findall(r"action\((?:row|passive\(\d+\)), '(\w+)_p'", server)), set(HEROES))
+
+    def test_no_rework_hit_keeps_a_borrowed_native_effect(self):
+        self.assertNotRegex(self.kits, r'"FX_A_1\d{3}_')
+        self.assertNotIn('String(action[3])', self.kits)
+        self.assertNotIn('String(passive[3])', self.kits)
+        self.assertNotIn('String(normal[3])', self.kits)
+
+
+if __name__ == '__main__':
+    unittest.main()

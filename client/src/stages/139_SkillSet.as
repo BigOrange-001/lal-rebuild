@@ -1039,6 +1039,8 @@ package com.meng52.game.module.skill
          var value:Number;
          var eventValue:Number = modEventContext && step.length == 20 ? Number(modEventContext.amount)*Number(step[18])+Number(modEventContext.overheal)*Number(step[19]) : 0;
          var effect:String = String(step[17]);
+         // Presentation only: a drawn hit for a damage step that names no effect (Big Fish, group F).
+         if(!effect && kind == "damage" && ("hfxFHitName106" in avatar)) effect = avatar.hfxFHitName106(String(skillSetData.id),index);
          var ratio:Number = Number(step[12]);
          var family:String = "mod:" + skillSetData.id + ":" + index;
          var summons:Vector.<Avatar>;

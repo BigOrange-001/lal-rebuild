@@ -62,14 +62,14 @@
       private function ftaCannon106(primary:Avatar, action:Array, effect:String) : void
       {
          for each(var foe:Avatar in ftGroup106(primary,280))
-            if(ftHit106(foe,Number(action[4]),1,effect))
+            if(ftHit106(foe,Number(action[4]),1,"FX_FT_JAYCE_SHOCK"))
                abilityControl(foe,"sunder",2,sixFollowupDebuff105(Number(action[5])));
       }
 
       private function ftaHammer106(primary:Avatar, action:Array, effect:String) : void
       {
          for each(var foe:Avatar in ftGroup106(primary,250))
-            if(ftHit106(foe,Number(action[6]),1,effect,hpMax * Number(action[7])) && foe.hp > 0)
+            if(ftHit106(foe,Number(action[6]),1,"FX_FT_JAYCE_SMASH",hpMax * Number(action[7])) && foe.hp > 0)
                foe.checkMove(false,250,this,-1,true);
       }
 
@@ -120,6 +120,7 @@
             case "six_fta_trynd_n":
                primary = sixStarLane105(reach,true)[0] as Avatar;
                if(!abilityDash(primary)) return false;
+               fxPulse104("ft_trynd_spin",primary);
                if(attack)
                {
                   attack.ftaSpinning = true;
@@ -129,7 +130,7 @@
                try
                {
                   for each(foe in ftGroup106(primary,250))
-                     ftHit106(foe,Number(action[4]),1,effect);
+                     ftHit106(foe,Number(action[4]),1,"FX_FT_TRYND_CUT");
                }
                finally
                {
@@ -140,6 +141,7 @@
                return true;
             case "six_fta_trynd_c":
                removeAllDebuff();
+               fxPulse104("ft_trynd_rage");
                addBuff("strong",2,Number(action[7]));
                addBuff("critup",2,Number(action[8]));
                abilityState.ftaUndying = {left:2,stacks:0,base:Number(action[4]),stack:Number(action[5]),heal:Number(action[6]),effect:effect};
@@ -154,6 +156,7 @@
                   if(hp > 0)
                   {
                      abilityState.ftaJayceHammer = true;
+                     fxPulse104("ft_jayce_hammer");
                      multiplier = 1 + Number(abilityState.ftaShieldBonus || 0);
                      delete abilityState.ftaShieldBonus;
                      sixNextGuard105(hpMax * (passive ? Number(passive[4]) : 0.16) * multiplier);
@@ -168,10 +171,12 @@
                   {
                      abilityState.ftaJayceHammer = false;
                      checkMove(false,250);
+                     fxPulse104("ft_jayce_gate");
                      multiplier = 1 + Number(abilityState.ftaGateBonus || 0);
                      delete abilityState.ftaGateBonus;
                      for each(ally in abilityCandidates(team,line,pos,GameMapConfig.LINE_POS + 1,-1))
                      {
+                        fxPulse104("ft_jayce_boost",ally);
                         ally.addBuff("strong",2,(passive ? Number(passive[6]) : 0.25) * multiplier,0,-1,this);
                         ally.addBuff("hitup",2,Math.round((passive ? Number(passive[7]) : 3000) * multiplier),0,-1,this);
                      }
@@ -181,6 +186,7 @@
             case "six_fta_jayce_c":
                primary = sixStarLane105(reach,true)[0] as Avatar;
                if(!primary) return false;
+               fxPulse104("ft_jayce_overload");
                ftaCannon106(primary,action,effect);
                if(hp > 0)
                {
@@ -200,15 +206,17 @@
                if(!abilityDash(primary)) return false;
                var empowered:Boolean = int(abilityState.ftaRage) >= 50;
                if(empowered) abilityState.ftaRage -= 50;
+               fxPulse104("ft_renekton_aura",primary);
                for each(foe in ftGroup106(primary,250))
                {
                   if(hp <= 0 || foe.hp <= 0) continue;
                   if(empowered && foe.shieldValue104() > 0)
                   {
                      foe.removeBuff("shield");
+                     fxPulse104("ft_renekton_shatter",foe);
                      foe.emitModEvent("shield_break",this,foe);
                   }
-                  if(!ftHit106(foe,Number(action[empowered ? 5 : 4]),1,effect)) continue;
+                  if(!ftHit106(foe,Number(action[empowered ? 5 : 4]),1,empowered ? "FX_FT_RENEKTON_FURY" : "FX_FT_RENEKTON_SLICE")) continue;
                   if(empowered)
                   {
                      abilityControl(foe,"curse",1);
@@ -221,6 +229,7 @@
                return true;
             case "six_fta_renekton_c":
                ftaRage106(50);
+               fxPulse104("ft_renekton_dominus");
                old = abilityState.ftaDominus;
                if(old)
                {
@@ -242,7 +251,7 @@
                   targets = sixStarLane105(300,false,true).slice(0,3);
                   for each(foe in targets)
                   {
-                     if(!ftHit106(foe,Number(action[pulse < 2 ? 4 : 5]),1,effect) || foe.hp <= 0) continue;
+                     if(!ftHit106(foe,Number(action[pulse < 2 ? 4 : 5]),1,pulse < 2 ? "FX_FT_AATROX_SWEEP" : "FX_FT_AATROX_SLAM") || foe.hp <= 0) continue;
                      if(pulse < 2) foe.checkMove(true,100,this,-1,true);
                      else if(foe === primary) abilityControl(foe,"stun",1);
                   }
@@ -250,6 +259,7 @@
                if(attack) ftFixedHeal106(Math.max(0,Number(attack.damage) - before) * Number(action[6]));
                return true;
             case "six_fta_aatrox_c":
+               fxPulse104("ft_aatrox_wings");
                priorStrong = buffs.strong as Buff;
                priorSteel = buffs.steel as Buff;
                addBuff("strong",2,Number(action[4]));
@@ -262,9 +272,10 @@
                ftaOpening106();
                primary = sixStarLane105(reach,true)[0] as Avatar;
                if(!primary) return false;
+               fxPulse104("ft_illaoi_soul",primary);
                abilityMark(primary,"fta_illaoi_soul",2);
                abilityControl(primary,"sunder",2,sixFollowupDebuff105(Number(action[5])));
-               ftaSlam106(ftGroup106(primary,250),Number(action[4]),effect);
+               ftaSlam106(ftGroup106(primary,250),Number(action[4]),"FX_FT_ILLAOI_SLAM");
                return true;
             case "six_fta_illaoi_c":
                ftaOpening106();
@@ -272,7 +283,7 @@
                if(!abilityDash(primary)) return false;
                hitCount = 0;
                for each(foe in sixStarLane105(300,false,true).slice(0,3))
-                  if(ftHit106(foe,Number(action[4]),1,effect) && foe.getType() == 1 && !foe.isManualSummonUnit) ++hitCount;
+                  if(ftHit106(foe,Number(action[4]),1,"FX_FT_ILLAOI_LEAP") && foe.getType() == 1 && !foe.isManualSummonUnit) ++hitCount;
                if(hitCount)
                {
                   if(!abilityState.ftaTemporary) abilityState.ftaTemporary = {};
@@ -284,7 +295,7 @@
                {
                   targets = sixStarLane105(300,false,true).slice(0,3);
                   if(!targets.length) break;
-                  ftaSlam106(targets,Number(action[5]) * (pulse == 0 ? 1 : Number(action[6])),effect);
+                  ftaSlam106(targets,Number(action[5]) * (pulse == 0 ? 1 : Number(action[6])),"FX_FT_ILLAOI_SLAM");
                }
                return true;
          }
@@ -302,7 +313,8 @@
             if(!camilleWild && hp > 0)
             {
                var slash:Number = Number(state.base) + Number(state.stack) * int(state.stacks);
-               for each(foe in sixStarLane105(300,false,true)) ftHit106(foe,slash,1,String(state.effect));
+               fxPulse104("ft_trynd_finale");
+               for each(foe in sixStarLane105(300,false,true)) ftHit106(foe,slash,1,"FX_FT_TRYND_END");
                ftFixedHeal106(hpMax * Number(state.heal));
             }
          }
@@ -318,7 +330,8 @@
             }
             else if(!camilleWild && hp > 0)
             {
-               for each(foe in sixStarLane105(300)) ftHit106(foe,Number(state.burn),2,String(state.effect));
+               fxPulse104("ft_renekton_aura");
+               for each(foe in sixStarLane105(300)) ftHit106(foe,Number(state.burn),2,"FX_FT_RENEKTON_BURN");
                ftaRage106(15);
             }
          }
@@ -343,6 +356,7 @@
                if(state.strong && state.strong === foe.buffs.strong) ++state.strong.round;
                if(state.steel && state.steel === foe.buffs.steel) ++state.steel.round;
             }
+            foe.fxPulse104("ft_aatrox_feed");
             foe.ftFixedHeal106(foe.hpMax * Number(state.heal));
          }
       }
@@ -388,7 +402,7 @@
                   var bonus:Object = beginAbilityAttack(this,"passive");
                   try
                   {
-                     if(ftHit106(target,1,1,String(passive[3]),0,target.hpMax * Number(passive[5]),-1,true,true))
+                     if(ftHit106(target,1,1,"FX_FT_AATROX_BLADE",0,target.hpMax * Number(passive[5]),-1,true,true))
                         ftFixedHeal106(Math.max(0,before - Math.max(0,target.hp)));
                   }
                   finally {endAbilityAttack(bonus);}
@@ -401,7 +415,7 @@
                   {
                      var extra:Array = abilityCandidates(otherTeam,line,target.pos,250,target.hp > 0 ? 2 : 3,false,"nearest",[target]);
                      if(target.hp > 0) extra.unshift(target);
-                     ftaSlam106(extra,Number(normal[4]),String(normal[3]));
+                     ftaSlam106(extra,Number(normal[4]),"FX_FT_ILLAOI_SLAM");
                   }
                }
             }
@@ -459,6 +473,7 @@
          if(!state || state.left <= 0) return false;
          hp = 1;
          state.stacks = Math.min(4,int(state.stacks) + 1);
+         fxPulse104("ft_trynd_undying");
          return true;
       }
 

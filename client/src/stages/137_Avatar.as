@@ -4663,7 +4663,9 @@ package com.meng52.game.module.avatar
       // Code-painted hero skill effects. Five group files plug into this core:
       // hero_fx_a_106 / hero_fx_b_106 / hero_fx_c_106 / hero_fx_d_106 / hero_fx_e_106, each owning its own heroes;
       // group K (kaisa_rain_fx_106) is Dragonmancer Kai'Sa's Icathian Rain;
-      // group W (champion_kaisa_fx_106) is Champion Kai'Sa's whole kit and claims first.
+      // group W (champion_kaisa_fx_106) is Champion Kai'Sa's whole kit and claims first;
+      // group M (champion_camille_fx_106) is Champion Camille and her trophy, group F (big_fish_fx_106)
+      // is Big Fish and her whale; both claim right after W.
       // A kind is "<group>:<name>" (e.g. "a:snipe"); a texture id is "<group>:<name>" too.
       // Presentation only: nothing here reads gameplay RNG or changes combat state.
       private static var hfxTextures106:Object = {};
@@ -4693,6 +4695,8 @@ package com.meng52.game.module.avatar
       {
          if(!kind) return false;
          if(heroFxClaimW106(event,kind,target,extra)) return true;
+         if(heroFxClaimM106(event,kind,target,extra)) return true;
+         if(heroFxClaimF106(event,kind,target,extra)) return true;
          if(heroFxClaimA106(event,kind,target,extra)) return true;
          if(heroFxClaimB106(event,kind,target,extra)) return true;
          if(heroFxClaimC106(event,kind,target,extra)) return true;
@@ -4727,6 +4731,8 @@ package com.meng52.game.module.avatar
          var group:String=heroFxGroup106(kind);var local:String=kind ? kind.substr(2) : "";
          if(group=="k") return heroFxLifeK106(local,p);
          if(group=="w") return heroFxLifeW106(local);
+         if(group=="m") return heroFxLifeM106(local);
+         if(group=="f") return heroFxLifeF106(local);
          if(group=="a") return heroFxLifeA106(local);
          if(group=="b") return heroFxLifeB106(local);
          if(group=="c") return heroFxLifeC106(local);
@@ -4739,6 +4745,8 @@ package com.meng52.game.module.avatar
          var group:String=heroFxGroup106(kind);var local:String=kind.substr(2);var first:int=out.length;
          if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
+         else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
+         else if(group=="f") heroFxSpritesF106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="a") heroFxSpritesA106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="b") heroFxSpritesB106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="c") heroFxSpritesC106(local,t,sx,sy,tx,ty,seed,out);
@@ -4752,6 +4760,8 @@ package com.meng52.game.module.avatar
          var group:String=heroFxGroup106(id);var local:String=id.substr(2);
          if(group=="k") return heroFxPaintK106(local);
          if(group=="w") return heroFxPaintW106(local);
+         if(group=="m") return heroFxPaintM106(local);
+         if(group=="f") return heroFxPaintF106(local);
          if(group=="a") return heroFxPaintA106(local);
          if(group=="b") return heroFxPaintB106(local);
          if(group=="c") return heroFxPaintC106(local);
@@ -5960,6 +5970,1152 @@ package com.meng52.game.module.avatar
          return true;
       }
       // END CHAMPION KAISA FX 106
+      // BEGIN CHAMPION CAMILLE FX 106
+      // 组 M：冠军-卡密尔 A_1805 和她的奖杯 A_2905000。招牌元素来自立绘：银色冠军奖杯、杯身的蓝宝石、
+      // 钩索、腿刃划出的银色弧光、脚下的冰蓝飘带和金色火花。配色只用银白、蓝宝石、冰蓝和金色。
+      // Contract (see hero_fx_core_106.aspart): kinds and texture ids are local names here; the core
+      // prefixes them with "m:". Private helpers in this file are named hfxM...106.
+      // Presentation only: the claims read combat state but never change it or touch gameplay RNG.
+      //
+      // Looks, all painted in code:
+      //   普攻          a silver leg-blade arc with a sapphire edge, a gold spark and embers on the hit
+      //   强势开团      the trophy drops where she stood (ice ribbons round the base, an ember fountain);
+      //                 her hookshot flies out on a steel cable, bites, and reels her in along a gold trail;
+      //                 each struck enemy takes a silver-and-gold X cut, then the true damage: a sapphire
+      //                 lock-on that ends in one precise white cut and scattered gem chips
+      //   冠军打野      ice and gold ribbons spiral up the target and it bursts into leaves as it turns wild;
+      //                 a sapphire sigil forms overhead and Smite drops a short gold bolt onto it
+      //   FMVP          a gold shield crest flares, a small trophy rises over her head, confetti falls
+      //   金色的雨      gold drops brim over the trophy's cup, and a short gold rain falls on each Camille
+      // Light budget: bright additive moments last at most ~0.3 s; the cup, hook, cable, gems, leaves and
+      // confetti are solid art (normal blend) and carry the motion (checked by scripts/test_champion_camille_fx_106.py).
+      // BEGIN HFX M PURE 106
+      // Pure painters and timelines (flash.* and the core helpers only): the preview pastes this block.
+      private static const HFX_M_HIT106:Number = .25;
+      private static const HFX_M_SILVER106:uint = 0xDCE3EE;
+      private static const HFX_M_SAPPHIRE106:uint = 0x5470FF;
+      private static const HFX_M_ICE106:uint = 0x7FE0FF;
+      private static const HFX_M_GOLD106:uint = 0xFFD568;
+      private static const HFX_M_EMBER106:uint = 0xFFA24A;
+      private static const HFX_M_WHITE106:uint = 0xF6FAFF;
+      private static const HFX_M_LEAF106:uint = 0x7CC05A;
+      private static const HFX_M_LEAF2106:uint = 0xB5DD6E;
+      private static function hfxMSize106(id:String) : Array
+      {
+         switch(id)
+         {
+            case "glow": return [128,128];
+            case "dot": return [32,32];
+            case "spark": return [32,32];
+            case "streak": return [64,16];
+            case "ring": return [192,192];
+            case "crescent": return [192,96];
+            case "ribbon": return [256,256];
+            case "bolt": return [48,192];
+            case "crest": return [96,112];
+            case "cup": return [72,112];
+            case "gem": return [24,36];
+            case "hook": return [40,40];
+            case "cable": return [64,8];
+            case "confetti": return [10,16];
+            case "leaf": return [16,28];
+         }
+         return null;
+      }
+      // Textures painted with flash.Graphics. "cup", "gem", "hook", "cable", "confetti" and "leaf" are solid
+      // art for the normal blend (confetti and leaves are white, tinted per sprite); the rest are white light
+      // shapes for the additive blend, tinted per sprite.
+      public static function heroFxPaintM106(id:String) : flash.display.BitmapData
+      {
+         var size:Array=hfxMSize106(id);
+         if(!size) return null;
+         var w:int=int(size[0]);var h:int=int(size[1]);
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(w,h,true,0);
+         var shape:flash.display.Shape=new flash.display.Shape();var g:flash.display.Graphics=shape.graphics;
+         var m:flash.geom.Matrix=new flash.geom.Matrix();var filters:Array=[];
+         var i:int;var a:Number;var r:Number;var px:Number;var py:Number;var u:Number;
+         var lastX:Number;var lastY:Number;
+         switch(id)
+         {
+            case "glow":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.5,.14,0],[0,50,135,255],m);
+               g.drawEllipse(0,0,w,h);g.endFill();
+               break;
+            case "dot":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.6,0],[0,90,255],m);
+               g.drawEllipse(0,0,w,h);g.endFill();
+               break;
+            case "spark":
+               g.beginFill(0xFFFFFF,1);
+               g.moveTo(16,1);g.curveTo(17.4,14.6,31,16);g.curveTo(17.4,17.4,16,31);g.curveTo(14.6,17.4,1,16);g.curveTo(14.6,14.6,16,1);g.endFill();
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.7,4,4,2,2));
+               break;
+            case "streak":
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[0,1,0],[0,128,255],m);
+               g.drawRoundRect(2,1,w-4,h-2,h-2,h-2);g.endFill();
+               filters.push(new flash.filters.BlurFilter(1.5,1.5,2));
+               break;
+            case "ring":
+               g.lineStyle(4,0xFFFFFF,1);g.drawCircle(96,96,84);
+               filters.push(new flash.filters.BlurFilter(1,1,2));
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.7,5,5,2,2));
+               break;
+            case "crescent":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF],[0,.9,1,.15],[0,90,170,255],m);
+               g.moveTo(8,72);g.curveTo(96,-16,184,72);g.curveTo(96,26,8,72);g.endFill();
+               filters.push(new flash.filters.BlurFilter(1.5,1.5,2));
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.5,6,6,1,2));
+               break;
+            case "ribbon":
+               // One tapered ribbon most of the way round a circle: the swirl at her feet in the portrait.
+               lastX=NaN;lastY=NaN;
+               for(i=0;i<=60;i++)
+               {
+                  u=i/60;a=u*Math.PI*1.65;
+                  px=128+Math.cos(a)*100;py=128+Math.sin(a)*100;
+                  if(!isNaN(lastX))
+                  {
+                     g.lineStyle(2+11*Math.sin(Math.PI*u),0xFFFFFF,.15+.85*Math.sin(Math.PI*Math.min(1,u*1.3)));
+                     g.moveTo(lastX,lastY);g.lineTo(px,py);
+                  }
+                  lastX=px;lastY=py;
+               }
+               filters.push(new flash.filters.BlurFilter(2,2,2));
+               break;
+            case "bolt":
+               // A short jagged bolt, top to bottom.
+               var xs:Array=[24,31,19,30,17,28,21,24];
+               for(var pass:int=0;pass<2;pass++)
+               {
+                  g.lineStyle(pass==0 ? 9 : 3,0xFFFFFF,pass==0 ? .45 : 1);
+                  for(i=0;i<xs.length;i++)
+                  {
+                     py=4+i*26;
+                     if(i==0) g.moveTo(Number(xs[i]),py);
+                     else g.lineTo(Number(xs[i]),py);
+                  }
+               }
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.8,8,8,2,2));
+               break;
+            case "crest":
+               // A heater shield outline with a faint fill.
+               g.lineStyle(4,0xFFFFFF,1);g.beginFill(0xFFFFFF,.12);
+               g.moveTo(48,6);g.curveTo(72,16,88,14);g.curveTo(92,70,48,106);g.curveTo(4,70,8,14);g.curveTo(24,16,48,6);g.endFill();
+               g.lineStyle(2,0xFFFFFF,.6);
+               g.moveTo(48,18);g.curveTo(66,26,78,24);g.curveTo(80,66,48,94);g.curveTo(16,66,18,24);g.curveTo(30,26,48,18);
+               g.lineStyle();g.beginFill(0xFFFFFF,.9);g.moveTo(48,38);g.lineTo(56,52);g.lineTo(48,68);g.lineTo(40,52);g.lineTo(48,38);g.endFill();
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.6,6,6,2,2));
+               break;
+            case "cup":
+               // The Summoner's Cup of her portrait: a silver bowl with blade handles, sapphire in the stem.
+               g.lineStyle(1.2,0x2A3140,1);
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("linear",[0x7D8796,0xF2F5FA,0xA9B3C2,0x5E6878],[1,1,1,1],[0,90,170,255],m);
+               g.moveTo(15,12);g.lineTo(3,3);g.curveTo(5,26,19,36);g.lineTo(15,12);
+               g.moveTo(57,12);g.lineTo(69,3);g.curveTo(67,26,53,36);g.lineTo(57,12);
+               g.endFill();
+               g.beginGradientFill("linear",[0x7D8796,0xF2F5FA,0xA9B3C2,0x5E6878],[1,1,1,1],[0,90,170,255],m);
+               g.moveTo(13,8);g.lineTo(59,8);g.curveTo(59,44,42,52);g.lineTo(30,52);g.curveTo(13,44,13,8);g.endFill();
+               g.beginGradientFill("linear",[0x6A7484,0xE4E9F0,0x8E98A8],[1,1,1],[0,110,255],m);
+               g.moveTo(30,52);g.lineTo(42,52);g.lineTo(42,74);g.lineTo(30,74);g.lineTo(30,52);g.endFill();
+               g.beginGradientFill("linear",[0x7D8796,0xF2F5FA,0xA9B3C2,0x5E6878],[1,1,1,1],[0,90,170,255],m);
+               g.moveTo(29,74);g.lineTo(43,74);g.curveTo(47,94,60,104);g.lineTo(12,104);g.curveTo(25,94,29,74);g.endFill();
+               g.drawRect(9,103,54,6);
+               m.createGradientBox(16,18,Math.PI/2,28,55);
+               g.lineStyle(1,0x0E1660,1);
+               g.beginGradientFill("linear",[0x9CB2FF,0x3448E0,0x121C88],[1,1,1],[0,120,255],m);
+               g.moveTo(36,55);g.lineTo(44,64);g.lineTo(36,73);g.lineTo(28,64);g.lineTo(36,55);g.endFill();
+               g.lineStyle();
+               for(i=0;i<3;i++) {g.beginFill(0x3A52F0,1);g.drawCircle(24+i*12,i==1 ? 24 : 20,3);g.endFill();}
+               g.lineStyle(1.5,0xFFFFFF,.9);g.moveTo(16,11);g.lineTo(56,11);
+               g.lineStyle(1,0xFFFFFF,.8);g.moveTo(34,58);g.lineTo(31,63);
+               filters.push(new flash.filters.GlowFilter(0x000000,.35,3,3,1,2));
+               break;
+            case "gem":
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.lineStyle(1,0x0E1660,1);
+               g.beginGradientFill("linear",[0xB4C4FF,0x4A62F0,0x16208E],[1,1,1],[0,110,255],m);
+               g.moveTo(12,1);g.lineTo(23,13);g.lineTo(12,35);g.lineTo(1,13);g.lineTo(12,1);g.endFill();
+               g.lineStyle(1,0xFFFFFF,.55);g.moveTo(1,13);g.lineTo(23,13);g.moveTo(12,1);g.lineTo(8,13);g.lineTo(12,35);
+               g.lineStyle(1.4,0xFFFFFF,.9);g.moveTo(9,6);g.lineTo(6,11);
+               filters.push(new flash.filters.GlowFilter(0x6F8CFF,.7,6,6,2,2));
+               break;
+            case "hook":
+               // Her hookshot claw, pointing to +x.
+               g.lineStyle(1,0x1A1F2A,1);
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0xF2F5FA,0x9AA5B6,0x5A6474],[1,1,1],[0,130,255],m);
+               g.moveTo(14,17);g.lineTo(30,17);g.lineTo(39,20);g.lineTo(30,23);g.lineTo(14,23);g.lineTo(14,17);g.endFill();
+               g.beginGradientFill("linear",[0xF2F5FA,0x9AA5B6,0x5A6474],[1,1,1],[0,130,255],m);
+               g.moveTo(25,18);g.curveTo(31,7,22,2);g.curveTo(27,11,18,18);g.lineTo(25,18);
+               g.moveTo(25,22);g.curveTo(31,33,22,38);g.curveTo(27,29,18,22);g.lineTo(25,22);g.endFill();
+               g.beginFill(0x3A52F0,1);g.drawCircle(10,20,4.5);g.endFill();
+               g.lineStyle(1,0xFFFFFF,.8);g.moveTo(16,19);g.lineTo(32,19);
+               filters.push(new flash.filters.GlowFilter(0x7FE0FF,.6,5,5,2,2));
+               break;
+            case "cable":
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0x4A5466,0xE6ECF4,0x3E4756],[1,1,1],[0,110,255],m);
+               g.drawRect(0,2,w,4);g.endFill();
+               break;
+            case "confetti":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xD8D8D8],[1,1],[0,255],m);
+               g.drawRect(1,1,8,14);g.endFill();
+               g.lineStyle(1,0x000000,.18);g.moveTo(1,8);g.lineTo(9,8);
+               break;
+            case "leaf":
+               m.createGradientBox(w,h,0,0,0);
+               g.lineStyle(1,0x5A5A5A,.5);
+               g.beginGradientFill("linear",[0xFFFFFF,0xC4C4C4],[1,1],[0,255],m);
+               g.moveTo(8,1);g.curveTo(16,12,8,27);g.curveTo(0,12,8,1);g.endFill();
+               g.lineStyle(1,0x6A6A6A,.7);g.moveTo(8,4);g.lineTo(8,25);
+               break;
+         }
+         var holder:flash.display.Sprite=new flash.display.Sprite();holder.addChild(shape);
+         shape.filters=filters;
+         bmp.draw(holder,null,null,null,null,true);
+         return bmp;
+      }
+      public static function heroFxLifeM106(kind:String) : Number
+      {
+         switch(kind)
+         {
+            case "kick": return HFX_M_HIT106+.35;
+            case "trophy": return 1.1;
+            case "hook": return HFX_M_HIT106+.55;
+            case "engage": return HFX_M_HIT106+.45;
+            case "precise": return HFX_M_HIT106+.45;
+            case "wild": return 1;
+            case "smite": return .9;
+            case "fmvp": return 1.4;
+            case "rain": return 1;
+            case "bathe": return 1.1;
+         }
+         return 0;
+      }
+      public static function heroFxSpritesM106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         switch(kind)
+         {
+            case "kick": hfxMKick106(t,sx,sy,tx,ty,seed,out);return;
+            case "trophy": hfxMTrophy106(t,tx,ty,seed,out);return;
+            case "hook": hfxMHook106(t,sx,sy,tx,ty,seed,out);return;
+            case "engage": hfxMEngage106(t,sx,sy,tx,ty,seed,out);return;
+            case "precise": hfxMPrecise106(t,tx,ty,seed,out);return;
+            case "wild": hfxMWild106(t,tx,ty,seed,out);return;
+            case "smite": hfxMSmite106(t,tx,ty,seed,out);return;
+            case "fmvp": hfxMFmvp106(t,tx,ty,seed,out);return;
+            case "rain": hfxMRain106(t,tx,ty,seed,out);return;
+            case "bathe": hfxMBathe106(t,tx,ty,seed,out);return;
+         }
+      }
+      // Sparks thrown from (x,y) under gravity: n of them, s seconds after the throw.
+      public static function hfxMEmbers106(out:Array, x:Number, y:Number, s:Number, n:int, spread:Number, up:Number, life:Number, seed:int, salt:int) : void
+      {
+         if(s<0 || s>=life) return;
+         for(var i:int=0;i<n;i++)
+         {
+            var vx:Number=(hfxRand106(seed,salt+i)-.5)*spread;var vy:Number=-up*(.6+.4*hfxRand106(seed,salt+40+i));
+            var k:Number=s/life;
+            hfxPut106(out,"dot",x+vx*s,y+vy*s+260*s*s,.24,.24,0,.85*(1-k),i%2 ? HFX_M_GOLD106 : HFX_M_EMBER106);
+         }
+      }
+      // 普攻: a silver leg-blade arc with a sapphire edge; a gold spark and embers on the hit.
+      private static function hfxMKick106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_M_HIT106;
+         var x1:Number=tx;var y1:Number=ty-6;
+         var dx:Number=x1-sx;var dy:Number=y1-sy;
+         var heading:Number=dx*dx+dy*dy>1 ? Math.atan2(dy,dx) : -Math.PI/2;
+         var side:Number=hfxRand106(seed,1)<.5 ? -1 : 1;
+         if(t>=.08 && t<F+.2)
+         {
+            var u:Number=(t-.08)/.17;
+            var a:Number=u<1 ? .9*Math.min(1,u*2) : .9*(1-(t-F)/.2);
+            var sweep:Number=hfxOut106(Math.min(1,u));
+            var r:Number=heading+Math.PI/2+side*(-.9+1.4*sweep);var s:Number=.48+.14*sweep;
+            hfxPut106(out,"crescent",x1,y1,side*s,s,r,a,HFX_M_SILVER106);
+            hfxPut106(out,"crescent",x1,y1,side*s*.82,s*.5,r,.6*a,HFX_M_SAPPHIRE106);
+         }
+         if(t<F) return;
+         var k:Number=hfxClamp106((t-F)/.35);
+         hfxPut106(out,"glow",x1,y1,.28+.25*hfxOut106(k),.28+.25*hfxOut106(k),0,.5*(1-k)*(1-k),HFX_M_GOLD106);
+         hfxPut106(out,"spark",x1,y1,.2+.55*(1-k),.2+.55*(1-k),heading,.8*(1-k),HFX_M_WHITE106);
+         hfxMEmbers106(out,x1,y1,t-F,4,120,90,.35,seed,10);
+      }
+      // 强势开团 · 奖杯: the cup drops onto the spot, ice ribbons whirl round the base, embers fountain up.
+      private static function hfxMTrophy106(t:Number, x:Number, y:Number, seed:int, out:Array) : void
+      {
+         var D:Number=.2;var i:int;var k:Number;
+         if(t<D)
+         {
+            var f:Number=t/D;var cy:Number=y-140+130*f*f;
+            hfxPut106(out,"streak",x,cy-46,.9,1.1,Math.PI/2,.35*f,HFX_M_ICE106);
+            hfxPut106(out,"cup",x,cy,.6,.6,0,.95,0xFFFFFF,false);
+            hfxPut106(out,"ring",x,y+28,.5-.25*f,.5-.25*f,0,.3*f,HFX_M_ICE106,true,.38);
+            return;
+         }
+         var s:Number=t-D;k=hfxClamp106(s/(1.1-D));
+         var fade:Number=t<.8 ? 1 : Math.max(0,(1.1-t)/.3);
+         if(s<.14) hfxPut106(out,"cup",x,y-10,.6*(1+.06*Math.sin(s/.14*Math.PI)),.6*(1-.08*Math.sin(s/.14*Math.PI)),0,.95*(1-s/.14),0xFFFFFF,false);
+         var fl:Number=hfxClamp106(s/.25);
+         hfxPut106(out,"glow",x,y+18,.5+.3*hfxOut106(fl),.32+.2*hfxOut106(fl),0,.5*(1-fl)*(1-fl),HFX_M_WHITE106);
+         for(i=0;i<2;i++)
+         {
+            var rk:Number=hfxClamp106((s-i*.1)/.55);
+            if(rk<=0 || rk>=1) continue;
+            hfxPut106(out,"ring",x,y+28,.25+.7*hfxOut106(rk),.25+.7*hfxOut106(rk),0,.5*(1-rk),i ? HFX_M_GOLD106 : HFX_M_ICE106,true,.38);
+         }
+         var whirl:Number=hfxOut106(Math.min(1,s/.3));
+         hfxPut106(out,"ribbon",x,y+16,.34+.08*whirl,.34+.08*whirl,-t*7,.5*whirl*fade,HFX_M_ICE106,true,.4);
+         hfxPut106(out,"ribbon",x,y-18,.24+.05*whirl,.24+.05*whirl,t*6+2,.36*whirl*fade,HFX_M_ICE106,true,.36);
+         hfxMEmbers106(out,x,y+18,s,8,150,200,.85,seed,20);
+      }
+      // 强势开团 · 钩索: the claw flies out on its cable, bites, and reels her in along a gold trail.
+      private static function hfxMHook106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_M_HIT106;
+         var x0:Number=sx;var y0:Number=sy-10;var x1:Number=tx;var y1:Number=ty-6;
+         var dx:Number=x1-x0;var dy:Number=y1-y0;var len:Number=Math.max(1,Math.sqrt(dx*dx+dy*dy));
+         var heading:Number=Math.atan2(dy,dx);var ux:Number=dx/len;var uy:Number=dy/len;
+         var L:Number;
+         if(t<F)
+         {
+            var f:Number=t/F;var e:Number=f*(.6+.4*f);
+            var hx:Number=x0+dx*e;var hy:Number=y0+dy*e;
+            L=len*e;
+            if(L>2) hfxPut106(out,"cable",(x0+hx)/2,(y0+hy)/2,L/64,1,heading,.95,0xFFFFFF,false);
+            if(t<.08) hfxPut106(out,"spark",x0,y0,.6*(1-t/.08)+.2,.6*(1-t/.08)+.2,heading,.7*(1-t/.08),HFX_M_ICE106);
+            hfxPut106(out,"glow",hx,hy,.2,.2,0,.35,HFX_M_ICE106);
+            hfxPut106(out,"hook",hx,hy,1.05,1.05,heading,1,0xFFFFFF,false);
+            return;
+         }
+         var k:Number=hfxClamp106((t-F)/.55);
+         if(k<.3)
+         {
+            var b:Number=k/.3;
+            hfxPut106(out,"spark",x1,y1,.25+.6*(1-b),.25+.6*(1-b),heading,.8*(1-b),HFX_M_WHITE106);
+            hfxPut106(out,"glow",x1,y1,.3+.2*b,.3+.2*b,0,.55*(1-b),HFX_M_SAPPHIRE106);
+         }
+         var p:Number=hfxInOut106(Math.min(1,k/.5));
+         var cx:Number=x0+dx*p;var cy:Number=y0+dy*p;
+         L=len*(1-p);
+         if(L>3) hfxPut106(out,"cable",(cx+x1)/2,(cy+y1)/2,L/64,1,heading,.95*(1-k*k),0xFFFFFF,false);
+         var trail:Number=Math.min(len*p,90);
+         if(trail>4 && k<.75)
+         {
+            hfxPut106(out,"streak",cx-ux*trail/2,cy-uy*trail/2,trail/60,1.1,heading,.6*(1-k/.75),HFX_M_GOLD106);
+            hfxPut106(out,"glow",cx,cy,.28,.28,0,.45*(1-k/.75),HFX_M_GOLD106);
+         }
+         hfxPut106(out,"hook",x1,y1,1.05,1.05,heading,1-k,0xFFFFFF,false);
+      }
+      // 强势开团 · 物理段: a silver and a gold blade arc cross on the enemy; embers on the cut.
+      private static function hfxMEngage106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_M_HIT106;
+         var x1:Number=tx;var y1:Number=ty-6;
+         var dx:Number=x1-sx;var dy:Number=y1-sy;
+         var heading:Number=dx*dx+dy*dy>1 ? Math.atan2(dy,dx) : -Math.PI/2;var base:Number=heading+Math.PI/2;
+         var i:int;
+         for(i=0;i<2;i++)
+         {
+            var start:Number=.07+i*.07;
+            if(t<start) continue;
+            var u:Number=(t-start)/.12;
+            var a:Number=u<1 ? .95*u : .95*(1-hfxClamp106((t-start-.12)/.28));
+            var side:Number=i==0 ? 1 : -1;
+            var sweep:Number=hfxOut106(Math.min(1,u));
+            var s:Number=.55+.18*sweep;var r:Number=base+side*(-.8+1.3*sweep);
+            hfxPut106(out,"crescent",x1,y1,side*s,s,r,a,i==0 ? HFX_M_SILVER106 : HFX_M_GOLD106);
+            hfxPut106(out,"crescent",x1,y1,side*s*.8,s*.55,r,.45*a,HFX_M_WHITE106);
+         }
+         if(t<F) return;
+         var k:Number=hfxClamp106((t-F)/.45);
+         hfxPut106(out,"glow",x1,y1,.3+.3*hfxOut106(k),.3+.3*hfxOut106(k),0,.45*(1-k)*(1-k),HFX_M_GOLD106);
+         hfxPut106(out,"ring",x1,ty+30,.25+.4*k,.25+.4*k,0,.35*(1-k),HFX_M_SILVER106,true,.35);
+         hfxMEmbers106(out,x1,y1,t-F,6,160,110,.45,seed,30);
+      }
+      // 强势开团 · 真伤段: a sapphire locks on overhead, one precise white cut, gem chips scatter.
+      private static function hfxMPrecise106(t:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_M_HIT106;var i:int;
+         var x:Number=tx;var y:Number=ty-6;
+         if(t<F)
+         {
+            var f:Number=t/F;
+            hfxPut106(out,"ring",x,y,.5-.26*hfxOut106(f),.5-.26*hfxOut106(f),0,.2+.4*f,HFX_M_SAPPHIRE106);
+            hfxPut106(out,"gem",x,y-52+10*f,.55,.55,0,Math.min(1,f*3),0xFFFFFF,false);
+            return;
+         }
+         var k:Number=hfxClamp106((t-F)/.45);
+         if(k<.4)
+         {
+            var c:Number=k/.4;
+            hfxPut106(out,"streak",x,y,2.4,.9,-.55,.5*(1-c),HFX_M_SAPPHIRE106);
+            hfxPut106(out,"streak",x,y,2.4,.32,-.55,.9*(1-c),HFX_M_WHITE106);
+         }
+         hfxPut106(out,"glow",x,y,.3+.3*hfxOut106(k),.3+.3*hfxOut106(k),0,.5*(1-k)*(1-k),HFX_M_SAPPHIRE106);
+         for(i=0;i<5;i++)
+         {
+            var dir:Number=-Math.PI/2+(i-2)*.75+(hfxRand106(seed,40+i)-.5)*.4;var dist:Number=8+34*hfxOut106(k);
+            hfxPut106(out,"gem",x+Math.cos(dir)*dist,y-40+Math.sin(dir)*dist+30*k*k,.26,.26,dir+k*6,.9*(1-k),0xFFFFFF,false);
+         }
+      }
+      // 冠军打野 · 变身: ice and gold ribbons spiral up the target, then it bursts into leaves.
+      private static function hfxMWild106(t:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var i:int;var j:int;
+         var env:Number=Math.sin(Math.PI*Math.min(1,t/.7));
+         for(j=0;j<2;j++)
+         {
+            var rise:Number=hfxOut106(Math.min(1,t/.6));
+            hfxPut106(out,"ribbon",tx,ty+22-56*rise-j*14,.42-.1*rise,.42-.1*rise,(j ? 1 : -1)*t*9+j*Math.PI,.7*env,j ? HFX_M_GOLD106 : HFX_M_ICE106,true,.5);
+         }
+         if(t<.45) return;
+         var k:Number=hfxClamp106((t-.45)/.55);
+         var fl:Number=hfxClamp106((t-.45)/.2);
+         hfxPut106(out,"spark",tx,ty-10,.3+.6*(1-fl),.3+.6*(1-fl),t,.75*(1-fl),HFX_M_GOLD106);
+         hfxPut106(out,"glow",tx,ty-6,.45+.3*hfxOut106(k),.45+.3*hfxOut106(k),0,.32*(1-k),0x9BD27A);
+         for(i=0;i<7;i++)
+         {
+            var dir:Number=-Math.PI/2+(i-3)*.5+(hfxRand106(seed,50+i)-.5)*.4;var dist:Number=12+46*hfxOut106(k);
+            hfxPut106(out,"leaf",tx+Math.cos(dir)*dist,ty-10+Math.sin(dir)*dist+40*k*k,.75,.75,dir+Math.PI/2+(i%2 ? 1 : -1)*k*5,
+               .95*(1-k*k),i%2 ? HFX_M_LEAF106 : HFX_M_LEAF2106,false);
+         }
+      }
+      // 冠军打野 · 惩戒: a sapphire sigil forms overhead, a short gold bolt drops, embers burst.
+      private static function hfxMSmite106(t:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var T:Number=.12;var i:int;
+         var gy:Number=ty-96;
+         if(t<T)
+         {
+            var p:Number=t/T;
+            hfxPut106(out,"ring",tx,gy,.18+.1*p,.18+.1*p,0,.5*p,HFX_M_SAPPHIRE106);
+            hfxPut106(out,"gem",tx,gy,.6,.6,0,p,0xFFFFFF,false);
+            return;
+         }
+         var b:Number=(t-T)/.14;
+         if(b<1)
+         {
+            hfxPut106(out,"bolt",tx,ty-50,1.1,.5,0,.85*(1-b),HFX_M_GOLD106);
+            hfxPut106(out,"bolt",tx,ty-50,.45,.5,0,.75*(1-b),HFX_M_WHITE106);
+            hfxPut106(out,"gem",tx,gy+40*b,.6,.6,0,1-b,0xFFFFFF,false);
+         }
+         var fl:Number=hfxClamp106((t-T)/.3);
+         var k:Number=hfxClamp106((t-T)/(.9-T));
+         hfxPut106(out,"glow",tx,ty-6,.45+.35*hfxOut106(fl),.45+.35*hfxOut106(fl),0,.6*(1-fl)*(1-fl),HFX_M_GOLD106);
+         for(i=0;i<2;i++)
+         {
+            var rk:Number=hfxClamp106((t-T-i*.1)/.55);
+            if(rk<=0 || rk>=1) continue;
+            hfxPut106(out,"ring",tx,ty+26,.2+.6*hfxOut106(rk),.2+.6*hfxOut106(rk),0,.55*(1-rk),i ? HFX_M_EMBER106 : HFX_M_GOLD106,true,.4);
+         }
+         hfxMEmbers106(out,tx,ty-4,t-T,8,200,150,.7,seed,60);
+         if(k<.5) hfxPut106(out,"spark",tx,ty-8,.5+.4*(1-k*2),.5+.4*(1-k*2),k*2,.7*(1-k*2),HFX_M_WHITE106);
+      }
+      // FMVP: a gold shield crest flares round her, a small trophy rises over her head, confetti falls.
+      private static function hfxMFmvp106(t:Number, x:Number, y:Number, seed:int, out:Array) : void
+      {
+         var i:int;
+         var a:Number=t<.9 ? 1 : Math.max(0,(1.4-t)/.5);
+         var open:Number=hfxBack106(Math.min(1,t/.3));
+         hfxPut106(out,"crest",x,y-4,.55+.3*open,.55+.3*open,0,.55*a*Math.min(1,t/.1),HFX_M_GOLD106);
+         hfxPut106(out,"glow",x,y-4,.55,.6,0,.22*a,HFX_M_GOLD106);
+         var rk:Number=hfxClamp106((t-.05)/.6);
+         if(rk<1) hfxPut106(out,"ring",x,y+28,.25+.6*hfxOut106(rk),.25+.6*hfxOut106(rk),0,.5*(1-rk),HFX_M_GOLD106,true,.4);
+         hfxPut106(out,"cup",x,y-58-20*hfxOut106(t/.6),.3,.3,0,.95*a*Math.min(1,t/.15),0xFFFFFF,false);
+         var colors:Array=[HFX_M_GOLD106,HFX_M_SAPPHIRE106,HFX_M_SILVER106];
+         var s:Number=t-.15;
+         if(s<0) return;
+         for(i=0;i<12;i++)
+         {
+            var vx:Number=(hfxRand106(seed,70+i)-.5)*170;var vy:Number=-110-80*hfxRand106(seed,90+i);
+            var spin:Number=(hfxRand106(seed,110+i)-.5)*16;
+            hfxPut106(out,"confetti",x+vx*s,y-56+vy*s+230*s*s,.9,.9*Math.cos(spin*s*2)+.05,spin*s,.95*a,uint(colors[i%3]),false);
+         }
+      }
+      // 金色的雨 · 奖杯: gold drops brim over the cup.
+      private static function hfxMRain106(t:Number, x:Number, y:Number, seed:int, out:Array) : void
+      {
+         var env:Number=Math.sin(Math.PI*Math.min(1,t));
+         hfxPut106(out,"glow",x,y-30,.4,.3,0,.35*env,HFX_M_GOLD106);
+         if(t<.3) hfxPut106(out,"spark",x,y-38,.5+.3*Math.sin(t*30),.5+.3*Math.sin(t*30),t*3,.7*(1-t/.3),HFX_M_WHITE106);
+         for(var i:int=0;i<6;i++)
+         {
+            var s:Number=t-i*.08;
+            if(s<=0 || s>=.8) continue;
+            hfxPut106(out,"dot",x+(i-2.5)*26*s,y-34-90*s+130*s*s,.3,.3,0,.8*(1-s/.8),HFX_M_GOLD106);
+         }
+      }
+      // 金色的雨 · 卡密尔: a short gold rain falls on her, splashing at her feet.
+      private static function hfxMBathe106(t:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var i:int;
+         hfxPut106(out,"glow",tx,ty+18,.55,.55,0,.3*Math.sin(Math.PI*Math.min(1,t/1.1)),HFX_M_GOLD106,true,.45);
+         for(i=0;i<8;i++)
+         {
+            var s:Number=(t-i*.07)/.35;
+            if(s<=0 || s>=1.4) continue;
+            var x:Number=tx+(hfxRand106(seed,130+i)-.5)*60;
+            if(s<1) hfxPut106(out,"streak",x,ty-96+110*s,.42,.42,Math.PI/2,.75*(1-.3*s),HFX_M_GOLD106);
+            else hfxPut106(out,"dot",x,ty+16,.4+.3*(s-1),.25,0,.6*(1-(s-1)/.4),HFX_M_GOLD106);
+         }
+         for(i=0;i<3;i++)
+         {
+            var m:Number=hfxClamp106((t-.4-i*.1)/.55);
+            if(m<=0 || m>=1) continue;
+            hfxPut106(out,"spark",tx+(i-1)*18,ty+12-50*m,.32,.32,t*3+i,.65*Math.sin(Math.PI*m),HFX_M_WHITE106);
+         }
+      }
+      // END HFX M PURE 106
+
+      // Claimed hits use the shortest bullet wait, so they land HFX_M_HIT106 s after the claim.
+      private static const HFX_M_FAST106:Number = 100000;
+      // Presentation bookkeeping only; never read by combat code.
+      private var hfxMSeen106:Object = {};
+      private var hfxMSeenSerial106:int = -1;
+      private function hfxMFirst106(name:String) : Boolean
+      {
+         if(hfxMSeenSerial106!=manualOwnerActionSerial) {hfxMSeenSerial106=manualOwnerActionSerial;hfxMSeen106={};}
+         if(hfxMSeen106[name]) return false;
+         hfxMSeen106[name]=true;
+         return true;
+      }
+      // Her own pulses and hit names are claimed for whoever casts the kit (skill-book copies included);
+      // the plain basic-attack effect only for Champion Camille herself.
+      private function heroFxClaimM106(event:String, kind:String, target:Avatar, extra:Object) : Boolean
+      {
+         if(event=="pulse" && kind.indexOf("champ_camille_")==0)
+         {
+            var unit:Avatar=target || this;
+            switch(kind)
+            {
+               case "champ_camille_trophy": heroFx106("m:trophy",unit);break;
+               case "champ_camille_hook": heroFx106("m:hook",unit);break;
+               case "champ_camille_wild": heroFx106("m:wild",unit);break;
+               case "champ_camille_smite": heroFx106("m:smite",unit);break;
+               case "champ_camille_fmvp": heroFx106("m:fmvp",this);break;
+               case "champ_camille_rain": heroFx106("m:rain",this);break;
+               case "champ_camille_bathe": heroFx106("m:bathe",unit);break;
+            }
+            return true;
+         }
+         if(event!="native" || !target) return false;
+         var hit:String;
+         // Each struck enemy takes two hits per wave (attack, then max-HP); one look per wave.
+         if(kind=="FX_CHAMP_CAMILLE_ENGAGE") hit=hfxMFirst106("e"+target.abilityIndex) ? "m:engage" : "";
+         else if(kind=="FX_CHAMP_CAMILLE_TRUE") hit=hfxMFirst106("t"+target.abilityIndex) ? "m:precise" : "";
+         else if(kind=="E_008" && hfxMIs106()) hit="m:kick";
+         else return false;
+         if(hit) heroFx106(hit,target);
+         if(extra) extra.sp=HFX_M_FAST106;
+         return true;
+      }
+      private function hfxMIs106() : Boolean
+      {
+         return Boolean(avatarData) && GlobalData.baseModHeroId(String(avatarData.id)).split("_").slice(0,2).join("_")=="A_1805";
+      }
+      // END CHAMPION CAMILLE FX 106
+      // BEGIN BIG FISH FX 106
+      // 组 F：大肥鱼！A_1804 和她召唤的鲸鲸 A_2906001。招牌元素来自立绘：抱在怀里冒热气的鲸鱼纹米饭碗、
+      // 粉色爱心、鲸鱼尾巴，以及鲸鲸的蓝色身体和水花。配色只用海蓝、浅水蓝、泡沫白、米白和爱心粉。
+      // Contract (see hero_fx_core_106.aspart): kinds and texture ids are local names here; the core
+      // prefixes them with "f:". Private helpers in this file are named hfxF...106.
+      // Presentation only: the claims read combat state but never change it or touch gameplay RNG.
+      //
+      // Looks, all painted in code:
+      //   普攻 (大肥鱼)  a wobbling water bubble lobbed at the enemy, popping into droplets
+      //   普攻 (鲸鲸)    a water jet arcing from the whale, a splash crown on the hit
+      //   大肥鱼出击！   the whale-pattern rice bowl pops up over her head, steaming, hearts burst out and drop
+      //                 onto each healed ally; a whale tail rises behind the weakest enemy and slaps it into a
+      //                 splash, a wave rolls it back; a drop falls and splashes on every enemy
+      //   哦鲸鲸！       a water column bursts where the whale lands; bubbles circle the two blessed allies;
+      //                 a bubble shield forms round every ally
+      //   净化护航       ripples and a bubble shield round every ally
+      //   鲸鱼冲锋！     a foaming wake behind the charging whale, a big splash and two waves on the main target,
+      //                 smaller splashes on the others
+      // Light budget: bright additive moments last at most ~0.3 s; bubbles, the tail, the bowl and hearts are
+      // solid art (normal blend) and carry the motion (checked by scripts/test_big_fish_fx_106.py).
+      // BEGIN HFX F PURE 106
+      // Pure painters and timelines (flash.* and the core helpers only): the preview pastes this block.
+      private static const HFX_F_HIT106:Number = .25;
+      private static const HFX_F_AQUA106:uint = 0x6FD8FF;
+      private static const HFX_F_FOAM106:uint = 0xE6F7FF;
+      private static const HFX_F_PINK106:uint = 0xFF8FB4;
+      private static const HFX_F_WARM106:uint = 0xFFF1D6;
+      private static function hfxFSize106(id:String) : Array
+      {
+         switch(id)
+         {
+            case "glow": return [128,128];
+            case "dot": return [32,32];
+            case "spark": return [32,32];
+            case "streak": return [64,16];
+            case "ring": return [192,192];
+            case "drop": return [20,32];
+            case "splash": return [128,96];
+            case "wave": return [128,64];
+            case "steam": return [24,64];
+            case "bubble": return [64,64];
+            case "heart": return [32,30];
+            case "tail": return [96,80];
+            case "bowl": return [64,48];
+         }
+         return null;
+      }
+      // Textures painted with flash.Graphics. "bubble", "heart", "tail" and "bowl" are solid art for the
+      // normal blend (the bubble is white and tinted per sprite); the rest are white light shapes for the
+      // additive blend, tinted per sprite.
+      public static function heroFxPaintF106(id:String) : flash.display.BitmapData
+      {
+         var size:Array=hfxFSize106(id);
+         if(!size) return null;
+         var w:int=int(size[0]);var h:int=int(size[1]);
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(w,h,true,0);
+         var shape:flash.display.Shape=new flash.display.Shape();var g:flash.display.Graphics=shape.graphics;
+         var m:flash.geom.Matrix=new flash.geom.Matrix();var filters:Array=[];
+         var i:int;var a:Number;var px:Number;var py:Number;var u:Number;
+         switch(id)
+         {
+            case "glow":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.5,.14,0],[0,50,135,255],m);
+               g.drawEllipse(0,0,w,h);g.endFill();
+               break;
+            case "dot":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.6,0],[0,90,255],m);
+               g.drawEllipse(0,0,w,h);g.endFill();
+               break;
+            case "spark":
+               g.beginFill(0xFFFFFF,1);
+               g.moveTo(16,1);g.curveTo(17.4,14.6,31,16);g.curveTo(17.4,17.4,16,31);g.curveTo(14.6,17.4,1,16);g.curveTo(14.6,14.6,16,1);g.endFill();
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.7,4,4,2,2));
+               break;
+            case "streak":
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[0,1,0],[0,128,255],m);
+               g.drawRoundRect(2,1,w-4,h-2,h-2,h-2);g.endFill();
+               filters.push(new flash.filters.BlurFilter(1.5,1.5,2));
+               break;
+            case "ring":
+               g.lineStyle(4,0xFFFFFF,1);g.drawCircle(96,96,84);
+               filters.push(new flash.filters.BlurFilter(1,1,2));
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.7,5,5,2,2));
+               break;
+            case "drop":
+               // Tip up, round at the bottom.
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF],[.35,1],[0,255],m);
+               g.moveTo(10,1);g.curveTo(19,18,18,23);g.curveTo(17,31,10,31);g.curveTo(3,31,2,23);g.curveTo(1,18,10,1);g.endFill();
+               g.beginFill(0xFFFFFF,1);g.drawEllipse(6,20,4,6);g.endFill();
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.5,3,3,1,2));
+               break;
+            case "splash":
+               // A splash crown: a low swell with seven spikes thrown up from it.
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[.3,.85,1],[0,150,255],m);
+               g.moveTo(6,92);
+               for(i=0;i<7;i++)
+               {
+                  u=(i+.5)/7;px=6+116*u;
+                  var tall:Number=26+50*Math.sin(Math.PI*u);
+                  g.curveTo(px-9,92-tall*.4,px-2,92-tall);g.curveTo(px+3,92-tall*.45,px+8.3,84);
+               }
+               g.lineTo(122,92);g.curveTo(64,80,6,92);g.endFill();
+               for(i=0;i<5;i++) {g.beginFill(0xFFFFFF,.9);g.drawCircle(20+i*22,18+(i%2)*10,3);g.endFill();}
+               filters.push(new flash.filters.BlurFilter(1.2,1.2,2));
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.5,5,5,1,2));
+               break;
+            case "wave":
+               // A curling crest breaking to the right, its foot along the bottom edge.
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.6,.2],[0,140,255],m);
+               g.moveTo(4,60);g.curveTo(42,56,70,30);g.curveTo(92,6,118,14);g.curveTo(100,15,96,28);g.curveTo(94,46,124,60);g.lineTo(4,60);g.endFill();
+               g.lineStyle(2,0xFFFFFF,1);g.moveTo(70,30);g.curveTo(92,8,118,14);
+               filters.push(new flash.filters.BlurFilter(1.5,1.5,2));
+               break;
+            case "steam":
+               for(i=0;i<16;i++)
+               {
+                  u=i/16;var v:Number=(i+1)/16;
+                  g.lineStyle(2+5*Math.sin(Math.PI*u),0xFFFFFF,.85*Math.sin(Math.PI*u)+.1);
+                  g.moveTo(12+7*Math.sin(u*Math.PI*2.4),62-58*u);g.lineTo(12+7*Math.sin(v*Math.PI*2.4),62-58*v);
+               }
+               filters.push(new flash.filters.BlurFilter(3,3,2));
+               break;
+            case "bubble":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[.05,.18,.55],[0,175,255],m);
+               g.drawCircle(32,32,29);g.endFill();
+               g.lineStyle(2,0xFFFFFF,.95);g.drawCircle(32,32,29);
+               g.lineStyle(3,0xFFFFFF,.9);g.moveTo(14,24);g.curveTo(18,13,30,10);
+               g.lineStyle();g.beginFill(0xFFFFFF,.95);g.drawCircle(42,16,3);g.endFill();
+               filters.push(new flash.filters.GlowFilter(0x1E4FB8,.35,3,3,1,2));
+               break;
+            case "heart":
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.lineStyle(1.2,0xC8336A,1);
+               g.beginGradientFill("linear",[0xFFB2C9,0xFF5C8E],[1,1],[0,255],m);
+               g.moveTo(16,28);g.curveTo(1,17,2,9);g.curveTo(3,1,10,2);g.curveTo(14,3,16,8);g.curveTo(18,3,22,2);g.curveTo(29,1,30,9);g.curveTo(31,17,16,28);g.endFill();
+               g.lineStyle();g.beginFill(0xFFFFFF,.85);g.drawEllipse(6,6,5,4);g.endFill();
+               break;
+            case "tail":
+               // The whale's fluke, stem at the bottom.
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.lineStyle(1.5,0x1B3A9A,1);
+               g.beginGradientFill("linear",[0x7FA6FF,0x3F72F0,0x2A55D0],[1,1,1],[0,120,255],m);
+               g.moveTo(40,78);g.lineTo(43,46);g.curveTo(22,42,3,8);g.curveTo(28,16,48,32);g.curveTo(68,16,93,8);g.curveTo(74,42,53,46);g.lineTo(56,78);g.lineTo(40,78);g.endFill();
+               g.lineStyle(2,0xFFFFFF,.6);g.moveTo(10,14);g.curveTo(26,24,42,36);g.moveTo(86,14);g.curveTo(72,22,60,30);
+               break;
+            case "bowl":
+               // Her rice bowl: white porcelain with a blue whale band, a mound of rice.
+               g.lineStyle(1,0xB9C4D8,1);
+               g.beginFill(0xFFFDF6,1);g.moveTo(7,22);g.curveTo(32,1,57,22);g.lineTo(7,22);g.endFill();
+               g.lineStyle();
+               for(i=0;i<9;i++) {g.beginFill(0xE6DFCC,1);g.drawEllipse(12+i*4.6,12+(i%3)*3.2,3,2);g.endFill();}
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.lineStyle(1,0x8E9BB6,1);
+               g.beginGradientFill("linear",[0xFFFFFF,0xD8E2F2],[1,1],[0,255],m);
+               g.moveTo(3,21);g.lineTo(61,21);g.curveTo(59,44,32,44);g.curveTo(5,44,3,21);g.endFill();
+               g.lineStyle(2.5,0x3C6FE0,1);g.moveTo(8,29);g.lineTo(56,29);
+               g.lineStyle();g.beginFill(0x3C6FE0,1);g.drawEllipse(26,32,12,6);g.moveTo(37,35);g.lineTo(42,31);g.lineTo(42,39);g.lineTo(37,35);g.endFill();
+               g.beginFill(0xD8E2F2,1);g.drawRect(24,43,16,4);g.endFill();
+               break;
+         }
+         var holder:flash.display.Sprite=new flash.display.Sprite();holder.addChild(shape);
+         shape.filters=filters;
+         bmp.draw(holder,null,null,null,null,true);
+         return bmp;
+      }
+      public static function heroFxLifeF106(kind:String) : Number
+      {
+         switch(kind)
+         {
+            case "bubble": return HFX_F_HIT106+.35;
+            case "spout": return HFX_F_HIT106+.4;
+            case "feast": return 1.25;
+            case "heart": return .9;
+            case "slam": return HFX_F_HIT106+.55;
+            case "surge": return .7;
+            case "drizzle": return HFX_F_HIT106+.35;
+            case "jingjing": return 1.15;
+            case "bless": return 1.1;
+            case "aqua": return 1;
+            case "guard": return 1.1;
+            case "charge": return .8;
+            case "crash": return HFX_F_HIT106+.6;
+            case "spray": return HFX_F_HIT106+.45;
+         }
+         return 0;
+      }
+      public static function heroFxSpritesF106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         switch(kind)
+         {
+            case "bubble": hfxFBubble106(t,sx,sy,tx,ty,seed,out);return;
+            case "spout": hfxFSpout106(t,sx,sy,tx,ty,seed,out);return;
+            case "feast": hfxFFeast106(t,tx,ty,seed,out);return;
+            case "heart": hfxFHeart106(t,tx,ty,seed,out);return;
+            case "slam": hfxFSlam106(t,sx,sy,tx,ty,seed,out);return;
+            case "surge": hfxFSurge106(t,sx,sy,tx,ty,seed,out);return;
+            case "drizzle": hfxFDrizzle106(t,tx,ty,seed,out);return;
+            case "jingjing": hfxFJingjing106(t,tx,ty,seed,out);return;
+            case "bless": hfxFBless106(t,tx,ty,seed,out);return;
+            case "aqua":
+            case "guard": hfxFShield106(t,tx,ty,seed,kind=="guard",out);return;
+            case "charge": hfxFCharge106(t,sx,sy,tx,ty,seed,out);return;
+            case "crash": hfxFCrash106(t,sx,sy,tx,ty,seed,true,out);return;
+            case "spray": hfxFCrash106(t,sx,sy,tx,ty,seed,false,out);return;
+         }
+      }
+      // Droplets thrown up from (x,y) under gravity, s seconds after the throw.
+      public static function hfxFDrops106(out:Array, x:Number, y:Number, s:Number, n:int, spread:Number, up:Number, life:Number, scale:Number, seed:int, salt:int) : void
+      {
+         if(s<0 || s>=life) return;
+         for(var i:int=0;i<n;i++)
+         {
+            var vx:Number=(hfxRand106(seed,salt+i)-.5)*spread;var vy:Number=-up*(.6+.4*hfxRand106(seed,salt+40+i));
+            var fall:Number=vy+520*s;
+            // The tip trails the flight.
+            hfxPut106(out,"drop",x+vx*s,y+vy*s+260*s*s,scale,scale,Math.atan2(fall,vx)-Math.PI/2,.85*(1-s/life),i%3==2 ? HFX_F_FOAM106 : HFX_F_AQUA106);
+         }
+      }
+      // Ground ripples under (x,y): n rings from `start`, each .55 s.
+      public static function hfxFRipples106(out:Array, x:Number, y:Number, t:Number, start:Number, n:int, size:Number, a:Number) : void
+      {
+         for(var i:int=0;i<n;i++)
+         {
+            var k:Number=hfxClamp106((t-start-i*.12)/.55);
+            if(k<=0 || k>=1) continue;
+            hfxPut106(out,"ring",x,y+28,(.2+.7*hfxOut106(k))*size,(.2+.7*hfxOut106(k))*size,0,a*(1-k),i%2 ? HFX_F_FOAM106 : HFX_F_AQUA106,true,.38);
+         }
+      }
+      // 普攻 (大肥鱼): a wobbling bubble lobbed at the enemy, popping into droplets.
+      private static function hfxFBubble106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_F_HIT106;var i:int;
+         var x0:Number=sx;var y0:Number=sy-14;var x1:Number=tx;var y1:Number=ty-8;
+         var dx:Number=x1-x0;var dy:Number=y1-y0;var lift:Number=Math.min(40,Math.sqrt(dx*dx+dy*dy)*.18);
+         if(t<F)
+         {
+            var e:Number=t/F;
+            for(i=3;i>=1;i--)
+            {
+               var b:Number=e-i*.09;
+               if(b<0) continue;
+               hfxPut106(out,"bubble",x0+dx*b+(i%2 ? 4 : -4),y0+dy*b-lift*4*b*(1-b),.14,.14,0,.7*(1-i/4),HFX_F_AQUA106,false);
+            }
+            var wob:Number=.08*Math.sin(t*40);
+            var x:Number=x0+dx*e;var y:Number=y0+dy*e-lift*4*e*(1-e);
+            hfxPut106(out,"glow",x,y,.22,.22,0,.25,HFX_F_AQUA106);
+            hfxPut106(out,"bubble",x,y,.42*(1+wob),.42*(1-wob),0,.95,HFX_F_AQUA106,false);
+            return;
+         }
+         var k:Number=hfxClamp106((t-F)/.35);
+         hfxPut106(out,"ring",x1,y1,.1+.18*hfxOut106(k),.1+.18*hfxOut106(k),0,.65*(1-k),HFX_F_AQUA106);
+         hfxPut106(out,"dot",x1,y1,.5,.5,0,.5*(1-k)*(1-k),HFX_F_FOAM106);
+         hfxFDrops106(out,x1,y1,t-F,6,150,110,.35,.38,seed,10);
+      }
+      // 普攻 (鲸鲸): a water jet arcing from the whale; a splash crown on the hit.
+      private static function hfxFSpout106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_F_HIT106;var i:int;
+         var x0:Number=sx;var y0:Number=sy-20;var x1:Number=tx;var y1:Number=ty-8;
+         var dx:Number=x1-x0;var dy:Number=y1-y0;var lift:Number=Math.min(60,Math.sqrt(dx*dx+dy*dy)*.25);
+         if(t<F+.08)
+         {
+            var head:Number=Math.min(1,t/F);
+            for(i=0;i<8;i++)
+            {
+               var e:Number=head-i*.06;
+               if(e<0) break;
+               if(t>F && e<(t-F)/.08) continue;
+               var x:Number=x0+dx*e;var y:Number=y0+dy*e-lift*4*e*(1-e);
+               var slope:Number=Math.atan2(dy-lift*4*(1-2*e),dx);
+               hfxPut106(out,"drop",x,y,.5*(1-i/10),.6*(1-i/10),slope+Math.PI/2+Math.PI,.75*(1-i/9),i%3==1 ? HFX_F_FOAM106 : HFX_F_AQUA106);
+            }
+            if(t<F) hfxPut106(out,"glow",x0+dx*head,y0+dy*head-lift*4*head*(1-head),.24,.24,0,.3,HFX_F_AQUA106);
+         }
+         if(t<F) return;
+         var k:Number=hfxClamp106((t-F)/.4);
+         hfxPut106(out,"splash",x1,y1+4,.38+.14*hfxOut106(k),.32+.22*hfxOut106(k),0,.7*(1-k),HFX_F_AQUA106);
+         hfxFDrops106(out,x1,y1,t-F,5,150,130,.4,.35,seed,20);
+      }
+      // 大肥鱼出击！· 开饭: the rice bowl pops up over her head, steaming; hearts burst out of it.
+      private static function hfxFFeast106(t:Number, x:Number, y:Number, seed:int, out:Array) : void
+      {
+         var i:int;
+         var a:Number=t<1 ? 1 : Math.max(0,(1.25-t)/.25);
+         var pop:Number=hfxBack106(Math.min(1,t/.25));
+         // Held at her chest as in her portrait, clear of the skill name that pops over her head.
+         x-=24;
+         var by:Number=y-12+2*Math.sin(t*9);
+         hfxPut106(out,"glow",x,by,.5,.4,0,.25*a,HFX_F_WARM106);
+         for(i=0;i<3;i++)
+         {
+            var m:Number=hfxClamp106((t-.1-i*.14)/.7);
+            if(m<=0 || m>=1) continue;
+            hfxPut106(out,"steam",x+(i-1)*11+4*Math.sin(t*6+i),by-22-30*m,.55,.55,0,.5*Math.sin(Math.PI*m),HFX_F_WARM106);
+         }
+         hfxPut106(out,"bowl",x,by,.62*pop,.62*pop,0,.98*a,0xFFFFFF,false);
+         if(t>.18 && t<.4) hfxPut106(out,"spark",x+20,by-16,.5,.5,t*4,.7*(1-(t-.18)/.22),HFX_F_WARM106);
+         var s:Number=hfxClamp106((t-.15)/.95);
+         if(s<=0) return;
+         for(i=0;i<5;i++)
+         {
+            var dir:Number=-Math.PI/2+(i-2)*.55;var dist:Number=18+42*hfxOut106(s);
+            hfxPut106(out,"heart",x+Math.cos(dir)*dist,by-6+Math.sin(dir)*dist-12*s,.6*(1-.3*s),.6*(1-.3*s),(i-2)*.2,.95*(1-s*s),0xFFFFFF,false);
+         }
+      }
+      // 大肥鱼出击！· 回复: a heart drops onto the ally and beats; cleansing bubbles rise.
+      private static function hfxFHeart106(t:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var i:int;
+         var land:Number=hfxOut106(Math.min(1,t/.35));
+         var beat:Number=t>.35 ? 1+.15*Math.sin((t-.35)*22)*Math.max(0,1-(t-.35)/.4) : 1;
+         var a:Number=t<.6 ? 1 : Math.max(0,(.9-t)/.3);
+         hfxPut106(out,"glow",tx,ty-8,.4,.4,0,.28*Math.sin(Math.PI*Math.min(1,t/.9)),HFX_F_PINK106);
+         hfxPut106(out,"heart",tx,ty-74+46*land,.75*beat,.75*beat,0,.95*a,0xFFFFFF,false);
+         for(i=0;i<3;i++)
+         {
+            var m:Number=hfxClamp106((t-.25-i*.1)/.5);
+            if(m<=0 || m>=1) continue;
+            hfxPut106(out,"bubble",tx+(i-1)*18+4*Math.sin(t*8+i),ty+14-48*m,.16,.16,0,.8*Math.sin(Math.PI*m),HFX_F_AQUA106,false);
+         }
+      }
+      // 大肥鱼出击！· 第一段: a whale tail rises behind the weakest enemy and slaps it into a splash.
+      private static function hfxFSlam106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_F_HIT106;
+         var side:Number=hfxRand106(seed,1)<.5 ? -1 : 1;
+         if(t<F)
+         {
+            hfxPut106(out,"ring",tx,ty+28,.3+.3*t/F,.3+.3*t/F,0,.45*Math.min(1,t/.08),HFX_F_AQUA106,true,.38);
+            if(t<.15)
+            {
+               var p:Number=hfxOut106(t/.15);
+               hfxPut106(out,"tail",tx+side*30,ty+24-66*p,.72*side,.72,side*.35,Math.min(1,t/.05),0xFFFFFF,false);
+            }
+            else
+            {
+               var q:Number=hfxInOut106((t-.15)/(F-.15));
+               hfxPut106(out,"tail",tx+side*(30-24*q),ty-42+34*q*q,.72*side,.72,side*(.35-1.05*q),1,0xFFFFFF,false);
+            }
+            return;
+         }
+         var s:Number=t-F;var k:Number=hfxClamp106(s/.55);
+         if(s<.18) hfxPut106(out,"tail",tx+side*6,ty-8+40*s/.18,.72*side,.72,-side*.7,1-s/.18,0xFFFFFF,false);
+         var fl:Number=hfxClamp106(s/.25);
+         hfxPut106(out,"glow",tx,ty,.45+.3*hfxOut106(fl),.38+.2*hfxOut106(fl),0,.5*(1-fl)*(1-fl),HFX_F_FOAM106);
+         hfxPut106(out,"splash",tx,ty+6,.5+.25*hfxOut106(k),.45+.35*hfxOut106(k),0,.75*(1-k),HFX_F_AQUA106);
+         hfxFRipples106(out,tx,ty,t,F,2,1,.5);
+         hfxFDrops106(out,tx,ty-4,s,10,190,170,.55,.4,seed,30);
+      }
+      // 大肥鱼出击！· 击退: a wave rolls the enemy back along the lane.
+      private static function hfxFSurge106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var dir:Number=ty>=sy ? 1 : -1;var i:int;
+         var k:Number=hfxClamp106(t/.7);
+         for(i=0;i<2;i++)
+         {
+            var w:Number=hfxClamp106((t-i*.1)/.6);
+            if(w<=0 || w>=1) continue;
+            var y:Number=ty+18+dir*(10+70*hfxOut106(w));
+            hfxPut106(out,"wave",tx+(i ? 14 : -8),y,(i ? .45 : .62),(i ? .45 : .62)*-dir,0,.7*Math.sin(Math.PI*Math.min(1,w*1.5))*(1-w*.3),i ? HFX_F_FOAM106 : HFX_F_AQUA106);
+         }
+         for(i=0;i<5;i++)
+         {
+            var m:Number=hfxClamp106((t-.05-i*.06)/.5);
+            if(m<=0 || m>=1) continue;
+            hfxPut106(out,"dot",tx+(hfxRand106(seed,40+i)-.5)*60,ty+24+dir*(10+60*hfxOut106(m)),.3,.3,0,.55*(1-m)*(1-k*.5),HFX_F_FOAM106);
+         }
+      }
+      // 大肥鱼出击！· 全体: a drop falls on the enemy and splashes.
+      private static function hfxFDrizzle106(t:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_F_HIT106;
+         var x:Number=tx+(hfxRand106(seed,2)-.5)*16;
+         if(t<F)
+         {
+            var f:Number=t/F;var y:Number=ty-104+96*f*f;
+            hfxPut106(out,"streak",x,y-16,.5,.4,Math.PI/2,.3*f,HFX_F_AQUA106);
+            hfxPut106(out,"drop",x,y,.6,.75,0,.9,HFX_F_AQUA106);
+            return;
+         }
+         var k:Number=hfxClamp106((t-F)/.35);
+         hfxPut106(out,"splash",x,ty-2,.26+.1*k,.22+.16*k,0,.65*(1-k),HFX_F_AQUA106);
+         hfxPut106(out,"ring",x,ty+20,.12+.2*hfxOut106(k),.12+.2*hfxOut106(k),0,.45*(1-k),HFX_F_FOAM106,true,.4);
+         hfxFDrops106(out,x,ty-8,t-F,4,110,100,.35,.3,seed,50);
+      }
+      // 哦鲸鲸！· 召唤: a water column bursts where the whale lands, with a little heart on top.
+      private static function hfxFJingjing106(t:Number, x:Number, y:Number, seed:int, out:Array) : void
+      {
+         var R:Number=.25;
+         hfxFRipples106(out,x,y,t,0,3,1.05,.5);
+         if(t<R+.2)
+         {
+            var hgt:Number=96*hfxOut106(Math.min(1,t/R));var a:Number=t<R ? .6 : .6*(1-(t-R)/.2);
+            hfxPut106(out,"streak",x,y+22-hgt/2,Math.max(.2,hgt/56),1.6,Math.PI/2,a,HFX_F_AQUA106);
+            hfxPut106(out,"streak",x,y+22-hgt/2,Math.max(.2,hgt/56),.6,Math.PI/2,a,HFX_F_FOAM106);
+         }
+         if(t<R) return;
+         var s:Number=t-R;var k:Number=hfxClamp106(s/(1.15-R));
+         hfxPut106(out,"splash",x,y-70,.5+.2*hfxOut106(k),.45+.25*hfxOut106(k),0,.7*(1-k),HFX_F_AQUA106);
+         hfxFDrops106(out,x,y-74,s,10,200,120,.8,.42,seed,60);
+         var h:Number=hfxBack106(Math.min(1,s/.2));
+         hfxPut106(out,"heart",x+14,y-92-20*k,.5*h,.5*h,.2,.95*(1-k*k),0xFFFFFF,false);
+      }
+      // 哦鲸鲸！· 神佑: bubbles circle the ally and drift up under a soft halo.
+      private static function hfxFBless106(t:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var env:Number=Math.sin(Math.PI*Math.min(1,t/1.1));
+         hfxPut106(out,"ring",tx,ty-52,.26,.26,0,.5*env,HFX_F_WARM106,true,.35);
+         hfxPut106(out,"glow",tx,ty-6,.5,.55,0,.18*env,HFX_F_FOAM106);
+         for(var i:int=0;i<6;i++)
+         {
+            var a:Number=i*Math.PI/3+t*2.4;var lift:Number=22*hfxOut106(t/1.1);
+            hfxPut106(out,"bubble",tx+Math.cos(a)*34,ty-6+Math.sin(a)*14-lift,.2+.04*Math.sin(t*7+i),.2+.04*Math.sin(t*7+i),0,.85*env,HFX_F_AQUA106,false);
+         }
+      }
+      // 哦鲸鲸！/ 净化护航 · 护盾: a bubble forms round the ally; the passive adds ripples and rising bubbles.
+      private static function hfxFShield106(t:Number, tx:Number, ty:Number, seed:int, guard:Boolean, out:Array) : void
+      {
+         var life:Number=guard ? 1.1 : 1;var i:int;
+         var form:Number=hfxBack106(Math.min(1,t/.3));
+         var a:Number=t<life-.35 ? 1 : Math.max(0,(life-t)/.35);
+         hfxPut106(out,"bubble",tx,ty-4,1.3*form,1.3*form*(1+.03*Math.sin(t*9)),0,.7*a,guard ? 0xBFEFFF : HFX_F_AQUA106,false);
+         hfxPut106(out,"ring",tx,ty-4,.42*form,.42*form,0,.3*a,HFX_F_AQUA106);
+         for(i=0;i<3;i++)
+         {
+            var m:Number=hfxClamp106((t-.15-i*.12)/.55);
+            if(m<=0 || m>=1) continue;
+            hfxPut106(out,"dot",tx+(i-1)*20,ty+20-50*m,.3,.3,0,.55*Math.sin(Math.PI*m),HFX_F_FOAM106);
+         }
+         if(!guard) return;
+         hfxFRipples106(out,tx,ty,t,0,2,.8,.45);
+         for(i=0;i<4;i++)
+         {
+            var b:Number=hfxClamp106((t-.2-i*.08)/.7);
+            if(b<=0 || b>=1) continue;
+            hfxPut106(out,"bubble",tx+(hfxRand106(seed,70+i)-.5)*70,ty+16-70*b,.14,.14,0,.8*Math.sin(Math.PI*b),HFX_F_AQUA106,false);
+         }
+      }
+      // 鲸鱼冲锋！· 突进: a foaming wake streams behind the charging whale.
+      private static function hfxFCharge106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var dx:Number=tx-sx;var dy:Number=ty-sy;var len:Number=Math.sqrt(dx*dx+dy*dy);
+         if(len<8) return;
+         var heading:Number=Math.atan2(dy,dx);var nx:Number=-dy/len;var ny:Number=dx/len;
+         var head:Number=hfxOut106(Math.min(1,t/.35));
+         var env:Number=t<.35 ? 1 : Math.max(0,1-(t-.35)/.45);
+         for(var i:int=0;i<8;i++)
+         {
+            var u:Number=head-i*.08;
+            if(u<0) break;
+            var x:Number=sx+dx*u;var y:Number=sy+dy*u+18;var fade:Number=(1-i/8)*env;
+            hfxPut106(out,"streak",x,y,.9,.8,heading,.42*fade,HFX_F_AQUA106);
+            var off:Number=(i%2 ? 1 : -1)*(10+4*Math.sin(t*12+i));
+            hfxPut106(out,"bubble",x+nx*off,y+ny*off-6,.13,.13,0,.75*fade,HFX_F_AQUA106,false);
+         }
+         if(t<.35) hfxPut106(out,"glow",sx+dx*head,sy+dy*head+10,.32,.26,0,.35,HFX_F_AQUA106);
+      }
+      // 鲸鱼冲锋！· 撞击: a big splash and two waves on the main target; a smaller splash on the others.
+      private static function hfxFCrash106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, main:Boolean, out:Array) : void
+      {
+         var F:Number=HFX_F_HIT106;var i:int;
+         var size:Number=main ? 1 : .62;var life:Number=main ? .6 : .45;
+         if(t<F)
+         {
+            if(main) hfxPut106(out,"ring",tx,ty-6,.45-.2*t/F,.45-.2*t/F,0,.4*t/F,HFX_F_AQUA106);
+            return;
+         }
+         var s:Number=t-F;var k:Number=hfxClamp106(s/life);
+         var fl:Number=hfxClamp106(s/.25);
+         hfxPut106(out,"glow",tx,ty-4,(.4+.3*hfxOut106(fl))*size,(.34+.2*hfxOut106(fl))*size,0,.5*(1-fl)*(1-fl),HFX_F_FOAM106);
+         hfxPut106(out,"splash",tx,ty+4,(.5+.28*hfxOut106(k))*size,(.45+.4*hfxOut106(k))*size,0,.75*(1-k),HFX_F_AQUA106);
+         hfxFRipples106(out,tx,ty,t,F,main ? 2 : 1,size,.5);
+         hfxFDrops106(out,tx,ty-6,s,main ? 12 : 6,200*size,180*size,life,.4*size+.1,seed,80);
+         var dir:Number=ty>=sy ? 1 : -1;
+         for(i=0;i<(main ? 2 : 1);i++)
+         {
+            var w:Number=hfxClamp106((s-i*.1)/.5);
+            if(w<=0 || w>=1) continue;
+            hfxPut106(out,"wave",tx+(i ? 16 : -10),ty+18+dir*(12+60*hfxOut106(w))*size,.55*size,.55*size*-dir,0,.6*Math.sin(Math.PI*Math.min(1,w*1.5))*(1-w*.3),i ? HFX_F_FOAM106 : HFX_F_AQUA106);
+         }
+      }
+      // END HFX F PURE 106
+
+      // Claimed hits use the shortest bullet wait, so they land HFX_F_HIT106 s after the claim.
+      private static const HFX_F_FAST106:Number = 100000;
+      // Presentation bookkeeping only; never read by combat code.
+      private var hfxFSeen106:Object = {};
+      private var hfxFSeenSerial106:int = -1;
+      private function hfxFFirst106(name:String) : Boolean
+      {
+         if(hfxFSeenSerial106!=manualOwnerActionSerial) {hfxFSeenSerial106=manualOwnerActionSerial;hfxFSeen106={};}
+         if(hfxFSeen106[name]) return false;
+         hfxFSeen106[name]=true;
+         return true;
+      }
+      private function hfxFIs106(base:String) : Boolean
+      {
+         return Boolean(avatarData) && GlobalData.baseModHeroId(String(avatarData.id)).split("_").slice(0,2).join("_")==base;
+      }
+      // Which of her skills a skill id is ("" for none). Copies keep the source id in res.
+      private static function hfxFSkill106(id:String) : String
+      {
+         var row:Object=GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[id] : null;
+         var res:String=row && row.res ? String(row.res) : id;
+         for each(var key:String in [res,id])
+         {
+            switch(key)
+            {
+               case "S_98618040_6": return "attack";
+               case "S_98618041_6": return "captain";
+               case "S_98618043_6": return "guard";
+               case "S_98618044_6": return "charge";
+            }
+         }
+         return "";
+      }
+      // Her effect-sequence damage steps carry no effect name; SkillSet asks for a presentation-only one,
+      // so the native claim below can draw the hit and time it.
+      public function hfxFHitName106(id:String, index:int) : String
+      {
+         switch(hfxFSkill106(id)+"#"+index)
+         {
+            case "attack#3": return "FX_DAFEIYU_SLAM";
+            case "attack#4": return "FX_DAFEIYU_SPLASH";
+            case "attack#7": return "FX_DAFEIYU_RAIN";
+            case "charge#1": return "FX_DAFEIYU_CRASH";
+            case "charge#5": return "FX_DAFEIYU_SPRAY";
+         }
+         return "";
+      }
+      // Play a kind on each listed unit (a few at most), slightly staggered.
+      private function hfxFEach106(kind:String, units:Array, cap:int, skipSelf:Boolean) : void
+      {
+         var n:int=0;
+         for each(var unit:Avatar in units)
+         {
+            if(!unit || unit.hp<=0 || n>=cap || (skipSelf && unit===this)) continue;
+            heroFx106(kind,unit,n ? {delay:n*.05} : null);++n;
+         }
+      }
+      private function heroFxClaimF106(event:String, kind:String, target:Avatar, extra:Object) : Boolean
+      {
+         if(event=="native")
+         {
+            if(kind=="SUMMON_EFF")
+            {
+               if(!target || !hfxFIs106("A_1804")) return false;
+               heroFx106("f:jingjing",target,extra && extra.lane!=undefined && extra.pos!=undefined ? {lane:extra.lane,pos:extra.pos} : null);
+               return true;
+            }
+            if(!target) return false;
+            var hit:String;
+            switch(kind)
+            {
+               case "FX_DAFEIYU_SLAM": hit="f:slam";break;
+               case "FX_DAFEIYU_SPLASH": hit="f:spray";break;
+               case "FX_DAFEIYU_RAIN": hit="f:drizzle";break;
+               case "FX_DAFEIYU_CRASH": hit="f:crash";break;
+               case "FX_DAFEIYU_SPRAY": hit="f:spray";break;
+               case "E_008":
+                  if(hfxFIs106("A_1804")) hit="f:bubble";
+                  else if(hfxFIs106("A_2906001")) hit="f:spout";
+                  else return false;
+                  break;
+               default: return false;
+            }
+            if(kind=="E_008" || hfxFFirst106(kind+target.abilityIndex)) heroFx106(hit,target);
+            if(extra) extra.sp=HFX_F_FAST106;
+            return true;
+         }
+         if(event!="sequence") return false;
+         var parts:Array=kind.split("#");
+         if(parts.length<3) return false;
+         var units:Array=extra && extra.units ? extra.units as Array : (target ? [target] : []);
+         switch(hfxFSkill106(String(parts[0]))+"#"+parts[1]+"#"+parts[2])
+         {
+            case "attack#0#heal": heroFx106("f:feast",this);hfxFEach106("f:heart",units,6,true);return true;
+            case "attack#5#push": if(target && target!==this) heroFx106("f:surge",target);return true;
+            case "captain#1#buff":
+            case "captain#2#buff": hfxFEach106("f:bless",units,2,false);return true;
+            case "captain#5#buff": hfxFEach106("f:aqua",units,8,false);return true;
+            case "guard#1#buff": hfxFEach106("f:guard",units,8,false);return true;
+            case "charge#0#move": if(target && target!==this) heroFx106("f:charge",target);return true;
+         }
+         return false;
+      }
+      // END BIG FISH FX 106
       // BEGIN HERO FX A 106
       // 组 A：娑娜 1228、崔斯特(法官) 1214、劫+影分身(nine)、提莫 1209、布里茨 1204、伊泽瑞尔(足球) 1213、卡尔玛(nine)
       // Contract (see hero_fx_core_106.aspart): kinds and texture ids are local names here;
@@ -13986,6 +15142,7 @@ package com.meng52.game.module.avatar
          unit.hit=unit.flee=unit.crit=unit.tough=0; unit.abyssReduction104=0;
          unit.addBuff("summon",life);
          GameMap.currentMap.addAvatar(unit,team,line,pos,false);
+         fxPulse104("champ_camille_trophy",unit);
          return true;
       }
 
@@ -13999,11 +15156,13 @@ package com.meng52.game.module.avatar
             for each(target in GameMap.currentMap.getAliveList(team))
             {
                if(!target || target.hp<=0 || (target!==this && GlobalData.baseModHeroId(target.avatarData.id)!=String(action[4]))) continue;
+               if(target!==this) fxPulse104("champ_camille_bathe",target);
                target.injured(Tools.toInt(target.hpMax*Number(action[5])),1,null,4,this,false,this,null,"",false,true);
                target.addPurifyCharges(int(action[6]));
             }
             addBuff("bless",0);
-            abilityFeedback("金色的雨","FX_S9150_PURIFY",0xFFD568);
+            fxPulse104("champ_camille_rain",this);
+            abilityFeedback("金色的雨","",0xFFD568);
             return true;
          }
          target=camilleTarget(ability=="smite");
@@ -14018,8 +15177,10 @@ package com.meng52.game.module.avatar
                var forms:Object=action[6];
                var form:Object=GlobalData.$mConfig_avatar[String(forms[String(target.getStar())])];
                if(form) target.camilleQueueWild(String(form.res));
+               fxPulse104("champ_camille_wild",target);
             }
             abilityDash(target);
+            fxPulse104("champ_camille_smite",target);
             abilityFeedback("惩戒","",0xFFD568);
             target.injured(Tools.toInt(target.hpMax*Number(action[4])),1,null,3,this,false,this);
             return true;
@@ -14029,6 +15190,7 @@ package com.meng52.game.module.avatar
          var front:Avatar=target;
          for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
             if(foe.hp>0 && foe.line==target.line && direction*foe.pos>direction*front.pos) front=foe;
+         fxPulse104("champ_camille_hook",target);
          reline(target.line,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+direction*250)));
          if(front!==target && !target.buffs["purify"] && !target.s2AnnieImmune())
             target.reline(target.line,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+direction*125)),-2147483648,0,0,true);
@@ -14039,16 +15201,17 @@ package com.meng52.game.module.avatar
                if(victim.hp>0 && hp>0)
                {
                   var kind:int=index==0 ? 1 : 3;
+                  var look:String=index==0 ? "FX_CHAMP_CAMILLE_ENGAGE" : "FX_CHAMP_CAMILLE_TRUE";
                   var attackRatio:Number=Number(action[5+2*index]);
                   var healthRatio:Number=Number(action[6+2*index]);
-                  if(attackRatio>0) abilityHit(victim,attackRatio,kind,"");
+                  if(attackRatio>0) abilityHit(victim,attackRatio,kind,look);
                   if(victim.hp>0 && hp>0 && healthRatio>0)
                   {
                      // Percentage-HP damage cannot crit unless explicitly declared.
                      var current:Object=currentAbilityAttack();
                      var hadNoCrit:Boolean=Boolean(current && current.noCrit106);
                      if(current) current.noCrit106=true;
-                     try { abilityHit(victim,healthRatio*victim.hpMax/Math.max(1,getDamage()),kind,""); }
+                     try { abilityHit(victim,healthRatio*victim.hpMax/Math.max(1,getDamage()),kind,look); }
                      finally { if(current) { if(hadNoCrit) current.noCrit106=true; else delete current.noCrit106; } }
                   }
                }
@@ -14066,6 +15229,7 @@ package com.meng52.game.module.avatar
          addPurifyCharges(int(action[7]));
          addBuff("bless",int(action[6]),1);
          addBuff("shield",int(action[6]),Tools.toInt(hpMax*Number(action[5])),0,-1,this);
+         fxPulse104("champ_camille_fmvp",this);
          abilityFeedback("FMVP","",0xFFD568);
       }
 

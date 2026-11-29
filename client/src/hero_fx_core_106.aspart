@@ -2,7 +2,9 @@
       // Code-painted hero skill effects. Five group files plug into this core:
       // hero_fx_a_106 / hero_fx_b_106 / hero_fx_c_106 / hero_fx_d_106 / hero_fx_e_106, each owning its own heroes;
       // group K (kaisa_rain_fx_106) is Dragonmancer Kai'Sa's Icathian Rain;
-      // group W (champion_kaisa_fx_106) is Champion Kai'Sa's whole kit and claims first.
+      // group W (champion_kaisa_fx_106) is Champion Kai'Sa's whole kit and claims first;
+      // group M (champion_camille_fx_106) is Champion Camille and her trophy, group F (big_fish_fx_106)
+      // is Big Fish and her whale; both claim right after W.
       // A kind is "<group>:<name>" (e.g. "a:snipe"); a texture id is "<group>:<name>" too.
       // Presentation only: nothing here reads gameplay RNG or changes combat state.
       private static var hfxTextures106:Object = {};
@@ -32,6 +34,8 @@
       {
          if(!kind) return false;
          if(heroFxClaimW106(event,kind,target,extra)) return true;
+         if(heroFxClaimM106(event,kind,target,extra)) return true;
+         if(heroFxClaimF106(event,kind,target,extra)) return true;
          if(heroFxClaimA106(event,kind,target,extra)) return true;
          if(heroFxClaimB106(event,kind,target,extra)) return true;
          if(heroFxClaimC106(event,kind,target,extra)) return true;
@@ -66,6 +70,8 @@
          var group:String=heroFxGroup106(kind);var local:String=kind ? kind.substr(2) : "";
          if(group=="k") return heroFxLifeK106(local,p);
          if(group=="w") return heroFxLifeW106(local);
+         if(group=="m") return heroFxLifeM106(local);
+         if(group=="f") return heroFxLifeF106(local);
          if(group=="a") return heroFxLifeA106(local);
          if(group=="b") return heroFxLifeB106(local);
          if(group=="c") return heroFxLifeC106(local);
@@ -78,6 +84,8 @@
          var group:String=heroFxGroup106(kind);var local:String=kind.substr(2);var first:int=out.length;
          if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
+         else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
+         else if(group=="f") heroFxSpritesF106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="a") heroFxSpritesA106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="b") heroFxSpritesB106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="c") heroFxSpritesC106(local,t,sx,sy,tx,ty,seed,out);
@@ -91,6 +99,8 @@
          var group:String=heroFxGroup106(id);var local:String=id.substr(2);
          if(group=="k") return heroFxPaintK106(local);
          if(group=="w") return heroFxPaintW106(local);
+         if(group=="m") return heroFxPaintM106(local);
+         if(group=="f") return heroFxPaintF106(local);
          if(group=="a") return heroFxPaintA106(local);
          if(group=="b") return heroFxPaintB106(local);
          if(group=="c") return heroFxPaintC106(local);

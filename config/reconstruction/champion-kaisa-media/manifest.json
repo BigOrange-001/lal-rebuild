@@ -1,0 +1,37 @@
+{
+  "digest": "07270d578eaac6be5db2ed82abe6bccf22ed243cdd67229f5ed5a219e217bf97",
+  "assets": [
+    {
+      "alias": "MOD_CHAMPION_KAISA_6",
+      "kind": "image",
+      "path": "portraits/A_1806_6.png",
+      "sha256": "8e7da077d9c7f019a814f274114f23f99b71e8dd85dbf59c5296bedbef78df8d",
+      "bytes": 178371,
+      "width": 600,
+      "height": 300,
+      "role": "portrait",
+      "packageId": "builtin.champion-kaisa",
+      "version": "1.0.6",
+      "contentDigest": "07270d578eaac6be5db2ed82abe6bccf22ed243cdd67229f5ed5a219e217bf97"
+    },
+    {
+      "alias": "MOD_CHAMPION_KAISA_6_icon0000",
+      "kind": "image",
+      "path": "cards/A_1806_6.png",
+      "sha256": "f08cb519144f4503976efc11a2c460f8acc09a9bbb49648fcdbfcb12c83ec1f6",
+      "bytes": 32193,
+      "width": 160,
+      "height": 160,
+      "role": "icon",
+      "packageId": "builtin.champion-kaisa",
+      "version": "1.0.6",
+      "cardFrame": [
+        24,
+        16,
+        112,
+        128
+      ],
+      "contentDigest": "07270d578eaac6be5db2ed82abe6bccf22ed243cdd67229f5ed5a219e217bf97"
+    }
+  ]
+}

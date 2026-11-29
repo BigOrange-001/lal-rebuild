@@ -598,6 +598,13 @@ package com.meng52.game.module.avatar
       {
          if(!context || currentAbilityAttack() !== context) return;
          abilityContexts.pop();
+         if(context.champKaisaDetonates106)
+         {
+            var pendingDetonates:Array = context.champKaisaDetonates106 as Array;
+            delete context.champKaisaDetonates106;
+            for each(var item:Object in pendingDetonates)
+               if(item && item.kaisa) (item.kaisa as Avatar).champKaisaDetonateLane106(int(item.lane),item.action as Array,int(item.maxSeq));
+         }
          var owner:Avatar = context.owner as Avatar;
          var target:Avatar;
          var guard:Object;
@@ -4655,7 +4662,8 @@ package com.meng52.game.module.avatar
       // BEGIN HERO FX CORE 106
       // Code-painted hero skill effects. Five group files plug into this core:
       // hero_fx_a_106 / hero_fx_b_106 / hero_fx_c_106 / hero_fx_d_106 / hero_fx_e_106, each owning its own heroes;
-      // group K (kaisa_rain_fx_106) is Dragonmancer Kai'Sa's Icathian Rain.
+      // group K (kaisa_rain_fx_106) is Dragonmancer Kai'Sa's Icathian Rain;
+      // group W (champion_kaisa_fx_106) is Champion Kai'Sa's whole kit and claims first.
       // A kind is "<group>:<name>" (e.g. "a:snipe"); a texture id is "<group>:<name>" too.
       // Presentation only: nothing here reads gameplay RNG or changes combat state.
       private static var hfxTextures106:Object = {};
@@ -4684,6 +4692,7 @@ package com.meng52.game.module.avatar
       private function heroFxClaim106(event:String, kind:String, target:Avatar = null, extra:Object = null) : Boolean
       {
          if(!kind) return false;
+         if(heroFxClaimW106(event,kind,target,extra)) return true;
          if(heroFxClaimA106(event,kind,target,extra)) return true;
          if(heroFxClaimB106(event,kind,target,extra)) return true;
          if(heroFxClaimC106(event,kind,target,extra)) return true;
@@ -4717,6 +4726,7 @@ package com.meng52.game.module.avatar
       {
          var group:String=heroFxGroup106(kind);var local:String=kind ? kind.substr(2) : "";
          if(group=="k") return heroFxLifeK106(local,p);
+         if(group=="w") return heroFxLifeW106(local);
          if(group=="a") return heroFxLifeA106(local);
          if(group=="b") return heroFxLifeB106(local);
          if(group=="c") return heroFxLifeC106(local);
@@ -4728,6 +4738,7 @@ package com.meng52.game.module.avatar
       {
          var group:String=heroFxGroup106(kind);var local:String=kind.substr(2);var first:int=out.length;
          if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
+         else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="a") heroFxSpritesA106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="b") heroFxSpritesB106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="c") heroFxSpritesC106(local,t,sx,sy,tx,ty,seed,out);
@@ -4740,6 +4751,7 @@ package com.meng52.game.module.avatar
       {
          var group:String=heroFxGroup106(id);var local:String=id.substr(2);
          if(group=="k") return heroFxPaintK106(local);
+         if(group=="w") return heroFxPaintW106(local);
          if(group=="a") return heroFxPaintA106(local);
          if(group=="b") return heroFxPaintB106(local);
          if(group=="c") return heroFxPaintC106(local);
@@ -4776,7 +4788,8 @@ package com.meng52.game.module.avatar
       }
       private static function heroFxState106(row:Object) : Array
       {
-         var ids:Array=heroFxStateA106(row);
+         var ids:Array=heroFxStateW106(row);
+         if(!ids) ids=heroFxStateA106(row);
          if(!ids) ids=heroFxStateB106(row);
          if(!ids) ids=heroFxStateC106(row);
          if(!ids) ids=heroFxStateD106(row);
@@ -4785,7 +4798,7 @@ package com.meng52.game.module.avatar
       }
       private static function heroFxAnimate106(art:DisplayObject, row:Object, index:int, seed:int) : Boolean
       {
-         return heroFxAnimateA106(art,row,index,fxTime104,seed) || heroFxAnimateB106(art,row,index,fxTime104,seed) || heroFxAnimateC106(art,row,index,fxTime104,seed) || heroFxAnimateD106(art,row,index,fxTime104,seed) || heroFxAnimateE106(art,row,index,fxTime104,seed);
+         return heroFxAnimateW106(art,row,index,fxTime104,seed) || heroFxAnimateA106(art,row,index,fxTime104,seed) || heroFxAnimateB106(art,row,index,fxTime104,seed) || heroFxAnimateC106(art,row,index,fxTime104,seed) || heroFxAnimateD106(art,row,index,fxTime104,seed) || heroFxAnimateE106(art,row,index,fxTime104,seed);
       }
       public static function heroFxClear106() : void
       {
@@ -5102,6 +5115,851 @@ package com.meng52.game.module.avatar
       }
       // END KAISA RAIN TIMELINE 106
       // END KAISA RAIN FX 106
+      // BEGIN CHAMPION KAISA FX 106
+      // 组 W：冠军-卡莎 A_1806。招牌元素来自她的立绘：银甲黑羽的双翼、翼上的冰蓝晶板、冰晶长矛、
+      // 散落的黑色羽片和脚下的冰蓝旋流。配色只用冰蓝、银白、墨黑，破阵翼时晶板转为紫色。
+      // Contract (see hero_fx_core_106.aspart): kinds and texture ids are local names here; the core
+      // prefixes them with "w:". Private helpers in this file are named hfxW...106.
+      // Presentation only: the claims read combat state but never change it or touch gameplay RNG.
+      //
+      // Looks, all painted in code:
+      //   普攻          a small ice-crystal dart that sheds one black feather, a crisp shard splash on hit
+      //   虚空索敌      her wings fold round her (the shield), a crossed wing-blade slash on each struck enemy,
+      //                 then the crystal lance: wings flare, the target is locked by a hex reticle, the lance
+      //                 whips across the lanes inside a twin helix, pierces, shatters and stamps the beacon
+      //   登峰造极      an ice vortex drags the lane together under a ring of six wing-blades that plunge in;
+      //                 crystal spikes erupt and feathers scatter; each struck enemy is impaled by a falling
+      //                 shard; allies are wrapped in wings; guard wing unfolds a silver aegis, blade wing
+      //                 sweeps back in violet afterimages
+      //   折翼同频      a feather flies from her to the ally who changed lanes and wraps them in wings; the
+      //                 calibration unfolds her wings at the start (ice for guard, violet for blade)
+      //   猎空信标      a slow hex reticle and a floating crystal over the marked enemy; detonation implodes
+      //                 the reticle and shatters it, healing allies under falling plumes; guard-wing damage
+      //                 sharing shows as a faint silver link
+      // Light budget: bright additive moments last at most ~0.3 s, dark feathers (normal blend) carry the
+      // motion, and every looping state stays under 0.6 alpha (checked by scripts/test_champion_kaisa_fx_106.py).
+      // BEGIN HFX W PURE 106
+      // Pure painters and timelines (flash.* and the core helpers only): the preview pastes this block.
+      private static const HFX_W_HIT106:Number = .25;
+      private static const HFX_W_ICE106:uint = 0x8FDCFF;
+      private static const HFX_W_DEEP106:uint = 0x3C8CE6;
+      private static const HFX_W_WHITE106:uint = 0xF2FBFF;
+      private static const HFX_W_SILVER106:uint = 0xCFDBEA;
+      private static const HFX_W_VIOLET106:uint = 0xB89CFF;
+      private static const HFX_W_MINT106:uint = 0xA8F5E4;
+      private static function hfxWSize106(id:String) : Array
+      {
+         switch(id)
+         {
+            case "glow": return [128,128];
+            case "dot": return [32,32];
+            case "spark": return [32,32];
+            case "streak": return [64,16];
+            case "lance": return [192,48];
+            case "dart": return [64,24];
+            case "feather": return [24,72];
+            case "plume": return [24,72];
+            case "wing": return [160,160];
+            case "panel": return [160,160];
+            case "hex": return [128,128];
+            case "shard": return [24,56];
+            case "crescent": return [192,96];
+            case "ring": return [192,192];
+            case "swirl": return [256,256];
+         }
+         return null;
+      }
+      // Textures painted with flash.Graphics. "wing", "lance", "dart" and "feather" are solid art for the
+      // normal blend; the rest are white light shapes for the additive blend, tinted per sprite.
+      public static function heroFxPaintW106(id:String) : flash.display.BitmapData
+      {
+         var size:Array=hfxWSize106(id);
+         if(!size) return null;
+         var w:int=int(size[0]);var h:int=int(size[1]);
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(w,h,true,0);
+         var shape:flash.display.Shape=new flash.display.Shape();var g:flash.display.Graphics=shape.graphics;
+         var m:flash.geom.Matrix=new flash.geom.Matrix();var filters:Array=[];
+         var i:int;var a:Number;var r:Number;var px:Number;var py:Number;var len:Number;var wide:Number;
+         var dx:Number;var dy:Number;var nx:Number;var ny:Number;
+         switch(id)
+         {
+            case "glow":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.5,.14,0],[0,50,135,255],m);
+               g.drawEllipse(0,0,w,h);g.endFill();
+               break;
+            case "dot":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.6,0],[0,90,255],m);
+               g.drawEllipse(0,0,w,h);g.endFill();
+               break;
+            case "spark":
+               g.beginFill(0xFFFFFF,1);
+               g.moveTo(16,1);g.curveTo(17.4,14.6,31,16);g.curveTo(17.4,17.4,16,31);g.curveTo(14.6,17.4,1,16);g.curveTo(14.6,14.6,16,1);g.endFill();
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.7,4,4,2,2));
+               break;
+            case "streak":
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[0,1,0],[0,128,255],m);
+               g.drawRoundRect(2,1,w-4,h-2,h-2,h-2);g.endFill();
+               filters.push(new flash.filters.BlurFilter(1.5,1.5,2));
+               break;
+            case "lance":
+               // The crystal lance of her portrait, pointing to +x: silver wing-guard hilt, faceted ice blade.
+               g.lineStyle(1.2,0x141822,.9);
+               g.beginFill(0x2A303C,1);g.drawRoundRect(10,20,36,8,4,4);g.endFill();
+               g.beginFill(0xC9D3E0,1);g.drawCircle(9,24,4.5);g.endFill();
+               m.createGradientBox(30,20,Math.PI/2,30,4);
+               g.beginGradientFill("linear",[0xF2F6FB,0x8D9AAE],[1,1],[0,255],m);
+               g.moveTo(50,21);g.lineTo(30,5);g.lineTo(41,7);g.lineTo(54,20);g.endFill();
+               g.beginGradientFill("linear",[0x8D9AAE,0xF2F6FB],[1,1],[0,255],m);
+               g.moveTo(50,27);g.lineTo(30,43);g.lineTo(41,41);g.lineTo(54,28);g.endFill();
+               g.lineStyle(1.2,0x0E1A2E,.9);
+               m.createGradientBox(140,48,0,48,0);
+               g.beginGradientFill("linear",[0x3C8CE6,0x8FDCFF,0xF2FBFF],[.95,1,1],[0,150,255],m);
+               g.moveTo(48,24);g.lineTo(48,15);g.lineTo(70,12);g.lineTo(150,17);g.lineTo(188,24);g.lineTo(48,24);g.endFill();
+               g.beginGradientFill("linear",[0x1F5FB8,0x5CB8F0,0xD8F4FF],[.95,1,1],[0,150,255],m);
+               g.moveTo(48,24);g.lineTo(188,24);g.lineTo(150,31);g.lineTo(70,36);g.lineTo(48,33);g.lineTo(48,24);g.endFill();
+               g.lineStyle(1.6,0xFFFFFF,.95);g.moveTo(52,24);g.lineTo(184,24);
+               g.lineStyle(1,0xFFFFFF,.5);g.moveTo(80,19);g.lineTo(140,21);g.moveTo(90,29);g.lineTo(130,27);
+               filters.push(new flash.filters.GlowFilter(0x6FCBFF,.75,8,8,2,2));
+               break;
+            case "dart":
+               g.lineStyle(1,0x0E1A2E,.9);
+               g.beginFill(0xC9D3E0,1);g.moveTo(16,12);g.lineTo(6,5);g.lineTo(11,12);g.lineTo(6,19);g.lineTo(16,12);g.endFill();
+               m.createGradientBox(48,24,0,14,0);
+               g.beginGradientFill("linear",[0x3C8CE6,0x8FDCFF,0xF2FBFF],[.95,1,1],[0,140,255],m);
+               g.moveTo(14,12);g.lineTo(14,7);g.lineTo(40,8);g.lineTo(62,12);g.lineTo(40,16);g.lineTo(14,17);g.lineTo(14,12);g.endFill();
+               g.lineStyle(1.2,0xFFFFFF,.9);g.moveTo(17,12);g.lineTo(59,12);
+               filters.push(new flash.filters.GlowFilter(0x6FCBFF,.7,5,5,2,2));
+               break;
+            case "feather":
+            case "plume":
+               // Tip up. "feather" is a black vane with a silver quill and an ice edge; "plume" is its light.
+               if(id=="feather")
+               {
+                  m.createGradientBox(w,h,Math.PI/2,0,0);
+                  g.beginGradientFill("linear",[0x353E52,0x171B26,0x0D1018],[1,1,1],[0,120,255],m);
+               }
+               else
+               {
+                  m.createGradientBox(w,h,Math.PI/2,0,0);
+                  g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.75,.15],[0,130,255],m);
+               }
+               g.moveTo(12,2);g.curveTo(22,20,19,46);g.curveTo(17,58,12,64);g.curveTo(7,58,5,46);g.curveTo(2,20,12,2);g.endFill();
+               if(id=="feather")
+               {
+                  g.lineStyle(1,0x9FD8FF,.75);g.moveTo(12,2);g.curveTo(22,20,19,46);
+                  g.lineStyle(1,0x0A0C12,.9);g.moveTo(5,30);g.lineTo(10,34);g.moveTo(19,38);g.lineTo(14,42);
+                  g.lineStyle(1.2,0xC9D6E6,.9);g.moveTo(12,6);g.lineTo(12,70);
+               }
+               else filters.push(new flash.filters.BlurFilter(1.5,1.5,2));
+               break;
+            case "wing":
+               // Root at the texture centre, spreading up and to the right; mirrored for the left wing.
+               // Five black blade-feathers fanned under a curved silver plate.
+               for(i=4;i>=0;i--)
+               {
+                  a=-(8+i*17)*Math.PI/180;len=[58,72,80,76,64][i];wide=[12,15,16,15,12][i];
+                  dx=Math.cos(a);dy=Math.sin(a);nx=-dy;ny=dx;
+                  px=80+dx*8;py=80+dy*8;
+                  g.lineStyle(1,0x46536A,.9);
+                  m.createGradientBox(len,len,a,80,80-len/2);
+                  g.beginGradientFill("linear",[0x0D1018,0x1C2230,0x2E3747],[1,1,1],[0,150,255],m);
+                  g.moveTo(px,py);
+                  g.curveTo(80+dx*len*.5+nx*wide,80+dy*len*.5+ny*wide,80+dx*len,80+dy*len);
+                  g.curveTo(80+dx*len*.5-nx*wide*.55,80+dy*len*.5-ny*wide*.55,px,py);
+                  g.endFill();
+                  g.lineStyle(1.4,0x9FD8FF,.6);g.moveTo(px+nx*2,py+ny*2);
+                  g.curveTo(80+dx*len*.5+nx*wide*.8,80+dy*len*.5+ny*wide*.8,80+dx*(len-3),80+dy*(len-3));
+               }
+               g.lineStyle(1.2,0x141822,1);
+               m.createGradientBox(60,70,-Math.PI/3,76,22);
+               g.beginGradientFill("linear",[0xF2F6FB,0xA8B6C8,0x5E6A7E],[1,1,1],[0,120,255],m);
+               g.moveTo(76,86);g.curveTo(92,56,126,26);g.lineTo(142,13);g.lineTo(134,31);g.curveTo(104,64,86,90);g.lineTo(76,86);g.endFill();
+               g.lineStyle(1,0xFFFFFF,.8);g.moveTo(84,80);g.curveTo(98,58,126,32);
+               filters.push(new flash.filters.GlowFilter(0x000000,.35,4,4,1,2));
+               break;
+            case "panel":
+               // The two ice panels of the wing, on the same frame as "wing".
+               for(i=0;i<2;i++)
+               {
+                  a=(i==0 ? -40 : -24)*Math.PI/180;r=i==0 ? 44 : 26;len=i==0 ? 17 : 10;wide=i==0 ? 6 : 4;
+                  dx=Math.cos(a);dy=Math.sin(a);nx=-dy;ny=dx;px=80+dx*r;py=80+dy*r;
+                  m.createGradientBox(len*2,len*2,a,px-len,py-len);
+                  g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[.55,1,.55],[0,128,255],m);
+                  g.moveTo(px-dx*len,py-dy*len);g.lineTo(px+nx*wide,py+ny*wide);g.lineTo(px+dx*len,py+dy*len);g.lineTo(px-nx*wide,py-ny*wide);
+                  g.lineTo(px-dx*len,py-dy*len);g.endFill();
+               }
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.8,8,8,2,2));
+               break;
+            case "hex":
+               g.lineStyle(3.5,0xFFFFFF,1);
+               for(i=0;i<=6;i++)
+               {
+                  a=-Math.PI/2+i*Math.PI/3;
+                  if(i==0) g.moveTo(64+Math.cos(a)*50,64+Math.sin(a)*50);
+                  else g.lineTo(64+Math.cos(a)*50,64+Math.sin(a)*50);
+               }
+               g.lineStyle(2,0xFFFFFF,.75);
+               for(i=0;i<6;i++)
+               {
+                  a=-Math.PI/2+i*Math.PI/3;var b:Number=a+Math.PI/3;
+                  g.moveTo(64+Math.cos(a)*36+(Math.cos(b)-Math.cos(a))*36*.2,64+Math.sin(a)*36+(Math.sin(b)-Math.sin(a))*36*.2);
+                  g.lineTo(64+Math.cos(a)*36+(Math.cos(b)-Math.cos(a))*36*.8,64+Math.sin(a)*36+(Math.sin(b)-Math.sin(a))*36*.8);
+               }
+               g.lineStyle();
+               for(i=0;i<6;i++)
+               {
+                  a=-Math.PI/2+i*Math.PI/3;dx=Math.cos(a);dy=Math.sin(a);
+                  g.beginFill(0xFFFFFF,1);
+                  g.moveTo(64+dx*58,64+dy*58);g.lineTo(64+dx*48-dy*5,64+dy*48+dx*5);g.lineTo(64+dx*48+dy*5,64+dy*48-dx*5);g.endFill();
+               }
+               g.beginFill(0xFFFFFF,1);g.moveTo(64,57);g.lineTo(69,64);g.lineTo(64,71);g.lineTo(59,64);g.endFill();
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.6,5,5,2,2));
+               break;
+            case "shard":
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.85,.3],[0,110,255],m);
+               g.moveTo(12,1);g.lineTo(21,22);g.lineTo(12,55);g.lineTo(3,22);g.lineTo(12,1);g.endFill();
+               g.lineStyle(1,0xFFFFFF,1);g.moveTo(12,4);g.lineTo(12,48);
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.6,4,4,2,2));
+               break;
+            case "crescent":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF],[0,.9,1,.15],[0,90,170,255],m);
+               g.moveTo(8,72);g.curveTo(96,-16,184,72);g.curveTo(96,26,8,72);g.endFill();
+               filters.push(new flash.filters.BlurFilter(1.5,1.5,2));
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.5,6,6,1,2));
+               break;
+            case "ring":
+               g.lineStyle(4,0xFFFFFF,1);g.drawCircle(96,96,84);
+               filters.push(new flash.filters.BlurFilter(1,1,2));
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.7,5,5,2,2));
+               break;
+            case "swirl":
+               // Three tapered spiral arms, the ice swirl under her feet in the portrait.
+               for(i=0;i<3;i++)
+               {
+                  var lastX:Number=NaN;var lastY:Number=NaN;
+                  for(r=18;r<=118;r+=4)
+                  {
+                     var u:Number=(r-18)/100;
+                     a=i*Math.PI*2/3+r*.035;
+                     px=128+Math.cos(a)*r;py=128+Math.sin(a)*r;
+                     if(!isNaN(lastX))
+                     {
+                        g.lineStyle(2+8*Math.sin(Math.PI*Math.min(1,u*1.6))*(1-u*.6),0xFFFFFF,.15+.85*(1-u));
+                        g.moveTo(lastX,lastY);g.lineTo(px,py);
+                     }
+                     lastX=px;lastY=py;
+                  }
+               }
+               filters.push(new flash.filters.BlurFilter(2,2,2));
+               break;
+         }
+         var holder:flash.display.Sprite=new flash.display.Sprite();holder.addChild(shape);
+         shape.filters=filters;
+         bmp.draw(holder,null,null,null,null,true);
+         return bmp;
+      }
+      public static function heroFxLifeW106(kind:String) : Number
+      {
+         switch(kind)
+         {
+            case "bolt": return HFX_W_HIT106+.3;
+            case "lance": return HFX_W_HIT106+.62;
+            case "slash": return HFX_W_HIT106+.45;
+            case "wrap": return .75;
+            case "ward":
+            case "wardb": return .9;
+            case "aegis": return 1.2;
+            case "edge": return 1;
+            case "wings":
+            case "wingsb": return 1.3;
+            case "apex": return 1.25;
+            case "impale": return HFX_W_HIT106+.4;
+            case "burst":
+            case "burstb": return .85;
+            case "mend": return .8;
+            case "escort": return .95;
+            case "share": return .35;
+         }
+         return 0;
+      }
+      // A gently bent flight from (x0,y0) to (x1,y1): [x, y, heading].
+      public static function hfxWPath106(f:Number, x0:Number, y0:Number, x1:Number, y1:Number, bend:Number) : Array
+      {
+         var dx:Number=x1-x0;var dy:Number=y1-y0;var len:Number=Math.max(1,Math.sqrt(dx*dx+dy*dy));
+         var nx:Number=-dy/len;var ny:Number=dx/len;
+         var s:Number=Math.sin(Math.PI*f);var c:Number=Math.cos(Math.PI*f)*Math.PI*bend;
+         return [x0+dx*f+nx*bend*s,y0+dy*f+ny*bend*s,Math.atan2(dy+ny*c,dx+nx*c)];
+      }
+      // Both wings at the shoulders. angle (radians) 0 = as painted, negative folds up, positive spreads/curls down.
+      public static function hfxWWings106(out:Array, x:Number, y:Number, s:Number, angle:Number, a:Number, panel:uint, panelA:Number) : void
+      {
+         // Roots at the shoulders near the card edge, so the wings frame her instead of covering her face.
+         var off:Number=s*38;
+         for(var side:int=-1;side<=1;side+=2)
+         {
+            hfxPut106(out,"wing",x+side*off,y-s*14,side*s,s,side*angle,a,0xFFFFFF,false);
+            hfxPut106(out,"panel",x+side*off,y-s*14,side*s,s,side*angle,panelA,panel,true);
+         }
+      }
+      // A black feather tumbling away from (x,y): direction dir (radians), distance travelled k (0..1).
+      public static function hfxWFeather106(out:Array, x:Number, y:Number, dir:Number, reach:Number, k:Number, spin:Number, s:Number, a:Number) : void
+      {
+         var e:Number=hfxOut106(k);
+         hfxPut106(out,"feather",x+Math.cos(dir)*reach*e,y+Math.sin(dir)*reach*e+26*k*k,s,s,dir+Math.PI/2+spin*k,a,0xFFFFFF,false);
+      }
+      // Wings wrapping a unit: the seeker's shield, allies' wards and the escort.
+      public static function hfxWWrap106(out:Array, t:Number, life:Number, x:Number, y:Number, s:Number, panel:uint, seed:int) : void
+      {
+         var open:Number=hfxBack106(Math.min(1,t/.28));
+         var a:Number=t<life-.3 ? 1 : Math.max(0,(life-t)/.3);
+         hfxWWings106(out,x,y,s,-.9+2*open,.9*a,panel,.6*a*(.75+.25*Math.sin(t*14)));
+         var k:Number=hfxClamp106(t/.3);
+         hfxPut106(out,"hex",x,y,(.28+.16*hfxOut106(k))*s/.55,(.28+.16*hfxOut106(k))*s/.55,t*1.5,.5*(1-t/life),panel);
+         hfxPut106(out,"glow",x,y,.5*s,.55*s,0,.22*a,panel);
+         for(var i:int=0;i<3;i++)
+         {
+            var m:Number=hfxClamp106((t-.1-i*.12)/.5);
+            if(m<=0 || m>=1) continue;
+            hfxPut106(out,"dot",x+(hfxRand106(seed,60+i)-.5)*44*s/.55,y+20-60*m,.32,.32,0,.6*Math.sin(Math.PI*m),panel);
+         }
+      }
+      public static function heroFxSpritesW106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         switch(kind)
+         {
+            case "bolt": hfxWBolt106(t,sx,sy,tx,ty,seed,out);return;
+            case "lance": hfxWLance106(t,sx,sy,tx,ty,seed,out);return;
+            case "slash": hfxWSlash106(t,sx,sy,tx,ty,seed,out);return;
+            case "wrap": hfxWWrap106(out,t,.75,tx,ty,.55,HFX_W_ICE106,seed);return;
+            case "ward":
+            case "wardb": hfxWWard106(t,tx,ty,seed,kind=="wardb",out);return;
+            case "aegis": hfxWAegis106(t,tx,ty,seed,out);return;
+            case "edge": hfxWEdge106(t,tx,ty,seed,out);return;
+            case "wings":
+            case "wingsb": hfxWUnfold106(t,tx,ty,seed,kind=="wingsb",out);return;
+            case "apex": hfxWApex106(t,tx,ty,seed,out);return;
+            case "impale": hfxWImpale106(t,tx,ty,seed,out);return;
+            case "burst":
+            case "burstb": hfxWBurst106(t,tx,ty,seed,kind=="burstb",out);return;
+            case "mend": hfxWMend106(t,tx,ty,seed,out);return;
+            case "escort": hfxWEscort106(t,sx,sy,tx,ty,seed,out);return;
+            case "share": hfxWShare106(t,sx,sy,tx,ty,out);return;
+         }
+      }
+      // 普攻: a crystal dart on a slight curve, one feather shed, a shard splash.
+      private static function hfxWBolt106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var x0:Number=sx;var y0:Number=sy-10;var x1:Number=tx;var y1:Number=ty-8;
+         var bend:Number=(hfxRand106(seed,1)<.5 ? -1 : 1)*Math.min(16,Math.sqrt((x1-x0)*(x1-x0)+(y1-y0)*(y1-y0))*.08);
+         var i:int;var p:Array;var q:Array;
+         if(t>.1)
+         {
+            q=hfxWPath106(.3,x0,y0,x1,y1,bend);
+            hfxWFeather106(out,q[0],q[1],q[2]+(bend>0 ? -1.9 : 1.9),18,hfxClamp106((t-.1)/.45),bend>0 ? -3 : 3,.42,.8*(1-hfxClamp106((t-.1)/.45)));
+         }
+         if(t<HFX_W_HIT106)
+         {
+            var f:Number=t/HFX_W_HIT106;var e:Number=f*(.55+.45*f);
+            p=hfxWPath106(e,x0,y0,x1,y1,bend);
+            if(t<.08) hfxPut106(out,"spark",x0,y0,.25+.5*(1-t/.08),.25+.5*(1-t/.08),p[2],.7*(1-t/.08),HFX_W_WHITE106);
+            for(i=1;i<=6;i++)
+            {
+               var back:Number=e-i*.045;
+               if(back<0) break;
+               q=hfxWPath106(back,x0,y0,x1,y1,bend);
+               var fade:Number=1-i/7;
+               hfxPut106(out,"dot",q[0],q[1],.15+.45*fade,.15+.45*fade,0,.35*fade,HFX_W_DEEP106);
+            }
+            q=hfxWPath106(Math.max(0,e-.2),x0,y0,x1,y1,bend);
+            var ddx:Number=p[0]-q[0];var ddy:Number=p[1]-q[1];var tail:Number=Math.sqrt(ddx*ddx+ddy*ddy);
+            if(tail>1) hfxPut106(out,"streak",(p[0]+q[0])/2,(p[1]+q[1])/2,(tail+8)/60,.55,Math.atan2(ddy,ddx),.42,HFX_W_ICE106);
+            hfxPut106(out,"glow",p[0],p[1],.26,.26,0,.4,HFX_W_ICE106);
+            hfxPut106(out,"dart",p[0],p[1],.8,.8,p[2],1,0xFFFFFF,false);
+            return;
+         }
+         var k:Number=hfxClamp106((t-HFX_W_HIT106)/.3);
+         var heading:Number=hfxWPath106(1,x0,y0,x1,y1,bend)[2];
+         hfxPut106(out,"glow",x1,y1,.25+.35*hfxOut106(k),.25+.35*hfxOut106(k),0,.55*(1-k)*(1-k),HFX_W_ICE106);
+         hfxPut106(out,"ring",x1,y1+6,.12+.22*hfxOut106(k),.12+.22*hfxOut106(k),0,.5*(1-k),HFX_W_ICE106,true,.45);
+         for(i=0;i<4;i++)
+         {
+            var dir:Number=heading+(i-1.5)*.55+(hfxRand106(seed,10+i)-.5)*.3;var dist:Number=6+22*hfxOut106(k);
+            hfxPut106(out,"shard",x1+Math.cos(dir)*dist,y1+Math.sin(dir)*dist,.32*(1-k*.5),.32*(1-k*.5),dir+Math.PI/2,.8*(1-k),HFX_W_ICE106);
+         }
+      }
+      // 虚空索敌 · 光矛: wings flare, hex lock, lance whips through a twin helix, pierces and shatters.
+      private static function hfxWLanceAt106(f:Number, x0:Number, y0:Number, x1:Number, y1:Number, bend:Number) : Array
+      {
+         // It forms at her side for the first fifth, then whips forward.
+         var e:Number=f<.2 ? f/.2*.04 : .04+.96*Math.pow((f-.2)/.8,1.3);
+         return hfxWPath106(e,x0,y0,x1,y1,bend);
+      }
+      private static function hfxWLance106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_W_HIT106;
+         var x0:Number=sx;var y0:Number=sy-16;var x1:Number=tx;var y1:Number=ty-8;
+         var bend:Number=hfxRand106(seed,2)<.5 ? -7 : 7;
+         var dx:Number=x1-x0;var dy:Number=y1-y0;var len:Number=Math.max(1,Math.sqrt(dx*dx+dy*dy));
+         var nx:Number=-dy/len;var ny:Number=dx/len;
+         var i:int;var j:int;var q:Array;var a:Number;var k:Number;
+         // Wings flare behind her as she throws.
+         if(t<.3)
+         {
+            var flare:Number=hfxOut106(t/.12);
+            hfxWWings106(out,sx,sy,.5,-.55+.95*flare,.75*(1-t/.3),HFX_W_ICE106,.55*(1-t/.3));
+         }
+         // Feathers peeled off by the lance, still falling after it lands.
+         for(j=0;j<3;j++)
+         {
+            var tj:Number=.08+j*.05;
+            if(t<tj) continue;
+            q=hfxWLanceAt106(tj/F,x0,y0,x1,y1,bend);
+            var age:Number=hfxClamp106((t-tj)/.6);
+            hfxWFeather106(out,q[0],q[1],q[2]+(j%2 ? 1.8 : -1.8),16+j*4,age,j%2 ? 4 : -4,.45,.8*(1-age));
+         }
+         if(t<F)
+         {
+            var f:Number=t/F;
+            var p:Array=hfxWLanceAt106(f,x0,y0,x1,y1,bend);
+            var form:Number=hfxClamp106(f/.2);
+            // Reticle locking on.
+            hfxPut106(out,"hex",x1,y1,.75-.4*hfxOut106(f),.75-.4*hfxOut106(f),-t*4,.22+.45*f,HFX_W_ICE106);
+            // Faint wake from her hand.
+            var wx:Number=p[0]-x0;var wy:Number=p[1]-y0;var wl:Number=Math.sqrt(wx*wx+wy*wy);
+            if(wl>4) hfxPut106(out,"streak",(p[0]+x0)/2,(p[1]+y0)/2,wl/60,.45,Math.atan2(wy,wx),.18,HFX_W_DEEP106);
+            // The twin helix.
+            for(i=1;i<=9;i++)
+            {
+               var back:Number=f-i*.035;
+               if(back<.2) break;
+               q=hfxWLanceAt106(back,x0,y0,x1,y1,bend);
+               var off:Number=7*Math.sin(t*40-i*1.1)*(1-i/10);var fade:Number=1-i/10;
+               hfxPut106(out,"dot",q[0]+nx*off,q[1]+ny*off,.42,.42,0,.6*fade,HFX_W_ICE106);
+               hfxPut106(out,"dot",q[0]-nx*off,q[1]-ny*off,.34,.34,0,.45*fade,HFX_W_WHITE106);
+            }
+            var ls:Number=.55*(.45+.55*form);
+            hfxPut106(out,"streak",p[0]-Math.cos(p[2])*10,p[1]-Math.sin(p[2])*10,ls*3.2,1.3,p[2],.42*form,HFX_W_ICE106);
+            hfxPut106(out,"lance",p[0],p[1],ls,ls,p[2],.35+.65*form,0xFFFFFF,false);
+            hfxPut106(out,"glow",p[0]+Math.cos(p[2])*ls*88,p[1]+Math.sin(p[2])*ls*88,.18,.18,0,.6*form,HFX_W_WHITE106);
+            if(t<.06) hfxPut106(out,"glow",p[0],p[1],.3+.4*t/.06,.3+.4*t/.06,0,.5*(1-t/.06),HFX_W_ICE106);
+            return;
+         }
+         k=hfxClamp106((t-F)/.62);
+         var heading:Number=Math.atan2(dy,dx);
+         if(k<.25)
+         {
+            var push:Number=24*hfxOut106(k/.25);
+            hfxPut106(out,"streak",x1+Math.cos(heading)*(push-10),y1+Math.sin(heading)*(push-10),1.76,1.3,heading,.42*(1-k/.25),HFX_W_ICE106);
+            hfxPut106(out,"lance",x1+Math.cos(heading)*push,y1+Math.sin(heading)*push,.55,.55,heading,1-k/.25,0xFFFFFF,false);
+            hfxPut106(out,"streak",x1,y1,1.6,.5,heading+Math.PI/4,.55*(1-k/.25),HFX_W_WHITE106);
+            hfxPut106(out,"streak",x1,y1,1.6,.5,heading-Math.PI/4,.55*(1-k/.25),HFX_W_WHITE106);
+         }
+         hfxPut106(out,"glow",x1,y1,.35+.45*hfxOut106(k),.35+.45*hfxOut106(k),0,.6*(1-k)*(1-k),HFX_W_ICE106);
+         hfxPut106(out,"ring",x1,y1+14,.2+.6*hfxOut106(k),.2+.6*hfxOut106(k),0,.5*(1-k),HFX_W_ICE106,true,.42);
+         hfxPut106(out,"hex",x1,y1,.35-.05*hfxOut106(k*3),.35-.05*hfxOut106(k*3),-F*4,.8*(1-k),HFX_W_ICE106);
+         for(i=0;i<6;i++)
+         {
+            var dir:Number=heading+(hfxRand106(seed,20+i)-.5)*1.8;var dist:Number=10+40*hfxOut106(k);
+            hfxPut106(out,"shard",x1+Math.cos(dir)*dist,y1+Math.sin(dir)*dist,.38*(1-k*.6),.38*(1-k*.6),dir+Math.PI/2,.85*(1-k),HFX_W_ICE106);
+         }
+         for(i=0;i<5;i++)
+         {
+            a=-Math.PI/2+(i-2)*.6+(hfxRand106(seed,30+i)-.5)*.3;
+            hfxWFeather106(out,x1,y1,a,45,k,i%2 ? 3 : -3,.55,.9*(1-k*k));
+         }
+      }
+      // 虚空索敌 · 冲阵: her dash line, then a crossed wing-blade slash on the struck enemy.
+      private static function hfxWSlash106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_W_HIT106;
+         var x1:Number=tx;var y1:Number=ty-6;
+         var dx:Number=x1-sx;var dy:Number=y1-sy;var len:Number=Math.sqrt(dx*dx+dy*dy);
+         var heading:Number=len>1 ? Math.atan2(dy,dx) : -Math.PI/2;var base:Number=heading+Math.PI/2;
+         var i:int;var u:Number;var a:Number;
+         if(len>40 && t<F+.1)
+         {
+            a=t<F ? .35*t/F : .35*(1-(t-F)/.1);
+            hfxPut106(out,"streak",(sx+x1)/2-Math.cos(heading)*15,(sy+y1)/2-Math.sin(heading)*15,(len-30)/60,.5,heading,a,HFX_W_ICE106);
+         }
+         for(i=0;i<2;i++)
+         {
+            var start:Number=.07+i*.07;
+            if(t<start) continue;
+            u=(t-start)/.12;
+            a=u<1 ? .95*u : .95*(1-hfxClamp106((t-start-.12)/.25));
+            var side:Number=i==0 ? 1 : -1;
+            var sweep:Number=hfxOut106(Math.min(1,u));
+            var s:Number=.55+.2*sweep;var r:Number=base+side*(-.8+1.3*sweep);
+            hfxPut106(out,"crescent",x1,y1,side*s,s,r,a,i==0 ? HFX_W_ICE106 : HFX_W_SILVER106);
+            hfxPut106(out,"crescent",x1,y1,side*s*.8,s*.55,r,.5*a,HFX_W_WHITE106);
+         }
+         if(t<F) return;
+         var k:Number=hfxClamp106((t-F)/.45);
+         hfxPut106(out,"glow",x1,y1,.3+.3*hfxOut106(k),.3+.3*hfxOut106(k),0,.45*(1-k)*(1-k),HFX_W_ICE106);
+         hfxPut106(out,"ring",x1,ty+30,.25+.4*k,.25+.4*k,0,.35*(1-k),HFX_W_SILVER106,true,.35);
+         for(i=0;i<4;i++)
+         {
+            var dir:Number=heading+(i-1.5)*.7+(hfxRand106(seed,40+i)-.5)*.3;var dist:Number=8+26*hfxOut106(k);
+            hfxPut106(out,"shard",x1+Math.cos(dir)*dist,y1+Math.sin(dir)*dist,.3*(1-k*.5),.3*(1-k*.5),dir+Math.PI/2,.75*(1-k),HFX_W_ICE106);
+         }
+         for(i=0;i<3;i++) hfxWFeather106(out,x1,y1,heading+(i-1)*.9,34,k,i%2 ? 3 : -3,.45,.85*(1-k*k));
+      }
+      // 登峰造极 · 本路友军: wings wrap, cleanse sparks rise; violet power streaks under the blade wing.
+      private static function hfxWWard106(t:Number, x:Number, y:Number, seed:int, blade:Boolean, out:Array) : void
+      {
+         var panel:uint=blade ? HFX_W_VIOLET106 : HFX_W_ICE106;
+         hfxWWrap106(out,t,.9,x,y,.45,panel,seed);
+         var i:int;var m:Number;
+         for(i=0;i<4;i++)
+         {
+            m=hfxClamp106((t-.15-i*.08)/.55);
+            if(m<=0 || m>=1) continue;
+            hfxPut106(out,"spark",x+(i-1.5)*13,y+24-58*hfxOut106(m),.38,.38,t*3+i,.7*Math.sin(Math.PI*m),HFX_W_WHITE106);
+         }
+         if(!blade) return;
+         for(i=0;i<3;i++)
+         {
+            m=hfxClamp106((t-.1-i*.1)/.5);
+            if(m<=0 || m>=1) continue;
+            hfxPut106(out,"streak",x+(i-1)*20,y+10-40*m,.5,.9,-Math.PI/2,.45*Math.sin(Math.PI*m),HFX_W_VIOLET106);
+         }
+      }
+      // 登峰造极 · 守御翼: wings spread wide into a silver aegis while two taunt rings roll out.
+      private static function hfxWAegis106(t:Number, x:Number, y:Number, seed:int, out:Array) : void
+      {
+         var a:Number=t<.9 ? 1 : Math.max(0,(1.2-t)/.3);
+         var open:Number=hfxBack106(Math.min(1,t/.35));
+         hfxWWings106(out,x,y,.68,-1+1.35*open,.92*a,HFX_W_ICE106,.6*a*(.8+.2*Math.sin(t*10)));
+         hfxPut106(out,"hex",x,y-2,.42+.14*hfxOut106(t/.3),.48+.16*hfxOut106(t/.3),0,.5*a,HFX_W_SILVER106);
+         var i:int;var k:Number;
+         for(i=0;i<2;i++)
+         {
+            k=hfxClamp106((t-.05-i*.3)/.6);
+            if(k<=0 || k>=1) continue;
+            hfxPut106(out,"ring",x,y+30,.2+.7*hfxOut106(k),.2+.7*hfxOut106(k),0,.5*(1-k),i ? HFX_W_ICE106 : HFX_W_SILVER106,true,.4);
+         }
+         for(i=0;i<4;i++)
+         {
+            k=hfxClamp106((t-.3-i*.1)/.8);
+            if(k<=0) continue;
+            var side:Number=i%2 ? 1 : -1;
+            hfxWFeather106(out,x+side*(40+i*4),y-30,Math.PI/2+side*.4,40,k,side*3,.4,.75*(1-k));
+         }
+      }
+      // 登峰造极 · 破阵翼: wings sweep back leaving violet afterimages; sparks and power streaks.
+      private static function hfxWEdge106(t:Number, x:Number, y:Number, seed:int, out:Array) : void
+      {
+         var a:Number=t<.7 ? 1 : Math.max(0,(1-t)/.3);
+         var sweep:Number=hfxOut106(Math.min(1,t/.25));
+         var angle:Number=-.7+1.15*sweep;
+         var i:int;var k:Number;
+         for(i=3;i>=1;i--)
+         {
+            var lag:Number=hfxOut106(Math.max(0,Math.min(1,(t-i*.05)/.25)));
+            var ghost:Number=-.7+1.15*lag;
+            if(Math.abs(ghost-angle)<.02) continue;
+            for(var side:int=-1;side<=1;side+=2)
+               hfxPut106(out,"panel",x+side*.6*38,y-.6*14,side*.6,.6,side*ghost,(.4-i*.1)*a,HFX_W_VIOLET106);
+         }
+         hfxWWings106(out,x,y,.6,angle,.9*a,HFX_W_VIOLET106,.6*a);
+         for(i=0;i<4;i++)
+         {
+            k=hfxClamp106((t-.08-i*.07)/.5);
+            if(k<=0 || k>=1) continue;
+            hfxPut106(out,"streak",x+(i-1.5)*16,y+16-50*hfxOut106(k),.5,.8,-Math.PI/2,.45*Math.sin(Math.PI*k),HFX_W_VIOLET106);
+            hfxPut106(out,"spark",x+(hfxRand106(seed,50+i)-.5)*60,y-20-30*k,.35,.35,t*4,.6*(1-k),HFX_W_WHITE106);
+         }
+      }
+      // 翼装校准: at the start her wings unfold, ice for the guard wing, violet for the blade wing.
+      private static function hfxWUnfold106(t:Number, x:Number, y:Number, seed:int, blade:Boolean, out:Array) : void
+      {
+         var panel:uint=blade ? HFX_W_VIOLET106 : HFX_W_ICE106;
+         var a:Number=t<.9 ? 1 : Math.max(0,(1.3-t)/.4);
+         var open:Number=hfxBack106(Math.min(1,t/.5));
+         var glint:Number=Math.max(0,1-Math.abs(t-.5)/.15);
+         hfxWWings106(out,x,y,.62,-1.1+1.35*open,.9*a,panel,(.7+.3*glint)*a);
+         hfxPut106(out,"ring",x,y+32,.25+.35*hfxOut106(t/.6),.25+.35*hfxOut106(t/.6),0,.4*a,panel,true,.38);
+         for(var i:int=0;i<5;i++)
+         {
+            var k:Number=hfxClamp106((t-.35-i*.09)/.85);
+            if(k<=0) continue;
+            var side:Number=i%2 ? 1 : -1;
+            hfxWFeather106(out,x+side*(36+hfxRand106(seed,70+i)*16),y-46+i*6,Math.PI/2+side*.3,46,k,side*2.5,.38,.7*(1-k));
+         }
+      }
+      // 登峰造极: the vortex drags the lane in under six wing-blades; they plunge, spikes erupt, feathers scatter.
+      private static function hfxWApex106(t:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_W_HIT106;
+         var cx:Number=tx;var cy:Number=ty+4;
+         var i:int;var a:Number;var k:Number;var dir:Number;
+         var fade:Number=t<.8 ? 1 : Math.max(0,(1.25-t)/.45);
+         var gather:Number=hfxOut106(Math.min(1,t/F));
+         hfxPut106(out,"swirl",cx,cy+18,.95-.3*gather,.95-.3*gather,-t*7,(.2+.4*gather)*fade,HFX_W_ICE106,true,.42);
+         hfxPut106(out,"swirl",cx,cy+18,.7-.2*gather,.7-.2*gather,t*4+1,(.12+.22*gather)*fade,HFX_W_DEEP106,true,.42);
+         // Six wing-blades circling above, alternately black feathers and ice shards; they plunge at F.
+         for(i=0;i<6;i++)
+         {
+            a=i*Math.PI/3+t*1.6;
+            var dive:Number=hfxClamp106((t-F+.06)/.08);
+            var rad:Number=(78-20*gather)*(1-dive);
+            var lift:Number=46*(1-dive);
+            var bx:Number=cx+Math.cos(a)*rad;var by:Number=cy+Math.sin(a)*rad*.42-lift;
+            dir=Math.atan2(cy-by,cx-bx);
+            var show:Number=Math.min(1,t/.12)*(1-hfxClamp106((t-F)/.05));
+            if(show<=0) continue;
+            if(i%2) hfxPut106(out,"feather",bx,by,.55,.55,dir+Math.PI/2,.9*show,0xFFFFFF,false);
+            else hfxPut106(out,"shard",bx,by,.5,.75,dir+Math.PI/2,.85*show,HFX_W_ICE106);
+         }
+         if(t<F) return;
+         k=hfxClamp106((t-F)/(1.25-F));
+         var flash:Number=hfxClamp106((t-F)/.28);
+         hfxPut106(out,"glow",cx,cy,.6+.4*hfxOut106(flash),.5+.3*hfxOut106(flash),0,.6*(1-flash)*(1-flash),HFX_W_ICE106);
+         hfxPut106(out,"glow",cx,cy,.25,.25,0,.6*(1-flash),HFX_W_WHITE106);
+         for(i=0;i<2;i++)
+         {
+            var rk:Number=hfxClamp106((t-F-i*.12)/.55);
+            if(rk<=0 || rk>=1) continue;
+            hfxPut106(out,"ring",cx,cy+18,.25+.75*hfxOut106(rk),.25+.75*hfxOut106(rk),0,.55*(1-rk),i ? HFX_W_SILVER106 : HFX_W_ICE106,true,.38);
+         }
+         // Crystal spikes bursting up from the ground in a fan.
+         for(i=0;i<5;i++)
+         {
+            var sk:Number=hfxClamp106((t-F-i*.025)/.55);
+            if(sk<=0 || sk>=1) continue;
+            var lean:Number=(i-2)*.38;
+            var rise:Number=hfxBack106(Math.min(1,sk/.3));
+            var gx:Number=cx+(i-2)*17;var gy:Number=cy+16-Math.abs(i-2)*4;
+            var hgt:Number=(1.15-Math.abs(i-2)*.2)*rise;
+            hfxPut106(out,"shard",gx+Math.sin(lean)*hgt*20,gy-Math.cos(lean)*hgt*20,.55,hgt,lean,.8*(1-sk*sk),HFX_W_ICE106);
+         }
+         for(i=0;i<8;i++)
+         {
+            dir=-Math.PI/2+(i-3.5)*.42+(hfxRand106(seed,80+i)-.5)*.25;
+            hfxWFeather106(out,cx,cy-6,dir,58+hfxRand106(seed,90+i)*18,hfxClamp106((t-F)/.75),i%2 ? 3.5 : -3.5,.55,.9*(1-hfxClamp106((t-F)/.75)));
+         }
+         for(i=0;i<6;i++)
+         {
+            var mk:Number=hfxClamp106((t-F-.15-i*.06)/.6);
+            if(mk<=0 || mk>=1) continue;
+            hfxPut106(out,"dot",cx+(hfxRand106(seed,100+i)-.5)*90,cy+14-70*mk,.35,.35,0,.55*Math.sin(Math.PI*mk)*fade,HFX_W_ICE106);
+         }
+      }
+      // 登峰造极 · 每个被击中的敌人: a shard drops onto a forming reticle and splinters.
+      private static function hfxWImpale106(t:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_W_HIT106;var i:int;
+         if(t<F)
+         {
+            var f:Number=t/F;
+            var y:Number=ty-110+104*f*f;
+            hfxPut106(out,"hex",tx,ty-4,.6-.28*hfxOut106(f),.6-.28*hfxOut106(f),t*3,.2+.45*f,HFX_W_ICE106);
+            hfxPut106(out,"streak",tx,y-22,.6,.6,Math.PI/2,.3*f,HFX_W_ICE106);
+            hfxPut106(out,"shard",tx,y,.38,.9,Math.PI,.9,HFX_W_ICE106);
+            return;
+         }
+         var k:Number=hfxClamp106((t-F)/.4);
+         hfxPut106(out,"glow",tx,ty-6,.3+.3*k,.3+.3*k,0,.5*(1-k)*(1-k),HFX_W_ICE106);
+         hfxPut106(out,"hex",tx,ty-4,.32,.32,F*3,.7*(1-k),HFX_W_ICE106);
+         for(i=0;i<3;i++)
+         {
+            var dir:Number=-Math.PI/2+(i-1)*1.1+(hfxRand106(seed,110+i)-.5)*.3;var dist:Number=8+20*hfxOut106(k);
+            hfxPut106(out,"shard",tx+Math.cos(dir)*dist,ty-6+Math.sin(dir)*dist,.28,.28,dir+Math.PI/2,.75*(1-k),HFX_W_ICE106);
+         }
+      }
+      // 猎空信标 · 引爆: the reticle implodes, then shatters; the blade wing adds a violet burst.
+      private static function hfxWBurst106(t:Number, tx:Number, ty:Number, seed:int, blade:Boolean, out:Array) : void
+      {
+         var x:Number=tx;var y:Number=ty-6;var i:int;var dir:Number;var p:Number;
+         var T:Number=.14;
+         if(t<T)
+         {
+            p=t/T;
+            hfxPut106(out,"hex",x,y,.45-.2*p*p,.45-.2*p*p,t*14,.55+.35*p,HFX_W_ICE106);
+            hfxPut106(out,"glow",x,y,.2+.25*p,.2+.25*p,0,.3+.3*p,HFX_W_ICE106);
+            for(i=0;i<6;i++)
+            {
+               dir=i*Math.PI/3+.3;
+               hfxPut106(out,"dot",x+Math.cos(dir)*40*(1-p),y+Math.sin(dir)*40*(1-p),.35,.35,0,.6*p,HFX_W_WHITE106);
+            }
+            return;
+         }
+         var k:Number=hfxClamp106((t-T)/(.85-T));
+         var flash:Number=hfxClamp106((t-T)/.25);
+         hfxPut106(out,"glow",x,y,.45+.4*hfxOut106(flash),.45+.4*hfxOut106(flash),0,.65*(1-flash)*(1-flash),HFX_W_ICE106);
+         hfxPut106(out,"spark",x,y,.9*(1-flash)+.2,.9*(1-flash)+.2,t*2,.75*(1-flash),HFX_W_WHITE106);
+         hfxPut106(out,"ring",x,y+14,.2+.6*hfxOut106(k),.2+.6*hfxOut106(k),0,.5*(1-k),HFX_W_ICE106,true,.42);
+         for(i=0;i<6;i++)
+         {
+            dir=i*Math.PI/3+(hfxRand106(seed,120+i)-.5)*.4;var dist:Number=10+46*hfxOut106(k);
+            hfxPut106(out,"shard",x+Math.cos(dir)*dist,y+Math.sin(dir)*dist,.34*(1-k*.5),.34*(1-k*.5),dir+Math.PI/2+k*3,.8*(1-k),HFX_W_ICE106);
+         }
+         for(i=0;i<4;i++) hfxWFeather106(out,x,y,-Math.PI/2+(i-1.5)*.8,40,k,i%2 ? 3 : -3,.45,.8*(1-k*k));
+         if(!blade) return;
+         hfxPut106(out,"ring",x,y,.2+.5*hfxOut106(flash),.2+.5*hfxOut106(flash),0,.55*(1-flash),HFX_W_VIOLET106);
+         for(i=0;i<4;i++)
+         {
+            dir=i*Math.PI/2+Math.PI/4;var reach:Number=14+30*hfxOut106(flash);
+            hfxPut106(out,"streak",x+Math.cos(dir)*reach,y+Math.sin(dir)*reach,.7,.6,dir,.5*(1-flash),HFX_W_VIOLET106);
+         }
+      }
+      // 猎空信标 · 引爆回复: a light plume drifts down onto the ally; mint motes rise.
+      private static function hfxWMend106(t:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var f:Number=hfxClamp106(t/.5);var i:int;
+         var a:Number=t<.5 ? .75 : .75*Math.max(0,(.8-t)/.3);
+         var px:Number=tx+6*Math.sin(t*9+seed);var py:Number=ty-62+50*hfxOut106(f);
+         hfxPut106(out,"plume",px,py,.55,.55,.3*Math.sin(t*7+seed),a,HFX_W_MINT106);
+         if(t>.4) hfxPut106(out,"glow",tx,ty-8,.35+.2*(t-.4),.35+.2*(t-.4),0,.35*Math.max(0,(.8-t)/.4),HFX_W_MINT106);
+         for(i=0;i<3;i++)
+         {
+            var m:Number=hfxClamp106((t-.3-i*.1)/.45);
+            if(m<=0 || m>=1) continue;
+            hfxPut106(out,"dot",tx+(i-1)*16,ty+10-46*m,.3,.3,0,.6*Math.sin(Math.PI*m),HFX_W_MINT106);
+         }
+      }
+      // 折翼同频: a feather flies from her to the ally who changed lanes, then wraps them in wings.
+      private static function hfxWEscort106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var dx:Number=tx-sx;var dy:Number=ty-sy;var far:Boolean=dx*dx+dy*dy>100;
+         var T:Number=far ? .3 : 0;var i:int;
+         if(far && t<T)
+         {
+            var f:Number=hfxInOut106(t/T);
+            var p:Array=hfxWPath106(f,sx,sy-12,tx,ty-12,-22);
+            for(i=1;i<=6;i++)
+            {
+               var back:Number=f-i*.05;
+               if(back<0) break;
+               var q:Array=hfxWPath106(back,sx,sy-12,tx,ty-12,-22);
+               hfxPut106(out,"dot",q[0],q[1],.3*(1-i/7)+.1,.3*(1-i/7)+.1,0,.45*(1-i/7),HFX_W_ICE106);
+            }
+            hfxPut106(out,"plume",p[0],p[1],.55,.55,p[2]+Math.PI/2,.5,HFX_W_ICE106);
+            hfxPut106(out,"feather",p[0],p[1],.5,.5,p[2]+Math.PI/2,.95,0xFFFFFF,false);
+            return;
+         }
+         hfxWWrap106(out,t-T,.95-T,tx,ty,.45,HFX_W_ICE106,seed);
+      }
+      // 守御翼 · 分摊: a faint silver pulse from the struck ally back to her.
+      private static function hfxWShare106(t:Number, sx:Number, sy:Number, tx:Number, ty:Number, out:Array) : void
+      {
+         var k:Number=hfxClamp106(t/.35);
+         var dx:Number=sx-tx;var dy:Number=sy-ty;var len:Number=Math.sqrt(dx*dx+dy*dy);
+         if(len>8)
+         {
+            hfxPut106(out,"streak",(sx+tx)/2,(sy+ty)/2-8,len/60,.35,Math.atan2(dy,dx),.3*(1-k),HFX_W_SILVER106);
+            var m:Number=hfxOut106(Math.min(1,k*1.4));
+            hfxPut106(out,"dot",tx+dx*m,ty-8+dy*m,.4,.4,0,.5*(1-k),HFX_W_ICE106);
+         }
+         hfxPut106(out,"hex",sx,sy-4,.24,.24,t*3,.45*(1-k),HFX_W_ICE106);
+      }
+      // Persistent poses: [x, y, scaleX, scaleY, rotation, alpha, tint, additive], offsets from the unit.
+      //   beacon  a slow hex reticle over the body and a crystal floating above the head
+      //   share   her wings held half open while she shares damage (guard wing), panels breathing
+      public static function hfxWPose106(kind:String, index:int, t:Number, seed:int) : Array
+      {
+         var phase:Number=seed*.7;
+         if(kind=="beacon")
+         {
+            if(index==0) return [0,-4,.42,.42,t*.7+phase,.36+.1*Math.sin(t*3+phase),HFX_W_ICE106,true];
+            return [0,-74+3*Math.sin(t*2.6+phase),.36,.5,0,.46+.12*Math.sin(t*3.4+phase),HFX_W_ICE106,true];
+         }
+         if(kind=="share")
+         {
+            var side:Number=index%2 ? -1 : 1;var angle:Number=.15+.1*Math.sin(t*2.2+phase);
+            if(index<2) return [side*19,-7,side*.5,.5,side*angle,.5,0xFFFFFF,false];
+            return [side*19,-7,side*.5,.5,side*angle,.25+.12*Math.sin(t*2.2+phase+1),HFX_W_ICE106,true];
+         }
+         return null;
+      }
+      // END HFX W PURE 106
+
+      // Claimed hits use the shortest bullet wait, so they land HFX_W_HIT106 s after the claim.
+      private static const HFX_W_FAST106:Number = 100000;
+      // Presentation bookkeeping only; never read by combat code.
+      private var hfxWSeen106:Object = {};
+      private var hfxWSeenSerial106:int = -1;
+      private function hfxWFirst106(name:String) : Boolean
+      {
+         if(hfxWSeenSerial106!=manualOwnerActionSerial) {hfxWSeenSerial106=manualOwnerActionSerial;hfxWSeen106={};}
+         if(hfxWSeen106[name]) return false;
+         hfxWSeen106[name]=true;
+         return true;
+      }
+      private function hfxWBlade106() : Boolean
+      {
+         return Boolean(abilityState && abilityState.champKaisa106 && abilityState.champKaisa106.stance=="blade");
+      }
+      // Her own pulses and hit names are claimed for whoever casts the kit (skill-book copies included);
+      // the plain basic-attack effect only for Champion Kai'Sa herself.
+      private function heroFxClaimW106(event:String, kind:String, target:Avatar, extra:Object) : Boolean
+      {
+         if(event=="pulse" && kind.indexOf("champ_kaisa_")==0)
+         {
+            var unit:Avatar=target || this;var blade:Boolean=hfxWBlade106();
+            switch(kind)
+            {
+               case "champ_kaisa_seek": heroFx106("w:wrap",this);break;
+               case "champ_kaisa_apex": heroFx106("w:apex",unit);break;
+               case "champ_kaisa_ward": heroFx106(blade ? "w:wardb" : "w:ward",unit);break;
+               case "champ_kaisa_aegis": heroFx106("w:aegis",this);break;
+               case "champ_kaisa_edge": heroFx106("w:edge",this);break;
+               case "champ_kaisa_wings": heroFx106(blade ? "w:wingsb" : "w:wings",this);break;
+               case "champ_kaisa_detonate": heroFx106(blade ? "w:burstb" : "w:burst",unit);break;
+               case "champ_kaisa_mend": heroFx106("w:mend",unit);break;
+               case "champ_kaisa_escort": heroFx106("w:escort",unit);break;
+               case "champ_kaisa_share": heroFx106("w:share",unit);break;
+            }
+            return true;
+         }
+         if(event!="native" || !target) return false;
+         var hit:String;
+         if(kind=="FX_CHAMP_KAISA_LANCE") hit="w:lance";
+         else if(kind=="FX_CHAMP_KAISA_SEEK") hit="w:slash";
+         else if(kind=="FX_CHAMP_KAISA_APEX") hit=hfxWFirst106("apex"+target.abilityIndex) ? "w:impale" : "";
+         else if(kind=="E_008" && hfxWIs106()) hit="w:bolt";
+         else return false;
+         if(hit) heroFx106(hit,target);
+         if(extra) extra.sp=HFX_W_FAST106;
+         return true;
+      }
+      private function hfxWIs106() : Boolean
+      {
+         return Boolean(avatarData) && GlobalData.baseModHeroId(String(avatarData.id)).split("_").slice(0,2).join("_")=="A_1806";
+      }
+      private static function hfxWStateKind106(row:Object) : String
+      {
+         if(!row) return "";
+         if(row.key=="champKaisaBeacon106") return "beacon";
+         if(row.key=="champKaisaShare106") return "share";
+         return "";
+      }
+      private static function heroFxStateW106(row:Object) : Array
+      {
+         switch(hfxWStateKind106(row))
+         {
+            case "beacon": return ["w:hex","w:shard"];
+            case "share": return ["w:wing","w:wing","w:panel","w:panel"];
+         }
+         return null;
+      }
+      private static function heroFxAnimateW106(art:DisplayObject, row:Object, index:int, t:Number, seed:int) : Boolean
+      {
+         var kind:String=hfxWStateKind106(row);
+         if(!kind) return false;
+         var pose:Array=hfxWPose106(kind,index,t,seed);
+         if(!pose) return false;
+         art.x=pose[0];art.y=pose[1];art.scaleX=pose[2];art.scaleY=pose[3];art.rotation=pose[4];art.alpha=pose[5];
+         art.blendMode=pose[7] ? "add" : "normal";
+         if(art is Image) Image(art).color=uint(pose[6]);
+         return true;
+      }
+      // END CHAMPION KAISA FX 106
       // BEGIN HERO FX A 106
       // 组 A：娑娜 1228、崔斯特(法官) 1214、劫+影分身(nine)、提莫 1209、布里茨 1204、伊泽瑞尔(足球) 1213、卡尔玛(nine)
       // Contract (see hero_fx_core_106.aspart): kinds and texture ids are local names here;
@@ -13211,9 +14069,505 @@ package com.meng52.game.module.avatar
          abilityFeedback("FMVP","",0xFFD568);
       }
 
+      private static var champKaisaShareDepth106:int = 0;
+      private static var champKaisaBeaconSeq106:int = 0;
+      private static var champKaisaEscortBusy106:Boolean = false;
+
+      private function champKaisaAction(skill:SkillSet, ability:String) : Array
+      {
+         var action:Array=skill && skill.skills && skill.skills.length ? skill.skills[0] as Array : null;
+         return action && action[0]=="manual_ability" && action[1]=="champion_kaisa_"+ability ? action : null;
+      }
+
+      private function champKaisaCalibrate106() : Object
+      {
+         var action:Array=champKaisaAction(skillB,"wings");
+         if(!action || !abilityState) return null;
+         var st:Object=abilityState.champKaisa106;
+         if(!st)
+         {
+            var entryAp:Number=Math.max(1,abilityEntryAttack>0 ? abilityEntryAttack : ap);
+            var isGuard:Boolean=hpMax>=entryAp*Number(action[4]);
+            st={
+               stance:isGuard ? "guard" : "blade",
+               defBonus:isGuard ? Number(action[5]) : 0,
+               shieldBonus:isGuard ? Number(action[6]) : 0,
+               weak:isGuard ? Number(action[7]) : 0,
+               statBonus:isGuard ? 0 : int(action[8]),
+               sunder:isGuard ? 0 : Number(action[9]),
+               burst:isGuard ? 0 : Number(action[10]),
+               escortRound:-1,
+               escortCount:0
+            };
+            abilityState.champKaisa106=st;
+            abilityState.champKaisaDef106=st.defBonus;
+            abilityState.champKaisaShield106=st.shieldBonus;
+            abilityState.champKaisaHit106=st.statBonus;
+            abilityState.champKaisaCrit106=st.statBonus;
+         }
+         return st;
+      }
+
+      private function champKaisaStart106() : void
+      {
+         if(!abilityState) return;
+         delete abilityState.champKaisa106;
+         delete abilityState.champKaisaBeacons106;
+         delete abilityState.champKaisaBurstRound106;
+         abilityState.champKaisaShareRounds106=-1;
+         abilityState.champKaisaShareRate106=0;
+         abilityState.champKaisaDef106=0;
+         abilityState.champKaisaShield106=0;
+         abilityState.champKaisaHit106=0;
+         abilityState.champKaisaCrit106=0;
+         if(champKaisaCalibrate106()) fxPulse104("champ_kaisa_wings",this);
+      }
+
+      private function champKaisaHasBeacon106() : Boolean
+      {
+         var beacons:Object=abilityState ? abilityState.champKaisaBeacons106 : null;
+         if(!beacons) return false;
+         for(var k:String in beacons) if(beacons[k]) return true;
+         return false;
+      }
+
+      private function champKaisaTick106() : void
+      {
+         if(!abilityState) return;
+         var beacons:Object=abilityState.champKaisaBeacons106;
+         if(beacons)
+         {
+            var keys:Array=[];
+            for(var k:String in beacons) keys.push(k);
+            for each(k in keys)
+            {
+               if(int(beacons[k].rounds)<=0) delete beacons[k];
+               else --beacons[k].rounds;
+            }
+         }
+         if(abilityState.champKaisaShareRounds106!=null && int(abilityState.champKaisaShareRounds106)>=0)
+         {
+            if(int(abilityState.champKaisaShareRounds106)<=0) abilityState.champKaisaShareRounds106=-1;
+            else --abilityState.champKaisaShareRounds106;
+         }
+      }
+
+      private function champKaisaIncoming106(amount:Number, source:Avatar, kind:int, derived:Boolean) : Number
+      {
+         if(!GameMap.currentMap || amount<=0 || !source || source.team==team) return amount;
+         if(!(kind>=1 && kind<=3 || kind==6 || kind==7)) return amount;
+         var beacons:Object=source.abilityState ? source.abilityState.champKaisaBeacons106 : null;
+         if(beacons)
+         {
+            var reduceRate:Number=0;
+            for(var k:String in beacons)
+               if(beacons[k] && Number(beacons[k].reduce)>reduceRate) reduceRate=Number(beacons[k].reduce);
+            if(reduceRate>0) amount=Tools.toInt(amount*(1-reduceRate));
+         }
+         if(kind>=1 && kind<=3 && !derived && champKaisaShareDepth106==0)
+         {
+            for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            {
+               if(!ally || ally===this || ally.hp<=0 || ally.line!=line || ally.camilleWild) continue;
+               if(ally.abilityState && ally.abilityState.champKaisaShareRounds106!=null && int(ally.abilityState.champKaisaShareRounds106)>=0)
+               {
+                  var transfer:int=Tools.toInt(amount*Number(ally.abilityState.champKaisaShareRate106 || 0.30));
+                  if(transfer>0)
+                  {
+                     amount-=transfer;
+                     ally.fxPulse104("champ_kaisa_share",this);
+                     ++champKaisaShareDepth106;
+                     try { ally.injured(transfer,1,null,8,source,false,source,null,"",true); }
+                     finally { --champKaisaShareDepth106; }
+                  }
+                  break;
+               }
+            }
+         }
+         return amount;
+      }
+
+      private function champKaisaStanceDebuff106(target:Avatar, duration:int) : void
+      {
+         var st:Object=champKaisaCalibrate106();
+         if(!st || !target || target.hp<=0 || hp<=0) return;
+         if(st.stance=="guard" && Number(st.weak)>0) abilityControl(target,"weak",duration,Number(st.weak));
+         else if(st.stance=="blade" && Number(st.sunder)>0) abilityControl(target,"sunder",duration,Number(st.sunder));
+      }
+
+      private function champKaisaDetonate106(target:Avatar, pAction:Array = null) : Boolean
+      {
+         if(!target || !target.abilityState || !target.abilityState.champKaisaBeacons106) return false;
+         var ownerKey:String=String(abilityIndex);
+         var beacons:Object=target.abilityState.champKaisaBeacons106;
+         if(!beacons[ownerKey]) return false;
+         pAction=pAction || champKaisaAction(skillB,"wings");
+         if(!pAction || hp<=0 || camilleWild || !GameMap.currentMap) return false;
+         delete beacons[ownerKey];
+         fxPulse104("champ_kaisa_detonate",target);
+         var healAmt:int=Tools.toInt(hpMax*Number(pAction[19])+getDamage()*Number(pAction[20]));
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            if(ally && ally.hp>0 && ally.line==target.line)
+            {
+               fxPulse104("champ_kaisa_mend",ally);
+               ally.injured(healAmt,1,null,4,this,false,this);
+            }
+         if(target.hp>0)
+         {
+            var alreadyCc:Boolean=Boolean(target.buffs["stun"] || target.camilleWild);
+            if(!alreadyCc) abilityControl(target,"stun",int(pAction[21]));
+            else
+            {
+               var towardOwner:int=team==1 ? 1 : -1;
+               var bestHero:Avatar=null;
+               var bestAny:Avatar=null;
+               for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+               {
+                  if(!foe || foe===target || foe.hp<=0 || foe.line!=target.line || foe.buffs["stun"] || foe.camilleWild) continue;
+                  if(!bestAny || towardOwner*foe.pos>towardOwner*bestAny.pos) bestAny=foe;
+                  if(foe.getType()==1 && !foe.isManualSummonUnit && (!bestHero || towardOwner*foe.pos>towardOwner*bestHero.pos)) bestHero=foe;
+               }
+               var secondary:Avatar=bestHero ? bestHero : bestAny;
+               if(secondary) abilityControl(secondary,"stun",int(pAction[21]));
+               else
+               {
+                  var curseLayers:int=int(pAction[22]);
+                  for(var ci:int=0; ci<curseLayers && target.hp>0; ++ci) abilityControl(target,"curse",1);
+               }
+            }
+         }
+         var st:Object=champKaisaCalibrate106();
+         var roundNow:int=GameMap.currentMap ? int(GameMap.currentMap.roundNum) : 0;
+         if(!target.abilityState.champKaisaBurstRound106) target.abilityState.champKaisaBurstRound106={};
+         if(st && st.stance=="blade" && Number(st.burst)>0 && target.hp>0 && hp>0 &&
+            target.abilityState.champKaisaBurstRound106[ownerKey]!==roundNow)
+         {
+            target.abilityState.champKaisaBurstRound106[ownerKey]=roundNow;
+            abilityHit(target,Number(st.burst),2,"");
+         }
+         return true;
+      }
+
+      private function champKaisaApplyBeacon106(target:Avatar, duration:int) : void
+      {
+         if(!target || hp<=0 || !GameMap.currentMap) return;
+         var pAction:Array=champKaisaAction(skillB,"wings");
+         if(pAction) champKaisaDetonate106(target,pAction);
+         if(hp<=0 || target.hp<=0) return;
+         var reduceRate:Number=pAction ? Number(pAction[17]) : 0.15;
+         var cap:int=pAction ? int(pAction[18]) : 2;
+         var ownerKey:String=String(abilityIndex);
+         if(!target.abilityState.champKaisaBeacons106) target.abilityState.champKaisaBeacons106={};
+         var holders:Array=[];
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+            if(foe && foe!==target && foe.hp>0 && foe.abilityState && foe.abilityState.champKaisaBeacons106 && foe.abilityState.champKaisaBeacons106[ownerKey])
+               holders.push(foe);
+         while(holders.length>=cap)
+         {
+            var oldestIdx:int=0;
+            for(var hi:int=1; hi<holders.length; ++hi)
+               if(int(holders[hi].abilityState.champKaisaBeacons106[ownerKey].seq)<int(holders[oldestIdx].abilityState.champKaisaBeacons106[ownerKey].seq))
+                  oldestIdx=hi;
+            delete holders[oldestIdx].abilityState.champKaisaBeacons106[ownerKey];
+            holders.splice(oldestIdx,1);
+         }
+         ++champKaisaBeaconSeq106;
+         target.abilityState.champKaisaBeacons106[ownerKey]={
+            owner:this,
+            rounds:duration,
+            reduce:reduceRate,
+            seq:champKaisaBeaconSeq106
+         };
+      }
+
+      private function champKaisaDetonateLane106(lane:int, pAction:Array = null, maxSeq:int = -1) : Boolean
+      {
+         if(hp<=0 || camilleWild || !GameMap.currentMap) return false;
+         pAction=pAction || champKaisaAction(skillB,"wings");
+         if(!pAction) return false;
+         var towardKaisa:int=team==1 ? 1 : -1;
+         var ownerKey:String=String(abilityIndex);
+         var markedVictim:Avatar=null;
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         {
+            if(!foe || foe.hp<=0 || foe.line!=lane || !foe.abilityState || !foe.abilityState.champKaisaBeacons106) continue;
+            var mark:Object=foe.abilityState.champKaisaBeacons106[ownerKey];
+            if(!mark || (maxSeq>=0 && int(mark.seq)>maxSeq)) continue;
+            if(!markedVictim || towardKaisa*foe.pos>towardKaisa*markedVictim.pos) markedVictim=foe;
+         }
+         if(!markedVictim) return false;
+         var detCtx:Object=beginAbilityAttack(this,"passive");
+         try { return champKaisaDetonate106(markedVictim,pAction); }
+         finally { endAbilityAttack(detCtx); }
+      }
+
+      private function champKaisaRelined106(oldLine:int, newLine:int, forced:Boolean) : void
+      {
+         if(forced || oldLine==newLine || hp<=0 || !GameMap.currentMap) return;
+         if(getType()!=1 || isManualSummonUnit || champKaisaEscortBusy106) return;
+         var roundNow:int=int(GameMap.currentMap.roundNum);
+         var outerCtx:Object=currentAbilityAttack();
+         var defer:Boolean=Boolean(outerCtx && outerCtx.owner===this && outerCtx.kind=="active");
+         var maxSeq:int=champKaisaBeaconSeq106;
+         champKaisaEscortBusy106=true;
+         try
+         {
+            var allies:Array=[];
+            for each(var unit:Avatar in GameMap.currentMap.getAliveList(team)) allies.push(unit);
+            for each(var kaisa:Avatar in allies)
+            {
+               if(!kaisa || kaisa.hp<=0 || kaisa.camilleWild) continue;
+               var pAction:Array=kaisa.champKaisaAction(kaisa.skillB,"wings");
+               if(!pAction) continue;
+               var st:Object=kaisa.champKaisaCalibrate106();
+               if(!st) continue;
+               if(st.escortRound!==roundNow) { st.escortRound=roundNow; st.escortCount=0; }
+               var cap:int=int(kaisa.skinBondNumber104("champ_kaisa_escort_cap",Number(pAction[11])));
+               if(int(st.escortCount)>=cap) continue;
+               st.escortCount=int(st.escortCount)+1;
+               var purifyN:int=int(pAction[12]);
+               var shieldVal:int=Tools.toInt(kaisa.hpMax*Number(pAction[13])+kaisa.getDamage()*Number(pAction[14]));
+               var steelVal:Number=Number(pAction[15]);
+               var turns:int=int(pAction[16]);
+               var steelTurns:int=int(kaisa.skinBondNumber104("champ_kaisa_escort_steel_turns",turns));
+               var escortCtx:Object=beginAbilityAttack(kaisa,"passive");
+               try
+               {
+                  kaisa.abilityFeedback("折翼同频","",0x7FD8FF);
+                  if(hp>0)
+                  {
+                     addPurifyCharges(purifyN);
+                     addBuff("shield",turns,shieldVal,0,-1,kaisa);
+                     kaisa.fxPulse104("champ_kaisa_escort",this);
+                  }
+                  var rear:Avatar=null;
+                  var rearRatio:Number=2;
+                  for each(var remainer:Avatar in GameMap.currentMap.getAliveList(team))
+                  {
+                     if(!remainer || remainer===this || remainer.hp<=0 || remainer.line!=oldLine) continue;
+                     var r:Number=remainer.hp/Math.max(1,remainer.hpMax);
+                     if(!rear || r<rearRatio) { rear=remainer; rearRatio=r; }
+                  }
+                  if(rear)
+                  {
+                     rear.addBuff("shield",turns,shieldVal,0,-1,kaisa);
+                     rear.addBuff("steel",steelTurns,steelVal,0,-1,kaisa);
+                     kaisa.fxPulse104("champ_kaisa_escort",rear);
+                  }
+               }
+               finally { endAbilityAttack(escortCtx); }
+               if(defer)
+               {
+                  if(!outerCtx.champKaisaDetonates106) outerCtx.champKaisaDetonates106=[];
+                  (outerCtx.champKaisaDetonates106 as Array).push({kaisa:kaisa,lane:newLine,maxSeq:maxSeq,action:pAction});
+               }
+               else kaisa.champKaisaDetonateLane106(newLine,pAction,maxSeq);
+            }
+         }
+         finally { champKaisaEscortBusy106=false; }
+      }
+
+      private function champKaisaSelectTarget106(apex:Boolean) : Avatar
+      {
+         if(!GameMap.currentMap) return null;
+         var solo:Boolean=false;
+         if(apex)
+         {
+            solo=true;
+            for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+               if(ally && ally!==this && ally.hp>0 && ally.line==line) { solo=false; break; }
+         }
+         var otherFoes:Array=[];
+         var sameFoes:Array=[];
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         {
+            if(!foe || foe.hp<=0) continue;
+            if(foe.line==line) sameFoes.push(foe);
+            else otherFoes.push(foe);
+         }
+         var pool:Array=solo ? sameFoes : (otherFoes.length ? otherFoes : sameFoes);
+         if(!pool.length) return null;
+         var heroes:Array=[];
+         for each(foe in pool) if(foe.getType()==1 && !foe.isManualSummonUnit) heroes.push(foe);
+         var candidates:Array=heroes.length ? heroes : pool;
+         var ownerKey:String=String(abilityIndex);
+         var preferred:Array=[];
+         for each(foe in candidates)
+         {
+            var hasMark:Boolean=Boolean(foe.abilityState && foe.abilityState.champKaisaBeacons106 && foe.abilityState.champKaisaBeacons106[ownerKey]);
+            if(apex ? hasMark : !hasMark) preferred.push(foe);
+         }
+         var finalPool:Array=preferred.length ? preferred : candidates;
+         var best:Avatar=null;
+         for each(foe in finalPool)
+            if(!best || foe.getDamage()>best.getDamage()) best=foe;
+         return best;
+      }
+
+      private function champKaisaCanCast106(ability:String) : Boolean
+      {
+         if(camilleWild || hp<=0 || !GameMap.currentMap || ability=="wings") return false;
+         if(ability=="apex" && (abilityState.root || buffs["root"])) return false;
+         return champKaisaSelectTarget106(ability=="apex")!=null;
+      }
+
+      private function champKaisaExecute106(ability:String, skill:SkillSet) : Boolean
+      {
+         var action:Array=champKaisaAction(skill,ability);
+         if(!action || !champKaisaCanCast106(ability)) return false;
+         var st:Object=champKaisaCalibrate106();
+         var towardOwner:int=team==1 ? 1 : -1;
+         var foe:Avatar;
+         var front:Avatar;
+         var laneFoes:Array;
+         var victim:Avatar;
+         var victims:Array;
+         var duration:int;
+
+         if(ability=="seeker")
+         {
+            duration=int(action[13]);
+            var selfShield:int=Tools.toInt(hpMax*Number(action[4])+getDamage()*Number(action[5]));
+            addBuff("shield",duration,selfShield,0,-1,this);
+            fxPulse104("champ_kaisa_seek",this);
+            laneFoes=[];
+            front=null;
+            for each(foe in GameMap.currentMap.getAliveList(otherTeam))
+            {
+               if(!foe || foe.hp<=0 || foe.line!=line) continue;
+               laneFoes.push(foe);
+               if(!front || towardOwner*foe.pos>towardOwner*front.pos) front=foe;
+            }
+            if(front)
+            {
+               if(!abilityState.root && !buffs["root"])
+                  reline(line,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+towardOwner*int(action[6]))));
+               victims=[front].concat(abilityCandidates(otherTeam,line,front.pos,Number(action[7]),Math.max(0,int(action[8])-1),false,"nearest",[front]));
+               var pushDist:int=int(action[10]);
+               for each(victim in victims)
+               {
+                  if(hp>0 && victim.hp>0)
+                  {
+                      var seekerHit:Boolean=abilityHit(victim,Number(action[9]),1,"FX_CHAMP_KAISA_SEEK");
+                     if(victim.hp>0 && pushDist>0 && !victim.buffs["purify"] && !victim.s2AnnieImmune())
+                        victim.checkMove(false,pushDist,this,-1,true);
+                      if(seekerHit) champKaisaDetonate106(victim);
+                  }
+               }
+            }
+            if(hp<=0) return true;
+            var lanceTarget:Avatar=champKaisaSelectTarget106(false);
+            if(lanceTarget && lanceTarget.hp>0)
+            {
+                var lanceHit:Boolean=false;
+               abilityState.champKaisaSureHit106=true;
+                try { lanceHit=abilityHit(lanceTarget,Number(action[11]),2,"FX_CHAMP_KAISA_LANCE"); }
+               finally { delete abilityState.champKaisaSureHit106; }
+                if(lanceHit && hp>0)
+               {
+                  var curseN:int=int(action[12]);
+                  for(var ci:int=0; ci<curseN && lanceTarget.hp>0; ++ci) abilityControl(lanceTarget,"curse",1);
+                  champKaisaApplyBeacon106(lanceTarget,duration);
+                  if(hp>0 && lanceTarget.hp>0) champKaisaStanceDebuff106(lanceTarget,duration);
+               }
+            }
+            return true;
+         }
+
+         if(ability=="apex")
+         {
+            var primary:Avatar=champKaisaSelectTarget106(true);
+            if(!primary) return false;
+            duration=int(action[9]);
+            var targetLane:int=primary.line;
+            front=primary;
+            for each(foe in GameMap.currentMap.getAliveList(otherTeam))
+               if(foe && foe.hp>0 && foe.line==targetLane && towardOwner*foe.pos>towardOwner*front.pos) front=foe;
+            reline(targetLane,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+towardOwner*int(action[4]))));
+            if(hp<=0) return true;
+            abilityFeedback("登峰造极","",0x7FD8FF);
+            fxPulse104("champ_kaisa_apex",front);
+
+            laneFoes=[];
+            front=null;
+            for each(foe in GameMap.currentMap.getAliveList(otherTeam))
+            {
+               if(!foe || foe.hp<=0 || foe.line!=targetLane) continue;
+               laneFoes.push(foe);
+               if(!front || towardOwner*foe.pos>towardOwner*front.pos) front=foe;
+            }
+            if(laneFoes.length && front)
+            {
+               var gatherDist:int=int(action[5]);
+               for each(foe in laneFoes)
+               {
+                  if(foe!==front && !foe.buffs["purify"] && !foe.s2AnnieImmune())
+                  {
+                     var step:int=Math.min(gatherDist,Math.abs(front.pos-foe.pos));
+                     if(step>0) foe.checkMove(true,step,front,-1,true);
+                  }
+               }
+               laneFoes.sort(function(a:Avatar, b:Avatar):Number { return towardOwner*(b.pos-a.pos); });
+               victims=[];
+               if(primary.hp>0 && primary.line==targetLane) victims.push(primary);
+               for each(foe in laneFoes)
+                  if(foe!==primary && victims.length<int(action[6])) victims.push(foe);
+               var magAtk:Number=Number(action[7]);
+               var magHp:Number=Number(action[8]);
+               for each(victim in victims)
+               {
+                  if(hp>0 && victim.hp>0)
+                  {
+                      var apexHit:Boolean=magAtk>0 && abilityHit(victim,magAtk,2,"FX_CHAMP_KAISA_APEX");
+                     if(hp>0 && victim.hp>0 && magHp>0)
+                     {
+                        var curCtx:Object=currentAbilityAttack();
+                        var hadNoCrit:Boolean=Boolean(curCtx && curCtx.noCrit106);
+                        if(curCtx) curCtx.noCrit106=true;
+                         try { if(abilityHit(victim,hpMax*magHp/Math.max(1,getDamage()),2,"FX_CHAMP_KAISA_APEX")) apexHit=true; }
+                        finally { if(curCtx) { if(hadNoCrit) curCtx.noCrit106=true; else delete curCtx.noCrit106; } }
+                     }
+                      if(apexHit) champKaisaApplyBeacon106(victim,duration);
+                  }
+               }
+               if(hp>0 && primary.hp>0) champKaisaStanceDebuff106(primary,duration);
+            }
+            if(hp<=0) return true;
+            var allyShield:int=Tools.toInt(hpMax*Number(action[11])+getDamage()*Number(action[12]));
+            var isGuard:Boolean=Boolean(st && st.stance=="guard");
+            for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            {
+               if(!ally || ally.hp<=0 || ally.line!=line) continue;
+               if(ally!==this) fxPulse104("champ_kaisa_ward",ally);
+               ally.addPurifyCharges(int(action[10]));
+               ally.addBuff("shield",duration,allyShield,0,-1,this);
+               if(!isGuard)
+               {
+                  ally.addBuff("strong",duration,Number(action[14]),0,-1,this);
+                  ally.addBuff("hitup",duration,int(action[15]),0,-1,this);
+               }
+            }
+            fxPulse104(isGuard ? "champ_kaisa_aegis" : "champ_kaisa_edge",this);
+            if(isGuard)
+            {
+               addBuff("taunt",duration,0,0,-1,this);
+               addBuff("bless",duration,1,0,-1,this);
+               abilityState.champKaisaShareRounds106=duration;
+               abilityState.champKaisaShareRate106=Number(action[13]);
+            }
+            else
+            {
+               addBuff("fleeup",duration,int(action[16]),0,-1,this);
+            }
+            return true;
+         }
+         return false;
+      }
+
       public function abilityCanCast(kind:String, distance:int, sourceSkill:* = null) : Boolean
       {
          if(kind.indexOf("champion_camille_")==0) return camilleCanCast(kind.substr(17));
+         if(kind.indexOf("champion_kaisa_")==0) return champKaisaCanCast106(kind.substr(15));
          if(hp <= 0 || !GameMap.currentMap) return false;
          if(kind.indexOf("six_")==0) return sixStarCanCast105(kind,distance);
          if(kind.indexOf("demon_trynd_")==0) return demonCanCast105(kind);
@@ -13296,7 +14650,7 @@ package com.meng52.game.module.avatar
          var launchTime:Number=castTime+0.45;
          var flightTime:Number=0.35;
          layer.delayCall(layer.infoLayer.showSkill,castTime,"不讲道理",this,team==1 ? "skill0Bg" : "skill1Bg");
-         var allies:Vector.<Avatar>=map ? map.getAliveList(team) : null;
+         var allies:Vector.<Avatar> = map ? map.getAliveList(team) : null;
          if(allies && layer.infoLayer && layer.infoLayer.popTextForAvatar != null)
          {
             for each(var ally:Avatar in allies)
@@ -14002,6 +15356,9 @@ package com.meng52.game.module.avatar
       {
          var result:Array=[];var key:String;var state:Object;var unit:Avatar;var kind:String;var count:int;
          if(hp<=0) return result;
+         if(champKaisaHasBeacon106()) result.push({key:"champKaisaBeacon106",kind:"exposed",target:this});
+         if(abilityState && abilityState.champKaisaShareRounds106!=null && int(abilityState.champKaisaShareRounds106)>=0)
+            result.push({key:"champKaisaShare106",kind:"guard",target:this});
          if(yasuoIs104() && shieldValue104()>0) result.push({key:"nightShield104",kind:"guard",target:this});
          for each(key in ["wanted","exposed","charmed","cold","airborne","contract","windmark"])
             if(s2LiveMark(this,key)) result.push({key:key,kind:key,target:this});
@@ -14361,6 +15718,7 @@ package com.meng52.game.module.avatar
       private function executeAbilityBody(kind:String, scale:Number, effect:String, sourceSkill:*) : Boolean
       {
          if(kind.indexOf("champion_camille_")==0) return camilleExecute(kind.substr(17),sourceSkill as SkillSet);
+         if(kind.indexOf("champion_kaisa_")==0) return champKaisaExecute106(kind.substr(15),sourceSkill as SkillSet);
          if(kind.indexOf("six_")==0) return sixStarExecute105(kind,effect,sourceSkill);
          if(kind.indexOf("demon_trynd_")==0) return demonExecute105(kind,sourceSkill);
          if(kind.indexOf("night_yasuo_")==0) return yasuoExecute104(kind,sourceSkill);
@@ -17044,6 +18402,8 @@ package com.meng52.game.module.avatar
          if(param1 == "shield" && ratioDamage104()) param3 = Tools.toInt(param3 * precisionRecovery105(source || this));
          if(param1 == "shield" && source) param3 *= source.getRecoveryTalentMultiplier();
          if(param1 == "shield" && source) param3 = source.abyssAmplifyHeal104(param3);
+         if(param1 == "shield" && source && source.abilityState && source.abilityState.champKaisaShield106)
+            param3 = Tools.toInt(param3 * (1 + Number(source.abilityState.champKaisaShield106)));
          var _loc11_:Buff = new Buff(param1,param2,param3);
          _loc11_.source = source;
          if(param1 == "poison" && source && GlobalData.$mConfig_simple.hero_skill_output_rate_104 != null) _loc11_.poisonHpRate104 = source.poisonSkillOutputRate104();
@@ -17670,6 +19030,7 @@ package com.meng52.game.module.avatar
          var _loc3_:String = null;
          var _loc5_:* = undefined;
          var _loc4_:int = 0;
+         champKaisaTick106();
          for(_loc3_ in buffs)
          {
             _loc1_ = buffs[_loc3_];
@@ -18255,6 +19616,7 @@ package com.meng52.game.module.avatar
                _loc5_ *= 1 + _loc6_.value;
             }
          }
+         if(hpMax && abilityState && abilityState.champKaisaDef106) _loc5_ *= 1 + Number(abilityState.champKaisaDef106);
           _loc4_ = Tools.toInt((_loc4_ * (1 + getManualBattleStack("defense")) +
              Number(abilityState.sixReactionDefense105_dePh || 0)) * _loc5_);
          return Math.max(Tools.toInt(_loc4_ * (buffs && buffs["armor"] ? 1 + Number(buffs["armor"].value) : 1)),0);
@@ -18344,6 +19706,7 @@ package com.meng52.game.module.avatar
                _loc5_ *= 1 + _loc6_.value;
             }
          }
+         if(hpMax && abilityState && abilityState.champKaisaDef106) _loc5_ *= 1 + Number(abilityState.champKaisaDef106);
           _loc4_ = Tools.toInt((_loc4_ * (1 + getManualBattleStack("defense")) +
              Number(abilityState.sixReactionDefense105_deMa || 0)) * _loc5_);
          return Math.max(_loc4_,0);
@@ -18457,6 +19820,7 @@ package com.meng52.game.module.avatar
          if(!hpMax) _loc3_ = Tools.toInt(bondPanel104("hit",_loc3_));
          if(!hpMax) _loc3_ = applyAbyssRelic104("hit",_loc3_);
          if(hpMax && abilityState.sixBatchKayleHit105) _loc3_+=int(abilityState.sixBatchKayleHit105);
+         if(hpMax && abilityState.champKaisaHit106) _loc3_+=int(abilityState.champKaisaHit106);
          if(buffs)
          {
             _loc1_ = buffs["hitup"] as Buff;
@@ -18543,6 +19907,7 @@ package com.meng52.game.module.avatar
          if(!hpMax) _loc2_ = applyAbyssRelic104("crit",_loc2_);
          if(abilityState && abilityState.sixPolarTurns105)
             _loc2_ += int(_loc2_*int(abilityState.sixPolarTurns105)*Number(abilityState.sixPolarGrowth105));
+         if(hpMax && abilityState && abilityState.champKaisaCrit106) _loc2_ += int(abilityState.champKaisaCrit106);
          var sixBatchYasuo:Array=GameMap.currentMap && !initializingFightAttributes && hpMax && this.skillB ? sixBatchPassive105("yasuo") : null;
          if(sixBatchYasuo) _loc2_=int(_loc2_*Number(sixBatchYasuo[4]));
          if(buffs)
@@ -19155,6 +20520,7 @@ package com.meng52.game.module.avatar
          abilityEntryAttack = ap;
          yasuoStart104();
          demonStart105();
+         champKaisaStart106();
          ready();
          if(statisticsOwner104 && statisticsOwner104!==this) statisticsOwner104.heroFxClaim106("summon","summon",this);
       }
@@ -19215,7 +20581,7 @@ package com.meng52.game.module.avatar
          }
          // A finished lane may still supply a global turn-start passive.
          // The lane-end guard below stops normal attacks, skills and movement.
-         var camilleGlobal:Boolean=Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage"));
+         var camilleGlobal:Boolean=Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker"));
          if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.nextRequiem &&
             !abilityState.nextStorm && (!skillB || skillB.getCastRange() <= GameMapConfig.LINE_POS)))
          {
@@ -19839,6 +21205,7 @@ package com.meng52.game.module.avatar
          _loc10_.par = _loc7_.effectLayer;
          _loc7_.delayCall(DisplayTools.addEffects,GameMap.actionDelay + param4 + param5 + 2.8 / 2,_loc10_);
          skin2Moved();
+         if(_loc6_ != param1 && !forced) champKaisaRelined106(_loc6_,param1,false);
       }
 
       public function isResolvingSkill() : Boolean
@@ -19880,6 +21247,7 @@ package com.meng52.game.module.avatar
 
       public function checkMiss(param1:Avatar, param2:Avatar, param3:* = null) : Boolean
       {
+         if(param1 && param1.abilityState && param1.abilityState.champKaisaSureHit106) return false;
          if(param2.getEffectiveActionType() == 3)
          {
             return false;
@@ -20840,6 +22208,7 @@ package com.meng52.game.module.avatar
             if(hasManualDotKind("poison")) param1 = Tools.toInt(param1 * 1.2);
             if(abyssOrigin104 != "relic_reflect")
             {
+               param1 = int(champKaisaIncoming106(param1,param7 || param5,param4,derivedDamage104));
                param1 = int(skin2Incoming(param1,param7 || param5,param4));
                param1 = int(yasuoDamage104(param1,param7 || param5,derivedDamage104));
             }

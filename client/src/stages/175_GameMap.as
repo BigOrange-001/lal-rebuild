@@ -970,6 +970,10 @@ package com.meng52.game.module.map
 
       public function checkLineLose(param1:int, param2:int) : Boolean
       {
+         if(winnerList[param2] !== 0)
+         {
+            return false;
+         }
          var _loc3_:Vector.<Avatar> = getLineAliveList(param1,param2);
          if(_loc3_.length == 0)
          {
@@ -982,44 +986,47 @@ package com.meng52.game.module.map
 
       public function relineAvatar(param1:int, param2:int) : int
       {
-         var _loc7_:* = undefined;
-         var _loc8_:int = 0;
-         var _loc3_:Avatar = null;
-         var _loc4_:int = 0;
-         var _loc6_:int = 0;
-         var _loc5_:int = getNaerestFightLine(param2);
-         _loc7_ = getLineAliveList(param1,param2);
-         _loc8_ = 0;
-         while(_loc8_ < _loc7_.length)
+         var destination:int = getNaerestFightLine(param2);
+         if(destination >= gameMapData.line)
          {
-            _loc3_ = _loc7_[_loc8_];
-            if(_loc3_.avatarData.actionType != 3)
-            {
-               _loc4_++;
-            }
-            else
-            {
-               _loc3_.removeAllBuff();
-            }
-            _loc8_++;
+            return -1;
          }
-         if(_loc4_ > 0)
+         var survivors:Vector.<Avatar> = getLineAliveList(param1,param2);
+         var unit:Avatar;
+         var transferCount:int = 0;
+         for each(unit in survivors)
+         {
+            if(unit.avatarData.actionType != 3)
+            {
+               transferCount++;
+            }
+            else if(!unit.isManualSummonUnit)
+            {
+               unit.removeAllBuff();
+            }
+         }
+         if(transferCount > 0)
          {
             actionDelay += 0.5;
-            _loc8_ = 0;
-            while(_loc8_ < _loc7_.length)
-            {
-               _loc3_ = _loc7_[_loc8_];
-               if(_loc3_.avatarData.actionType != 3)
-               {
-                  _loc3_.reline(_loc5_,-2147483648,(_loc6_ - (_loc4_ - 1) / 2) / (_loc4_ + 1) * GameMapConfig.lineOffset,2,_loc6_ * 0.1);
-                  _loc6_++;
-               }
-               _loc8_++;
-            }
-            return _loc5_;
          }
-         return -1;
+         var transferIndex:int = 0;
+         var moved:Boolean = false;
+         for each(unit in survivors)
+         {
+            if(unit.avatarData.actionType != 3)
+            {
+               unit.reline(destination,-2147483648,(transferIndex - (transferCount - 1) / 2) / (transferCount + 1) * GameMapConfig.lineOffset,2,transferIndex * 0.1);
+               transferIndex++;
+               moved = moved || unit.line == destination;
+            }
+            if(unit.line == param2 && unit.isManualSummonUnit)
+            {
+               // A summon left on a closed lane will never tick its lifetime.
+               unit.hp = 0;
+               GameMapLayer.gl.delayCall(unit.deadFast,actionDelay);
+            }
+         }
+         return moved ? destination : -1;
       }
 
       public function checkWin() : int
@@ -1148,6 +1155,12 @@ package com.meng52.game.module.map
          }
          winnerList[param2] = param1;
          checkWin();
+         var winRule:int = int(gameMapData.win[0]);
+         if(winner == 0 && (winRule == -2 || winRule == -3) && winnerList.indexOf(0) < 0)
+         {
+            // With no lane left to fight on, the last lane decides the battle.
+            winner = param1;
+         }
       }
 
       public function getShowLine(param1:int) : int
@@ -2492,6 +2505,7 @@ package com.meng52.game.module.map
             currentAvatar = null;
          }
          var _loc2_:int = -1;
+         var laneClosed:Boolean = false;
          _loc3_ = 0;
          while(_loc3_ < relineList.length)
          {
@@ -2499,16 +2513,29 @@ package com.meng52.game.module.map
             {
                if(!isEnd())
                {
-                  _loc2_ = relineAvatar(relineList[_loc3_],_loc3_);
+                  laneClosed = true;
+                  var destination:int = relineAvatar(relineList[_loc3_],_loc3_);
+                  if(destination >= 0)
+                  {
+                     _loc2_ = destination;
+                  }
                }
                relineList[_loc3_] = 0;
             }
             _loc3_++;
          }
-         if(_loc2_ >= 0)
+         if(laneClosed)
          {
+            if(checkWin() != 0)
+            {
+               endFight();
+               return;
+            }
             actionDelay += 2.8;
-            _loc1_.delayCall(autoPos,actionDelay,_loc2_);
+            if(_loc2_ >= 0)
+            {
+               _loc1_.delayCall(autoPos,actionDelay,_loc2_);
+            }
             _loc1_.delayCall(_loc1_.closeLine,actionDelay - 2.0999999999999996);
             actionDelay += 2 / 2;
          }

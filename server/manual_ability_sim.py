@@ -39,7 +39,7 @@ class SkillCompleteBattle(DemonTryndBattleMixin, SixStarBattleMixin, YasuoBattle
             for unit in roster:
                 # Combat-only Kai'Sa counters never survive a fresh battle.
                 for key in tuple(unit):
-                    if key.startswith(('_kaisa_', '_yasuo_')):unit.pop(key,None)
+                    if key.startswith(('_kaisa_', '_yasuo_', '_champ_kaisa')):unit.pop(key,None)
                 for key in tuple(unit.get('_buffs',{})):
                     if key.startswith('yasuoShield104_'):unit['_buffs'].pop(key,None)
                 unit['_team']=roster
@@ -78,6 +78,8 @@ class SkillCompleteBattle(DemonTryndBattleMixin, SixStarBattleMixin, YasuoBattle
         return ctx if ctx and (owner is None or ctx['owner'] is owner) else None
 
     def _end_context(self, ctx):
+        from champion_kaisa_battle import flush_queued_detonations
+        flush_queued_detonations(self, ctx)
         owner=ctx['owner']
         for target,amount in ctx['targets'].values():
             state=self.state(target);guard=state.get('guard')
@@ -255,6 +257,9 @@ class SkillCompleteBattle(DemonTryndBattleMixin, SixStarBattleMixin, YasuoBattle
         if kind.startswith('champion_camille_'):
             from champion_camille_battle import execute
             return execute(self, owner, kind.removeprefix('champion_camille_'), skill['skills'][0])
+        if kind.startswith('champion_kaisa_'):
+            from champion_kaisa_battle import execute
+            return execute(self, owner, kind.removeprefix('champion_kaisa_'), skill['skills'][0])
         if kind.startswith('six_'):return self.six_star_execute(owner,kind,skill)
         row=self.six_star_row(skill)
         if row.get('sixStarNextBaronLane105'):
@@ -928,6 +933,7 @@ class SkillCompleteBattle(DemonTryndBattleMixin, SixStarBattleMixin, YasuoBattle
 
     def _basic_attack(self, attacker, target):
         from champion_camille_battle import kit_action
+        from champion_kaisa_battle import kit_action as kaisa_action
         if kit_action(attacker, 'skill', 'rain'):
             return
         riven = self.six_next_passive(attacker, 'riven')
@@ -1116,6 +1122,7 @@ class SkillCompleteBattle(DemonTryndBattleMixin, SixStarBattleMixin, YasuoBattle
 
     def _run_unit_turn_base(self, attacker, sides, side):
         from champion_camille_battle import kit_action
+        from champion_kaisa_battle import kit_action as kaisa_action
 
         attacker['_team']=sides[side]
         self._resolve_pending_strike(attacker)
@@ -1141,7 +1148,7 @@ class SkillCompleteBattle(DemonTryndBattleMixin, SixStarBattleMixin, YasuoBattle
         enemies=self.opponents(attacker)
         if not enemies:return False
         summoned=self._buff(attacker,'summon') is not None
-        if kit_action(attacker, 'skill', 'engage') and not any(unit['line'] == attacker['line'] for unit in enemies):
+        if (kit_action(attacker, 'skill', 'engage') or kaisa_action(attacker, 'skill', 'seeker')) and not any(unit['line'] == attacker['line'] for unit in enemies):
             # A global cast from a cleared lane must capture the actual origin
             # before the generic turn logic moves the hero to a different lane.
             if not self._buff(attacker, 'silence'):

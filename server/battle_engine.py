@@ -410,6 +410,11 @@ class ReferenceBattle:
         if kind == "shield" and ratio_enabled(self._combat_rules):
             value = to_int(value * self._precision_recovery(shield_source or unit))
         value = amplify_shield(shield_source,kind,value)
+        if kind == "shield" and shield_source is not None:
+            from champion_kaisa_battle import shield_factor
+            factor = shield_factor(self, shield_source)
+            if factor != 1.0:
+                value = to_int(value * factor)
         kind = str(kind)
         container = unit.setdefault("_buffs", {})
         current = container.get(kind)
@@ -609,6 +614,8 @@ class ReferenceBattle:
         return self._settle_turn_buffs(unit)
 
     def _settle_turn_buffs(self, unit):
+        from champion_kaisa_battle import tick_unit
+        tick_unit(self, unit)
         container = unit.get("_buffs")
         if not isinstance(container, dict) or not container:
             # Manual DOT rows live outside the buff map and still expire.
@@ -685,6 +692,7 @@ class ReferenceBattle:
 
     def _get_de_ph(self, unit, ignore_sunder=False):
         """getDePh (137_Avatar.as:3302): sunder/steel then the armor buff."""
+        from champion_kaisa_battle import defense_factor
         value = float(unit.get("de_ph", 0))
         sunder = self._buff_value(unit, "sunder")
         if sunder and not ignore_sunder:
@@ -692,6 +700,7 @@ class ReferenceBattle:
         steel = self._buff_value(unit, "steel")
         if steel:
             value *= 1 + float(steel)
+        value *= defense_factor(self, unit)
         value = max(_to_int(value), 0)
         armor = self._buff_value(unit, "armor")
         if armor:
@@ -700,6 +709,7 @@ class ReferenceBattle:
 
     def _get_de_ma(self, unit, ignore_sunder=False):
         """getDeMa (137_Avatar.as:3381): same, but with no armor term."""
+        from champion_kaisa_battle import defense_factor
         value = float(unit.get("de_ma", 0))
         sunder = self._buff_value(unit, "sunder")
         if sunder and not ignore_sunder:
@@ -707,6 +717,7 @@ class ReferenceBattle:
         steel = self._buff_value(unit, "steel")
         if steel:
             value *= 1 + float(steel)
+        value *= defense_factor(self, unit)
         return max(_to_int(value), 0)
 
     def _raw_attr(self, unit, key):
@@ -730,13 +741,15 @@ class ReferenceBattle:
         return _to_int(self._raw_attr(unit, key)) + _to_int(self._buff_value(unit, key + "up"))
 
     def _get_hit(self, unit):
-        return self._stat_buff(unit, "hit")
+        from champion_kaisa_battle import flat_secondary
+        return self._stat_buff(unit, "hit") + flat_secondary(self, unit, "hit")
 
     def _get_flee(self, unit):
         return self._stat_buff(unit, "flee")
 
     def _get_crit(self, unit):
-        return self._stat_buff(unit, "crit")
+        from champion_kaisa_battle import flat_secondary
+        return self._stat_buff(unit, "crit") + flat_secondary(self, unit, "crit")
 
     def _get_tough(self, unit):
         return self._stat_buff(unit, "tough")
@@ -762,7 +775,7 @@ class ReferenceBattle:
         else:
             hit, flee = max(0, self._get_hit(attacker)), max(0, self._get_flee(target))
             critical, tough = max(0, self._get_crit(attacker)), max(0, self._get_tough(target))
-        if self._get_action_type(target) != 3 and roll_percent(self.rng, miss_chance(hit, flee, attack, rules), rules):
+        if not attacker.get("_champ_kaisa_sure_hit") and self._get_action_type(target) != 3 and roll_percent(self.rng, miss_chance(hit, flee, attack, rules), rules):
             self._emit_mod_event(attacker, 'miss', attacker, target)
             self._emit_mod_event(target, 'dodge', attacker, target)
             return 0
@@ -897,6 +910,8 @@ class ReferenceBattle:
         if self._has_manual_dot_kind(target, 'poison'):
             amount = _to_int(amount * 1.2)
         if getattr(self,'_equip_origin',None)!='relic_reflect':
+            from champion_kaisa_battle import incoming_damage
+            amount = incoming_damage(self, target, amount, damage_type, source, derived=derived)
             amount = self._damage_modifiers_104(target, amount, damage_type, source)
         from abyss_equip_passives import modify_damage, shield_multiplier
         amount = modify_damage(self,source,target,amount,damage_type,dot_kind)
@@ -1442,12 +1457,16 @@ class ReferenceBattle:
         """137_Avatar.as:4770 reline (the -2147483648 sentinels mean "default")."""
         if self._rooted(unit) and not forced:
             return False
+        old_line = int(unit.get("line", 0))
         unit["line"] = int(line)
         if pos is None:
             unit["pos"] = int(self._LINE_POS) if int(unit.get("isme")) else 0
         else:
             unit["pos"] = self._get_final_pos(self._team_number(unit), line, pos)
         unit["offset"] = 0 if offset is None else offset
+        if old_line != int(line) and not forced:
+            from champion_kaisa_battle import on_unit_relined
+            on_unit_relined(self, unit, old_line, int(line), forced=False)
         return True
 
     def _check_move(self, unit, forward, distance=0, forced=False):

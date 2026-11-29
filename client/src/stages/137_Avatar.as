@@ -598,6 +598,13 @@ package com.meng52.game.module.avatar
       {
          if(!context || currentAbilityAttack() !== context) return;
          abilityContexts.pop();
+         if(context.champKaisaDetonates106)
+         {
+            var pendingDetonates:Array = context.champKaisaDetonates106 as Array;
+            delete context.champKaisaDetonates106;
+            for each(var item:Object in pendingDetonates)
+               if(item && item.kaisa) (item.kaisa as Avatar).champKaisaDetonateLane106(int(item.lane),item.action as Array,int(item.maxSeq));
+         }
          var owner:Avatar = context.owner as Avatar;
          var target:Avatar;
          var guard:Object;
@@ -13211,9 +13218,501 @@ package com.meng52.game.module.avatar
          abilityFeedback("FMVP","",0xFFD568);
       }
 
+      private static var champKaisaShareDepth106:int = 0;
+      private static var champKaisaBeaconSeq106:int = 0;
+      private static var champKaisaEscortBusy106:Boolean = false;
+
+      private function champKaisaAction(skill:SkillSet, ability:String) : Array
+      {
+         var action:Array=skill && skill.skills && skill.skills.length ? skill.skills[0] as Array : null;
+         return action && action[0]=="manual_ability" && action[1]=="champion_kaisa_"+ability ? action : null;
+      }
+
+      private function champKaisaCalibrate106() : Object
+      {
+         var action:Array=champKaisaAction(skillB,"wings");
+         if(!action || !abilityState) return null;
+         var st:Object=abilityState.champKaisa106;
+         if(!st)
+         {
+            var entryAp:Number=Math.max(1,abilityEntryAttack>0 ? abilityEntryAttack : ap);
+            var isGuard:Boolean=hpMax>=entryAp*Number(action[4]);
+            st={
+               stance:isGuard ? "guard" : "blade",
+               defBonus:isGuard ? Number(action[5]) : 0,
+               shieldBonus:isGuard ? Number(action[6]) : 0,
+               weak:isGuard ? Number(action[7]) : 0,
+               statBonus:isGuard ? 0 : int(action[8]),
+               sunder:isGuard ? 0 : Number(action[9]),
+               burst:isGuard ? 0 : Number(action[10]),
+               escortRound:-1,
+               escortCount:0
+            };
+            abilityState.champKaisa106=st;
+            abilityState.champKaisaDef106=st.defBonus;
+            abilityState.champKaisaShield106=st.shieldBonus;
+            abilityState.champKaisaHit106=st.statBonus;
+            abilityState.champKaisaCrit106=st.statBonus;
+         }
+         return st;
+      }
+
+      private function champKaisaStart106() : void
+      {
+         if(!abilityState) return;
+         delete abilityState.champKaisa106;
+         delete abilityState.champKaisaBeacons106;
+         delete abilityState.champKaisaBurstRound106;
+         abilityState.champKaisaShareRounds106=-1;
+         abilityState.champKaisaShareRate106=0;
+         abilityState.champKaisaDef106=0;
+         abilityState.champKaisaShield106=0;
+         abilityState.champKaisaHit106=0;
+         abilityState.champKaisaCrit106=0;
+         champKaisaCalibrate106();
+      }
+
+      private function champKaisaHasBeacon106() : Boolean
+      {
+         var beacons:Object=abilityState ? abilityState.champKaisaBeacons106 : null;
+         if(!beacons) return false;
+         for(var k:String in beacons) if(beacons[k]) return true;
+         return false;
+      }
+
+      private function champKaisaTick106() : void
+      {
+         if(!abilityState) return;
+         var beacons:Object=abilityState.champKaisaBeacons106;
+         if(beacons)
+         {
+            var keys:Array=[];
+            for(var k:String in beacons) keys.push(k);
+            for each(k in keys)
+            {
+               if(int(beacons[k].rounds)<=0) delete beacons[k];
+               else --beacons[k].rounds;
+            }
+         }
+         if(abilityState.champKaisaShareRounds106!=null && int(abilityState.champKaisaShareRounds106)>=0)
+         {
+            if(int(abilityState.champKaisaShareRounds106)<=0) abilityState.champKaisaShareRounds106=-1;
+            else --abilityState.champKaisaShareRounds106;
+         }
+      }
+
+      private function champKaisaIncoming106(amount:Number, source:Avatar, kind:int, derived:Boolean) : Number
+      {
+         if(!GameMap.currentMap || amount<=0 || !source || source.team==team) return amount;
+         if(!(kind>=1 && kind<=3 || kind==6 || kind==7)) return amount;
+         var beacons:Object=source.abilityState ? source.abilityState.champKaisaBeacons106 : null;
+         if(beacons)
+         {
+            var reduceRate:Number=0;
+            for(var k:String in beacons)
+               if(beacons[k] && Number(beacons[k].reduce)>reduceRate) reduceRate=Number(beacons[k].reduce);
+            if(reduceRate>0) amount=Tools.toInt(amount*(1-reduceRate));
+         }
+         if(kind>=1 && kind<=3 && !derived && champKaisaShareDepth106==0)
+         {
+            for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            {
+               if(!ally || ally===this || ally.hp<=0 || ally.line!=line || ally.camilleWild) continue;
+               if(ally.abilityState && ally.abilityState.champKaisaShareRounds106!=null && int(ally.abilityState.champKaisaShareRounds106)>=0)
+               {
+                  var transfer:int=Tools.toInt(amount*Number(ally.abilityState.champKaisaShareRate106 || 0.30));
+                  if(transfer>0)
+                  {
+                     amount-=transfer;
+                     ally.fxPulse104("guard",this);
+                     ++champKaisaShareDepth106;
+                     try { ally.injured(transfer,1,null,8,source,false,source,null,"",true); }
+                     finally { --champKaisaShareDepth106; }
+                  }
+                  break;
+               }
+            }
+         }
+         return amount;
+      }
+
+      private function champKaisaStanceDebuff106(target:Avatar, duration:int) : void
+      {
+         var st:Object=champKaisaCalibrate106();
+         if(!st || !target || target.hp<=0 || hp<=0) return;
+         if(st.stance=="guard" && Number(st.weak)>0) abilityControl(target,"weak",duration,Number(st.weak));
+         else if(st.stance=="blade" && Number(st.sunder)>0) abilityControl(target,"sunder",duration,Number(st.sunder));
+      }
+
+      private function champKaisaDetonate106(target:Avatar, pAction:Array = null) : Boolean
+      {
+         if(!target || !target.abilityState || !target.abilityState.champKaisaBeacons106) return false;
+         var ownerKey:String=String(abilityIndex);
+         var beacons:Object=target.abilityState.champKaisaBeacons106;
+         if(!beacons[ownerKey]) return false;
+         delete beacons[ownerKey];
+         pAction=pAction || champKaisaAction(skillB,"wings");
+         if(!pAction || hp<=0 || camilleWild || !GameMap.currentMap) return false;
+         fxPulse104("champ_kaisa_detonate",target);
+         var healAmt:int=Tools.toInt(hpMax*Number(pAction[19])+getDamage()*Number(pAction[20]));
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            if(ally && ally.hp>0 && ally.line==target.line)
+               ally.injured(healAmt,1,null,4,this,false,this);
+         if(target.hp>0)
+         {
+            var alreadyCc:Boolean=Boolean(target.buffs["stun"] || target.camilleWild);
+            if(!alreadyCc) abilityControl(target,"stun",int(pAction[21]));
+            else
+            {
+               var towardOwner:int=team==1 ? 1 : -1;
+               var bestHero:Avatar=null;
+               var bestAny:Avatar=null;
+               for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+               {
+                  if(!foe || foe===target || foe.hp<=0 || foe.line!=target.line || foe.buffs["stun"] || foe.camilleWild) continue;
+                  if(!bestAny || towardOwner*foe.pos>towardOwner*bestAny.pos) bestAny=foe;
+                  if(foe.getType()==1 && !foe.isManualSummonUnit && (!bestHero || towardOwner*foe.pos>towardOwner*bestHero.pos)) bestHero=foe;
+               }
+               var secondary:Avatar=bestHero ? bestHero : bestAny;
+               if(secondary) abilityControl(secondary,"stun",int(pAction[21]));
+               else
+               {
+                  var curseLayers:int=int(pAction[22]);
+                  for(var ci:int=0; ci<curseLayers && target.hp>0; ++ci) abilityControl(target,"curse",1);
+               }
+            }
+         }
+         var st:Object=champKaisaCalibrate106();
+         var roundNow:int=GameMap.currentMap ? int(GameMap.currentMap.roundNum) : 0;
+         if(!target.abilityState.champKaisaBurstRound106) target.abilityState.champKaisaBurstRound106={};
+         if(st && st.stance=="blade" && Number(st.burst)>0 && target.hp>0 && hp>0 &&
+            target.abilityState.champKaisaBurstRound106[ownerKey]!==roundNow)
+         {
+            target.abilityState.champKaisaBurstRound106[ownerKey]=roundNow;
+            abilityHit(target,Number(st.burst),2,"");
+         }
+         return true;
+      }
+
+      private function champKaisaApplyBeacon106(target:Avatar, duration:int) : void
+      {
+         if(!target || target.hp<=0 || hp<=0 || !GameMap.currentMap) return;
+         var pAction:Array=champKaisaAction(skillB,"wings");
+         var reduceRate:Number=pAction ? Number(pAction[17]) : 0.15;
+         var cap:int=pAction ? int(pAction[18]) : 2;
+         var ownerKey:String=String(abilityIndex);
+         if(!target.abilityState.champKaisaBeacons106) target.abilityState.champKaisaBeacons106={};
+         if(target.abilityState.champKaisaBeacons106[ownerKey] && pAction && !camilleWild)
+         {
+            champKaisaDetonate106(target,pAction);
+            if(hp<=0 || target.hp<=0) return;
+         }
+         var holders:Array=[];
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+            if(foe && foe!==target && foe.hp>0 && foe.abilityState && foe.abilityState.champKaisaBeacons106 && foe.abilityState.champKaisaBeacons106[ownerKey])
+               holders.push(foe);
+         while(holders.length>=cap)
+         {
+            var oldestIdx:int=0;
+            for(var hi:int=1; hi<holders.length; ++hi)
+               if(int(holders[hi].abilityState.champKaisaBeacons106[ownerKey].seq)<int(holders[oldestIdx].abilityState.champKaisaBeacons106[ownerKey].seq))
+                  oldestIdx=hi;
+            delete holders[oldestIdx].abilityState.champKaisaBeacons106[ownerKey];
+            holders.splice(oldestIdx,1);
+         }
+         ++champKaisaBeaconSeq106;
+         target.abilityState.champKaisaBeacons106[ownerKey]={
+            owner:this,
+            rounds:duration,
+            reduce:reduceRate,
+            seq:champKaisaBeaconSeq106
+         };
+      }
+
+      private function champKaisaDetonateLane106(lane:int, pAction:Array = null, maxSeq:int = -1) : Boolean
+      {
+         if(hp<=0 || camilleWild || !GameMap.currentMap) return false;
+         pAction=pAction || champKaisaAction(skillB,"wings");
+         if(!pAction) return false;
+         var towardKaisa:int=team==1 ? 1 : -1;
+         var ownerKey:String=String(abilityIndex);
+         var markedVictim:Avatar=null;
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         {
+            if(!foe || foe.hp<=0 || foe.line!=lane || !foe.abilityState || !foe.abilityState.champKaisaBeacons106) continue;
+            var mark:Object=foe.abilityState.champKaisaBeacons106[ownerKey];
+            if(!mark || (maxSeq>=0 && int(mark.seq)>maxSeq)) continue;
+            if(!markedVictim || towardKaisa*foe.pos>towardKaisa*markedVictim.pos) markedVictim=foe;
+         }
+         if(!markedVictim) return false;
+         var detCtx:Object=beginAbilityAttack(this,"passive");
+         try { return champKaisaDetonate106(markedVictim,pAction); }
+         finally { endAbilityAttack(detCtx); }
+      }
+
+      private function champKaisaRelined106(oldLine:int, newLine:int, forced:Boolean) : void
+      {
+         if(forced || oldLine==newLine || hp<=0 || !GameMap.currentMap) return;
+         if(getType()!=1 || isManualSummonUnit || champKaisaEscortBusy106) return;
+         var roundNow:int=int(GameMap.currentMap.roundNum);
+         var outerCtx:Object=currentAbilityAttack();
+         var defer:Boolean=Boolean(outerCtx && outerCtx.owner===this && outerCtx.kind=="active");
+         var maxSeq:int=champKaisaBeaconSeq106;
+         champKaisaEscortBusy106=true;
+         try
+         {
+            var allies:Array=[];
+            for each(var unit:Avatar in GameMap.currentMap.getAliveList(team)) allies.push(unit);
+            for each(var kaisa:Avatar in allies)
+            {
+               if(!kaisa || kaisa.hp<=0 || kaisa.camilleWild) continue;
+               var pAction:Array=kaisa.champKaisaAction(kaisa.skillB,"wings");
+               if(!pAction) continue;
+               var st:Object=kaisa.champKaisaCalibrate106();
+               if(!st) continue;
+               if(st.escortRound!==roundNow) { st.escortRound=roundNow; st.escortCount=0; }
+               var cap:int=int(kaisa.skinBondNumber104("champ_kaisa_escort_cap",Number(pAction[11])));
+               if(int(st.escortCount)>=cap) continue;
+               st.escortCount=int(st.escortCount)+1;
+               var purifyN:int=int(pAction[12]);
+               var shieldVal:int=Tools.toInt(kaisa.hpMax*Number(pAction[13])+kaisa.getDamage()*Number(pAction[14]));
+               var steelVal:Number=Number(pAction[15]);
+               var turns:int=int(pAction[16]);
+               var steelTurns:int=int(kaisa.skinBondNumber104("champ_kaisa_escort_steel_turns",turns));
+               var escortCtx:Object=beginAbilityAttack(kaisa,"passive");
+               try
+               {
+                  kaisa.abilityFeedback("折翼同频","",0x7FD8FF);
+                  if(hp>0)
+                  {
+                     addPurifyCharges(purifyN);
+                     addBuff("shield",turns,shieldVal,0,-1,kaisa);
+                     kaisa.fxPulse104("guard",this);
+                  }
+                  var rear:Avatar=null;
+                  var rearRatio:Number=2;
+                  for each(var remainer:Avatar in GameMap.currentMap.getAliveList(team))
+                  {
+                     if(!remainer || remainer===this || remainer.hp<=0 || remainer.line!=oldLine) continue;
+                     var r:Number=remainer.hp/Math.max(1,remainer.hpMax);
+                     if(!rear || r<rearRatio) { rear=remainer; rearRatio=r; }
+                  }
+                  if(rear)
+                  {
+                     rear.addBuff("shield",turns,shieldVal,0,-1,kaisa);
+                     rear.addBuff("steel",steelTurns,steelVal,0,-1,kaisa);
+                     kaisa.fxPulse104("guard",rear);
+                  }
+               }
+               finally { endAbilityAttack(escortCtx); }
+               if(defer)
+               {
+                  if(!outerCtx.champKaisaDetonates106) outerCtx.champKaisaDetonates106=[];
+                  (outerCtx.champKaisaDetonates106 as Array).push({kaisa:kaisa,lane:newLine,maxSeq:maxSeq,action:pAction});
+               }
+               else kaisa.champKaisaDetonateLane106(newLine,pAction,maxSeq);
+            }
+         }
+         finally { champKaisaEscortBusy106=false; }
+      }
+
+      private function champKaisaSelectTarget106(apex:Boolean) : Avatar
+      {
+         if(!GameMap.currentMap) return null;
+         var solo:Boolean=false;
+         if(apex)
+         {
+            solo=true;
+            for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+               if(ally && ally!==this && ally.hp>0 && ally.line==line) { solo=false; break; }
+         }
+         var otherFoes:Array=[];
+         var sameFoes:Array=[];
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         {
+            if(!foe || foe.hp<=0) continue;
+            if(foe.line==line) sameFoes.push(foe);
+            else otherFoes.push(foe);
+         }
+         var pool:Array=solo ? sameFoes : (otherFoes.length ? otherFoes : sameFoes);
+         if(!pool.length) return null;
+         var heroes:Array=[];
+         for each(foe in pool) if(foe.getType()==1 && !foe.isManualSummonUnit) heroes.push(foe);
+         var candidates:Array=heroes.length ? heroes : pool;
+         var ownerKey:String=String(abilityIndex);
+         var preferred:Array=[];
+         for each(foe in candidates)
+         {
+            var hasMark:Boolean=Boolean(foe.abilityState && foe.abilityState.champKaisaBeacons106 && foe.abilityState.champKaisaBeacons106[ownerKey]);
+            if(apex ? hasMark : !hasMark) preferred.push(foe);
+         }
+         var finalPool:Array=preferred.length ? preferred : candidates;
+         var best:Avatar=null;
+         for each(foe in finalPool)
+            if(!best || foe.getDamage()>best.getDamage()) best=foe;
+         return best;
+      }
+
+      private function champKaisaCanCast106(ability:String) : Boolean
+      {
+         if(camilleWild || hp<=0 || !GameMap.currentMap || ability=="wings") return false;
+         if(ability=="apex" && (abilityState.root || buffs["root"])) return false;
+         return champKaisaSelectTarget106(ability=="apex")!=null;
+      }
+
+      private function champKaisaExecute106(ability:String, skill:SkillSet) : Boolean
+      {
+         var action:Array=champKaisaAction(skill,ability);
+         if(!action || !champKaisaCanCast106(ability)) return false;
+         var st:Object=champKaisaCalibrate106();
+         var towardOwner:int=team==1 ? 1 : -1;
+         var foe:Avatar;
+         var front:Avatar;
+         var laneFoes:Array;
+         var victim:Avatar;
+         var victims:Array;
+         var duration:int;
+
+         if(ability=="seeker")
+         {
+            duration=int(action[13]);
+            var selfShield:int=Tools.toInt(hpMax*Number(action[4])+getDamage()*Number(action[5]));
+            addBuff("shield",duration,selfShield,0,-1,this);
+            laneFoes=[];
+            front=null;
+            for each(foe in GameMap.currentMap.getAliveList(otherTeam))
+            {
+               if(!foe || foe.hp<=0 || foe.line!=line) continue;
+               laneFoes.push(foe);
+               if(!front || towardOwner*foe.pos>towardOwner*front.pos) front=foe;
+            }
+            if(front)
+            {
+               if(!abilityState.root && !buffs["root"])
+                  reline(line,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+towardOwner*int(action[6]))));
+               victims=[front].concat(abilityCandidates(otherTeam,line,front.pos,Number(action[7]),Math.max(0,int(action[8])-1),false,"nearest",[front]));
+               var pushDist:int=int(action[10]);
+               for each(victim in victims)
+               {
+                  if(hp>0 && victim.hp>0)
+                  {
+                     abilityHit(victim,Number(action[9]),1,"");
+                     if(victim.hp>0 && pushDist>0 && !victim.buffs["purify"] && !victim.s2AnnieImmune())
+                        victim.checkMove(false,pushDist,this,-1,true);
+                  }
+               }
+            }
+            if(hp<=0) return true;
+            var lanceTarget:Avatar=champKaisaSelectTarget106(false);
+            if(lanceTarget && lanceTarget.hp>0)
+            {
+               fxPulse104("champ_kaisa_lance",lanceTarget);
+               abilityState.champKaisaSureHit106=true;
+               try { abilityHit(lanceTarget,Number(action[11]),2,""); }
+               finally { delete abilityState.champKaisaSureHit106; }
+               if(hp>0 && lanceTarget.hp>0)
+               {
+                  var curseN:int=int(action[12]);
+                  for(var ci:int=0; ci<curseN && lanceTarget.hp>0; ++ci) abilityControl(lanceTarget,"curse",1);
+                  champKaisaApplyBeacon106(lanceTarget,duration);
+                  if(hp>0 && lanceTarget.hp>0) champKaisaStanceDebuff106(lanceTarget,duration);
+               }
+            }
+            return true;
+         }
+
+         if(ability=="apex")
+         {
+            var primary:Avatar=champKaisaSelectTarget106(true);
+            if(!primary) return false;
+            duration=int(action[9]);
+            var targetLane:int=primary.line;
+            front=primary;
+            for each(foe in GameMap.currentMap.getAliveList(otherTeam))
+               if(foe && foe.hp>0 && foe.line==targetLane && towardOwner*foe.pos>towardOwner*front.pos) front=foe;
+            reline(targetLane,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+towardOwner*int(action[4]))));
+            if(hp<=0) return true;
+            abilityFeedback("登峰造极","",0x7FD8FF);
+            fxPulse104("champ_kaisa_apex",front);
+
+            laneFoes=[];
+            front=null;
+            for each(foe in GameMap.currentMap.getAliveList(otherTeam))
+            {
+               if(!foe || foe.hp<=0 || foe.line!=targetLane) continue;
+               laneFoes.push(foe);
+               if(!front || towardOwner*foe.pos>towardOwner*front.pos) front=foe;
+            }
+            if(laneFoes.length && front)
+            {
+               var gatherDist:int=int(action[5]);
+               for each(foe in laneFoes)
+               {
+                  if(foe!==front && !foe.buffs["purify"] && !foe.s2AnnieImmune())
+                  {
+                     var step:int=Math.min(gatherDist,Math.abs(front.pos-foe.pos));
+                     if(step>0) foe.checkMove(true,step,front,-1,true);
+                  }
+               }
+               laneFoes.sort(function(a:Avatar, b:Avatar):Number { return towardOwner*(b.pos-a.pos); });
+               victims=[];
+               if(primary.hp>0 && primary.line==targetLane) victims.push(primary);
+               for each(foe in laneFoes)
+                  if(foe!==primary && victims.length<int(action[6])) victims.push(foe);
+               var magAtk:Number=Number(action[7]);
+               var magHp:Number=Number(action[8]);
+               for each(victim in victims)
+               {
+                  if(hp>0 && victim.hp>0)
+                  {
+                     if(magAtk>0) abilityHit(victim,magAtk,2,"");
+                     if(hp>0 && victim.hp>0 && magHp>0)
+                     {
+                        var curCtx:Object=currentAbilityAttack();
+                        var hadNoCrit:Boolean=Boolean(curCtx && curCtx.noCrit106);
+                        if(curCtx) curCtx.noCrit106=true;
+                        try { abilityHit(victim,hpMax*magHp/Math.max(1,getDamage()),2,""); }
+                        finally { if(curCtx) { if(hadNoCrit) curCtx.noCrit106=true; else delete curCtx.noCrit106; } }
+                     }
+                     if(hp>0 && victim.hp>0) champKaisaApplyBeacon106(victim,duration);
+                  }
+               }
+               if(hp>0 && primary.hp>0) champKaisaStanceDebuff106(primary,duration);
+            }
+            if(hp<=0) return true;
+            var allyShield:int=Tools.toInt(hpMax*Number(action[11])+getDamage()*Number(action[12]));
+            var isGuard:Boolean=Boolean(st && st.stance=="guard");
+            for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            {
+               if(!ally || ally.hp<=0 || ally.line!=line) continue;
+               ally.addPurifyCharges(int(action[10]));
+               ally.addBuff("shield",duration,allyShield,0,-1,this);
+               if(!isGuard)
+               {
+                  ally.addBuff("strong",duration,Number(action[14]),0,-1,this);
+                  ally.addBuff("hitup",duration,int(action[15]),0,-1,this);
+               }
+            }
+            if(isGuard)
+            {
+               addBuff("taunt",duration,0,0,-1,this);
+               addBuff("bless",duration,1,0,-1,this);
+               abilityState.champKaisaShareRounds106=duration;
+               abilityState.champKaisaShareRate106=Number(action[13]);
+            }
+            else
+            {
+               addBuff("fleeup",duration,int(action[16]),0,-1,this);
+            }
+            return true;
+         }
+         return false;
+      }
+
       public function abilityCanCast(kind:String, distance:int, sourceSkill:* = null) : Boolean
       {
          if(kind.indexOf("champion_camille_")==0) return camilleCanCast(kind.substr(17));
+         if(kind.indexOf("champion_kaisa_")==0) return champKaisaCanCast106(kind.substr(15));
          if(hp <= 0 || !GameMap.currentMap) return false;
          if(kind.indexOf("six_")==0) return sixStarCanCast105(kind,distance);
          if(kind.indexOf("demon_trynd_")==0) return demonCanCast105(kind);
@@ -13296,7 +13795,7 @@ package com.meng52.game.module.avatar
          var launchTime:Number=castTime+0.45;
          var flightTime:Number=0.35;
          layer.delayCall(layer.infoLayer.showSkill,castTime,"不讲道理",this,team==1 ? "skill0Bg" : "skill1Bg");
-         var allies:Vector.<Avatar>=map ? map.getAliveList(team) : null;
+         var allies:Vector.<Avatar> = map ? map.getAliveList(team) : null;
          if(allies && layer.infoLayer && layer.infoLayer.popTextForAvatar != null)
          {
             for each(var ally:Avatar in allies)
@@ -13995,6 +14494,9 @@ package com.meng52.game.module.avatar
             case "1218_ult": return [{"id":"c20","at":"target","delay":0,"scale":1.3,"life":0.9,"spin":2},{"id":"c10","at":"target","delay":0.2,"scale":1.0,"life":0.65}];
             case "1221_ult": return [{"id":"c29","at":"target","delay":0,"scale":1.1,"life":0.85},{"id":"c8","at":"target","delay":0.18,"scale":0.9,"life":0.65}];
             case "1140_ult": return [{"id":"c12","at":"target","delay":0,"scale":1.3,"life":0.8,"spin":-3},{"id":"c26","at":"target","delay":0.15,"scale":1.15,"life":0.65,"spin":-4}];
+            case "champ_kaisa_lance": return [{"id":"c4","at":"flight","delay":0,"scale":0.85,"life":0.24},{"id":"c20","at":"source","delay":0,"scale":0.75,"life":0.45,"spin":3},{"id":"c9","at":"target","delay":0.24,"scale":0.9,"life":0.55}];
+            case "champ_kaisa_apex": return [{"id":"c20","at":"target","delay":0,"scale":1.25,"life":0.8,"spin":3},{"id":"c12","at":"target","delay":0.1,"scale":1.15,"life":0.65},{"id":"c9","at":"target","delay":0.18,"scale":0.95,"life":0.55}];
+            case "champ_kaisa_detonate": return [{"id":"c15","at":"target","delay":0,"scale":0.95,"life":0.55},{"id":"c9","at":"target","delay":0.1,"scale":0.8,"life":0.5}];
          }
          return [];
       }
@@ -14002,6 +14504,9 @@ package com.meng52.game.module.avatar
       {
          var result:Array=[];var key:String;var state:Object;var unit:Avatar;var kind:String;var count:int;
          if(hp<=0) return result;
+         if(champKaisaHasBeacon106()) result.push({key:"champKaisaBeacon106",kind:"exposed",target:this});
+         if(abilityState && abilityState.champKaisaShareRounds106!=null && int(abilityState.champKaisaShareRounds106)>=0)
+            result.push({key:"champKaisaShare106",kind:"guard",target:this});
          if(yasuoIs104() && shieldValue104()>0) result.push({key:"nightShield104",kind:"guard",target:this});
          for each(key in ["wanted","exposed","charmed","cold","airborne","contract","windmark"])
             if(s2LiveMark(this,key)) result.push({key:key,kind:key,target:this});
@@ -14361,6 +14866,7 @@ package com.meng52.game.module.avatar
       private function executeAbilityBody(kind:String, scale:Number, effect:String, sourceSkill:*) : Boolean
       {
          if(kind.indexOf("champion_camille_")==0) return camilleExecute(kind.substr(17),sourceSkill as SkillSet);
+         if(kind.indexOf("champion_kaisa_")==0) return champKaisaExecute106(kind.substr(15),sourceSkill as SkillSet);
          if(kind.indexOf("six_")==0) return sixStarExecute105(kind,effect,sourceSkill);
          if(kind.indexOf("demon_trynd_")==0) return demonExecute105(kind,sourceSkill);
          if(kind.indexOf("night_yasuo_")==0) return yasuoExecute104(kind,sourceSkill);
@@ -17044,6 +17550,8 @@ package com.meng52.game.module.avatar
          if(param1 == "shield" && ratioDamage104()) param3 = Tools.toInt(param3 * precisionRecovery105(source || this));
          if(param1 == "shield" && source) param3 *= source.getRecoveryTalentMultiplier();
          if(param1 == "shield" && source) param3 = source.abyssAmplifyHeal104(param3);
+         if(param1 == "shield" && source && source.abilityState && source.abilityState.champKaisaShield106)
+            param3 = Tools.toInt(param3 * (1 + Number(source.abilityState.champKaisaShield106)));
          var _loc11_:Buff = new Buff(param1,param2,param3);
          _loc11_.source = source;
          if(param1 == "poison" && source && GlobalData.$mConfig_simple.hero_skill_output_rate_104 != null) _loc11_.poisonHpRate104 = source.poisonSkillOutputRate104();
@@ -17670,6 +18178,7 @@ package com.meng52.game.module.avatar
          var _loc3_:String = null;
          var _loc5_:* = undefined;
          var _loc4_:int = 0;
+         champKaisaTick106();
          for(_loc3_ in buffs)
          {
             _loc1_ = buffs[_loc3_];
@@ -18255,6 +18764,7 @@ package com.meng52.game.module.avatar
                _loc5_ *= 1 + _loc6_.value;
             }
          }
+         if(hpMax && abilityState && abilityState.champKaisaDef106) _loc5_ *= 1 + Number(abilityState.champKaisaDef106);
           _loc4_ = Tools.toInt((_loc4_ * (1 + getManualBattleStack("defense")) +
              Number(abilityState.sixReactionDefense105_dePh || 0)) * _loc5_);
          return Math.max(Tools.toInt(_loc4_ * (buffs && buffs["armor"] ? 1 + Number(buffs["armor"].value) : 1)),0);
@@ -18344,6 +18854,7 @@ package com.meng52.game.module.avatar
                _loc5_ *= 1 + _loc6_.value;
             }
          }
+         if(hpMax && abilityState && abilityState.champKaisaDef106) _loc5_ *= 1 + Number(abilityState.champKaisaDef106);
           _loc4_ = Tools.toInt((_loc4_ * (1 + getManualBattleStack("defense")) +
              Number(abilityState.sixReactionDefense105_deMa || 0)) * _loc5_);
          return Math.max(_loc4_,0);
@@ -18457,6 +18968,7 @@ package com.meng52.game.module.avatar
          if(!hpMax) _loc3_ = Tools.toInt(bondPanel104("hit",_loc3_));
          if(!hpMax) _loc3_ = applyAbyssRelic104("hit",_loc3_);
          if(hpMax && abilityState.sixBatchKayleHit105) _loc3_+=int(abilityState.sixBatchKayleHit105);
+         if(hpMax && abilityState.champKaisaHit106) _loc3_+=int(abilityState.champKaisaHit106);
          if(buffs)
          {
             _loc1_ = buffs["hitup"] as Buff;
@@ -18543,6 +19055,7 @@ package com.meng52.game.module.avatar
          if(!hpMax) _loc2_ = applyAbyssRelic104("crit",_loc2_);
          if(abilityState && abilityState.sixPolarTurns105)
             _loc2_ += int(_loc2_*int(abilityState.sixPolarTurns105)*Number(abilityState.sixPolarGrowth105));
+         if(hpMax && abilityState && abilityState.champKaisaCrit106) _loc2_ += int(abilityState.champKaisaCrit106);
          var sixBatchYasuo:Array=GameMap.currentMap && !initializingFightAttributes && hpMax && this.skillB ? sixBatchPassive105("yasuo") : null;
          if(sixBatchYasuo) _loc2_=int(_loc2_*Number(sixBatchYasuo[4]));
          if(buffs)
@@ -19155,6 +19668,7 @@ package com.meng52.game.module.avatar
          abilityEntryAttack = ap;
          yasuoStart104();
          demonStart105();
+         champKaisaStart106();
          ready();
          if(statisticsOwner104 && statisticsOwner104!==this) statisticsOwner104.heroFxClaim106("summon","summon",this);
       }
@@ -19215,7 +19729,7 @@ package com.meng52.game.module.avatar
          }
          // A finished lane may still supply a global turn-start passive.
          // The lane-end guard below stops normal attacks, skills and movement.
-         var camilleGlobal:Boolean=Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage"));
+         var camilleGlobal:Boolean=Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker"));
          if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.nextRequiem &&
             !abilityState.nextStorm && (!skillB || skillB.getCastRange() <= GameMapConfig.LINE_POS)))
          {
@@ -19839,6 +20353,7 @@ package com.meng52.game.module.avatar
          _loc10_.par = _loc7_.effectLayer;
          _loc7_.delayCall(DisplayTools.addEffects,GameMap.actionDelay + param4 + param5 + 2.8 / 2,_loc10_);
          skin2Moved();
+         if(_loc6_ != param1 && !forced) champKaisaRelined106(_loc6_,param1,false);
       }
 
       public function isResolvingSkill() : Boolean
@@ -19880,6 +20395,7 @@ package com.meng52.game.module.avatar
 
       public function checkMiss(param1:Avatar, param2:Avatar, param3:* = null) : Boolean
       {
+         if(param1 && param1.abilityState && param1.abilityState.champKaisaSureHit106) return false;
          if(param2.getEffectiveActionType() == 3)
          {
             return false;
@@ -20840,6 +21356,7 @@ package com.meng52.game.module.avatar
             if(hasManualDotKind("poison")) param1 = Tools.toInt(param1 * 1.2);
             if(abyssOrigin104 != "relic_reflect")
             {
+               param1 = int(champKaisaIncoming106(param1,param7 || param5,param4,derivedDamage104));
                param1 = int(skin2Incoming(param1,param7 || param5,param4));
                param1 = int(yasuoDamage104(param1,param7 || param5,derivedDamage104));
             }

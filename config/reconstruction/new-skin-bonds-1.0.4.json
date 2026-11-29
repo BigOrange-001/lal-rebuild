@@ -98,6 +98,30 @@
         },
         "A_1203": {}
       }
+    },
+    {
+      "id": "champion_twins_106",
+      "name": "极境双冠",
+      "relation": "skin",
+      "families": [
+        "A_1806",
+        "A_1805"
+      ],
+      "benefits": {
+        "A_1806": {
+          "mechanics": {
+            "champ_kaisa_escort_cap": 3,
+            "champ_kaisa_escort_steel_turns": 3
+          },
+          "info": "折翼同频每回合换路响应上限增至3次，原分路双防延长至3回合。"
+        },
+        "A_1805": {
+          "stats": {
+            "ap": 0.15,
+            "hp": 0.15
+          }
+        }
+      }
     }
   ],
   "equipment": {

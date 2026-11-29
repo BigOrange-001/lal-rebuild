@@ -1,6 +1,7 @@
 """Attach the code-painted hero effects (core + groups A/B/C/D/E) to the AIR Avatar.
 
-Sources: client/src/hero_fx_core_106.aspart, kaisa_rain_fx_106.aspart and hero_fx_{a,b,c,d,e}_106.aspart.
+Sources: client/src/hero_fx_core_106.aspart, kaisa_rain_fx_106.aspart, champion_kaisa_fx_106.aspart
+and hero_fx_{a,b,c,d,e}_106.aspart.
 Run after the other sync scripts; it is idempotent. Every hook only adds a call into
 the core, so the groups never need to touch this file.
 """
@@ -9,7 +10,7 @@ import hashlib
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ['hero_fx_core_106.aspart', 'kaisa_rain_fx_106.aspart', 'hero_fx_a_106.aspart', 'hero_fx_b_106.aspart', 'hero_fx_c_106.aspart',
+SOURCES = ['hero_fx_core_106.aspart', 'kaisa_rain_fx_106.aspart', 'champion_kaisa_fx_106.aspart', 'hero_fx_a_106.aspart', 'hero_fx_b_106.aspart', 'hero_fx_c_106.aspart',
            'hero_fx_d_106.aspart', 'hero_fx_e_106.aspart']
 START = '      // BEGIN HERO CODE FX 106\n'
 END = '      // END HERO CODE FX 106\n'
@@ -21,14 +22,15 @@ NATIVE_HOOK = ('         var heroFxClaimed106:Object={targets:param1,buff:param7
 def sync():
     avatar = ROOT / 'client/src/stages/137_Avatar.as'
     s = avatar.read_text('utf-8')
-    if START in s:
-        rest = s[s.index(END) + len(END):]
-        s = s[:s.index(START)] + (rest[1:] if rest.startswith('\n') else rest)
     code = ''.join((ROOT / 'client/src' / name).read_text('utf-8') for name in SOURCES)
-    anchor = '      public function abilityCanCast('
-    if s.count(anchor) != 1:
-        raise ValueError('Missing or ambiguous block anchor')
-    s = s.replace(anchor, START + code + END + '\n' + anchor, 1)
+    if START in s:
+        # Refresh in place: code added after the block must not make it move.
+        s = s[:s.index(START)] + START + code + s[s.index(END):]
+    else:
+        anchor = '      public function abilityCanCast('
+        if s.count(anchor) != 1:
+            raise ValueError('Missing or ambiguous block anchor')
+        s = s.replace(anchor, START + code + END + '\n' + anchor, 1)
 
     def once(old, new):
         nonlocal s

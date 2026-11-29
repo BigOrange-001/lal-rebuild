@@ -1798,14 +1798,14 @@ package com.meng52.game.module.avatar
       private function ftaCannon106(primary:Avatar, action:Array, effect:String) : void
       {
          for each(var foe:Avatar in ftGroup106(primary,280))
-            if(ftHit106(foe,Number(action[4]),1,effect))
+            if(ftHit106(foe,Number(action[4]),1,"FX_FT_JAYCE_SHOCK"))
                abilityControl(foe,"sunder",2,sixFollowupDebuff105(Number(action[5])));
       }
 
       private function ftaHammer106(primary:Avatar, action:Array, effect:String) : void
       {
          for each(var foe:Avatar in ftGroup106(primary,250))
-            if(ftHit106(foe,Number(action[6]),1,effect,hpMax * Number(action[7])) && foe.hp > 0)
+            if(ftHit106(foe,Number(action[6]),1,"FX_FT_JAYCE_SMASH",hpMax * Number(action[7])) && foe.hp > 0)
                foe.checkMove(false,250,this,-1,true);
       }
 
@@ -1856,6 +1856,7 @@ package com.meng52.game.module.avatar
             case "six_fta_trynd_n":
                primary = sixStarLane105(reach,true)[0] as Avatar;
                if(!abilityDash(primary)) return false;
+               fxPulse104("ft_trynd_spin",primary);
                if(attack)
                {
                   attack.ftaSpinning = true;
@@ -1865,7 +1866,7 @@ package com.meng52.game.module.avatar
                try
                {
                   for each(foe in ftGroup106(primary,250))
-                     ftHit106(foe,Number(action[4]),1,effect);
+                     ftHit106(foe,Number(action[4]),1,"FX_FT_TRYND_CUT");
                }
                finally
                {
@@ -1876,6 +1877,7 @@ package com.meng52.game.module.avatar
                return true;
             case "six_fta_trynd_c":
                removeAllDebuff();
+               fxPulse104("ft_trynd_rage");
                addBuff("strong",2,Number(action[7]));
                addBuff("critup",2,Number(action[8]));
                abilityState.ftaUndying = {left:2,stacks:0,base:Number(action[4]),stack:Number(action[5]),heal:Number(action[6]),effect:effect};
@@ -1890,6 +1892,7 @@ package com.meng52.game.module.avatar
                   if(hp > 0)
                   {
                      abilityState.ftaJayceHammer = true;
+                     fxPulse104("ft_jayce_hammer");
                      multiplier = 1 + Number(abilityState.ftaShieldBonus || 0);
                      delete abilityState.ftaShieldBonus;
                      sixNextGuard105(hpMax * (passive ? Number(passive[4]) : 0.16) * multiplier);
@@ -1904,10 +1907,12 @@ package com.meng52.game.module.avatar
                   {
                      abilityState.ftaJayceHammer = false;
                      checkMove(false,250);
+                     fxPulse104("ft_jayce_gate");
                      multiplier = 1 + Number(abilityState.ftaGateBonus || 0);
                      delete abilityState.ftaGateBonus;
                      for each(ally in abilityCandidates(team,line,pos,GameMapConfig.LINE_POS + 1,-1))
                      {
+                        fxPulse104("ft_jayce_boost",ally);
                         ally.addBuff("strong",2,(passive ? Number(passive[6]) : 0.25) * multiplier,0,-1,this);
                         ally.addBuff("hitup",2,Math.round((passive ? Number(passive[7]) : 3000) * multiplier),0,-1,this);
                      }
@@ -1917,6 +1922,7 @@ package com.meng52.game.module.avatar
             case "six_fta_jayce_c":
                primary = sixStarLane105(reach,true)[0] as Avatar;
                if(!primary) return false;
+               fxPulse104("ft_jayce_overload");
                ftaCannon106(primary,action,effect);
                if(hp > 0)
                {
@@ -1936,15 +1942,17 @@ package com.meng52.game.module.avatar
                if(!abilityDash(primary)) return false;
                var empowered:Boolean = int(abilityState.ftaRage) >= 50;
                if(empowered) abilityState.ftaRage -= 50;
+               fxPulse104("ft_renekton_aura",primary);
                for each(foe in ftGroup106(primary,250))
                {
                   if(hp <= 0 || foe.hp <= 0) continue;
                   if(empowered && foe.shieldValue104() > 0)
                   {
                      foe.removeBuff("shield");
+                     fxPulse104("ft_renekton_shatter",foe);
                      foe.emitModEvent("shield_break",this,foe);
                   }
-                  if(!ftHit106(foe,Number(action[empowered ? 5 : 4]),1,effect)) continue;
+                  if(!ftHit106(foe,Number(action[empowered ? 5 : 4]),1,empowered ? "FX_FT_RENEKTON_FURY" : "FX_FT_RENEKTON_SLICE")) continue;
                   if(empowered)
                   {
                      abilityControl(foe,"curse",1);
@@ -1957,6 +1965,7 @@ package com.meng52.game.module.avatar
                return true;
             case "six_fta_renekton_c":
                ftaRage106(50);
+               fxPulse104("ft_renekton_dominus");
                old = abilityState.ftaDominus;
                if(old)
                {
@@ -1978,7 +1987,7 @@ package com.meng52.game.module.avatar
                   targets = sixStarLane105(300,false,true).slice(0,3);
                   for each(foe in targets)
                   {
-                     if(!ftHit106(foe,Number(action[pulse < 2 ? 4 : 5]),1,effect) || foe.hp <= 0) continue;
+                     if(!ftHit106(foe,Number(action[pulse < 2 ? 4 : 5]),1,pulse < 2 ? "FX_FT_AATROX_SWEEP" : "FX_FT_AATROX_SLAM") || foe.hp <= 0) continue;
                      if(pulse < 2) foe.checkMove(true,100,this,-1,true);
                      else if(foe === primary) abilityControl(foe,"stun",1);
                   }
@@ -1986,6 +1995,7 @@ package com.meng52.game.module.avatar
                if(attack) ftFixedHeal106(Math.max(0,Number(attack.damage) - before) * Number(action[6]));
                return true;
             case "six_fta_aatrox_c":
+               fxPulse104("ft_aatrox_wings");
                priorStrong = buffs.strong as Buff;
                priorSteel = buffs.steel as Buff;
                addBuff("strong",2,Number(action[4]));
@@ -1998,9 +2008,10 @@ package com.meng52.game.module.avatar
                ftaOpening106();
                primary = sixStarLane105(reach,true)[0] as Avatar;
                if(!primary) return false;
+               fxPulse104("ft_illaoi_soul",primary);
                abilityMark(primary,"fta_illaoi_soul",2);
                abilityControl(primary,"sunder",2,sixFollowupDebuff105(Number(action[5])));
-               ftaSlam106(ftGroup106(primary,250),Number(action[4]),effect);
+               ftaSlam106(ftGroup106(primary,250),Number(action[4]),"FX_FT_ILLAOI_SLAM");
                return true;
             case "six_fta_illaoi_c":
                ftaOpening106();
@@ -2008,7 +2019,7 @@ package com.meng52.game.module.avatar
                if(!abilityDash(primary)) return false;
                hitCount = 0;
                for each(foe in sixStarLane105(300,false,true).slice(0,3))
-                  if(ftHit106(foe,Number(action[4]),1,effect) && foe.getType() == 1 && !foe.isManualSummonUnit) ++hitCount;
+                  if(ftHit106(foe,Number(action[4]),1,"FX_FT_ILLAOI_LEAP") && foe.getType() == 1 && !foe.isManualSummonUnit) ++hitCount;
                if(hitCount)
                {
                   if(!abilityState.ftaTemporary) abilityState.ftaTemporary = {};
@@ -2020,7 +2031,7 @@ package com.meng52.game.module.avatar
                {
                   targets = sixStarLane105(300,false,true).slice(0,3);
                   if(!targets.length) break;
-                  ftaSlam106(targets,Number(action[5]) * (pulse == 0 ? 1 : Number(action[6])),effect);
+                  ftaSlam106(targets,Number(action[5]) * (pulse == 0 ? 1 : Number(action[6])),"FX_FT_ILLAOI_SLAM");
                }
                return true;
          }
@@ -2038,7 +2049,8 @@ package com.meng52.game.module.avatar
             if(!camilleWild && hp > 0)
             {
                var slash:Number = Number(state.base) + Number(state.stack) * int(state.stacks);
-               for each(foe in sixStarLane105(300,false,true)) ftHit106(foe,slash,1,String(state.effect));
+               fxPulse104("ft_trynd_finale");
+               for each(foe in sixStarLane105(300,false,true)) ftHit106(foe,slash,1,"FX_FT_TRYND_END");
                ftFixedHeal106(hpMax * Number(state.heal));
             }
          }
@@ -2054,7 +2066,8 @@ package com.meng52.game.module.avatar
             }
             else if(!camilleWild && hp > 0)
             {
-               for each(foe in sixStarLane105(300)) ftHit106(foe,Number(state.burn),2,String(state.effect));
+               fxPulse104("ft_renekton_aura");
+               for each(foe in sixStarLane105(300)) ftHit106(foe,Number(state.burn),2,"FX_FT_RENEKTON_BURN");
                ftaRage106(15);
             }
          }
@@ -2079,6 +2092,7 @@ package com.meng52.game.module.avatar
                if(state.strong && state.strong === foe.buffs.strong) ++state.strong.round;
                if(state.steel && state.steel === foe.buffs.steel) ++state.steel.round;
             }
+            foe.fxPulse104("ft_aatrox_feed");
             foe.ftFixedHeal106(foe.hpMax * Number(state.heal));
          }
       }
@@ -2124,7 +2138,7 @@ package com.meng52.game.module.avatar
                   var bonus:Object = beginAbilityAttack(this,"passive");
                   try
                   {
-                     if(ftHit106(target,1,1,String(passive[3]),0,target.hpMax * Number(passive[5]),-1,true,true))
+                     if(ftHit106(target,1,1,"FX_FT_AATROX_BLADE",0,target.hpMax * Number(passive[5]),-1,true,true))
                         ftFixedHeal106(Math.max(0,before - Math.max(0,target.hp)));
                   }
                   finally {endAbilityAttack(bonus);}
@@ -2137,7 +2151,7 @@ package com.meng52.game.module.avatar
                   {
                      var extra:Array = abilityCandidates(otherTeam,line,target.pos,250,target.hp > 0 ? 2 : 3,false,"nearest",[target]);
                      if(target.hp > 0) extra.unshift(target);
-                     ftaSlam106(extra,Number(normal[4]),String(normal[3]));
+                     ftaSlam106(extra,Number(normal[4]),"FX_FT_ILLAOI_SLAM");
                   }
                }
             }
@@ -2195,6 +2209,7 @@ package com.meng52.game.module.avatar
          if(!state || state.left <= 0) return false;
          hp = 1;
          state.stacks = Math.min(4,int(state.stacks) + 1);
+         fxPulse104("ft_trynd_undying");
          return true;
       }
 
@@ -2264,11 +2279,13 @@ package com.meng52.game.module.avatar
          if(sejuani)
          {
             removeBuff("weak");
+            fxPulse104("ft_sejuani_armor");
             abilityState.ftbIceArmor106 = {until:abilitySerial+(beforeBuffTick ? 1 : 2),debuff:false};
             addBuff("steel",2,Number(sejuani[4]),0,-1,this);
          }
          else if(malphite)
          {
+            fxPulse104("ft_malphite_granite");
             addBuff("shield",2,hpMax*Number(malphite[4]),0,-1,this);
          }
       }
@@ -2328,6 +2345,7 @@ package com.meng52.game.module.avatar
          frost.stacks = 0;
          target.abilityState[readyKey] = round+3;
          var response:Object = beginAbilityAttack(this,"passive");
+         fxPulse104("ft_sejuani_freeze",target);
          try { abilityControl(target,"stun",1); }
          finally { endAbilityAttack(response); }
       }
@@ -2345,11 +2363,15 @@ package com.meng52.game.module.avatar
          var attack:Number = Tools.toInt(getDamage()*(1+checkTalent(1)));
          var amount:int = int(hpMax*Number(passive[4])+attack*Number(passive[5]));
          var response:Object = beginAbilityAttack(this,"passive");
+         fxPulse104("ft_alistar_roar");
          try
          {
             for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
                if(ally.hp > 0 && ally.line == line)
+               {
+                  fxPulse104("ft_alistar_heal",ally);
                   ally.injured(amount,1,null,4,this,false,this,null,"",false,true);
+               }
          }
          finally { endAbilityAttack(response); }
       }
@@ -2422,10 +2444,10 @@ package com.meng52.game.module.avatar
                passive = ftPassive106("six_ftb_sejuani_p");
                for each(target in ftGroup106(primary,300))
                {
-                  if(ftbMagicHit106(target,Number(action[4]),effect,hpMax*Number(action[5])) && passive)
+                  if(ftbMagicHit106(target,Number(action[4]),"FX_FT_SEJUANI_CHARGE",hpMax*Number(action[5])) && passive)
                      ftbFrost106(target,int(action[6]));
                }
-               if(hp > 0) addBuff("shield",2,hpMax*Number(action[7]),0,-1,this);
+               if(hp > 0) {fxPulse104("ft_sejuani_shield");addBuff("shield",2,hpMax*Number(action[7]),0,-1,this);}
                return true;
             case "six_ftb_sejuani_c":
                targets = sixStarLane105(reach,true).slice(0,3);
@@ -2433,16 +2455,17 @@ package com.meng52.game.module.avatar
                for each(target in targets)
                {
                   bonus = target.buffs.stun ? Math.min(target.hpMax*Number(action[5]),attack*Number(action[6])) : 0;
-                  if(ftbMagicHit106(target,Number(action[4]),effect,bonus)) abilityControl(target,"stun",1);
+                  if(ftbMagicHit106(target,Number(action[4]),bonus > 0 ? "FX_FT_SEJUANI_SHATTER" : "FX_FT_SEJUANI_GLACIAL",bonus)) abilityControl(target,"stun",1);
                }
                return targets.length > 0;
             case "six_ftb_amumu_n":
                primary = ftbCharge106(reach);
                if(!primary) return false;
                passive = ftPassive106("six_ftb_amumu_p");
+               fxPulse104("ft_amumu_tantrum",primary);
                for each(target in sixStarLane105(300))
                {
-                  if(!ftbMagicHit106(target,Number(action[4]),effect)) continue;
+                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_AMUMU_DUST")) continue;
                   hitCount++;
                   abilityControl(target,"weak",2,sixFollowupDebuff105(Number(action[5])));
                   if(passive) target.ftbApplyStatus106("ftbDespair106",Number(passive[4]));
@@ -2452,10 +2475,11 @@ package com.meng52.game.module.avatar
             case "six_ftb_amumu_c":
                targets = sixStarLane105(reach);
                passive = ftPassive106("six_ftb_amumu_p");
+               if(targets.length) fxPulse104("ft_amumu_cry");
                for each(target in targets)
                {
                   bonus = target.ftbStatus106("ftbDespair106") ? hpMax*Number(action[5]) : 0;
-                  if(!ftbMagicHit106(target,Number(action[4]),effect,bonus)) continue;
+                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_AMUMU_CURSE",bonus)) continue;
                   abilityControl(target,"stun",1);
                   abilityControl(target,"curse",1);
                   if(passive) target.ftbApplyStatus106("ftbDespair106",Number(passive[4]));
@@ -2466,7 +2490,7 @@ package com.meng52.game.module.avatar
                if(!target) return false;
                var armor:Number = getDePh();
                raw = getDamage()*Number(action[4])+armor*Number(action[5]);
-               if(ftbMagicHit106(target,Number(action[4]),effect,0,raw,ap+armor))
+               if(ftbMagicHit106(target,Number(action[4]),"FX_FT_MALPHITE_SHARD",0,raw,ap+armor))
                {
                   abilityControl(target,"weak",2,sixFollowupDebuff105(Number(action[6])));
                   target.ftbApplyStatus106("ftbFleeDown106",Number(action[7]));
@@ -2478,12 +2502,14 @@ package com.meng52.game.module.avatar
                }
                return true;
             case "six_ftb_malphite_c":
-               if(!ftbCharge106(reach)) return false;
+               primary = ftbCharge106(reach);
+               if(!primary) return false;
+               fxPulse104("ft_malphite_quake",primary);
                var shield:Number = shieldValue104();
                raw = getDamage()*Number(action[4])+shield*Number(action[5]);
                for each(target in sixStarLane105(450,false,true).slice(0,3))
                {
-                  if(!ftbMagicHit106(target,Number(action[4]),effect,0,raw,ap+shield)) continue;
+                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_MALPHITE_SLAM",0,raw,ap+shield)) continue;
                   abilityControl(target,"stun",2);
                   abilityControl(target,"sunder",2,sixFollowupDebuff105(Number(action[6])));
                }
@@ -2493,14 +2519,16 @@ package com.meng52.game.module.avatar
                if(!primary) return false;
                primary.checkMove(false,150,this,-1,true);
                for each(target in ftGroup106(primary,300))
-                  if(ftbMagicHit106(target,Number(action[4]),effect,hpMax*Number(action[5]))) abilityControl(target,"stun",1);
+                  if(ftbMagicHit106(target,Number(action[4]),"FX_FT_ALISTAR_SMASH",hpMax*Number(action[5]))) abilityControl(target,"stun",1);
                if(hp > 0)
                {
+                  fxPulse104("ft_alistar_taunt");
                   addBuff("taunt",2);
                   addBuff("steel",2,Number(action[6]));
                }
                return true;
             case "six_ftb_alistar_c":
+               fxPulse104("ft_alistar_will");
                addPurifyCharges(2);
                addBuff("strong",2,Number(action[5]));
                abilityState.ftbAlistarWill106 = {until:abilitySerial+2,reduction:Number(action[4]),trample:Number(action[6]),debuff:false};
@@ -2510,7 +2538,7 @@ package com.meng52.game.module.avatar
                if(!primary) return false;
                for each(target in ftGroup106(primary,250))
                {
-                  if(!ftbMagicHit106(target,Number(action[4]),effect) || target.hp <= 0) continue;
+                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_GRAGAS_SLAM") || target.hp <= 0) continue;
                   target.checkMove(false,150,this,-1,true);
                   abilityControl(target,"weak",2,sixFollowupDebuff105(Number(action[5])));
                }
@@ -2525,7 +2553,7 @@ package com.meng52.game.module.avatar
                   targets = targets.concat(abilityCandidates(otherTeam,anchor.line,anchor.pos,250,-1,false,"nearest",targets));
                for each(target in targets)
                {
-                  if(!ftbMagicHit106(target,Number(action[4]),effect)) continue;
+                  if(!ftbMagicHit106(target,Number(action[4]),anchors.indexOf(target) >= 0 ? "FX_FT_GRAGAS_CASK" : "FX_FT_GRAGAS_SPLASH")) continue;
                   abilityControl(target,"sunder",2,sixFollowupDebuff105(Number(action[5])));
                   target.ftbApplyStatus106("ftbHitDown106",Number(action[6]));
                }
@@ -2540,6 +2568,7 @@ package com.meng52.game.module.avatar
          var passive:Array = ftPassive106("six_ftb_gragas_p");
          if(!passive || hp <= 0) return;
          var response:Object = beginAbilityAttack(this,"passive");
+         fxPulse104("ft_gragas_drink");
          try { ftFixedHeal106(hpMax*Number(passive[4])); }
          finally { endAbilityAttack(response); }
          abilityState.ftbGragasGuard106 = {until:abilitySerial+1,reduction:Number(passive[5]),debuff:false};
@@ -2604,7 +2633,7 @@ package com.meng52.game.module.avatar
          {
             for each(var enemy:Avatar in sixStarLane105(300,false,true))
                if(enemy !== target && hp > 0)
-                  ftbMagicHit106(enemy,1,"FX_A_1085_MAGIC",0,hpMax*Number(will.trample),-1,true);
+                  ftbMagicHit106(enemy,1,"FX_FT_ALISTAR_TRAMPLE",0,hpMax*Number(will.trample),-1,true);
          }
          finally { endAbilityAttack(response); }
       }
@@ -2709,9 +2738,10 @@ package com.meng52.game.module.avatar
          var front:Avatar=foes[0] as Avatar;
          var rear:Avatar=foes[foes.length-1] as Avatar;
          var distance:int=Math.min(300,Math.abs(rear.pos-front.pos));
+         fxPulse104("ft_zac_stretch",rear);
          if(distance>0) rear.checkMove(true,distance,front,-1,true);
-         if(ftcZacStrike106(front,action,effect) && rear!==front) abilityControl(front,"stun",1);
-         if(rear!==front && ftcZacStrike106(rear,action,effect)) abilityControl(rear,"stun",1);
+         if(ftcZacStrike106(front,action,"FX_FT_ZAC_SPLAT") && rear!==front) abilityControl(front,"stun",1);
+         if(rear!==front && ftcZacStrike106(rear,action,"FX_FT_ZAC_SPLAT")) abilityControl(rear,"stun",1);
          return true;
       }
 
@@ -2721,7 +2751,8 @@ package com.meng52.game.module.avatar
          for(var jump:int=0;jump<3;jump++)
          {
             if(hp<=0 || abilityState.ftcZacClump) return true;
-            for each(var target:Avatar in ftcArea106(350,this,true)) ftcZacStrike106(target,action,effect);
+            fxPulse104("ft_zac_bounce");
+            for each(var target:Avatar in ftcArea106(350,this,true)) ftcZacStrike106(target,action,"FX_FT_ZAC_BOUNCE");
             ftcZacMucus106();
          }
          if(!abilityState.ftcZacClump) sixNextGuard105(hpMax*Number(action[6]),2);
@@ -2737,7 +2768,8 @@ package com.meng52.game.module.avatar
          abilityState.ftcZacClump=true;
          hp=Math.max(1,int(hpMax*Number(action[5])));
          queueVitalBar104();
-         abilityFeedback("细胞分裂",String(action[3]));
+         fxPulse104("ft_zac_clump");
+         abilityFeedback("细胞分裂");
          return true;
       }
 
@@ -2758,6 +2790,7 @@ package com.meng52.game.module.avatar
          if(shield>0)
          {
             target.removeBuff("shield");
+            fxPulse104("ft_nunu_crunch",target);
             target.queueVitalBar104();
             target.emitModEvent("shield_break",this,target);
             var reward:Number=shield*Number(action[7]);
@@ -2765,13 +2798,14 @@ package com.meng52.game.module.avatar
             sixNextGuard105(reward,2);
          }
          var summon:Boolean=target.isManualSummonUnit;
-         ftcStrike106(target,action[summon ? 6 : 4],summon ? 3 : 2,effect);
+         ftcStrike106(target,action[summon ? 6 : 4],summon ? 3 : 2,"FX_FT_NUNU_BITE");
          sixNextHeal105(hpMax*Number(action[5]));
          return true;
       }
 
       private function ftcNunuZero106(action:Array, effect:String) : Boolean
       {
+         fxPulse104("ft_nunu_zero");
          sixNextGuard105(hpMax*Number(action[4]),2);
          for each(var target:Avatar in ftcArea106(350))
             abilityControl(target,"weak",1,1/(1-Number(action[5]))-1);
@@ -2792,6 +2826,7 @@ package com.meng52.game.module.avatar
             var ctx:Object=beginAbilityAttack(owner,"passive");
             try { owner.sixNextHeal105(owner.hpMax*Number(action[4])); }
             finally { endAbilityAttack(ctx); }
+            owner.fxPulse104("ft_nunu_feed");
             owner.abilityFeedback("饱腹 "+int(owner.abilityState.ftcNunuSated)+"/4");
          }
       }
@@ -2842,13 +2877,15 @@ package com.meng52.game.module.avatar
       {
          if(!abilityDash(first)) return false;
          var defense:Number=getDePh();
-         ftcStrike106(first,1,2,effect,0,defense*Number(action[4]),defense);
+         fxPulse104("ft_rammus_curl");
+         ftcStrike106(first,1,2,"FX_FT_RAMMUS_BUMP",0,defense*Number(action[4]),defense);
          if(hp<=0) return true;
          addBuff("armor",2,action[5],0,-1,this);
          for each(var target:Avatar in ftcLane106().slice(0,2))
          {
             if(target.s2AnnieImmune()) continue;
             if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
+            fxPulse104("ft_rammus_taunt",target);
             target.abilityState.ftcRammusTaunt={owner:this,until:target.abilitySerial+2,debuff:true};
          }
          return true;
@@ -2865,10 +2902,11 @@ package com.meng52.game.module.avatar
       {
          for each(var target:Avatar in ftcArea106(350))
          {
-            if(!ftcStrike106(target,action[4],2,effect) || target.hp<=0 || target.s2AnnieImmune()) continue;
+            if(!ftcStrike106(target,action[4],2,"FX_FT_RAMMUS_QUAKE_HIT") || target.hp<=0 || target.s2AnnieImmune()) continue;
             if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
             target.abilityState.ftcRammusFlee={amount:action[5],until:target.abilitySerial+2,debuff:true};
          }
+         fxPulse104("ft_rammus_quake");
          abilityState.ftcRammusQuake={until:abilitySerial+2,charges:4,ratio:action[6],effect:effect};
          return true;
       }
@@ -2881,7 +2919,7 @@ package com.meng52.game.module.avatar
          if(!action || !attack || attack.owner!==source || (attack.kind!="basic" && (attack.kind!="active" || kind!=1))) return;
          var defense:Number=getDePh();
          var response:Object=beginAbilityAttack(this,"response");
-         try { ftcStrike106(source,1,2,String(action[3]),0,defense*Number(action[crit ? 7 : 6]),defense,true,true); }
+         try { ftcStrike106(source,1,2,"FX_FT_RAMMUS_THORN",0,defense*Number(action[crit ? 7 : 6]),defense,true,true); }
          finally { endAbilityAttack(response); }
       }
 
@@ -2896,10 +2934,11 @@ package com.meng52.game.module.avatar
             --quake.charges;
             var defense:Number=owner.getDePh();
             var response:Object=beginAbilityAttack(owner,"response");
+            owner.fxPulse104("ft_rammus_after");
             try
             {
                for each(var target:Avatar in owner.ftcArea106(350))
-                  owner.ftcStrike106(target,1,2,quake.effect,0,defense*Number(quake.ratio),defense);
+                  owner.ftcStrike106(target,1,2,"FX_FT_RAMMUS_AFTER_HIT",0,defense*Number(quake.ratio),defense);
             }
             finally { endAbilityAttack(response); }
          }
@@ -2908,7 +2947,7 @@ package com.meng52.game.module.avatar
       private function ftcPoppyCharge106(target:Avatar, action:Array, effect:String) : Boolean
       {
          if(!abilityDash(target)) return false;
-         if(!ftcStrike106(target,action[4],1,effect) || target.hp<=0) return true;
+         if(!ftcStrike106(target,action[4],1,"FX_FT_POPPY_CHARGE") || target.hp<=0) return true;
          var behind:Array=[];
          for each(var foe:Avatar in ftcLane106())
             if(foe!==target && (foe.pos-target.pos)*(target.team==1 ? 1 : -1)>=0) behind.push(foe);
@@ -2917,7 +2956,7 @@ package com.meng52.game.module.avatar
          for each(foe in behind) if(Math.abs(foe.pos-target.pos)<=200) collision=true;
          if(collision)
          {
-            ftcStrike106(target,action[5],1,effect);
+            ftcStrike106(target,action[5],1,"FX_FT_POPPY_WALL");
             abilityControl(target,"stun",1);
          }
          return true;
@@ -2929,12 +2968,12 @@ package com.meng52.game.module.avatar
          abilityState.ftcPoppyUsed=0;
          for each(var target:Avatar in targets)
          {
-            if(!ftcStrike106(target,action[4],1,effect) || target.hp<=0) continue;
+            if(!ftcStrike106(target,action[4],1,"FX_FT_POPPY_VERDICT") || target.hp<=0) continue;
             var previous:int=target.pos;
             target.checkMove(false,800,this,-1,true);
             if(target.pos==previous) continue;
             for each(var foe:Avatar in ftcArea106(250,target,false,[target]))
-               ftcStrike106(foe,0,1,effect,action[5],-1,-1,true);
+               ftcStrike106(foe,0,1,"FX_FT_POPPY_LAND",action[5],-1,-1,true);
          }
          return true;
       }
@@ -2957,7 +2996,7 @@ package com.meng52.game.module.avatar
             var response:Object=beginAbilityAttack(owner,"response");
             try
             {
-               owner.ftcStrike106(this,action[7],1,String(action[3]),action[6]);
+               owner.ftcStrike106(this,action[7],1,"FX_FT_POPPY_STAND",action[6]);
                owner.abilityControl(this,"stun",1);
                owner.abilityControl(this,"weak",2,1/(1-Number(action[8]))-1);
             }
@@ -2978,6 +3017,7 @@ package com.meng52.game.module.avatar
             ctx=beginAbilityAttack(this,"passive");
             try
             {
+               if(int(abilityState.ftcZacMucus) > 0 && !abilityState.ftcZacClump) fxPulse104("ft_zac_absorb");
                sixNextHeal105(hpMax*Number(action[4])*int(abilityState.ftcZacMucus));
                delete abilityState.ftcZacMucus;
                if(abilityState.ftcZacClump)
@@ -2987,7 +3027,8 @@ package com.meng52.game.module.avatar
                   removeAllDebuff();
                   for each(target in ftcArea106(250)) target.checkMove(false,200,this,-1,true);
                   queueVitalBar104();
-                  abilityFeedback("凝块重组",String(action[3]));
+                  fxPulse104("ft_zac_reform");
+                  abilityFeedback("凝块重组");
                   return true;
                }
             }
@@ -3001,10 +3042,11 @@ package com.meng52.game.module.avatar
             ctx=beginAbilityAttack(this,"active");
             ctx.manualDamageMultiplier=pending.damageMultiplier;
             ctx.manualEffectMultiplier=pending.effectMultiplier;
+            fxPulse104("ft_nunu_burst");
             try
             {
                for each(target in ftcArea106(350))
-                  if(ftcStrike106(target,Number(pending.ratio)*(1+sated*Number(pending.bonus)),2,pending.effect) && sated>=3)
+                  if(ftcStrike106(target,Number(pending.ratio)*(1+sated*Number(pending.bonus)),2,"FX_FT_NUNU_BLAST") && sated>=3)
                      abilityControl(target,"stun",1);
             }
             finally { endAbilityAttack(ctx); }
@@ -3015,7 +3057,8 @@ package com.meng52.game.module.avatar
             try
             {
                var foes:Array=ftcLane106();
-               if(foes.length) ftcStrike106(foes[0],action[4],1,String(action[3]));
+               if(foes.length) ftcStrike106(foes[0],action[4],1,"FX_FT_POPPY_BUCKLER");
+               fxPulse104("ft_poppy_guard");
                sixNextGuard105(hpMax*Number(action[5]),2);
             }
             finally { endAbilityAttack(ctx); }
@@ -6082,7 +6125,8 @@ package com.meng52.game.module.avatar
       // group K (kaisa_rain_fx_106) is Dragonmancer Kai'Sa's Icathian Rain;
       // group W (champion_kaisa_fx_106) is Champion Kai'Sa's whole kit and claims first;
       // group M (champion_camille_fx_106) is Champion Camille and her trophy, group F (big_fish_fx_106)
-      // is Big Fish and her whale; both claim right after W.
+      // is Big Fish and her whale; both claim right after W. Group T (fighter_tank_fx_106) is the fourteen
+      // six-star fighters and tanks reworked in 1.0.6; it claims after F.
       // A kind is "<group>:<name>" (e.g. "a:snipe"); a texture id is "<group>:<name>" too.
       // Presentation only: nothing here reads gameplay RNG or changes combat state.
       private static var hfxTextures106:Object = {};
@@ -6114,6 +6158,7 @@ package com.meng52.game.module.avatar
          if(heroFxClaimW106(event,kind,target,extra)) return true;
          if(heroFxClaimM106(event,kind,target,extra)) return true;
          if(heroFxClaimF106(event,kind,target,extra)) return true;
+         if(heroFxClaimT106(event,kind,target,extra)) return true;
          if(heroFxClaimA106(event,kind,target,extra)) return true;
          if(heroFxClaimB106(event,kind,target,extra)) return true;
          if(heroFxClaimC106(event,kind,target,extra)) return true;
@@ -6150,6 +6195,7 @@ package com.meng52.game.module.avatar
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
          if(group=="f") return heroFxLifeF106(local);
+         if(group=="t") return heroFxLifeT106(local);
          if(group=="a") return heroFxLifeA106(local);
          if(group=="b") return heroFxLifeB106(local);
          if(group=="c") return heroFxLifeC106(local);
@@ -6164,6 +6210,7 @@ package com.meng52.game.module.avatar
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="f") heroFxSpritesF106(local,t,sx,sy,tx,ty,seed,out);
+         else if(group=="t") heroFxSpritesT106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="a") heroFxSpritesA106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="b") heroFxSpritesB106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="c") heroFxSpritesC106(local,t,sx,sy,tx,ty,seed,out);
@@ -6179,6 +6226,7 @@ package com.meng52.game.module.avatar
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
          if(group=="f") return heroFxPaintF106(local);
+         if(group=="t") return heroFxPaintT106(local);
          if(group=="a") return heroFxPaintA106(local);
          if(group=="b") return heroFxPaintB106(local);
          if(group=="c") return heroFxPaintC106(local);
@@ -8533,6 +8581,1424 @@ package com.meng52.game.module.avatar
          return false;
       }
       // END BIG FISH FX 106
+      // BEGIN FIGHTER TANK FX 106
+      // 组 T：1.0.6 重做的十四名六星战士与坦克。
+      //   A 批：泰达米尔、杰斯、雷克顿、亚托克斯、俄洛伊
+      //   B 批：瑟庄妮、阿木木、墨菲特、阿里斯塔、古拉加斯
+      //   C 批：扎克、努努、拉莫斯、波比
+      // Contract (see hero_fx_core_106.aspart): kinds and texture ids are local names here; the core
+      // prefixes them with "t:". Private helpers in this file are named hfxT...106.
+      // Presentation only: the claims read combat state but never change it or touch gameplay RNG.
+      // Kit hooks (fighter_tank_{a,b,c}_106.aspart) are fxPulse104("ft_<kind>") calls and hit effect names
+      // "FX_FT_<KIND>"; both map straight onto a kind here. Basics are told apart by the six-star passive.
+      //
+      // Looks, all painted in code:
+      //   Tryndamere  steel-and-red blade arcs, the whirlwind, red rage flames, the deathless flash, the closing cut
+      //   Jayce       hextech bolts (cannon) and gold hammer arcs, the shock blast, the acceleration gate
+      //   Renekton    sand crescents, the red empowered cut, shattered shields, the sandstorm of Dominus
+      //   Aatrox      crimson cleaves, the three-part Darkin blade, dark wings, the deathbringer X and its drain
+      //   Illaoi      the gold idol, a soul drawn out in green, deep-sea tentacles rising and slamming down
+      //   Sejuani     frost bursts, rising ice crystals, the glacial bola, the ice shell and frozen targets
+      //   Amumu       bandage slaps and flailing bandages, falling tears, the curse wrap
+      //   Malphite    thrown boulders, heaving rock, granite plates closing on him
+      //   Alistar     horn hits, the pulverize dust, the golden will, triumphant roar rings and their heal
+      //   Gragas      foam and beer splashes, the lobbed barrel that bursts, the drink
+      //   Zac         slime splats, the stretching arm, ground bounces, the split into blobs and the reform
+      //   Nunu        snow puffs, Willump's bite, the absolute-zero blizzard and its frost nova
+      //   Rammus      the spike curl, quake rings and aftershocks, thorn jabs back at attackers
+      //   Poppy       hammer bonks, the charge into the wall, the giant verdict swing, the thrown buckler
+      // Light budget: bright additive moments last at most ~0.3 s; rocks, crystals, tentacles, blobs, bandages,
+      // barrels, wings, spikes, jaws and the buckler are solid art (normal blend) and carry the motion
+      // (checked by scripts/test_fighter_tank_fx_106.py).
+      // BEGIN HFX T PURE 106
+      // Pure painters and timelines (flash.* and the core helpers only): the preview pastes this block.
+      private static const HFX_T_HIT106:Number = .25;
+      private static const HFX_T_WHITE106:uint = 0xF6FAFF;
+      private static const HFX_T_STEEL106:uint = 0xDCE3EE;
+      private static const HFX_T_RED106:uint = 0xE8323C;
+      private static const HFX_T_RAGE106:uint = 0xFF7A3A;
+      private static const HFX_T_HEX106:uint = 0x56C8FF;
+      private static const HFX_T_GOLD106:uint = 0xF2C65A;
+      private static const HFX_T_SAND106:uint = 0xE6B864;
+      private static const HFX_T_CROC106:uint = 0x6CC08A;
+      private static const HFX_T_BLOOD106:uint = 0xD02238;
+      private static const HFX_T_EMBER106:uint = 0xFF6A40;
+      private static const HFX_T_SPIRIT106:uint = 0x7EF0B0;
+      private static const HFX_T_IDOL106:uint = 0xE0B850;
+      private static const HFX_T_ICE106:uint = 0x9FE8FF;
+      private static const HFX_T_DEEP106:uint = 0x4A90F0;
+      private static const HFX_T_CRYSTAL106:uint = 0xE4F6FF;
+      private static const HFX_T_CURSE106:uint = 0x86FFB6;
+      private static const HFX_T_TEAR106:uint = 0x8FD8FF;
+      private static const HFX_T_DUST106:uint = 0xD6C6A8;
+      private static const HFX_T_STONE106:uint = 0xB0A28E;
+      private static const HFX_T_MAGMA106:uint = 0xFF9640;
+      private static const HFX_T_EARTH106:uint = 0xC49A66;
+      private static const HFX_T_HEAL106:uint = 0x8CF0A4;
+      private static const HFX_T_BEER106:uint = 0xF2A83A;
+      private static const HFX_T_FOAM106:uint = 0xFFF4DA;
+      private static const HFX_T_WOOD106:uint = 0xA87444;
+      private static const HFX_T_SLIME106:uint = 0x74E25C;
+      private static const HFX_T_SLIME2106:uint = 0x3EAE4E;
+      private static const HFX_T_SNOW106:uint = 0xEEF8FF;
+      private static const HFX_T_SHELL106:uint = 0xD8B47E;
+      private static const HFX_T_TAUNT106:uint = 0xFF8A3A;
+      private static const HFX_T_BLUE106:uint = 0x6C9CF0;
+      private static function hfxTSize106(id:String) : Array
+      {
+         switch(id)
+         {
+            case "glow": return [128,128];
+            case "dot": return [32,32];
+            case "spark": return [32,32];
+            case "streak": return [64,16];
+            case "ring": return [192,192];
+            case "crescent": return [192,96];
+            case "flame": return [48,96];
+            case "bolt": return [48,192];
+            case "flake": return [32,32];
+            case "swirl": return [256,256];
+            case "rock": return [40,36];
+            case "crystal": return [24,48];
+            case "tentacle": return [48,160];
+            case "barrel": return [48,56];
+            case "blob": return [64,48];
+            case "bandage": return [64,14];
+            case "buckler": return [56,56];
+            case "wing": return [128,128];
+            case "spike": return [16,48];
+            case "jaw": return [96,40];
+         }
+         return null;
+      }
+      // Additive light textures are white and tinted per sprite. Solid art (normal blend): rock, crystal and
+      // blob are light grey and take a tint; tentacle, barrel, bandage, buckler, wing, spike and jaw carry
+      // their own colours and are drawn untinted.
+      public static function heroFxPaintT106(id:String) : flash.display.BitmapData
+      {
+         var size:Array=hfxTSize106(id);
+         if(!size) return null;
+         var w:int=int(size[0]);var h:int=int(size[1]);
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(w,h,true,0);
+         var shape:flash.display.Shape=new flash.display.Shape();var g:flash.display.Graphics=shape.graphics;
+         var m:flash.geom.Matrix=new flash.geom.Matrix();var filters:Array=[];
+         var i:int;var a:Number;var u:Number;var px:Number;var py:Number;var lastX:Number;var lastY:Number;
+         switch(id)
+         {
+            case "glow":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.5,.14,0],[0,50,135,255],m);
+               g.drawEllipse(0,0,w,h);g.endFill();
+               break;
+            case "dot":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.6,0],[0,90,255],m);
+               g.drawEllipse(0,0,w,h);g.endFill();
+               break;
+            case "spark":
+               g.beginFill(0xFFFFFF,1);
+               g.moveTo(16,1);g.curveTo(17.4,14.6,31,16);g.curveTo(17.4,17.4,16,31);g.curveTo(14.6,17.4,1,16);g.curveTo(14.6,14.6,16,1);g.endFill();
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.7,4,4,2,2));
+               break;
+            case "streak":
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[0,1,0],[0,128,255],m);
+               g.drawRoundRect(2,1,w-4,h-2,h-2,h-2);g.endFill();
+               filters.push(new flash.filters.BlurFilter(1.5,1.5,2));
+               break;
+            case "ring":
+               g.lineStyle(4,0xFFFFFF,1);g.drawCircle(96,96,84);
+               filters.push(new flash.filters.BlurFilter(1,1,2));
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.7,5,5,2,2));
+               break;
+            case "crescent":
+               m.createGradientBox(w,h,0,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF,0xFFFFFF],[0,.9,1,.15],[0,90,170,255],m);
+               g.moveTo(8,72);g.curveTo(96,-16,184,72);g.curveTo(96,26,8,72);g.endFill();
+               filters.push(new flash.filters.BlurFilter(1.5,1.5,2));
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.5,6,6,1,2));
+               break;
+            case "flame":
+               // A tongue of flame pointing up, soft at the tip.
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.beginGradientFill("linear",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[0,.7,1],[0,120,255],m);
+               g.moveTo(24,2);g.curveTo(30,40,44,62);g.curveTo(48,92,24,94);g.curveTo(0,92,4,62);g.curveTo(18,40,24,2);g.endFill();
+               filters.push(new flash.filters.BlurFilter(3,3,2));
+               break;
+            case "bolt":
+               var xs:Array=[24,31,19,30,17,28,21,24];
+               for(var pass:int=0;pass<2;pass++)
+               {
+                  g.lineStyle(pass==0 ? 9 : 3,0xFFFFFF,pass==0 ? .45 : 1);
+                  for(i=0;i<xs.length;i++)
+                  {
+                     py=4+i*26;
+                     if(i==0) g.moveTo(Number(xs[i]),py);
+                     else g.lineTo(Number(xs[i]),py);
+                  }
+               }
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.8,8,8,2,2));
+               break;
+            case "flake":
+               g.lineStyle(2,0xFFFFFF,1);
+               for(i=0;i<3;i++)
+               {
+                  a=i*Math.PI/3;
+                  g.moveTo(16-Math.cos(a)*13,16-Math.sin(a)*13);g.lineTo(16+Math.cos(a)*13,16+Math.sin(a)*13);
+               }
+               g.lineStyle(1.4,0xFFFFFF,.8);
+               for(i=0;i<6;i++)
+               {
+                  a=i*Math.PI/3;px=16+Math.cos(a)*8;py=16+Math.sin(a)*8;
+                  g.moveTo(px,py);g.lineTo(px+Math.cos(a+.7)*4,py+Math.sin(a+.7)*4);
+                  g.moveTo(px,py);g.lineTo(px+Math.cos(a-.7)*4,py+Math.sin(a-.7)*4);
+               }
+               filters.push(new flash.filters.GlowFilter(0xFFFFFF,.7,4,4,2,2));
+               break;
+            case "swirl":
+               lastX=NaN;lastY=NaN;
+               for(i=0;i<=60;i++)
+               {
+                  u=i/60;a=u*Math.PI*1.65;
+                  px=128+Math.cos(a)*100;py=128+Math.sin(a)*100;
+                  if(!isNaN(lastX))
+                  {
+                     g.lineStyle(2+11*Math.sin(Math.PI*u),0xFFFFFF,.15+.85*Math.sin(Math.PI*Math.min(1,u*1.3)));
+                     g.moveTo(lastX,lastY);g.lineTo(px,py);
+                  }
+                  lastX=px;lastY=py;
+               }
+               filters.push(new flash.filters.BlurFilter(2,2,2));
+               break;
+            case "rock":
+               m.createGradientBox(w,h,Math.PI/3,0,0);
+               g.lineStyle(1.2,0x2A2620,1);
+               g.beginGradientFill("linear",[0xF4F0EA,0xB8B2A8,0x7A746A],[1,1,1],[0,120,255],m);
+               g.moveTo(8,6);g.lineTo(26,2);g.lineTo(38,14);g.lineTo(34,32);g.lineTo(14,34);g.lineTo(2,20);g.lineTo(8,6);g.endFill();
+               g.lineStyle(1,0xFFFFFF,.7);g.moveTo(10,9);g.lineTo(24,6);
+               g.lineStyle(1,0x4A443C,.6);g.moveTo(20,14);g.lineTo(28,24);g.lineTo(18,28);
+               break;
+            case "crystal":
+               m.createGradientBox(w,h,0,0,0);
+               g.lineStyle(1,0x2A5A8A,1);
+               g.beginGradientFill("linear",[0xFFFFFF,0xD8F2FF,0x9CCCEC],[1,1,1],[0,110,255],m);
+               g.moveTo(12,1);g.lineTo(22,14);g.lineTo(18,46);g.lineTo(6,46);g.lineTo(2,14);g.lineTo(12,1);g.endFill();
+               g.lineStyle(1,0xFFFFFF,.9);g.moveTo(12,2);g.lineTo(11,44);
+               g.lineStyle(1,0x6AA8D8,.6);g.moveTo(2,14);g.lineTo(22,14);
+               filters.push(new flash.filters.GlowFilter(0x9FE8FF,.6,5,5,2,2));
+               break;
+            case "tentacle":
+               // A deep-sea tentacle rising from the bottom edge, tip curling at the top; suckers on one side.
+               m.createGradientBox(w,h,0,0,0);
+               g.lineStyle(1.4,0x0C2A26,1);
+               g.beginGradientFill("linear",[0x3AA88E,0x22806E,0x125246],[1,1,1],[0,120,255],m);
+               g.moveTo(6,160);g.curveTo(2,90,18,40);g.curveTo(26,14,40,10);g.curveTo(46,14,38,20);
+               g.curveTo(30,22,30,44);g.curveTo(34,100,42,160);g.lineTo(6,160);g.endFill();
+               g.lineStyle();
+               for(i=0;i<7;i++)
+               {
+                  py=150-i*17;px=34-i*1.6+(i>4 ? -4 : 0);
+                  g.beginFill(0xCFF2DA,.95);g.drawCircle(px,py,3.6-i*.3);g.endFill();
+                  g.beginFill(0x2A6A5A,1);g.drawCircle(px,py,1.4);g.endFill();
+               }
+               g.lineStyle(1.2,0x8CF0C8,.6);g.moveTo(12,150);g.curveTo(10,90,22,46);
+               break;
+            case "barrel":
+               m.createGradientBox(w,h,0,0,0);
+               g.lineStyle(1.2,0x3A2410,1);
+               g.beginGradientFill("linear",[0x6A3E1A,0xC08850,0x8A5428],[1,1,1],[0,110,255],m);
+               g.moveTo(8,10);g.curveTo(24,4,40,10);g.curveTo(48,30,40,52);g.curveTo(24,58,8,52);g.curveTo(0,30,8,10);g.endFill();
+               g.lineStyle(3,0x4A4A52,1);g.moveTo(5,20);g.curveTo(24,16,43,20);g.moveTo(5,42);g.curveTo(24,46,43,42);
+               g.lineStyle(1,0x3A2410,.6);g.moveTo(16,8);g.curveTo(13,30,16,54);g.moveTo(32,8);g.curveTo(35,30,32,54);
+               g.lineStyle();g.beginFill(0xFFF4DA,1);g.drawEllipse(9,2,30,10);g.endFill();
+               g.beginFill(0xF2A83A,1);g.drawEllipse(14,5,20,5);g.endFill();
+               break;
+            case "blob":
+               m.createGradientBox(w,h,0,0,0);
+               g.lineStyle(1.4,0x1A3A14,.8);
+               g.beginGradientFill("radial",[0xFFFFFF,0xD8D8D8,0x9A9A9A],[1,1,1],[0,150,255],m);
+               g.moveTo(8,30);g.curveTo(6,8,30,6);g.curveTo(58,4,60,26);g.curveTo(62,44,34,44);g.curveTo(8,46,8,30);g.endFill();
+               g.lineStyle();g.beginFill(0xFFFFFF,.9);g.drawEllipse(18,12,12,6);g.endFill();
+               g.beginFill(0x707070,.5);g.drawCircle(42,28,3);g.drawCircle(30,34,2);g.endFill();
+               break;
+            case "bandage":
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.lineStyle(1,0x7A6A48,.8);
+               g.beginGradientFill("linear",[0xF6EED8,0xE0D2AE,0xBCA982],[1,1,1],[0,120,255],m);
+               g.moveTo(2,3);g.lineTo(60,2);g.lineTo(63,6);g.lineTo(60,12);g.lineTo(3,11);g.lineTo(0,7);g.lineTo(2,3);g.endFill();
+               g.lineStyle(1,0x9A8A64,.6);
+               for(i=1;i<6;i++) {g.moveTo(i*10.5,2);g.lineTo(i*10.5+4,12);}
+               break;
+            case "buckler":
+               m.createGradientBox(w,h,0,0,0);
+               g.lineStyle(1.4,0x4A3010,1);
+               g.beginGradientFill("linear",[0xFFE590,0xE8B040,0xA87418],[1,1,1],[0,120,255],m);
+               g.drawCircle(28,28,26);g.endFill();
+               g.beginGradientFill("radial",[0x7AA4FF,0x3A66C8,0x1E3A88],[1,1,1],[0,140,255],m);
+               g.drawCircle(28,28,18);g.endFill();
+               g.beginGradientFill("linear",[0xFFF2B8,0xE8B040,0xB07C20],[1,1,1],[0,120,255],m);
+               g.drawCircle(28,28,7);g.endFill();
+               g.lineStyle(1.6,0xFFFFFF,.8);g.moveTo(12,16);g.curveTo(16,9,24,7);
+               break;
+            case "wing":
+               // A darkin wing: root at the bottom left, three bony fingers fanning up to the right.
+               m.createGradientBox(w,h,-Math.PI/4,0,0);
+               g.lineStyle(1.4,0x1E0408,1);
+               g.beginGradientFill("linear",[0x3A0812,0x7A1424,0xB0243A],[1,1,1],[0,140,255],m);
+               g.moveTo(12,118);g.lineTo(60,6);g.lineTo(78,40);g.lineTo(110,22);g.lineTo(104,66);g.lineTo(126,70);
+               g.curveTo(80,88,12,118);g.endFill();
+               g.lineStyle(3,0x2A0610,1);
+               g.moveTo(12,118);g.lineTo(60,6);g.moveTo(14,116);g.lineTo(110,22);g.moveTo(16,116);g.lineTo(126,70);
+               g.lineStyle(1,0xFF6A70,.5);g.moveTo(20,108);g.lineTo(58,16);
+               break;
+            case "spike":
+               m.createGradientBox(w,h,0,0,0);
+               g.lineStyle(1,0x5A4A30,1);
+               g.beginGradientFill("linear",[0xFFF8E8,0xE2D4B4,0xA8946E],[1,1,1],[0,110,255],m);
+               g.moveTo(8,1);g.lineTo(15,46);g.lineTo(1,46);g.lineTo(8,1);g.endFill();
+               g.lineStyle(1,0xFFFFFF,.8);g.moveTo(7,6);g.lineTo(5,40);
+               break;
+            case "jaw":
+               // Willump's upper jaw: a fur band with a row of teeth pointing down (flip it for the lower jaw).
+               m.createGradientBox(w,h,Math.PI/2,0,0);
+               g.lineStyle(1.2,0x2A4A6A,1);
+               g.beginGradientFill("linear",[0xF2FAFF,0xC4E2F6,0x8AB8DC],[1,1,1],[0,140,255],m);
+               g.moveTo(2,22);g.curveTo(48,-4,94,22);g.lineTo(90,28);g.curveTo(48,10,6,28);g.lineTo(2,22);g.endFill();
+               g.beginFill(0xFFFFFF,1);
+               for(i=0;i<7;i++)
+               {
+                  px=12+i*12;py=26-Math.sin(Math.PI*(i+.5)/7)*9;
+                  g.moveTo(px-5,py);g.lineTo(px,py+(i==0 || i==6 ? 13 : 9));g.lineTo(px+5,py);g.lineTo(px-5,py);
+               }
+               g.endFill();
+               break;
+         }
+         var holder:flash.display.Sprite=new flash.display.Sprite();holder.addChild(shape);
+         shape.filters=filters;
+         bmp.draw(holder,null,null,null,null,true);
+         return bmp;
+      }
+      public static function heroFxLifeT106(kind:String) : Number
+      {
+         var F:Number=HFX_T_HIT106;
+         switch(kind)
+         {
+            case "trynd_basic": case "renekton_basic": case "aatrox_basic": case "illaoi_basic": case "jayce_basic":
+            case "sejuani_basic": case "amumu_basic": case "malphite_basic": case "alistar_basic": case "gragas_basic":
+            case "zac_basic": case "nunu_basic": case "rammus_basic": case "poppy_basic": case "jayce_bolt":
+            case "alistar_trample": case "rammus_thorn":
+               return F+.4;
+            case "trynd_cut": case "trynd_end": case "renekton_slice": case "renekton_fury": case "aatrox_sweep":
+            case "sejuani_charge": case "amumu_dust": case "malphite_slam": case "alistar_smash": case "gragas_brew":
+            case "gragas_slam": case "gragas_splash": case "zac_splat": case "nunu_blast": case "rammus_bump":
+            case "poppy_charge": case "poppy_land": case "rammus_quake_hit": case "rammus_after_hit":
+            case "poppy_wall": case "poppy_stand":
+               return F+.5;
+            case "jayce_shock": case "jayce_smash": case "aatrox_slam": case "illaoi_slam": case "illaoi_leap":
+            case "sejuani_glacial": case "sejuani_shatter": case "malphite_shard": case "gragas_cask": case "nunu_bite":
+            case "poppy_verdict": case "poppy_buckler": case "renekton_burn":
+               return F+.6;
+            case "aatrox_blade": case "amumu_curse":
+               return F+.75;
+            case "renekton_shatter": case "nunu_crunch": case "zac_bounce": case "rammus_after": case "zac_stretch":
+            case "jayce_boost": case "nunu_feed": case "zac_absorb": case "rammus_taunt": case "trynd_undying":
+               return .8;
+            case "jayce_hammer": case "jayce_overload": case "renekton_aura": case "aatrox_feed": case "alistar_taunt":
+            case "alistar_heal": case "poppy_guard": case "sejuani_armor": case "sejuani_shield": case "sejuani_freeze":
+            case "amumu_cry": case "malphite_granite": case "alistar_roar": case "rammus_curl": case "nunu_burst":
+            case "zac_reform": case "trynd_finale": case "trynd_spin": case "amumu_tantrum": case "illaoi_soul":
+               return 1;
+            case "trynd_rage": case "jayce_gate": case "alistar_will": case "gragas_drink": case "malphite_quake":
+            case "rammus_quake":
+               return 1.2;
+            case "renekton_dominus": case "aatrox_wings": case "zac_clump": case "nunu_zero":
+               return 1.4;
+         }
+         return 0;
+      }
+      public static function heroFxSpritesT106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         if(!(heroFxLifeT106(kind)>0)) return;
+         var hero:String=kind.substr(0,kind.indexOf("_"));
+         switch(hero)
+         {
+            case "trynd": hfxTTrynd106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "jayce": hfxTJayce106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "renekton": hfxTRenekton106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "aatrox": hfxTAatrox106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "illaoi": hfxTIllaoi106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "sejuani": hfxTSejuani106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "amumu": hfxTAmumu106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "malphite": hfxTMalphite106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "alistar": hfxTAlistar106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "gragas": hfxTGragas106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "zac": hfxTZac106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "nunu": hfxTNunu106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "rammus": hfxTRammus106(kind,t,sx,sy,tx,ty,seed,out);return;
+            case "poppy": hfxTPoppy106(kind,t,sx,sy,tx,ty,seed,out);return;
+         }
+      }
+      // ---- Shared pieces
+      public static function hfxTHead106(sx:Number, sy:Number, tx:Number, ty:Number) : Number
+      {
+         var dx:Number=tx-sx;var dy:Number=ty-sy;
+         return dx*dx+dy*dy>1 ? Math.atan2(dy,dx) : -Math.PI/2;
+      }
+      // A blade arc sweeping across (x,y) from t0: a .15 s sweep, then a fade over the rest of dur.
+      public static function hfxTArc106(out:Array, t:Number, t0:Number, dur:Number, x:Number, y:Number, r0:Number, side:Number, s:Number, c1:uint, c2:uint) : void
+      {
+         if(t<t0 || t>=t0+dur) return;
+         var u:Number=(t-t0)/.15;
+         var a:Number=u<1 ? .9*Math.min(1,u*2) : .9*(1-(t-t0-.15)/(dur-.15));
+         var sweep:Number=hfxOut106(Math.min(1,u));
+         var r:Number=r0+side*(-.9+1.4*sweep);var sc:Number=s*(.85+.25*sweep);
+         hfxPut106(out,"crescent",x,y,side*sc,sc,r,a,c1);
+         hfxPut106(out,"crescent",x,y,side*sc*.8,sc*.5,r,.55*a,c2);
+      }
+      // An impact flash s seconds after the hit: a tinted glow and a white star.
+      public static function hfxTFlash106(out:Array, s:Number, x:Number, y:Number, size:Number, c:uint, dur:Number) : void
+      {
+         if(s<0 || s>=dur) return;
+         var k:Number=s/dur;
+         hfxPut106(out,"glow",x,y,size*(.5+.5*hfxOut106(k)),size*(.5+.5*hfxOut106(k)),0,.5*(1-k)*(1-k),c);
+         if(k<.6) hfxPut106(out,"spark",x,y,size*(1.3*(1-k/.6)+.3),size*(1.3*(1-k/.6)+.3),s*2,.8*(1-k/.6),HFX_T_WHITE106);
+      }
+      // An expanding ring (laid on the ground when fy < 1).
+      public static function hfxTRing106(out:Array, s:Number, x:Number, y:Number, size:Number, c:uint, dur:Number, fy:Number = .38) : void
+      {
+         if(s<0 || s>=dur) return;
+         var k:Number=s/dur;
+         hfxPut106(out,"ring",x,y,size*(.2+.8*hfxOut106(k)),size*(.2+.8*hfxOut106(k)),0,.55*(1-k),c,true,fy);
+      }
+      // n pieces of texture k thrown from (x,y) under gravity, s seconds after the throw.
+      public static function hfxTBits106(out:Array, s:Number, x:Number, y:Number, n:int, spread:Number, up:Number, dur:Number, k:String, sc:Number, c1:uint, c2:uint, seed:int, salt:int) : void
+      {
+         if(s<0 || s>=dur) return;
+         var add:Boolean=k=="dot" || k=="spark" || k=="flake";
+         var p:Number=s/dur;
+         for(var i:int=0;i<n;i++)
+         {
+            var vx:Number=(hfxRand106(seed,salt+i)-.5)*spread;var vy:Number=-up*(.6+.4*hfxRand106(seed,salt+40+i));
+            var spin:Number=(hfxRand106(seed,salt+80+i)-.5)*12;
+            hfxPut106(out,k,x+vx*s,y+vy*s+280*s*s,sc,sc,spin*s,(add ? .85*(1-p) : 1-p*p*p),i%2 ? c2 : c1,add);
+         }
+      }
+      // n flames flickering up from a base line w wide, h tall; a = overall strength.
+      public static function hfxTFlames106(out:Array, t:Number, x:Number, y:Number, n:int, w:Number, h:Number, a:Number, sc:Number, c:uint, seed:int, salt:int) : void
+      {
+         if(!(a>.01)) return;
+         for(var i:int=0;i<n;i++)
+         {
+            var ph:Number=(t*1.8+hfxRand106(seed,salt+i))%1;
+            var fx:Number=x+(hfxRand106(seed,salt+20+i)-.5)*w;
+            hfxPut106(out,"flame",fx,y-ph*h,sc*(1-.4*ph),sc*(1-.4*ph),0,.55*Math.sin(Math.PI*ph)*a,c);
+         }
+      }
+      // A projectile point between two ends with an arc of height lift.
+      public static function hfxTLobX106(x0:Number, x1:Number, f:Number) : Number
+      {
+         return x0+(x1-x0)*f;
+      }
+      public static function hfxTLobY106(y0:Number, y1:Number, f:Number, lift:Number) : Number
+      {
+         return y0+(y1-y0)*f-lift*4*f*(1-f);
+      }
+      // ---- 泰达米尔 Tryndamere
+      private static function hfxTTrynd106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;var h:Number=hfxTHead106(sx,sy,x,y);
+         var side:Number=hfxRand106(seed,1)<.5 ? -1 : 1;var i:int;var s:Number;var k:Number;var a:Number;
+         switch(kind)
+         {
+            case "trynd_basic":
+               hfxTArc106(out,t,.08,.37,x,y,h+Math.PI/2,side,.5,HFX_T_STEEL106,HFX_T_RED106);
+               hfxTFlash106(out,t-F,x,y,.45,HFX_T_RED106,.3);
+               hfxTBits106(out,t-F,x,y,3,110,80,.35,"dot",.22,HFX_T_RAGE106,HFX_T_RED106,seed,10);
+               return;
+            case "trynd_cut":
+               hfxTArc106(out,t,.06,.4,x,y,h+Math.PI/2,1,.56,HFX_T_STEEL106,HFX_T_RED106);
+               hfxTArc106(out,t,.13,.4,x,y,h+Math.PI/2,-1,.5,HFX_T_RED106,HFX_T_RAGE106);
+               hfxTFlash106(out,t-F,x,y,.5,HFX_T_RED106,.35);
+               hfxTBits106(out,t-F,x,y,4,140,90,.4,"dot",.22,HFX_T_RAGE106,HFX_T_RED106,seed,20);
+               return;
+            case "trynd_spin":
+               // The whirlwind at the spot he spins on: three blade arcs wheeling flat over the ground.
+               a=Math.sin(Math.PI*Math.min(1,t));
+               for(i=0;i<3;i++)
+                  hfxPut106(out,"crescent",x,ty+8,.72+.15*t,.72+.15*t,-t*15+i*2.094,.5*a,i==1 ? HFX_T_RED106 : HFX_T_STEEL106,true,.45);
+               hfxPut106(out,"swirl",x,ty+12,.42,.42,-t*9,.32*a,HFX_T_RED106,true,.4);
+               hfxTRing106(out,t-.05,x,ty+26,.8,HFX_T_STEEL106,.6);
+               hfxTBits106(out,t-.1,x,ty+20,6,220,70,.8,"dot",.2,HFX_T_RAGE106,HFX_T_STEEL106,seed,30);
+               return;
+            case "trynd_rage":
+               a=t<.9 ? Math.min(1,t/.15) : (1.2-t)/.3;
+               hfxTFlames106(out,t,x,ty+22,7,70,90,a,.7,HFX_T_RED106,seed,40);
+               hfxTRing106(out,t,x,ty+26,.9,HFX_T_RED106,.7);
+               hfxTFlash106(out,t,x,y-10,.55,HFX_T_RAGE106,.35);
+               if(t<.5) hfxPut106(out,"streak",x+14,y-40,1.6,1.2,-Math.PI/2+.15,.7*(1-t/.5),HFX_T_STEEL106);
+               return;
+            case "trynd_undying":
+               // A killing blow that does not kill: a red cross flash and a ring snapping in.
+               hfxTFlash106(out,t,x,y,.5,HFX_T_RED106,.4);
+               k=hfxClamp106(t/.8);
+               hfxPut106(out,"ring",x,y,.7*(1-.6*hfxOut106(k)),.7*(1-.6*hfxOut106(k)),0,.6*(1-k),HFX_T_RED106,true,1);
+               if(t<.4)
+               {
+                  hfxPut106(out,"streak",x,y,1.8,1,.8,.75*(1-t/.4),HFX_T_RED106);
+                  hfxPut106(out,"streak",x,y,1.8,1,-.8,.75*(1-t/.4),HFX_T_RED106);
+               }
+               return;
+            case "trynd_finale":
+               for(i=0;i<2;i++)
+               {
+                  s=t-i*.12;
+                  if(s<0 || s>=.7) continue;
+                  k=s/.7;
+                  hfxPut106(out,"crescent",x,ty+8,.5+.6*hfxOut106(k),.5+.6*hfxOut106(k),t*10+i*3.1,.55*(1-k),i ? HFX_T_RAGE106 : HFX_T_RED106,true,.5);
+               }
+               hfxTRing106(out,t,x,ty+26,1.1,HFX_T_RED106,.8);
+               hfxTFlash106(out,t,x,y,.55,HFX_T_RED106,.35);
+               return;
+            case "trynd_end":
+               if(t>=.05 && t<F+.3)
+               {
+                  s=(t-.05)/.2;
+                  a=s<1 ? .95*s : .95*(1-(t-.25)/.3);
+                  var cy:Number=y-50+60*hfxOut106(Math.min(1,s));
+                  hfxPut106(out,"streak",x,cy,2.2,1.3,Math.PI/2-.35,a,HFX_T_RED106);
+                  hfxPut106(out,"streak",x,cy,2.2,.45,Math.PI/2-.35,a,HFX_T_WHITE106);
+               }
+               hfxTFlash106(out,t-F,x,y,.55,HFX_T_RED106,.4);
+               hfxTRing106(out,t-F,x,ty+28,.6,HFX_T_RED106,.45);
+               hfxTBits106(out,t-F,x,y,5,160,110,.45,"dot",.24,HFX_T_RAGE106,HFX_T_RED106,seed,50);
+               return;
+         }
+      }
+      // ---- 杰斯 Jayce
+      private static function hfxTJayce106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;var x0:Number=sx;var y0:Number=sy-14;
+         var h:Number=hfxTHead106(x0,y0,x,y);var side:Number=hfxRand106(seed,1)<.5 ? -1 : 1;
+         var i:int;var s:Number;var k:Number;var a:Number;var f:Number;var px:Number;var py:Number;
+         switch(kind)
+         {
+            case "jayce_bolt":
+            case "jayce_shock":
+               var big:Boolean=kind=="jayce_shock";
+               if(t<F)
+               {
+                  f=t/F;px=x0+(x-x0)*f;py=y0+(y-y0)*f;
+                  hfxPut106(out,"streak",px-Math.cos(h)*18,py-Math.sin(h)*18,big ? 1.4 : 1,big ? 1.2 : .9,h,.6,HFX_T_HEX106);
+                  hfxPut106(out,"glow",px,py,big ? .4 : .28,big ? .4 : .28,0,.45,HFX_T_HEX106);
+                  hfxPut106(out,"dot",px,py,big ? .7 : .5,big ? .7 : .5,0,.95,HFX_T_WHITE106);
+                  if(big) hfxPut106(out,"ring",px,py,.2,.2,t*8,.6,HFX_T_GOLD106,true,.5);
+                  return;
+               }
+               s=t-F;
+               hfxTFlash106(out,s,x,y,big ? .6 : .42,HFX_T_HEX106,.32);
+               hfxTRing106(out,s,x,y,big ? .6 : .4,HFX_T_GOLD106,.35,1);
+               if(!big) return;
+               hfxTRing106(out,s,x,ty+26,.8,HFX_T_HEX106,.5);
+               if(s<.3)
+                  for(i=0;i<4;i++)
+                  {
+                     a=i*Math.PI/2+hfxRand106(seed,10+i)*.8;
+                     hfxPut106(out,"bolt",x+Math.cos(a)*24,y+Math.sin(a)*24,.4,.3,a+Math.PI/2,.8*(1-s/.3),HFX_T_HEX106);
+                  }
+               hfxTBits106(out,s,x,y,5,180,100,.45,"dot",.2,HFX_T_HEX106,HFX_T_GOLD106,seed,20);
+               return;
+            case "jayce_basic":
+            case "jayce_smash":
+               var heavy:Boolean=kind=="jayce_smash";
+               hfxTArc106(out,t,.07,F+.3,x,y-8,-Math.PI/2+side*.3,side,heavy ? .72 : .5,HFX_T_GOLD106,HFX_T_HEX106);
+               s=t-F;
+               hfxTFlash106(out,s,x,y,heavy ? .6 : .42,HFX_T_GOLD106,.32);
+               hfxTRing106(out,s,x,ty+26,heavy ? 1 : .55,HFX_T_GOLD106,.5);
+               if(!heavy) return;
+               hfxTRing106(out,s-.08,x,ty+26,.7,HFX_T_HEX106,.45);
+               if(s>=0 && s<.3)
+                  for(i=0;i<3;i++)
+                     hfxPut106(out,"bolt",x+(i-1)*34,ty+18,.32,.22,Math.PI/2+(i-1)*.9,.75*(1-s/.3),HFX_T_HEX106);
+               hfxTBits106(out,s,x,ty+18,5,200,120,.45,"rock",.42,HFX_T_STONE106,HFX_T_DUST106,seed,30);
+               return;
+            case "jayce_hammer":
+               // Into hammer form: a gold ring snaps shut on him, the hammer flashes up, a hextech guard settles.
+               k=hfxClamp106(t/.35);
+               if(k<1) hfxPut106(out,"ring",x,y,.9-.6*hfxOut106(k),.9-.6*hfxOut106(k),0,.6*k,HFX_T_GOLD106,true,1);
+               if(t<.45) hfxPut106(out,"streak",x+12,y-42,1.8,1.4,-Math.PI/2+.2,.75*(1-t/.45),HFX_T_GOLD106);
+               hfxTFlash106(out,t-.3,x,y-20,.45,HFX_T_GOLD106,.3);
+               a=t<.35 ? 0 : t<.75 ? 1 : (1-t)/.25;
+               hfxPut106(out,"ring",x,y,.42,.48,0,.45*a,HFX_T_HEX106,true,1);
+               return;
+            case "jayce_gate":
+               // The acceleration gate: a tall hextech arch in front of him with light running up through it.
+               a=t<.2 ? t/.2 : t<.9 ? 1 : (1.2-t)/.3;
+               var gx:Number=x;var gy:Number=y-12;
+               hfxPut106(out,"ring",gx,gy,.42,.72,0,.6*a,HFX_T_HEX106,true,1);
+               hfxPut106(out,"ring",gx,gy,.34,.6,0,.4*a,HFX_T_GOLD106,true,1);
+               hfxPut106(out,"glow",gx,gy,.5,.8,0,.18*a,HFX_T_HEX106);
+               for(i=0;i<4;i++)
+               {
+                  f=(t*1.6+i*.25)%1;
+                  hfxPut106(out,"streak",gx+(i-1.5)*14,gy+50-100*f,.7,.8,-Math.PI/2,.65*a*Math.sin(Math.PI*f),HFX_T_HEX106);
+               }
+               hfxTRing106(out,t,gx,ty+26,.8,HFX_T_HEX106,.6);
+               return;
+            case "jayce_boost":
+               for(i=0;i<3;i++)
+               {
+                  f=hfxClamp106((t-i*.1)/.5);
+                  if(f<=0 || f>=1) continue;
+                  hfxPut106(out,"streak",x+(i-1)*14,y+20-60*f,.6,.8,-Math.PI/2,.7*Math.sin(Math.PI*f),HFX_T_HEX106);
+               }
+               hfxPut106(out,"glow",x,y,.45,.45,0,.25*Math.sin(Math.PI*hfxClamp106(t/.8)),HFX_T_HEX106);
+               return;
+            case "jayce_overload":
+               a=Math.sin(Math.PI*hfxClamp106(t));
+               hfxPut106(out,"glow",x,y,.55+.08*Math.sin(t*30),.55+.08*Math.sin(t*30),0,.28*a,HFX_T_HEX106);
+               var flick:int=int(t*14);
+               for(i=0;i<3;i++)
+               {
+                  var an:Number=hfxRand106(seed+flick,i)*Math.PI*2;
+                  hfxPut106(out,"bolt",x+Math.cos(an)*30,y+Math.sin(an)*30,.3,.22,an+Math.PI/2,.8*a,i ? HFX_T_HEX106 : HFX_T_WHITE106);
+               }
+               hfxTRing106(out,t,x,ty+26,.9,HFX_T_GOLD106,.7);
+               return;
+         }
+      }
+      // ---- 雷克顿 Renekton
+      private static function hfxTRenekton106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;var h:Number=hfxTHead106(sx,sy,x,y);
+         var side:Number=hfxRand106(seed,1)<.5 ? -1 : 1;var i:int;var s:Number;var k:Number;var a:Number;
+         switch(kind)
+         {
+            case "renekton_basic":
+               hfxTArc106(out,t,.08,.37,x,y,h+Math.PI/2,side,.5,HFX_T_SAND106,HFX_T_CROC106);
+               hfxTFlash106(out,t-F,x,y,.42,HFX_T_SAND106,.3);
+               hfxTBits106(out,t-F,x,y,3,110,80,.35,"dot",.22,HFX_T_SAND106,HFX_T_CROC106,seed,10);
+               return;
+            case "renekton_slice":
+               hfxTArc106(out,t,.06,.45,x,y,h+Math.PI/2,side,.72,HFX_T_SAND106,HFX_T_CROC106);
+               hfxTFlash106(out,t-F,x,y,.45,HFX_T_SAND106,.35);
+               hfxTRing106(out,t-F,x,ty+28,.6,HFX_T_SAND106,.45);
+               hfxTBits106(out,t-F,x,ty+16,5,180,90,.5,"dot",.24,HFX_T_SAND106,HFX_T_DUST106,seed,20);
+               return;
+            case "renekton_fury":
+               hfxTArc106(out,t,.05,.45,x,y,h+Math.PI/2,side,.74,HFX_T_RED106,HFX_T_SAND106);
+               hfxTArc106(out,t,.12,.4,x,y,h+Math.PI/2,-side,.6,HFX_T_RED106,HFX_T_RAGE106);
+               hfxTFlash106(out,t-F,x,y,.55,HFX_T_RED106,.35);
+               s=t-F;
+               if(s>=0 && s<.5)
+                  for(i=0;i<2;i++) hfxPut106(out,"ring",x+(i ? 14 : -14),y-44,.13,.13,s*4,.7*(1-s/.5),HFX_T_RED106,true,1);
+               hfxTBits106(out,s,x,y,5,170,110,.5,"dot",.24,HFX_T_RED106,HFX_T_RAGE106,seed,30);
+               return;
+            case "renekton_shatter":
+               hfxTFlash106(out,t,x,y,.5,HFX_T_CRYSTAL106,.35);
+               hfxTRing106(out,t,x,y,.6,HFX_T_CRYSTAL106,.4,1);
+               hfxTBits106(out,t,x,y,7,240,140,.75,"crystal",.5,0xFFFFFF,HFX_T_CRYSTAL106,seed,40);
+               return;
+            case "renekton_dominus":
+               // Dominus: a sandstorm wheels up round him, and a red flash as he grows.
+               a=t<.2 ? t/.2 : t<1 ? 1 : (1.4-t)/.4;
+               for(i=0;i<2;i++)
+                  hfxPut106(out,"swirl",x,ty+14-i*30,.4+.14*hfxOut106(t/.6)-i*.07,.4+.14*hfxOut106(t/.6)-i*.07,(i ? 1 : -1)*t*8+i,.65*a,HFX_T_SAND106,true,.42);
+               hfxTFlames106(out,t,x,ty+20,7,90,90,a,.7,HFX_T_SAND106,seed,50);
+               hfxTBits106(out,t,x,ty+20,8,200,160,1,"dot",.24,HFX_T_SAND106,HFX_T_DUST106,seed,55);
+               hfxTFlash106(out,t-.1,x,y-10,.6,HFX_T_RED106,.35);
+               hfxTRing106(out,t,x,ty+26,1.1,HFX_T_RED106,.8);
+               return;
+            case "renekton_aura":
+               hfxTRing106(out,t,x,ty+26,1,HFX_T_SAND106,.7);
+               hfxTFlames106(out,t,x,ty+20,4,80,60,Math.sin(Math.PI*hfxClamp106(t)),.45,HFX_T_RED106,seed,60);
+               return;
+            case "renekton_burn":
+               a=Math.sin(Math.PI*hfxClamp106(t/(F+.6)));
+               hfxTFlames106(out,t,x,ty+16,3,34,46,a,.45,HFX_T_SAND106,seed,70);
+               hfxTFlash106(out,t-F,x,y,.38,HFX_T_RED106,.3);
+               hfxTBits106(out,t-F,x,y,3,90,90,.4,"dot",.2,HFX_T_RAGE106,HFX_T_SAND106,seed,80);
+               return;
+         }
+      }
+      // ---- 亚托克斯 Aatrox
+      private static function hfxTAatrox106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;var h:Number=hfxTHead106(sx,sy,x,y);
+         var side:Number=hfxRand106(seed,1)<.5 ? -1 : 1;var i:int;var s:Number;var k:Number;var a:Number;
+         switch(kind)
+         {
+            case "aatrox_basic":
+               hfxTArc106(out,t,.08,.37,x,y,h+Math.PI/2,side,.58,HFX_T_BLOOD106,HFX_T_EMBER106);
+               hfxTFlash106(out,t-F,x,y,.42,HFX_T_BLOOD106,.3);
+               hfxTBits106(out,t-F,x,y,3,110,80,.35,"dot",.22,HFX_T_EMBER106,HFX_T_BLOOD106,seed,10);
+               return;
+            case "aatrox_sweep":
+               hfxTArc106(out,t,.05,.45,x,y+4,side*.35,side,.78,HFX_T_BLOOD106,HFX_T_EMBER106);
+               if(t>=.08 && t<.3) hfxPut106(out,"streak",x+side*(40-160*(t-.08)),y,2,.9,0,.6*(1-(t-.08)/.22),HFX_T_BLOOD106);
+               hfxTFlash106(out,t-F,x,y,.42,HFX_T_BLOOD106,.32);
+               hfxTBits106(out,t-F,x,y,4,150,80,.45,"dot",.22,HFX_T_EMBER106,HFX_T_BLOOD106,seed,20);
+               return;
+            case "aatrox_slam":
+               // The third strike: a red sweet spot closes on the target and the darkin blade comes straight down.
+               if(t<F)
+               {
+                  k=t/F;
+                  hfxPut106(out,"ring",x,ty+26,.8-.45*k,.8-.45*k,0,.25+.45*k,HFX_T_BLOOD106,true,.4);
+               }
+               if(t>=.08 && t<F+.3)
+               {
+                  s=(t-.08)/.17;
+                  a=s<1 ? .95*s : .95*(1-(t-.25)/.3);
+                  var cy:Number=y-70+70*hfxOut106(Math.min(1,s));
+                  hfxPut106(out,"streak",x,cy,2.4,1.6,Math.PI/2,a,HFX_T_BLOOD106);
+                  hfxPut106(out,"streak",x,cy,2.4,.5,Math.PI/2,a,HFX_T_WHITE106);
+               }
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.6,HFX_T_BLOOD106,.35);
+               hfxTRing106(out,s,x,ty+26,.9,HFX_T_EMBER106,.5);
+               hfxTBits106(out,s,x,ty+16,6,200,130,.55,"rock",.38,HFX_T_STONE106,HFX_T_BLOOD106,seed,30);
+               return;
+            case "aatrox_wings":
+               // World Ender: two darkin wings unfold behind him over a crimson glow.
+               a=t<1 ? 1 : (1.4-t)/.4;
+               k=hfxBack106(Math.min(1,t/.45));
+               for(i=0;i<2;i++)
+               {
+                  var dir:Number=i ? 1 : -1;
+                  hfxPut106(out,"wing",x+dir*(30+22*k),y-44-8*k,dir*(.25+.42*k),.25+.42*k,dir*(.3-.3*k),.95*a*Math.min(1,t/.1),0xFFFFFF,false);
+               }
+               hfxPut106(out,"glow",x,y-16,.7,.6,0,.3*a*Math.min(1,t/.15),HFX_T_BLOOD106);
+               hfxTFlames106(out,t,x,ty+20,5,70,70,.6*a,.45,HFX_T_BLOOD106,seed,40);
+               hfxTRing106(out,t,x,ty+26,1,HFX_T_BLOOD106,.7);
+               return;
+            case "aatrox_feed":
+               for(i=0;i<6;i++)
+               {
+                  k=hfxClamp106((t-i*.05)/.55);
+                  if(k<=0 || k>=1) continue;
+                  var an:Number=i*1.047+hfxRand106(seed,50+i);
+                  var r:Number=70*(1-hfxInOut106(k));
+                  hfxPut106(out,"dot",x+Math.cos(an)*r,y-10+Math.sin(an)*r*.6,.36,.36,0,.85*Math.sin(Math.PI*k),HFX_T_BLOOD106);
+               }
+               hfxPut106(out,"glow",x,y-6,.5,.5,0,.3*Math.sin(Math.PI*hfxClamp106((t-.3)/.7)),HFX_T_BLOOD106);
+               return;
+            case "aatrox_blade":
+               // Deathbringer: a crimson X across the target, then its life runs back to him in red wisps.
+               for(i=0;i<2;i++)
+               {
+                  s=t-.06-i*.07;
+                  if(s<0 || s>=.45) continue;
+                  a=s<.12 ? s/.12 : 1-(s-.12)/.33;
+                  hfxPut106(out,"streak",x,y,2.6,1.4,i ? .75 : -.75,.9*a,HFX_T_BLOOD106);
+                  hfxPut106(out,"streak",x,y,2.6,.45,i ? .75 : -.75,.9*a,HFX_T_WHITE106);
+               }
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.55,HFX_T_BLOOD106,.35);
+               if(s>=0)
+                  for(i=0;i<5;i++)
+                  {
+                     k=hfxClamp106((s-i*.05)/.45);
+                     if(k<=0 || k>=1) continue;
+                     hfxPut106(out,"dot",hfxTLobX106(x,sx,k),hfxTLobY106(y,sy-10,k,24+8*i),.32,.32,0,.85*Math.sin(Math.PI*k),HFX_T_BLOOD106);
+                  }
+               return;
+         }
+      }
+      // ---- 俄洛伊 Illaoi
+      private static function hfxTIllaoi106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;
+         var side:Number=hfxRand106(seed,1)<.5 ? -1 : 1;var i:int;var s:Number;var k:Number;var a:Number;
+         switch(kind)
+         {
+            case "illaoi_basic":
+               hfxTArc106(out,t,.07,.38,x,y-6,-Math.PI/2+side*.3,side,.52,HFX_T_IDOL106,HFX_T_SPIRIT106);
+               hfxTFlash106(out,t-F,x,y,.42,HFX_T_IDOL106,.3);
+               hfxTRing106(out,t-F,x,ty+26,.5,HFX_T_SPIRIT106,.4);
+               return;
+            case "illaoi_soul":
+               // Test of Spirit: the target's soul is drawn out toward her in green.
+               var x0:Number=sx;var y0:Number=sy-16;
+               k=hfxClamp106(t/.6);
+               a=t<.8 ? 1 : (1-t)/.2;
+               var dx:Number=x0-x;var dy:Number=y0-y;var len:Number=Math.max(1,Math.sqrt(dx*dx+dy*dy));
+               var reach:Number=Math.min(len,110)*hfxOut106(k);
+               var hx:Number=x+dx/len*reach;var hy:Number=y+dy/len*reach;
+               if(reach>4) hfxPut106(out,"streak",(x+hx)/2,(y+hy)/2,reach/60,.7,Math.atan2(dy,dx),.4*a,HFX_T_SPIRIT106);
+               hfxPut106(out,"glow",hx,hy,.36,.42,0,.5*a,HFX_T_SPIRIT106);
+               hfxPut106(out,"dot",hx,hy,.6,.7,0,.8*a,HFX_T_WHITE106);
+               hfxPut106(out,"ring",x,y,.55-.25*k,.55-.25*k,0,.5*a,HFX_T_SPIRIT106,true,1);
+               for(i=0;i<4;i++)
+               {
+                  s=(t*1.5+i*.25)%1;
+                  hfxPut106(out,"dot",x+dx/len*reach*s+(hfxRand106(seed,10+i)-.5)*14,y+dy/len*reach*s,.24,.24,0,.6*a*Math.sin(Math.PI*s),HFX_T_SPIRIT106);
+               }
+               return;
+            case "illaoi_slam":
+               // A deep-sea tentacle rises beside the target and slams across it.
+               var bx:Number=x+side*44;var by:Number=ty+26;
+               var sc:Number;var r:Number;
+               if(t<F)
+               {
+                  k=t/F;sc=.62*hfxOut106(Math.min(1,k*1.6));r=side*(.15+.25*k);
+                  hfxPut106(out,"ring",bx,by,.2+.25*k,.2+.25*k,0,.5,HFX_T_SPIRIT106,true,.35);
+               }
+               else
+               {
+                  k=hfxClamp106((t-F)/.6);sc=.62*(k<.6 ? 1 : 1-(k-.6)/.4*.6);
+                  r=side*.4+(-side*1.3-side*.4)*hfxOut106(Math.min(1,(t-F)/.08));
+               }
+               var al:Number=t<F ? 1 : 1-Math.max(0,(k-.55)/.45);
+               hfxPut106(out,"tentacle",bx+Math.sin(r)*80*sc,by-Math.cos(r)*80*sc,side*sc,sc,r,al,0xFFFFFF,false);
+               s=t-F-.06;
+               hfxTFlash106(out,s,x,y+4,.48,HFX_T_SPIRIT106,.32);
+               hfxTRing106(out,s,x,ty+26,.75,HFX_T_SPIRIT106,.45);
+               hfxTBits106(out,s,x,ty+10,5,180,110,.45,"dot",.24,HFX_T_SPIRIT106,0x2A9A86,seed,20);
+               return;
+            case "illaoi_leap":
+               s=t-F;
+               if(t<F) hfxPut106(out,"ring",x,ty+26,.9-.5*t/F,.9-.5*t/F,0,.5*t/F,HFX_T_IDOL106,true,.4);
+               hfxTFlash106(out,s,x,y,.6,HFX_T_IDOL106,.35);
+               hfxTRing106(out,s,x,ty+26,1.05,HFX_T_SPIRIT106,.55);
+               hfxTRing106(out,s-.08,x,ty+26,.7,HFX_T_IDOL106,.45);
+               hfxTBits106(out,s,x,ty+14,6,220,130,.55,"rock",.4,HFX_T_STONE106,HFX_T_DUST106,seed,30);
+               return;
+         }
+      }
+      // ---- 瑟庄妮 Sejuani
+      private static function hfxTSejuani106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;
+         var i:int;var s:Number;var k:Number;var a:Number;var f:Number;
+         switch(kind)
+         {
+            case "sejuani_basic":
+               hfxTFlash106(out,t-F,x,y,.42,HFX_T_ICE106,.3);
+               hfxTRing106(out,t-F,x,y,.42,HFX_T_ICE106,.35,1);
+               hfxTBits106(out,t-F,x,y,3,120,90,.4,"crystal",.36,0xFFFFFF,HFX_T_CRYSTAL106,seed,10);
+               if(t<F) hfxPut106(out,"streak",x-(F-t)*120,y-(F-t)*40,1,.8,.3,.6*t/F,HFX_T_ICE106);
+               return;
+            case "sejuani_charge":
+               // Arctic Assault: ice crystals erupt round the struck enemy.
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.5,HFX_T_ICE106,.35);
+               hfxTRing106(out,s,x,ty+26,.8,HFX_T_ICE106,.5);
+               if(s>=0)
+                  for(i=0;i<5;i++)
+                  {
+                     k=hfxClamp106((s-i*.03)/.5);
+                     if(k<=0 || k>=1) continue;
+                     var gx:Number=x+(i-2)*15+(hfxRand106(seed,20+i)-.5)*6;
+                     var rise:Number=hfxBack106(Math.min(1,k*3));
+                     hfxPut106(out,"crystal",gx,ty+22-20*rise,.5,.5+.4*rise,(i-2)*.25,k<.7 ? 1 : (1-k)/.3,0xFFFFFF,false);
+                  }
+               return;
+            case "sejuani_shield":
+            case "sejuani_armor":
+               a=t<.2 ? t/.2 : t<.7 ? 1 : (1-t)/.3;
+               if(kind=="sejuani_shield")
+               {
+                  hfxPut106(out,"ring",x,y,.5,.56,0,.5*a,HFX_T_ICE106,true,1);
+                  hfxPut106(out,"glow",x,y,.55,.6,0,.18*a,HFX_T_ICE106);
+                  for(i=0;i<4;i++)
+                  {
+                     var an:Number=t*3+i*Math.PI/2;
+                     hfxPut106(out,"crystal",x+Math.cos(an)*40,y+Math.sin(an)*16,.42,.42,Math.cos(an)*.4,a,0xFFFFFF,false);
+                  }
+                  return;
+               }
+               for(i=0;i<6;i++)
+               {
+                  f=(t*1.2+i/6)%1;
+                  hfxPut106(out,"flake",x+(hfxRand106(seed,30+i)-.5)*70,ty+20-80*f,.5,.5,t*2+i,.7*a*Math.sin(Math.PI*f),HFX_T_ICE106);
+               }
+               hfxTRing106(out,t,x,ty+26,.85,HFX_T_DEEP106,.7);
+               hfxPut106(out,"glow",x,y,.5,.6,0,.18*a,HFX_T_ICE106);
+               return;
+            case "sejuani_glacial":
+            case "sejuani_shatter":
+               // Glacial Prison: a spinning bola flies in and freezes the target; a stunned target shatters.
+               var hard:Boolean=kind=="sejuani_shatter";
+               if(t<F)
+               {
+                  f=t/F;
+                  var px:Number=hfxTLobX106(sx,x,f);var py:Number=hfxTLobY106(sy-14,y,f,30);
+                  hfxPut106(out,"glow",px,py,.3,.3,0,.4,HFX_T_ICE106);
+                  for(i=0;i<2;i++)
+                     hfxPut106(out,"dot",px+Math.cos(t*30+i*Math.PI)*10,py+Math.sin(t*30+i*Math.PI)*5,.5,.5,0,.95,HFX_T_CRYSTAL106);
+                  return;
+               }
+               s=t-F;
+               hfxTFlash106(out,s,x,y,hard ? .62 : .48,hard ? HFX_T_WHITE106 : HFX_T_ICE106,.35);
+               hfxTRing106(out,s,x,y,hard ? .7 : .5,HFX_T_ICE106,.45,1);
+               hfxTBits106(out,s,x,y,hard ? 9 : 5,hard ? 260 : 170,hard ? 150 : 110,.6,"crystal",hard ? .55 : .42,0xFFFFFF,HFX_T_CRYSTAL106,seed,40);
+               if(!hard && s<.5) hfxPut106(out,"ring",x,y,.3,.34,0,.5*(1-s/.5),HFX_T_CRYSTAL106,true,1);
+               return;
+            case "sejuani_freeze":
+               // Permafrost: four crystals grow round the target, hold, then crack apart.
+               k=hfxClamp106(t/.3);
+               if(t<.65)
+                  for(i=0;i<4;i++)
+                  {
+                     var ang:Number=-Math.PI/2+(i-1.5)*.7;
+                     hfxPut106(out,"crystal",x+Math.cos(ang)*20,y+16+Math.sin(ang)*20,.6*hfxBack106(k),.6*hfxBack106(k),ang+Math.PI/2,1,0xFFFFFF,false);
+                  }
+               hfxPut106(out,"glow",x,y,.5,.55,0,.25*Math.sin(Math.PI*hfxClamp106(t/.7)),HFX_T_ICE106);
+               hfxTBits106(out,t-.65,x,y,7,200,120,.35,"crystal",.42,0xFFFFFF,HFX_T_CRYSTAL106,seed,50);
+               hfxTFlash106(out,t-.65,x,y,.42,HFX_T_ICE106,.3);
+               return;
+         }
+      }
+      // ---- 阿木木 Amumu
+      private static function hfxTAmumu106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;var h:Number=hfxTHead106(sx,sy,x,y);
+         var side:Number=hfxRand106(seed,1)<.5 ? -1 : 1;var i:int;var s:Number;var k:Number;var a:Number;var an:Number;
+         switch(kind)
+         {
+            case "amumu_basic":
+               if(t>=.06 && t<F+.15)
+               {
+                  k=hfxClamp106((t-.06)/.2);
+                  hfxPut106(out,"bandage",x-side*20+side*40*hfxOut106(k),y-10+8*k,1,1.1,side*(-.9+1.6*hfxOut106(k)),1-Math.max(0,(t-F)/.15),0xFFFFFF,false);
+               }
+               hfxTFlash106(out,t-F,x,y,.36,HFX_T_DUST106,.3);
+               hfxTBits106(out,t-F,x,y+10,3,110,60,.4,"dot",.24,HFX_T_DUST106,HFX_T_CURSE106,seed,10);
+               return;
+            case "amumu_tantrum":
+               // Tantrum where he lands: bandages lash out all round, dust rings roll away.
+               hfxTRing106(out,t,x,ty+26,1.1,HFX_T_DUST106,.7);
+               hfxTRing106(out,t-.12,x,ty+26,.8,HFX_T_CURSE106,.6);
+               hfxTFlash106(out,t,x,y,.5,HFX_T_CURSE106,.35);
+               k=hfxClamp106(t/.6);
+               if(k<1)
+                  for(i=0;i<6;i++)
+                  {
+                     an=i*1.047+t*2;
+                     var d:Number=18+52*hfxOut106(k);
+                     hfxPut106(out,"bandage",x+Math.cos(an)*d,y+8+Math.sin(an)*d*.5,.9,1,an+Math.sin(t*20+i)*.3,1-k*k,0xFFFFFF,false);
+                  }
+               hfxTBits106(out,t-.05,x,ty+18,6,240,60,.8,"dot",.3,HFX_T_DUST106,HFX_T_DUST106,seed,20);
+               return;
+            case "amumu_dust":
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.36,HFX_T_CURSE106,.3);
+               hfxTBits106(out,s,x,y+12,4,130,50,.45,"dot",.26,HFX_T_DUST106,HFX_T_DUST106,seed,30);
+               if(s>=0 && s<.5) hfxPut106(out,"dot",x+10,y-46+90*s*s+40*s,.3,.42,0,.9*(1-s/.5),HFX_T_TEAR106);
+               return;
+            case "amumu_cry":
+               a=Math.sin(Math.PI*hfxClamp106(t));
+               hfxTRing106(out,t,x,ty+26,.9,HFX_T_CURSE106,.7);
+               hfxPut106(out,"glow",x,y-10,.55,.55,0,.22*a,HFX_T_CURSE106);
+               for(i=0;i<6;i++)
+               {
+                  s=(t-i*.09)/.5;
+                  if(s<=0 || s>=1) continue;
+                  hfxPut106(out,"dot",x+(i%2 ? 12 : -12)+(i%2 ? 1 : -1)*30*s,y-34-30*s+90*s*s,.3,.42,0,.85*(1-s),HFX_T_TEAR106);
+               }
+               return;
+            case "amumu_curse":
+               // Curse of the Sad Mummy: bandages wind round the target and tighten over a green curse sigil.
+               var T:Number=F+.75;
+               a=t<.1 ? t/.1 : t<T-.2 ? 1 : (T-t)/.2;
+               k=hfxClamp106(t/F);
+               hfxPut106(out,"ring",x,ty+26,.55,.55,t*2,.5*a,HFX_T_CURSE106,true,.38);
+               for(i=0;i<3;i++)
+               {
+                  an=t*7+i*2.094;
+                  var rr:Number=44-18*hfxOut106(k);
+                  var front:Boolean=Math.sin(an)>0;
+                  hfxPut106(out,"bandage",x+Math.cos(an)*rr,y-8+(i-1)*14+Math.sin(an)*6,.8,front ? 1 : .8,-Math.sin(an)*.35,a*(front ? 1 : .6),0xFFFFFF,false);
+               }
+               hfxTFlash106(out,t-F,x,y,.42,HFX_T_CURSE106,.32);
+               hfxPut106(out,"glow",x,y,.45,.5,0,.2*a,HFX_T_CURSE106);
+               return;
+         }
+      }
+      // ---- 墨菲特 Malphite
+      private static function hfxTMalphite106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;
+         var i:int;var s:Number;var k:Number;var a:Number;var f:Number;
+         switch(kind)
+         {
+            case "malphite_basic":
+               hfxTFlash106(out,t-F,x,y,.36,HFX_T_DUST106,.3);
+               hfxTRing106(out,t-F,x,ty+26,.45,HFX_T_DUST106,.4);
+               hfxTBits106(out,t-F,x,y,4,140,100,.45,"rock",.36,HFX_T_STONE106,HFX_T_DUST106,seed,10);
+               return;
+            case "malphite_shard":
+               // Seismic Shard: a boulder hurled in a low arc with a magma glow, bursting into stone.
+               if(t<F)
+               {
+                  f=t/F;
+                  var px:Number=hfxTLobX106(sx,x,f);var py:Number=hfxTLobY106(sy-20,y,f,40);
+                  hfxPut106(out,"glow",px,py,.32,.32,0,.4,HFX_T_MAGMA106);
+                  hfxPut106(out,"rock",px,py,.9,.9,t*12,1,HFX_T_STONE106,false);
+                  return;
+               }
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.48,HFX_T_MAGMA106,.32);
+               hfxTRing106(out,s,x,ty+26,.6,HFX_T_DUST106,.45);
+               hfxTBits106(out,s,x,y,6,200,120,.6,"rock",.42,HFX_T_STONE106,HFX_T_DUST106,seed,20);
+               return;
+            case "malphite_quake":
+               // Unstoppable Force lands: the ground heaves, rocks fly up, magma glows in the cracks.
+               hfxTRing106(out,t,x,ty+26,1.3,HFX_T_DUST106,.8);
+               hfxTRing106(out,t-.15,x,ty+26,.9,HFX_T_MAGMA106,.6);
+               hfxPut106(out,"glow",x,ty+24,1,.5,0,.3*Math.sin(Math.PI*hfxClamp106(t/1.1)),HFX_T_MAGMA106,true,.4);
+               hfxTBits106(out,t,x,ty+18,8,300,190,.9,"rock",.55,HFX_T_STONE106,HFX_T_DUST106,seed,30);
+               hfxTFlash106(out,t,x,y,.55,HFX_T_MAGMA106,.32);
+               return;
+            case "malphite_slam":
+               s=t-F;
+               if(s>=0 && s<.5)
+               {
+                  k=hfxBack106(Math.min(1,s/.12));
+                  hfxPut106(out,"rock",x+8,ty+14-18*k,1.1,1.2+.6*k,.1,s<.35 ? 1 : (.5-s)/.15,HFX_T_STONE106,false);
+               }
+               hfxTFlash106(out,s,x,y,.45,HFX_T_MAGMA106,.3);
+               hfxTRing106(out,s,x,ty+26,.6,HFX_T_DUST106,.45);
+               hfxTBits106(out,s,x,ty+12,4,160,110,.5,"rock",.36,HFX_T_STONE106,HFX_T_DUST106,seed,40);
+               return;
+            case "malphite_granite":
+               // Granite Shield: plates of rock close in round him and lock into a stone ring.
+               k=hfxClamp106(t/.5);
+               a=t<.7 ? 1 : (1-t)/.3;
+               for(i=0;i<6;i++)
+               {
+                  var an:Number=i*1.047+t*1.5;var r:Number=70-40*hfxInOut106(k);
+                  hfxPut106(out,"rock",x+Math.cos(an)*r,y+Math.sin(an)*r*.55,.65,.65,an,a,HFX_T_STONE106,false);
+               }
+               hfxPut106(out,"ring",x,y,.4,.45,0,.5*a*k,HFX_T_STONE106,true,1);
+               hfxTFlash106(out,t-.5,x,y,.4,HFX_T_DUST106,.3);
+               return;
+         }
+      }
+      // ---- 阿里斯塔 Alistar
+      private static function hfxTAlistar106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;var h:Number=hfxTHead106(sx,sy,x,y);
+         var side:Number=hfxRand106(seed,1)<.5 ? -1 : 1;var i:int;var s:Number;var k:Number;var a:Number;
+         switch(kind)
+         {
+            case "alistar_basic":
+               hfxTArc106(out,t,.08,.37,x,y,h-Math.PI/2,side,.46,HFX_T_GOLD106,HFX_T_EARTH106);
+               hfxTFlash106(out,t-F,x,y,.38,HFX_T_GOLD106,.3);
+               hfxTBits106(out,t-F,x,y+8,3,110,70,.4,"dot",.24,HFX_T_EARTH106,HFX_T_DUST106,seed,10);
+               return;
+            case "alistar_smash":
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.52,HFX_T_GOLD106,.34);
+               hfxTRing106(out,s,x,ty+26,.95,HFX_T_EARTH106,.55);
+               hfxTRing106(out,s-.08,x,ty+26,.65,HFX_T_GOLD106,.45);
+               hfxTBits106(out,s,x,ty+14,6,220,140,.55,"rock",.4,HFX_T_EARTH106,HFX_T_DUST106,seed,20);
+               return;
+            case "alistar_trample":
+               s=t-F;
+               hfxTRing106(out,s,x,ty+26,.5,HFX_T_EARTH106,.4);
+               hfxTBits106(out,s,x,ty+16,4,140,50,.4,"dot",.28,HFX_T_DUST106,HFX_T_EARTH106,seed,30);
+               if(t<F) hfxPut106(out,"dot",x,ty+20,.5*(t/F),.25*(t/F),0,.5,HFX_T_EARTH106);
+               return;
+            case "alistar_taunt":
+               hfxTRing106(out,t,x,y,.75,HFX_T_GOLD106,.6,1);
+               for(i=0;i<2;i++)
+               {
+                  s=(t-i*.12)/.7;
+                  if(s<=0 || s>=1) continue;
+                  hfxPut106(out,"glow",x+(i ? 14 : -14)+(i ? 1 : -1)*20*s,y-30-24*s,.18+.15*s,.14+.1*s,0,.45*(1-s),HFX_T_WHITE106);
+               }
+               return;
+            case "alistar_will":
+               // Unbreakable Will: gold flames climb him, a ring of light rises.
+               a=t<.9 ? Math.min(1,t/.15) : (1.2-t)/.3;
+               hfxTFlames106(out,t,x,ty+22,6,70,90,a,.6,HFX_T_GOLD106,seed,40);
+               hfxTRing106(out,t,x,ty+26,1,HFX_T_GOLD106,.7);
+               k=hfxClamp106(t/.8);
+               if(k<1) hfxPut106(out,"ring",x,ty+20-80*hfxOut106(k),.42,.42,0,.5*(1-k),HFX_T_GOLD106,true,.4);
+               hfxTFlash106(out,t,x,y-10,.5,HFX_T_GOLD106,.32);
+               return;
+            case "alistar_roar":
+               // Triumphant Roar: three sound rings rolling out from him.
+               for(i=0;i<3;i++) hfxTRing106(out,t-i*.13,x,y-6,.65+.15*i,i==1 ? HFX_T_HEAL106 : HFX_T_GOLD106,.6,1);
+               hfxTFlash106(out,t,x,y-14,.45,HFX_T_HEAL106,.3);
+               return;
+            case "alistar_heal":
+               for(i=0;i<5;i++)
+               {
+                  s=hfxClamp106((t-i*.07)/.6);
+                  if(s<=0 || s>=1) continue;
+                  hfxPut106(out,"dot",x+(hfxRand106(seed,50+i)-.5)*40,y+20-60*s,.32,.32,0,.85*Math.sin(Math.PI*s),HFX_T_HEAL106);
+               }
+               hfxPut106(out,"glow",x,y,.45,.5,0,.25*Math.sin(Math.PI*hfxClamp106(t)),HFX_T_HEAL106);
+               if(t<.3) hfxPut106(out,"spark",x,y-16,.5,.5,0,.6*(1-t/.3),HFX_T_WHITE106);
+               return;
+         }
+      }
+      // ---- 古拉加斯 Gragas
+      private static function hfxTGragas106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;
+         var i:int;var s:Number;var k:Number;var a:Number;var f:Number;
+         switch(kind)
+         {
+            case "gragas_basic":
+               hfxTFlash106(out,t-F,x,y,.36,HFX_T_BEER106,.3);
+               hfxTRing106(out,t-F,x,y,.4,HFX_T_FOAM106,.35,1);
+               hfxTBits106(out,t-F,x,y,3,110,80,.4,"dot",.26,HFX_T_FOAM106,HFX_T_BEER106,seed,10);
+               return;
+            case "gragas_brew":
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.52,HFX_T_BEER106,.34);
+               hfxTRing106(out,s,x,y,.55,HFX_T_BEER106,.4,1);
+               hfxTBits106(out,s,x,y,7,200,130,.5,"dot",.3,HFX_T_FOAM106,HFX_T_BEER106,seed,20);
+               return;
+            case "gragas_slam":
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.5,HFX_T_BEER106,.34);
+               hfxTRing106(out,s,x,ty+26,1,HFX_T_BEER106,.55);
+               hfxTRing106(out,s-.06,x,ty+26,.7,HFX_T_FOAM106,.45);
+               hfxTBits106(out,s,x,y+6,6,220,110,.5,"dot",.28,HFX_T_FOAM106,HFX_T_DUST106,seed,30);
+               return;
+            case "gragas_cask":
+            case "gragas_splash":
+               // Explosive Cask: the barrel is lobbed onto the far target and bursts in amber and foam.
+               var cask:Boolean=kind=="gragas_cask";
+               if(cask && t<F)
+               {
+                  f=t/F;
+                  hfxPut106(out,"barrel",hfxTLobX106(sx,x,f),hfxTLobY106(sy-20,y,f,70),.7,.7,t*14,1,0xFFFFFF,false);
+                  return;
+               }
+               s=t-F;
+               hfxTFlash106(out,s,x,y,cask ? .65 : .4,HFX_T_BEER106,.34);
+               hfxTRing106(out,s,x,ty+26,cask ? .95 : .5,HFX_T_BEER106,.5);
+               hfxTBits106(out,s,x,y,cask ? 7 : 4,cask ? 240 : 150,cask ? 150 : 100,.6,"dot",.3,HFX_T_FOAM106,HFX_T_BEER106,seed,40);
+               if(cask) hfxTBits106(out,s,x,y,5,220,160,.6,"rock",.36,HFX_T_WOOD106,HFX_T_WOOD106,seed,50);
+               return;
+            case "gragas_drink":
+               // Happy Hour: he tips the barrel back, foam bubbles up, his belly glows warm.
+               a=t<.15 ? t/.15 : t<.9 ? 1 : (1.2-t)/.3;
+               k=hfxInOut106(hfxClamp106(t/.5));
+               hfxPut106(out,"barrel",x+16,y-44-6*k,.55,.55,-1.2*k,a,0xFFFFFF,false);
+               for(i=0;i<5;i++)
+               {
+                  f=(t*1.3+i*.2)%1;
+                  hfxPut106(out,"dot",x+16+(hfxRand106(seed,60+i)-.5)*24,y-50-40*f,.28,.28,0,.7*a*Math.sin(Math.PI*f),HFX_T_FOAM106);
+               }
+               hfxPut106(out,"glow",x,y+6,.55,.5,0,.28*a*(.7+.3*Math.sin(t*12)),HFX_T_BEER106);
+               return;
+         }
+      }
+      // ---- 扎克 Zac
+      private static function hfxTZac106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;
+         var i:int;var s:Number;var k:Number;var a:Number;var an:Number;var r:Number;
+         switch(kind)
+         {
+            case "zac_basic":
+            case "zac_splat":
+               var big:Boolean=kind=="zac_splat";
+               s=t-F;
+               if(s>=0 && s<.45)
+               {
+                  k=s/.45;
+                  hfxPut106(out,"blob",x,y+8*k,(big ? 1 : .7)*(1+.4*hfxOut106(k)),(big ? 1 : .7)*(1-.5*hfxOut106(k)),0,1-k*k,HFX_T_SLIME106,false);
+               }
+               else if(s<0 && !big) hfxPut106(out,"blob",hfxTLobX106(sx,x,t/F),hfxTLobY106(sy-10,y,t/F,20),.36,.36,t*10,.95,HFX_T_SLIME106,false);
+               hfxTBits106(out,s,x,y,big ? 6 : 3,big ? 200 : 120,big ? 120 : 80,.45,"blob",big ? .28 : .2,HFX_T_SLIME106,HFX_T_SLIME2106,seed,10);
+               if(big) hfxTRing106(out,s,x,ty+26,.7,HFX_T_SLIME106,.45);
+               return;
+            case "zac_stretch":
+               // Stretching Strikes: his arm shoots out to the far enemy and snaps back.
+               var x0:Number=sx;var y0:Number=sy-10;var x1:Number=x;var y1:Number=y;
+               var dx:Number=x1-x0;var dy:Number=y1-y0;var len:Number=Math.max(1,Math.sqrt(dx*dx+dy*dy));
+               var e:Number=t<.25 ? hfxOut106(t/.25) : 1-hfxInOut106(hfxClamp106((t-.3)/.4));
+               var L:Number=len*e;
+               var hx:Number=x0+dx*e;var hy:Number=y0+dy*e;
+               if(L>4) hfxPut106(out,"blob",(x0+hx)/2,(y0+hy)/2,L/60,.32,Math.atan2(dy,dx),.95,HFX_T_SLIME106,false);
+               hfxPut106(out,"blob",hx,hy,.5,.5,0,.95*(t<.7 ? 1 : (.8-t)/.1),HFX_T_SLIME106,false);
+               hfxTFlash106(out,t-.25,x1,y1,.36,HFX_T_SLIME106,.3);
+               return;
+            case "zac_bounce":
+               hfxTRing106(out,t,x,ty+26,1,HFX_T_SLIME106,.55);
+               if(t<.35) hfxPut106(out,"blob",x,ty+18,1.2*(1+t),.5*(1-t*2),0,.9*(1-t/.35),HFX_T_SLIME2106,false);
+               hfxTBits106(out,t,x,ty+14,5,240,120,.6,"blob",.22,HFX_T_SLIME106,HFX_T_SLIME2106,seed,20);
+               hfxTFlash106(out,t,x,y+10,.4,HFX_T_SLIME106,.28);
+               return;
+            case "zac_clump":
+            case "zac_reform":
+            case "zac_absorb":
+               // Cell Division: he splits into blobs on the ground; the reform pulls them back in and shoves enemies off.
+               var n:int=kind=="zac_absorb" ? 3 : 4;
+               for(i=0;i<n;i++)
+               {
+                  an=i*Math.PI*2/n+.4;
+                  if(kind=="zac_clump") {k=hfxOut106(hfxClamp106(t/.35));r=52*k;a=t<1.1 ? 1 : (1.4-t)/.3;}
+                  else if(kind=="zac_reform") {k=hfxInOut106(hfxClamp106(t/.4));r=52*(1-k);a=t<.4 ? 1 : 1-(t-.4)/.1;}
+                  else {k=hfxInOut106(hfxClamp106(t/.5));r=60*(1-k);a=t<.5 ? 1 : 1-(t-.5)/.1;}
+                  var wob:Number=1+.12*Math.sin(t*14+i*2);
+                  if(a>0) hfxPut106(out,"blob",x+Math.cos(an)*r,ty+16+Math.sin(an)*r*.4,(n==3 ? .32 : .46)*wob,(n==3 ? .32 : .46)/wob,0,a,HFX_T_SLIME106,false);
+               }
+               if(kind=="zac_clump") hfxPut106(out,"glow",x,ty+14,.7,.4,0,.22*Math.sin(Math.PI*hfxClamp106(t/1.4)),HFX_T_SLIME2106,true,.5);
+               if(kind=="zac_reform")
+               {
+                  hfxTFlash106(out,t-.4,x,y,.6,HFX_T_SLIME106,.32);
+                  hfxTRing106(out,t-.4,x,ty+26,1.3,HFX_T_SLIME106,.55);
+               }
+               if(kind=="zac_absorb") hfxPut106(out,"glow",x,y,.45,.5,0,.3*Math.sin(Math.PI*hfxClamp106((t-.3)/.5)),HFX_T_SLIME106);
+               return;
+         }
+      }
+      // ---- 努努 Nunu and Willump
+      private static function hfxTNunu106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;
+         var i:int;var s:Number;var k:Number;var a:Number;var f:Number;
+         switch(kind)
+         {
+            case "nunu_basic":
+            case "nunu_blast":
+               var blast:Boolean=kind=="nunu_blast";
+               s=t-F;
+               hfxTFlash106(out,s,x,y,blast ? .5 : .36,HFX_T_ICE106,.3);
+               hfxTRing106(out,s,x,y,blast ? .55 : .38,HFX_T_SNOW106,.38,1);
+               hfxTBits106(out,s,x,y,blast ? 5 : 4,blast ? 180 : 120,100,.45,blast ? "crystal" : "flake",blast ? .4 : .5,blast ? 0xFFFFFF : HFX_T_SNOW106,blast ? HFX_T_CRYSTAL106 : HFX_T_ICE106,seed,10);
+               return;
+            case "nunu_bite":
+               // Consume: Willump's jaws snap shut on the target.
+               var gap:Number=t<F ? 28*(1-hfxInOut106(t/F))+4 : 4;
+               a=t<F+.15 ? Math.min(1,t/.06) : 1-(t-F-.15)/.2;
+               if(a>0)
+               {
+                  hfxPut106(out,"jaw",x,y-gap,.7,.7,0,a,0xFFFFFF,false);
+                  hfxPut106(out,"jaw",x,y+gap,.7,-.7,0,a,0xFFFFFF,false);
+               }
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.46,HFX_T_SNOW106,.3);
+               hfxTBits106(out,s,x,y,5,170,90,.45,"flake",.45,HFX_T_SNOW106,HFX_T_ICE106,seed,20);
+               return;
+            case "nunu_crunch":
+               hfxTFlash106(out,t,x,y,.48,HFX_T_ICE106,.32);
+               hfxTRing106(out,t,x,y,.6,HFX_T_CRYSTAL106,.4,1);
+               hfxTBits106(out,t,x,y,7,240,140,.75,"crystal",.48,0xFFFFFF,HFX_T_CRYSTAL106,seed,30);
+               return;
+            case "nunu_zero":
+               // Absolute Zero: a blizzard gathers round them, flakes wheeling in, the frost ring growing.
+               a=t<.25 ? t/.25 : t<1.1 ? 1 : (1.4-t)/.3;
+               for(i=0;i<2;i++)
+                  hfxPut106(out,"swirl",x,ty+16-i*24,.38+.1*t-i*.08,.38+.1*t-i*.08,(i ? 1 : -1)*t*6+i*2,.32*a,i ? HFX_T_SNOW106 : HFX_T_ICE106,true,.42);
+               for(i=0;i<8;i++)
+               {
+                  var an:Number=t*3+i*.785;var r:Number=80-20*Math.sin(t*2+i);
+                  hfxPut106(out,"flake",x+Math.cos(an)*r,ty+6+Math.sin(an)*r*.4-20*Math.sin(t*3+i),.5,.5,t*4+i,.7*a,HFX_T_SNOW106);
+               }
+               hfxPut106(out,"ring",x,ty+26,.6+.35*hfxOut106(t/1.4),.6+.35*hfxOut106(t/1.4),0,.45*a,HFX_T_ICE106,true,.38);
+               return;
+            case "nunu_burst":
+               hfxTFlash106(out,t,x,y,.65,HFX_T_SNOW106,.34);
+               hfxTRing106(out,t,x,ty+26,1.3,HFX_T_ICE106,.7);
+               hfxTRing106(out,t-.1,x,ty+26,.9,HFX_T_SNOW106,.6);
+               hfxTBits106(out,t,x,ty+10,8,320,80,.8,"crystal",.5,0xFFFFFF,HFX_T_CRYSTAL106,seed,40);
+               return;
+            case "nunu_feed":
+               for(i=0;i<3;i++)
+               {
+                  f=hfxClamp106((t-i*.1)/.6);
+                  if(f<=0 || f>=1) continue;
+                  hfxPut106(out,"flake",x+(i-1)*16,y-10-40*f,.6,.6,t*3,.8*Math.sin(Math.PI*f),HFX_T_SNOW106);
+               }
+               hfxPut106(out,"glow",x,y,.4,.45,0,.22*Math.sin(Math.PI*hfxClamp106(t/.8)),HFX_T_ICE106);
+               return;
+         }
+      }
+      // ---- 拉莫斯 Rammus
+      private static function hfxTRammus106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;
+         var i:int;var s:Number;var k:Number;var a:Number;var an:Number;
+         switch(kind)
+         {
+            case "rammus_basic":
+            case "rammus_bump":
+               var bump:Boolean=kind=="rammus_bump";
+               s=t-F;
+               hfxTFlash106(out,s,x,y,bump ? .46 : .34,HFX_T_SHELL106,.3);
+               hfxTRing106(out,s,x,ty+26,bump ? .65 : .42,HFX_T_DUST106,.4);
+               hfxTBits106(out,s,x,y,bump ? 5 : 3,bump ? 180 : 120,100,.45,bump ? "spike" : "dot",bump ? .6 : .26,bump ? 0xFFFFFF : HFX_T_DUST106,bump ? 0xFFFFFF : HFX_T_SHELL106,seed,10);
+               return;
+            case "rammus_curl":
+               // Defensive Ball Curl: spikes jut out all round his shell.
+               k=hfxBack106(Math.min(1,t/.2));
+               a=t<.7 ? 1 : (1-t)/.3;
+               for(i=0;i<8;i++)
+               {
+                  an=i*.785+.39;
+                  var d:Number=18+16*k;
+                  hfxPut106(out,"spike",x+Math.cos(an)*d,y+Math.sin(an)*d*.8,.7,.6*k,an+Math.PI/2,a,0xFFFFFF,false);
+               }
+               hfxPut106(out,"glow",x,y,.5,.5,0,.22*a,HFX_T_SHELL106);
+               hfxTRing106(out,t,x,y,.6,HFX_T_SHELL106,.45,1);
+               return;
+            case "rammus_taunt":
+               k=hfxClamp106(t/.8);
+               hfxPut106(out,"ring",x,y,.6-.35*hfxOut106(k),.6-.35*hfxOut106(k),0,.55*(1-k),HFX_T_TAUNT106,true,1);
+               a=Math.sin(Math.PI*k);
+               hfxPut106(out,"streak",x,y-56,.42,1.4,Math.PI/2,.8*a,HFX_T_TAUNT106);
+               hfxPut106(out,"dot",x,y-36,.32,.32,0,.85*a,HFX_T_TAUNT106);
+               return;
+            case "rammus_quake":
+            case "rammus_after":
+               var full:Boolean=kind=="rammus_quake";
+               for(i=0;i<(full ? 3 : 1);i++) hfxTRing106(out,t-i*.15,x,ty+26,full ? 1.2-.15*i : .9,HFX_T_DUST106,.6);
+               hfxTBits106(out,t,x,ty+16,full ? 7 : 3,full ? 280 : 200,full ? 150 : 100,.7,"rock",full ? .45 : .36,HFX_T_SHELL106,HFX_T_DUST106,seed,20);
+               if(full) hfxTFlash106(out,t,x,y+10,.5,HFX_T_SHELL106,.3);
+               return;
+            case "rammus_quake_hit":
+            case "rammus_after_hit":
+               s=t-F;
+               hfxTFlash106(out,s,x,y+6,kind=="rammus_quake_hit" ? .42 : .32,HFX_T_SHELL106,.3);
+               hfxTBits106(out,s,x,ty+16,3,120,90,.45,"rock",.3,HFX_T_SHELL106,HFX_T_DUST106,seed,30);
+               return;
+            case "rammus_thorn":
+               // Spiked Shell: a spike jabs back at the attacker.
+               var x0:Number=sx;var y0:Number=sy-10;var h:Number=hfxTHead106(x0,y0,x,y);
+               if(t<F)
+               {
+                  var f:Number=hfxOut106(t/F);
+                  hfxPut106(out,"spike",x0+(x-x0)*f,y0+(y-y0)*f,.8,.9,h+Math.PI/2,1,0xFFFFFF,false);
+                  return;
+               }
+               hfxTFlash106(out,t-F,x,y,.36,HFX_T_SHELL106,.3);
+               hfxTBits106(out,t-F,x,y,3,110,80,.4,"dot",.24,HFX_T_SHELL106,HFX_T_DUST106,seed,40);
+               return;
+         }
+      }
+      // ---- 波比 Poppy
+      private static function hfxTPoppy106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      {
+         var F:Number=HFX_T_HIT106;var x:Number=tx;var y:Number=ty-6;var h:Number=hfxTHead106(sx,sy,x,y);
+         var side:Number=hfxRand106(seed,1)<.5 ? -1 : 1;var i:int;var s:Number;var k:Number;var a:Number;var f:Number;
+         switch(kind)
+         {
+            case "poppy_basic":
+            case "poppy_stand":
+               var stand:Boolean=kind=="poppy_stand";
+               hfxTArc106(out,t,.07,.4,x,y-8,-Math.PI/2+side*.3,side,stand ? .66 : .48,HFX_T_GOLD106,HFX_T_BLUE106);
+               s=t-F;
+               hfxTFlash106(out,s,x,y,stand ? .52 : .38,HFX_T_GOLD106,.3);
+               if(stand)
+               {
+                  hfxTRing106(out,s,x,ty+26,.85,HFX_T_GOLD106,.5);
+                  hfxTPoppyStars106(out,s,x,y,seed);
+               }
+               return;
+            case "poppy_charge":
+               if(t<F)
+               {
+                  f=hfxOut106(t/F);
+                  var L:Number=Math.max(4,Math.sqrt((x-sx)*(x-sx)+(y-sy)*(y-sy))*f);
+                  var hx:Number=sx+(x-sx)*f;var hy:Number=sy+(y-sy)*f;
+                  hfxPut106(out,"streak",hx-Math.cos(h)*L/2,hy-Math.sin(h)*L/2,L/60,1.2,h,.6*(1-t/F*.3),HFX_T_GOLD106);
+                  hfxPut106(out,"glow",hx,hy,.3,.3,0,.4,HFX_T_GOLD106);
+                  return;
+               }
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.48,HFX_T_GOLD106,.32);
+               hfxTBits106(out,s,x,y,4,150,90,.45,"dot",.24,HFX_T_GOLD106,HFX_T_BLUE106,seed,10);
+               return;
+            case "poppy_wall":
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.5,HFX_T_BLUE106,.32);
+               hfxTRing106(out,s,x,ty+26,.7,HFX_T_DUST106,.45);
+               hfxTPoppyStars106(out,s,x,y,seed);
+               hfxTBits106(out,s,x,ty+12,4,170,110,.45,"rock",.34,HFX_T_STONE106,HFX_T_DUST106,seed,20);
+               return;
+            case "poppy_verdict":
+               // Keeper's Verdict: a giant hammer swing up from the ground that launches them.
+               hfxTArc106(out,t,.05,F+.35,x,y,Math.PI/2+side*.2,side,.9,HFX_T_GOLD106,HFX_T_BLUE106);
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.65,HFX_T_GOLD106,.32);
+               hfxTRing106(out,s,x,ty+26,1.1,HFX_T_BLUE106,.55);
+               hfxTRing106(out,s-.08,x,ty+26,.8,HFX_T_GOLD106,.45);
+               if(s>=0 && s<.4) hfxPut106(out,"streak",x,y-30-80*s,.8,1.6,-Math.PI/2,.7*(1-s/.4),HFX_T_GOLD106);
+               hfxTBits106(out,s,x,ty+14,5,200,150,.55,"rock",.38,HFX_T_STONE106,HFX_T_DUST106,seed,30);
+               return;
+            case "poppy_land":
+               s=t-F;
+               hfxTRing106(out,s,x,ty+26,.6,HFX_T_GOLD106,.45);
+               hfxTFlash106(out,s,x,y+8,.34,HFX_T_GOLD106,.28);
+               hfxTBits106(out,s,x,ty+16,3,140,70,.45,"dot",.26,HFX_T_DUST106,HFX_T_GOLD106,seed,40);
+               return;
+            case "poppy_buckler":
+               // Iron Ambassador: the buckler spins out to the front enemy and bounces back to her.
+               if(t<F)
+               {
+                  f=t/F;
+                  hfxPut106(out,"buckler",hfxTLobX106(sx,x,f),hfxTLobY106(sy-16,y,f,30),.55,.55,t*16,1,0xFFFFFF,false);
+                  return;
+               }
+               s=t-F;
+               hfxTFlash106(out,s,x,y,.42,HFX_T_GOLD106,.3);
+               k=hfxClamp106(s/.55);
+               if(k<1) hfxPut106(out,"buckler",hfxTLobX106(x,sx,hfxInOut106(k)),hfxTLobY106(y,sy-16,hfxInOut106(k),40),.55,.55,t*16,1-k*k,0xFFFFFF,false);
+               return;
+            case "poppy_guard":
+               a=t<.15 ? t/.15 : t<.6 ? 1 : (1-t)/.4;
+               hfxPut106(out,"buckler",x,y-52-8*hfxOut106(t),.5,.5,0,.95*a,0xFFFFFF,false);
+               hfxPut106(out,"ring",x,y,.45,.5,0,.45*a,HFX_T_GOLD106,true,1);
+               hfxPut106(out,"glow",x,y,.5,.55,0,.18*a,HFX_T_BLUE106);
+               return;
+         }
+      }
+      // Stun stars wheeling over a struck head.
+      public static function hfxTPoppyStars106(out:Array, s:Number, x:Number, y:Number, seed:int) : void
+      {
+         if(s<0 || s>=.5) return;
+         for(var i:int=0;i<4;i++)
+         {
+            var an:Number=s*9+i*Math.PI/2;
+            hfxPut106(out,"spark",x+Math.cos(an)*20,y-36+Math.sin(an)*6,.45,.45,s*4,.85*(1-s/.5),i%2 ? HFX_T_GOLD106 : HFX_T_WHITE106);
+         }
+      }
+      // END HFX T PURE 106
+
+      // Claimed hits use the shortest bullet wait, so they land HFX_T_HIT106 s after the claim.
+      private static const HFX_T_FAST106:Number = 100000;
+      // The rework hero this unit is, from its six-star passive ("six_fta_trynd_p" -> "trynd"); "" otherwise.
+      private function hfxTHero106() : String
+      {
+         var action:Array=sixStarPassive105();
+         var kind:String=action ? String(action[1]) : "";
+         return kind.indexOf("six_ft")==0 && kind.length>10 && kind.substr(-2)=="_p" ? kind.substring(8,kind.length-2) : "";
+      }
+      // Kit pulses ("ft_<kind>") and hit names ("FX_FT_<KIND>") come from the rework kits (skill-book copies
+      // included); the plain basic attack only for the rework heroes themselves.
+      private function heroFxClaimT106(event:String, kind:String, target:Avatar, extra:Object) : Boolean
+      {
+         if(event=="pulse" && kind.indexOf("ft_")==0)
+         {
+            heroFx106("t:"+kind.substr(3),target || this);
+            return true;
+         }
+         if(event!="native" || !target) return false;
+         var look:String;
+         if(kind.indexOf("FX_FT_")==0) look=kind.substr(6).toLowerCase();
+         else if(kind=="E_008" && !camilleWild)
+         {
+            var hero:String=hfxTHero106();
+            if(!hero) return false;
+            if(hero=="jayce") look=abilityState.ftaJayceHammer ? "jayce_basic" : "jayce_bolt";
+            else if(hero=="gragas" && abilityState.ftbGragasBrew106) look="gragas_brew";
+            else look=hero+"_basic";
+         }
+         else return false;
+         if(heroFxLifeT106(look)>0) heroFx106("t:"+look,target);
+         if(extra) extra.sp=HFX_T_FAST106;
+         return true;
+      }
+      // END FIGHTER TANK FX 106
       // BEGIN HERO FX A 106
       // 组 A：娑娜 1228、崔斯特(法官) 1214、劫+影分身(nine)、提莫 1209、布里茨 1204、伊泽瑞尔(足球) 1213、卡尔玛(nine)
       // Contract (see hero_fx_core_106.aspart): kinds and texture ids are local names here;

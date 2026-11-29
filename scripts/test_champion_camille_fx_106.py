@@ -119,10 +119,11 @@ def assert_synced(test, fx_path, begin):
     test.assertIn(fx[fx.index(begin):], avatar)
     core = CORE.read_text('utf-8')
     test.assertIn(core, avatar)
-    # W, then M and F claim before the older groups (whose fallbacks would take their hits).
+    # W, then M, F and T claim before the older groups (whose fallbacks would take their hits).
     test.assertIn('if(heroFxClaimW106(event,kind,target,extra)) return true;\n'
                   '         if(heroFxClaimM106(event,kind,target,extra)) return true;\n'
                   '         if(heroFxClaimF106(event,kind,target,extra)) return true;\n'
+                  '         if(heroFxClaimT106(event,kind,target,extra)) return true;\n'
                   '         if(heroFxClaimA106(', core)
 
 

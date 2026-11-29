@@ -1118,6 +1118,7 @@ package com.meng52.game.module.avatar
             target=targets[0];
             addBuff("shield",2,hpMax*Number(action[4]),0,-1,this);
             abilityDash(target);
+            if(ftCastInterrupted106()) return true;
             var before:int=target.hp;
             var missing:Number=1-before/target.hpMax;
             sixStarHit105(target,Number(action[5])+Number(action[6])*Math.min(1,missing/.67),2,effect);
@@ -1705,8 +1706,9 @@ package com.meng52.game.module.avatar
 
       public function ftCastInterrupted106() : Boolean
       {
-         var attack:Object = currentAbilityAttack();
-         return attack && attack.owner === this && Boolean(attack.ftMoveInterrupted106);
+         for each(var attack:Object in abilityContexts)
+            if(attack.owner === this && attack.ftMoveInterrupted106) return true;
+         return false;
       }
 
       private function ftInterruptMove106() : void
@@ -1921,6 +1923,7 @@ package com.meng52.game.module.avatar
                   primary = sixStarLane105(reach,true)[0] as Avatar;
                   if(primary && (abilityState.root ? Math.abs(pos - primary.pos) <= 350 : abilityDash(primary)))
                      ftaHammer106(primary,action,effect);
+                  if(ftCastInterrupted106()) return true;
                   if(hp > 0)
                   {
                      abilityState.ftaShieldBonus = Number(action[8]);
@@ -5262,6 +5265,7 @@ package com.meng52.game.module.avatar
             injured(Tools.toInt(hpMax*Number(action[10])+getDamage()*Number(action[11])),1,null,4,this,false,this);
          }
          if(!abilityState.root && !buffs.root) abilityDash(front);
+         if(ftCastInterrupted106()) return true;
          // Centred on the front enemy: the native spacing keeps the landing point
          // in front of it, which would otherwise eat most of the radius.
          var targets:Array=abilityCandidates(otherTeam,front.line,front.pos,int(action[6]),int(action[7]),false,"nearest");
@@ -15433,6 +15437,7 @@ package com.meng52.game.module.avatar
                if(form) target.camilleQueueWild(String(form.res));
             }
             abilityDash(target);
+            if(ftCastInterrupted106()) return true;
             abilityFeedback("惩戒","",0xFFD568);
             target.injured(Tools.toInt(target.hpMax*Number(action[4])),1,null,3,this,false,this);
             return true;
@@ -16353,7 +16358,12 @@ package com.meng52.game.module.avatar
                   if(target.hp>0) {target.addBuff("poison",2,getDamage()*s2Value(skill,"poison"),0,-1,this);s2Egg(target);}break;
                case 1210:
                   stage=int(skin2.dance || 0);skin2.dance=(stage+1)%3;
-                  if(stage==0) {abilityDash(target);s2Shield(this,s2Value(skillB,"shield"));}
+                  if(stage==0)
+                  {
+                     abilityDash(target);
+                     if(ftCastInterrupted106()) return true;
+                     s2Shield(this,s2Value(skillB,"shield"));
+                  }
                   before=Number(currentAbilityAttack().damage);
                   for(i=0;i<(stage==2 ? 3 : 2);i++)
                      for each(unit in (stage==2 && skin2.awake ? targets : [target])) s2Hit(unit,s2Value(skill,stage==2 ? "third" : "hit"),1);
@@ -16375,7 +16385,9 @@ package com.meng52.game.module.avatar
                   target=skin2.sonic as Avatar;
                   if(target && target.hp>0 && target.line==line)
                   {
-                     abilityDash(target);s2Hit(target,s2Value(skill,"second")*(1+s2Value(skill,"executeBonus")*(1-target.hp/target.hpMax)),1);skin2.sonic=null;
+                     abilityDash(target);
+                     if(ftCastInterrupted106()) return true;
+                     s2Hit(target,s2Value(skill,"second")*(1+s2Value(skill,"executeBonus")*(1-target.hp/target.hpMax)),1);skin2.sonic=null;
                      ally=skin2.ward as Avatar;if(ally && ally.hp>0 && ally.line==line) reline(line,Math.max(0,Math.min(GameMapConfig.LINE_POS,ally.pos+(team==1 ? -125 : 125))));
                      s2Shield(this,s2Value(skillB,"shield"));
                   }
@@ -17216,6 +17228,7 @@ package com.meng52.game.module.avatar
                if(primary.hp > 0)
                {
                   if(!abilityState.root) abilityDash(primary);
+                  if(ftCastInterrupted106()) return true;
                   if(abilityHit(primary,nativeAbilityNumber(sourceSkill,kind,"cast_10",1.4),nativeAbilityNumber(sourceSkill,kind,"cast_11",1),effect,nativeAbilityNumber(sourceSkill,kind,"cast_12",3))) primary.checkMove(false,nativeAbilityNumber(sourceSkill,kind,"cast_13",250),this,-1,true);
                }
                abilityState.form = {hammer:false};
@@ -17704,6 +17717,7 @@ package com.meng52.game.module.avatar
             var params:Array = sourceSkill.getNativeAction();
             addBuff("hitup",2,Number(params[4]));
             abilityDash(primary);
+            if(ftCastInterrupted106()) return true;
             var before:Number = Number(context.damage);
             for each(target in targets) abilityHit(target,Number(params[5]),3,effect);
             abilityHit(primary,Number(params[6]),3,effect);
@@ -22882,7 +22896,7 @@ package com.meng52.game.module.avatar
 
       public function attackAimList(param1:Vector.<Avatar>, param2:int = -1, param3:Number = 1, param4:int = 0, param5:String = null, param6:Boolean = false, param7:Buff = null, param8:int = -1, param9:Number = 1, effectSource:Avatar = null, defenseBase:Number = -1, rawOverride:Number = -1) : int
       {
-         if(abilityState.sixBatchSand105 && (param2<0 || param2>=1 && param2<=3)) return 0;
+         if(ftCastInterrupted106() || abilityState.sixBatchSand105 && (param2<0 || param2>=1 && param2<=3)) return 0;
          var kayleStage:int=param2==-1 && skillB ? sixBatchKayleStage105() : 0;
          if(kayleStage>=2 && param1 && param1.length) return sixBatchKayleAttack105(param1[0],kayleStage);
          var basicPassive105:Array = param2 == -1 && skillB ? sixStarPassive105() : null;
@@ -23525,6 +23539,7 @@ package com.meng52.game.module.avatar
 
       public function injured(param1:int, param2:Number = 1, param3:* = null, param4:int = -1, param5:Avatar = null, param6:Boolean = false, param7:Avatar = null, param8:Buff = null, dotKind:String = "", derivedDamage104:Boolean = false, fixedRecovery105:Boolean = false, originalFighterDamageType:int = -1) : int
       {
+         if(param7 && !dotKind && param7.ftCastInterrupted106()) return 0;
          if(param7 && param7.team!=team && param4>=1 && param4!=4 && param4!=5 && buffs.curse &&
             param7.abilityState.nextBaronDrain>=param7.manualOwnerActionSerial)
             param1=int(Math.min(2147483647,Number(param1)*2));

@@ -335,6 +335,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
                 for target in group(primary,250,3):hit(target,1.6,1,3 if target is primary else 0)
                 if primary['hp']>0:
                     if not state.get('root'):self.dash(owner,primary)
+                    if self._skill_motion_interrupted(owner):
+                        return True
                     if hit(primary,1.4,1,3):self._check_move(primary,False,250,True)
                 state['form']={'hammer':False}
             case 'nidalee_n':
@@ -874,6 +876,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             self.six_ftc_lethal(target)
 
     def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None, fixed_recovery=False, derived=False):
+        if source is not None and not dot_kind and self._skill_motion_interrupted(source):
+            return 0
         if (source and self._team_number(source)!=self._team_number(target) and damage_type in (1,2,3,6,7,8)
                 and self._buff(target,'curse') and self.state(source).get('next_baron_drain',-1)>=self.state(source)['serial']):
             amount*=2
@@ -1027,8 +1031,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         self._emit_mod_event(attacker,'basic_attack',attacker,target)
 
     def _skill_motion_interrupted(self, attacker):
-        ctx = self._context(attacker)
-        return bool(ctx and ctx.get('ftc_move_interrupted'))
+        return any(ctx['owner'] is attacker and ctx.get('ftc_move_interrupted')
+                   for ctx in self.ability_contexts)
 
     def _intercept_skill_move(self, mover, lane):
         ctx = self._context(mover)

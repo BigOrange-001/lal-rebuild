@@ -37,6 +37,7 @@ function make(team,pos,{demon=false,leader=false,line=0}={}){
   found.sort(order==='front'?(a,b)=>team===1?a.pos-b.pos:b.pos-a.pos:(a,b)=>Math.abs(a.pos-center)-Math.abs(b.pos-center));
   return maximum<0?found:found.slice(0,maximum);
  };
+ u.ftCastInterrupted106=()=>false;
  u.abilityDash=target=>{u.line=target.line;u.pos=target.pos+(u.team===1?125:-125);return true};
  u.addBuff=(key,round,value=0)=>{if(u.demonImmune105(key))return;u.buffs[key]={type:key,round,value}};
  u.removeBuff=key=>{delete u.buffs[key]};

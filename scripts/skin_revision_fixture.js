@@ -55,6 +55,7 @@ function unit(family=0,team=1,pos=1500,quality=6){
   if(u.hp<=0){if(source)source.skin2Event('kill',source,u,loss,0);u.skin2Event('death',source,u,loss,0);}return loss;
  };
  u.reline=(lane,pos)=>{u.line=lane;u.pos=pos};u.checkMove=(towards,distance,other)=>{u.pos+=towards?Math.sign(other.pos-u.pos)*distance:Math.sign(u.pos-other.pos)*distance};
+ u.ftCastInterrupted106=()=>false;
  u.abilityDash=target=>{u.pos=target.pos+100};u.abilityPull=(target,center)=>{target.pos=center.pos-100};
  u.abilitySummon=(aid,count,ratio,turns,key)=>{let pets=[];for(let i=0;i<count;i++){let p=unit(0,team,u.pos-125);p.ap=u.ap*ratio;p.hpMax=p.hp=u.hpMax*ratio;p.isManualSummonUnit=true;p.statisticsOwner104=u;pets.push(p)}u.abilityState['summons_'+key]=pets;};
  if(def){[u.skill0,u.skill1,u.skillB]=def.skills.map(s=>({skills:structuredClone(s.skills),skillSetData:{id:s.skid,cooldown:s.pl[1]}}));}

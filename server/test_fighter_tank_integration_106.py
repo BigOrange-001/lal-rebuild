@@ -109,3 +109,17 @@ class FighterTankIntegrationTests(TestCase):
         self.assertGreater(battle._buff_value(kaisa, 'shield'), 0)
         self.assertEqual((poppy['hp'], poppy['pos']), (100_000, 1750))
         self.assertIsNotNone(battle._buff(kaisa, 'stun'))
+
+    def test_poppy_stops_demonblades_manual_damage_loop(self):
+        poppy = base_unit(self.cfg, 'A_1108_6', 60, team=1)
+        demonblade = base_unit(self.cfg, 'A_1803_6', 60, team=2)
+        poppy.update(pos=1750, hp=100_000, hp_max=100_000)
+        demonblade['pos'] = 1000
+        battle = SkillCompleteBattle([poppy], [demonblade], config=self.cfg)
+        poppy, demonblade = battle.a[0], battle.b[0]
+        demonblade['_skill_cd'] = -1
+        with patch.object(battle, '_roll_attack', return_value=1):
+            self.assertTrue(battle._use_skill_slot(demonblade, battle.a, 'skill', '_skill_cd'))
+        self.assertIsNotNone(battle._buff(demonblade, 'stun'))
+        self.assertEqual((poppy['hp'], demonblade['pos']), (100_000, 1000))
+        self.assertGreaterEqual(demonblade['_skill_cd'], 0)

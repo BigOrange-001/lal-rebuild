@@ -192,6 +192,7 @@
             injured(Tools.toInt(hpMax*Number(action[10])+getDamage()*Number(action[11])),1,null,4,this,false,this);
          }
          if(!abilityState.root && !buffs.root) abilityDash(front);
+         if(ftCastInterrupted106()) return true;
          // Centred on the front enemy: the native spacing keeps the landing point
          // in front of it, which would otherwise eat most of the radius.
          var targets:Array=abilityCandidates(otherTeam,front.line,front.pos,int(action[6]),int(action[7]),false,"nearest");

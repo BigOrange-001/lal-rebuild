@@ -212,6 +212,8 @@ class DemonTryndBattleMixin:
             self._injured(owner, amount, 4, source=owner)
         if not self._rooted(owner):
             self.dash(owner, front[0])
+            if self._skill_motion_interrupted(owner):
+                return True
         # Centred on the front enemy: the native spacing keeps the landing point
         # in front of it, which would otherwise eat most of the radius.
         targets = self.candidates(owner, 3 - self._team_number(owner), front[0]['line'], front[0]['pos'],

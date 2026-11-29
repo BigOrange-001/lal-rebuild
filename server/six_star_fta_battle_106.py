@@ -190,6 +190,8 @@ class SixStarFtaBattle:
                 rooted = self._rooted(owner) or st.get('root')
                 if front and (abs(owner['pos'] - front['pos']) <= 350 if rooted else self.dash(owner, front)):
                     self.six_fta_jayce_hammer(owner, front, a)
+                if self._skill_motion_interrupted(owner):
+                    return True
                 if owner['hp'] > 0:
                     st['jayce_shield_bonus'] = a[8]
                     st['jayce_gate_bonus'] = a[8]

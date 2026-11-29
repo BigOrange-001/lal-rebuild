@@ -20,7 +20,7 @@ def method(source, name):
     body = re.sub(r'new Vector\.<\w+>\(\)', '[]', body)
     body = re.sub(r'\s+as\s+Avatar', '', body)
     body = body.replace('for each(', 'for(')
-    body = re.sub(r'\b(foe|target) in ', r'\1 of ', body)
+    body = re.sub(r'\b(attack|foe|target) in ', r'\1 of ', body)
     return f'function {name}({args}) {{\n{body}\n}}'
 
 
@@ -104,4 +104,23 @@ assert.equal(guardedBonus(), 90);
         source = '\n'.join([setup, method(common, 'ftHit106'),
                             f'function guardedBonus() {{ {damage} return fighterExtra; }}', cases])
         result = subprocess.run(['node'], input=source, text=True, encoding='utf8', capture_output=True, cwd=ROOT)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_nested_context_cannot_restart_an_interrupted_casters_damage(self):
+        common = (CLIENT / 'fighter_tank_common_106.aspart').read_text(encoding='utf8')
+        setup = r'''
+const assert = require('node:assert/strict');
+const owner = {}, responder = {};
+const abilityContexts = [{owner, ftMoveInterrupted106:true}];
+'''
+        cases = r'''
+abilityContexts.push({owner});
+assert.equal(ftCastInterrupted106.call(owner), true);
+abilityContexts.push({owner:responder});
+assert.equal(ftCastInterrupted106.call(responder), false);
+abilityContexts.length = 0;
+assert.equal(ftCastInterrupted106.call(owner), false);
+'''
+        result = subprocess.run(['node'], input='\n'.join([setup, method(common, 'ftCastInterrupted106'), cases]),
+                                text=True, encoding='utf8', capture_output=True, cwd=ROOT)
         self.assertEqual(result.returncode, 0, result.stderr)

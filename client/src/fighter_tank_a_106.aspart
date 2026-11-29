@@ -187,6 +187,7 @@
                   primary = sixStarLane105(reach,true)[0] as Avatar;
                   if(primary && (abilityState.root ? Math.abs(pos - primary.pos) <= 350 : abilityDash(primary)))
                      ftaHammer106(primary,action,effect);
+                  if(ftCastInterrupted106()) return true;
                   if(hp > 0)
                   {
                      abilityState.ftaShieldBonus = Number(action[8]);

@@ -83,8 +83,9 @@
 
       public function ftCastInterrupted106() : Boolean
       {
-         var attack:Object = currentAbilityAttack();
-         return attack && attack.owner === this && Boolean(attack.ftMoveInterrupted106);
+         for each(var attack:Object in abilityContexts)
+            if(attack.owner === this && attack.ftMoveInterrupted106) return true;
+         return false;
       }
 
       private function ftInterruptMove106() : void

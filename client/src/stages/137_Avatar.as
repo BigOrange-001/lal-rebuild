@@ -1662,8 +1662,7 @@ package com.meng52.game.module.avatar
          chosen.push(target);
          try
          {
-            var raw:Number = rawOverride >= 0 ? rawOverride : getDamage() * ratio;
-            attackAimList(chosen,kind,ratio,0,effect,false,null,GameMapConfig.LINE_POS + 1,1,null,defenseBase,raw);
+            attackAimList(chosen,kind,ratio,0,effect,false,null,GameMapConfig.LINE_POS + 1,1,null,defenseBase,rawOverride);
             return int(attack.hitSerial) > hits;
          }
          finally
@@ -2845,6 +2844,7 @@ package com.meng52.game.module.avatar
          addBuff("armor",2,action[5],0,-1,this);
          for each(var target:Avatar in ftcLane106().slice(0,2))
          {
+            if(target.s2AnnieImmune()) continue;
             if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
             target.abilityState.ftcRammusTaunt={owner:this,until:target.abilitySerial+2,debuff:true};
          }
@@ -2862,7 +2862,7 @@ package com.meng52.game.module.avatar
       {
          for each(var target:Avatar in ftcArea106(350))
          {
-            if(!ftcStrike106(target,action[4],2,effect) || target.hp<=0) continue;
+            if(!ftcStrike106(target,action[4],2,effect) || target.hp<=0 || target.s2AnnieImmune()) continue;
             if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
             target.abilityState.ftcRammusFlee={amount:action[5],until:target.abilitySerial+2,debuff:true};
          }
@@ -23543,7 +23543,8 @@ package com.meng52.game.module.avatar
          var statisticsShield104:Number = 0;
          var abyssShieldSpent104:Number = 0;
          var abyssRevivedNow104:Boolean = false;
-         if(abyssOrigin104 != "relic_reflect") param1 = int(param1 * abilityDirectMultiplier(param7,param4));
+         var directMultiplier:Number = abyssOrigin104 == "relic_reflect" ? 1 : abilityDirectMultiplier(param7,param4);
+         param1 = int(param1 * directMultiplier);
          var _loc12_:String = null;
          var _loc21_:* = 0;
          var _loc9_:Buff = null;
@@ -23658,7 +23659,7 @@ package com.meng52.game.module.avatar
          }
          else
          {
-            var fighterExtra:int = !derivedDamage104 && !dotKind ? ftExtraDamage106(param7,param4) : 0;
+            var fighterExtra:int = !derivedDamage104 && !dotKind ? int(ftExtraDamage106(param7,param4) * directMultiplier) : 0;
             if(!derivedDamage104) param1 = Tools.toInt(Tools.toInt(param1 * param2) * _loc24_[21]);
             if(param2>1 && param4>=1 && param4<=3 && !dotKind) param1 = int(ftbCriticalDamage106(param1));
             if(fighterExtra>0) fighterExtra = Tools.toInt(fighterExtra * _loc24_[21]);

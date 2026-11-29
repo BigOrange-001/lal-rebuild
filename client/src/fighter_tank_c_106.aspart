@@ -211,6 +211,7 @@
          addBuff("armor",2,action[5],0,-1,this);
          for each(var target:Avatar in ftcLane106().slice(0,2))
          {
+            if(target.s2AnnieImmune()) continue;
             if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
             target.abilityState.ftcRammusTaunt={owner:this,until:target.abilitySerial+2,debuff:true};
          }
@@ -228,7 +229,7 @@
       {
          for each(var target:Avatar in ftcArea106(350))
          {
-            if(!ftcStrike106(target,action[4],2,effect) || target.hp<=0) continue;
+            if(!ftcStrike106(target,action[4],2,effect) || target.hp<=0 || target.s2AnnieImmune()) continue;
             if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
             target.abilityState.ftcRammusFlee={amount:action[5],until:target.abilitySerial+2,debuff:true};
          }

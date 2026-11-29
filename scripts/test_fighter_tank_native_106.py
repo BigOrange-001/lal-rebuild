@@ -16,7 +16,8 @@ def method(source, name):
     start = signature.end() - 1
     body = source[start + 1:balanced(source, start)]
     args = re.sub(r':\w+', '', signature[1])
-    body = re.sub(r'(\bvar \w+):\w+', r'\1', body)
+    body = re.sub(r'(\bvar \w+):(?:Vector\.<\w+>|\w+|\*)', r'\1', body)
+    body = re.sub(r'new Vector\.<\w+>\(\)', '[]', body)
     body = re.sub(r'\s+as\s+Avatar', '', body)
     body = body.replace('for each(', 'for(')
     body = re.sub(r'\b(foe|target) in ', r'\1 of ', body)
@@ -65,5 +66,42 @@ assert.equal(hit.ratio, 4.2);
 '''
         source = '\n'.join([setup, f'abilityState.ftaDominus = {dominus};', method(a, 'ftaTurn106'),
                             method(b, 'ftbCurrentTarget106'), method(c, 'ftcStrike106'), tests])
+        result = subprocess.run(['node'], input=source, text=True, encoding='utf8', capture_output=True, cwd=ROOT)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_native_attack_scaling_and_guard_apply_to_separate_components(self):
+        common = (CLIENT / 'fighter_tank_common_106.aspart').read_text(encoding='utf8')
+        avatar = (CLIENT / 'stages/137_Avatar.as').read_text(encoding='utf8')
+        damage_lines = [line.strip() for line in avatar.splitlines()
+                        if line.strip().startswith(('var directMultiplier:Number', 'var fighterExtra:int'))]
+        self.assertEqual(len(damage_lines), 2)
+        damage = '\n'.join(damage_lines).replace(':Number', '').replace(':int', '')
+        setup = r"""
+const assert = require('node:assert/strict');
+const int = Math.trunc;
+const hp = 100;
+const target = {hp:100};
+const GameMapConfig = {LINE_POS:3000};
+const attack = {owner:globalThis,hitSerial:0};
+const currentAbilityAttack = () => attack;
+let raw;
+const attackAimList = (...args) => { raw = args[11]; ++attack.hitSerial; };
+const ftExtraDamage106 = () => 200;
+const param7 = {}, param4 = 1, derivedDamage104 = false, dotKind = '';
+const abyssOrigin104 = '';
+let guard = 0;
+const abilityDirectMultiplier = () => guard;
+"""
+        cases = r"""
+assert.equal(ftHit106(target, 1.2, 1, 'FX'), true);
+assert.equal(raw, -1);
+assert.equal(ftHit106(target, 1, 1, 'FX', 0, 300), true);
+assert.equal(raw, 300);
+assert.equal(guardedBonus(), 0);
+guard = 0.45;
+assert.equal(guardedBonus(), 90);
+"""
+        source = '\n'.join([setup, method(common, 'ftHit106'),
+                            f'function guardedBonus() {{ {damage} return fighterExtra; }}', cases])
         result = subprocess.run(['node'], input=source, text=True, encoding='utf8', capture_output=True, cwd=ROOT)
         self.assertEqual(result.returncode, 0, result.stderr)

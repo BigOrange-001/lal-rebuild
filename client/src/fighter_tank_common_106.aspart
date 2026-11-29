@@ -40,8 +40,7 @@
          chosen.push(target);
          try
          {
-            var raw:Number = rawOverride >= 0 ? rawOverride : getDamage() * ratio;
-            attackAimList(chosen,kind,ratio,0,effect,false,null,GameMapConfig.LINE_POS + 1,1,null,defenseBase,raw);
+            attackAimList(chosen,kind,ratio,0,effect,false,null,GameMapConfig.LINE_POS + 1,1,null,defenseBase,rawOverride);
             return int(attack.hitSerial) > hits;
          }
          finally

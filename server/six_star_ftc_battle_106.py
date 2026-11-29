@@ -190,6 +190,8 @@ class SixStarFtcBattle:
             return True
         self._add_buff(owner, 'armor', 2, action[5], source=owner)
         for target in self.six_star_lane(owner, front=True)[:2]:
+            if self._status_immune(target):
+                continue
             if self._buff(target, 'purify'):
                 self._remove_buff(target, 'purify', consume=True)
                 continue
@@ -208,7 +210,8 @@ class SixStarFtcBattle:
 
     def _ftc_rammus_quake(self, owner, action):
         for target in self.six_ftc_area(owner, self._skill_area_radius(350)):
-            if self.six_ftc_hit_target(owner, target, action[4], 2) and target['hp'] > 0:
+            if (self.six_ftc_hit_target(owner, target, action[4], 2)
+                    and target['hp'] > 0 and not self._status_immune(target)):
                 if self._buff(target, 'purify'):
                     self._remove_buff(target, 'purify', consume=True)
                     continue

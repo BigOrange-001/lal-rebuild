@@ -210,3 +210,15 @@ class FighterTankBatchCTests(TestCase):
                 self.assertEqual(rear['pos'], location(300))
                 self.assertLess(far['hp'], far['hp_max'])
                 self.assertEqual(poppy['hp'], poppy['hp_max'])
+
+    def test_rammus_immunity_preserves_purify_and_rejects_both_debuffs(self):
+        battle, rammus, (protected, control, _) = self.arena(1090)
+        battle._add_buff(protected, 'purify', 0, 1)
+        with patch.object(battle, '_status_immune', side_effect=lambda target: target is protected):
+            self.assertTrue(self.cast(battle, rammus))
+            self.assertTrue(self.cast(battle, rammus, 'leader_skill'))
+        self.assertIsNone(battle.six_ftc_taunt_target(protected))
+        self.assertNotIn('ftc_rammus_flee', battle.state(protected))
+        self.assertEqual(battle._purify_layers(protected), 1)
+        self.assertIs(battle.six_ftc_taunt_target(control), rammus)
+        self.assertIn('ftc_rammus_flee', battle.state(control))

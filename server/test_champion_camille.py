@@ -51,7 +51,9 @@ class ChampionCamilleTests(unittest.TestCase):
         origin = owner['pos']
         with patch.object(battle, 'hit', wraps=battle.hit) as hit:
             self.assertTrue(battle._apply_native_skill(owner, battle.b))
-            self.assertEqual([call.args[3] for call in hit.call_args_list], [1, 1, 3, 3])
+            self.assertEqual([(call.args[3], bool(call.kwargs.get('no_crit'))) for call in hit.call_args_list],
+                             [(1, False), (1, True), (1, False), (1, True),
+                              (3, False), (3, True), (3, False), (3, True)])
         cup = battle.a[-1]
         self.assertEqual(cup['skill']['pl'][:2], [1, 0])
         self.assertEqual(cup['_skill_cd'], 1)
@@ -187,6 +189,44 @@ class ChampionCamilleTests(unittest.TestCase):
         self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
         self.assertIsNotNone(battle._buff(foe_hero, 'camille_wild'))
         self.assertIsNone(battle._buff(foe_monster, 'camille_wild'))
+
+    def test_percent_hp_damage_never_crits_by_default(self):
+        battle = self.battle(enemies=[self.unit('A_1028_6', 2, 0, .20)])
+        owner, target = battle.a[0], battle.b[0]
+        owner['new_4attrs']['crit'] = 999999
+        owner['new_4attrs']['hit'] = 999999
+        target['new_4attrs']['tough'] = 0
+        target['new_4attrs']['flee'] = 0
+        target.update(hp=100000, hp_max=100000)
+        rolls = []
+        original_roll = battle._roll_attack
+        def spy_roll(attacker, foe, **kwargs):
+            mult = original_roll(attacker, foe, **kwargs)
+            rolls.append((bool(kwargs.get('no_crit')), mult))
+            return mult
+        with patch.object(battle, '_roll_attack', side_effect=spy_roll):
+            self.assertTrue(battle._apply_native_skill(owner, battle.b))
+        no_crit_rolls = [mult for no_crit, mult in rolls if no_crit]
+        self.assertEqual(len(no_crit_rolls), 2)
+        self.assertTrue(all(mult == 1 for mult in no_crit_rolls))
+
+        maokai = self.unit('A_1205_6', 1, 0, .80, leader=True)
+        maokai['new_4attrs']['crit'] = 999999
+        maokai['new_4attrs']['hit'] = 999999
+        foe = self.unit('A_1028_6', 2, 0, .20)
+        foe['new_4attrs']['tough'] = 0
+        foe['new_4attrs']['flee'] = 0
+        foe.update(hp=100000, hp_max=100000)
+        mbattle = SkillCompleteBattle([maokai], [foe], config=self.cfg)
+        mrolls = []
+        morig = mbattle._roll_attack
+        def mspy(attacker, victim, **kwargs):
+            mult = morig(attacker, victim, **kwargs)
+            mrolls.append((bool(kwargs.get('no_crit')), mult))
+            return mult
+        with patch.object(mbattle, '_roll_attack', side_effect=mspy):
+            self.assertTrue(mbattle._apply_native_skill(mbattle.a[0], mbattle.b, 'leader_skill'))
+        self.assertEqual(mrolls, [(True, 1)])
 
     def test_fmvp_requires_alive_crossing_and_has_opening_readiness(self):
         battle = self.battle()

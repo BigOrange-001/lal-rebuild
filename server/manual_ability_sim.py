@@ -156,7 +156,7 @@ class SkillCompleteBattle(DemonTryndBattleMixin, SixStarBattleMixin, YasuoBattle
         from equipment_bonds_104 import output_rate
         return float(self._config.get('system_simple',{}).get('hero_skill_output_rate_104',1))*output_rate(self._config,owner.get('aid'),owner.get('equipment_bonds_104')) if str(owner.get('aid','')).startswith('A_1') else 1.0
 
-    def hit(self, owner, target, coefficient, damage_type, shared_total=0):
+    def hit(self, owner, target, coefficient, damage_type, shared_total=0, *, no_crit=False):
         if not target or target.get('hp',0)<=0 or owner.get('hp',0)<=0:return False
         ctx=self._context(owner);factor=ctx['damage_factor'] if ctx else 1
         factor*=self.hero_output_rate_104(owner)
@@ -165,7 +165,7 @@ class SkillCompleteBattle(DemonTryndBattleMixin, SixStarBattleMixin, YasuoBattle
         # Manual true skills cancel the native rate and apply the opt-in correction.
         if damage_type==3:coefficient=self._true_skill_coefficient(coefficient)
         total=shared_total*factor if shared_total>0 else coefficient
-        self._native_damage(owner,target,total,damage_type,coefficient/total if total else 1)
+        self._native_damage(owner,target,total,damage_type,coefficient/total if total else 1,no_crit=no_crit)
         return self._ability_last_hit
 
     def heal(self, owner, target, coefficient):
@@ -878,7 +878,7 @@ class SkillCompleteBattle(DemonTryndBattleMixin, SixStarBattleMixin, YasuoBattle
             if self.hero(target):self.queue_santa_kill(source)
         return dealt
 
-    def _native_damage(self, attacker, target, multiplier, damage_type, share=1, *, raw_override=None, defense_base=None):
+    def _native_damage(self, attacker, target, multiplier, damage_type, share=1, *, raw_override=None, defense_base=None, no_crit=False):
         if attacker.get('_batch_sand'):
             self._ability_last_hit = False
             return 0
@@ -889,11 +889,12 @@ class SkillCompleteBattle(DemonTryndBattleMixin, SixStarBattleMixin, YasuoBattle
                 multiplier = raw_override/max(1, self._get_damage(attacker))
             return super()._native_damage(attacker,target,multiplier*share,damage_type)
         ctx=self._context(attacker)
+        no_crit = bool(no_crit or (ctx and ctx.get('no_crit')))
         rengar=self.six_followup_passive(attacker,'rengar')
         crit_rate = rengar[0] if rengar and ctx and ctx['kind']=='active' else 1
-        force_crit = bool(ctx and ctx.get('six_force_crit'))
+        force_crit = False if no_crit else bool(ctx and ctx.get('six_force_crit'))
         crit = self._roll_attack(attacker, target, crit_rate=crit_rate, force_crit=force_crit,
-                                 crit_bonus=self.demon_crit_bonus(attacker))
+                                 crit_bonus=self.demon_crit_bonus(attacker), no_crit=no_crit)
         self._ability_last_hit = bool(crit)
         if not crit:
             return 0

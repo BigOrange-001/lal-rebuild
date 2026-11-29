@@ -98,6 +98,10 @@ def execute(battle, owner, ability, action):
     for kind, attack_ratio, health_ratio in ((1, p_atk, p_hp), (3, t_atk, t_hp)):
         for victim in targets:
             if owner['hp'] > 0 and victim['hp'] > 0:
-                ratio = attack_ratio + victim['hp_max'] * health_ratio / max(1, battle._get_damage(owner))
-                battle.hit(owner, victim, ratio, kind)
+                if attack_ratio > 0:
+                    battle.hit(owner, victim, attack_ratio, kind)
+                if owner['hp'] > 0 and victim['hp'] > 0 and health_ratio > 0:
+                    # Percentage-HP damage cannot crit unless explicitly declared.
+                    hp_ratio = victim['hp_max'] * health_ratio / max(1, battle._get_damage(owner))
+                    battle.hit(owner, victim, hp_ratio, kind, no_crit=True)
     return True

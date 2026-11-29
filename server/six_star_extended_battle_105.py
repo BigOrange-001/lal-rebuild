@@ -55,13 +55,18 @@ class SixStarExtendedBattle:
                 return False
             splash = self.six_batch_near(owner, target, 500)
             attack = self._ap_with_talent(owner)
-            damage = attack * action[4] + (target['hp_max']-target['hp']) * action[5]
+            base_damage = attack * action[4]
+            missing_damage = max(0, target['hp_max'] - target['hp']) * action[5]
             ctx['batch_jinx_rocket'] = True
             try:
-                self._native_damage(owner, target, action[4], 1, raw_override=damage)
+                self._native_damage(owner, target, action[4], 1, raw_override=base_damage)
+                if owner['hp'] > 0 and target['hp'] > 0 and missing_damage > 0:
+                    self._native_damage(owner, target, 1, 1, raw_override=missing_damage, no_crit=True)
                 for foe in splash:
                     if owner['hp'] > 0 and foe['hp'] > 0:
-                        self._native_damage(owner, foe, action[4], 1, raw_override=damage * action[6])
+                        self._native_damage(owner, foe, action[4], 1, raw_override=base_damage * action[6])
+                    if owner['hp'] > 0 and foe['hp'] > 0 and missing_damage > 0:
+                        self._native_damage(owner, foe, 1, 1, raw_override=missing_damage * action[6], no_crit=True)
             finally:
                 ctx.pop('batch_jinx_rocket', None)
             return True

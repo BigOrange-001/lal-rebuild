@@ -32,11 +32,11 @@ class SixStarNextBattle:
         shield.round = 2
         shield.value += int(amplify_shield(owner, 'shield', amount))
 
-    def six_next_raw(self, owner, target, amount, kind, defense_base=None):
+    def six_next_raw(self, owner, target, amount, kind, defense_base=None, *, no_crit=False):
         if owner['hp'] > 0 and target['hp'] > 0 and amount > 0:
             if kind == 3:
                 amount /= self._real_damage_rate
-            self._native_damage(owner, target, 1, kind, raw_override=amount, defense_base=defense_base)
+            self._native_damage(owner, target, 1, kind, raw_override=amount, defense_base=defense_base, no_crit=no_crit)
 
     # Aurelion Sol's chain lightning, every star (client Avatar.aoxingChain106): no range
     # limit, crosses lanes, at most five targets, a lone enemy takes three times the first bolt.
@@ -213,7 +213,7 @@ class SixStarNextBattle:
             self._native_damage(owner, primary, a[4], 2)
             self.control(owner, primary, 'stun', 1)
             for target in nearby:
-                self.six_next_raw(owner, target, owner['hp_max']*a[5], 2)
+                self.six_next_raw(owner, target, owner['hp_max']*a[5], 2, no_crit=True)
                 if target['hp'] > 0:
                     self._check_move(target, False, 400, forced=True)
                     self.control(owner, target, 'weak', 2, a[6]/(1-a[6]))
@@ -223,7 +223,7 @@ class SixStarNextBattle:
                                           self._LINE_POS, 1, order='front')
                 if targets:
                     self.control(owner, targets[0], 'stun', 2)
-                    self.six_next_raw(owner, targets[0], owner['hp_max']*a[4], 2)
+                    self.six_next_raw(owner, targets[0], owner['hp_max']*a[4], 2, no_crit=True)
         else:
             return False
         return True

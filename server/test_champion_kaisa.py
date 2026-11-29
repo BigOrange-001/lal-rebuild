@@ -156,6 +156,37 @@ class ChampionKaisaTests(unittest.TestCase):
                 self.assertEqual(battle._buff(foe, 'stun') is not None, any(damage_hits))
                 self.assertEqual(foe['_champ_kaisa_beacons'][id(owner)] is mark, not any(damage_hits))
 
+    def test_lethal_skill_hits_consume_beacon_and_heal_the_targets_lane(self):
+        for phase in ('seeker_physical', 'seeker_lance', 'apex_attack', 'apex_health'):
+            with self.subTest(phase=phase):
+                lane = int(phase == 'seeker_lance')
+                owner = self.unit(KAISA, 1, 0, .8, leader=True)
+                ally = self.unit('A_1012_6', 1, lane, .8)
+                foe = self.unit('A_1001_5', 2, lane, .3)
+                battle = SkillCompleteBattle([owner, ally], [foe], config=self.cfg)
+                owner, ally = battle.a
+                foe = battle.b[0]
+                ally['hp'] = ally['hp_max'] // 2
+                hp_before = ally['hp']
+                foe['hp'] = 1
+                apply_beacon(battle, owner, foe)
+
+                def hit(attacker, victim, coefficient, damage_type, *, no_crit=False):
+                    if phase == 'apex_health' and not no_crit:
+                        return False
+                    battle._injured(victim, 1, damage_type, source=attacker)
+                    return True
+
+                slot = 'leader_skill' if phase.startswith('apex') else 'skill'
+                with patch.object(battle, 'hit', side_effect=hit) as hit_spy:
+                    self.assertTrue(battle._apply_native_skill(owner, battle.b, slot))
+                self.assertEqual([call.args[3] for call in hit_spy.call_args_list],
+                                 [1] if phase == 'seeker_physical' else [2, 2] if phase == 'apex_health' else [2])
+                self.assertEqual(foe['hp'], 0)
+                self.assertNotIn(id(owner), foe['_champ_kaisa_beacons'])
+                self.assertGreater(ally['hp'], hp_before)
+                self.assertIsNone(battle._buff(foe, 'stun'))
+
     def test_camille_cross_lane_synergy_conducts_stun_protects_both_lanes_and_honors_bond(self):
         kaisa = self.unit(KAISA, 1, 2, .80, bonds=('champion_twins_106',))
         camille = self.unit(CAMILLE, 1, 0, .80, leader=True, bonds=('champion_twins_106',))

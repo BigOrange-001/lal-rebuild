@@ -14201,9 +14201,9 @@ package com.meng52.game.module.avatar
          var ownerKey:String=String(abilityIndex);
          var beacons:Object=target.abilityState.champKaisaBeacons106;
          if(!beacons[ownerKey]) return false;
-         delete beacons[ownerKey];
          pAction=pAction || champKaisaAction(skillB,"wings");
          if(!pAction || hp<=0 || camilleWild || !GameMap.currentMap) return false;
+         delete beacons[ownerKey];
          fxPulse104("champ_kaisa_detonate",target);
          var healAmt:int=Tools.toInt(hpMax*Number(pAction[19])+getDamage()*Number(pAction[20]));
          for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
@@ -14250,17 +14250,14 @@ package com.meng52.game.module.avatar
 
       private function champKaisaApplyBeacon106(target:Avatar, duration:int) : void
       {
-         if(!target || target.hp<=0 || hp<=0 || !GameMap.currentMap) return;
+         if(!target || hp<=0 || !GameMap.currentMap) return;
          var pAction:Array=champKaisaAction(skillB,"wings");
+         if(pAction) champKaisaDetonate106(target,pAction);
+         if(hp<=0 || target.hp<=0) return;
          var reduceRate:Number=pAction ? Number(pAction[17]) : 0.15;
          var cap:int=pAction ? int(pAction[18]) : 2;
          var ownerKey:String=String(abilityIndex);
          if(!target.abilityState.champKaisaBeacons106) target.abilityState.champKaisaBeacons106={};
-         if(target.abilityState.champKaisaBeacons106[ownerKey] && pAction && !camilleWild)
-         {
-            champKaisaDetonate106(target,pAction);
-            if(hp<=0 || target.hp<=0) return;
-         }
          var holders:Array=[];
          for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
             if(foe && foe!==target && foe.hp>0 && foe.abilityState && foe.abilityState.champKaisaBeacons106 && foe.abilityState.champKaisaBeacons106[ownerKey])
@@ -14447,7 +14444,6 @@ package com.meng52.game.module.avatar
                   reline(line,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+towardOwner*int(action[6]))));
                victims=[front].concat(abilityCandidates(otherTeam,line,front.pos,Number(action[7]),Math.max(0,int(action[8])-1),false,"nearest",[front]));
                var pushDist:int=int(action[10]);
-                var wings:Array=champKaisaAction(skillB,"wings");
                for each(victim in victims)
                {
                   if(hp>0 && victim.hp>0)
@@ -14455,7 +14451,7 @@ package com.meng52.game.module.avatar
                       var seekerHit:Boolean=abilityHit(victim,Number(action[9]),1,"FX_CHAMP_KAISA_SEEK");
                      if(victim.hp>0 && pushDist>0 && !victim.buffs["purify"] && !victim.s2AnnieImmune())
                         victim.checkMove(false,pushDist,this,-1,true);
-                      if(seekerHit && wings && !camilleWild && hp>0 && victim.hp>0) champKaisaDetonate106(victim,wings);
+                      if(seekerHit) champKaisaDetonate106(victim);
                   }
                }
             }
@@ -14463,10 +14459,11 @@ package com.meng52.game.module.avatar
             var lanceTarget:Avatar=champKaisaSelectTarget106(false);
             if(lanceTarget && lanceTarget.hp>0)
             {
+                var lanceHit:Boolean=false;
                abilityState.champKaisaSureHit106=true;
-               try { abilityHit(lanceTarget,Number(action[11]),2,"FX_CHAMP_KAISA_LANCE"); }
+                try { lanceHit=abilityHit(lanceTarget,Number(action[11]),2,"FX_CHAMP_KAISA_LANCE"); }
                finally { delete abilityState.champKaisaSureHit106; }
-               if(hp>0 && lanceTarget.hp>0)
+                if(lanceHit && hp>0)
                {
                   var curseN:int=int(action[12]);
                   for(var ci:int=0; ci<curseN && lanceTarget.hp>0; ++ci) abilityControl(lanceTarget,"curse",1);
@@ -14530,7 +14527,7 @@ package com.meng52.game.module.avatar
                          try { if(abilityHit(victim,hpMax*magHp/Math.max(1,getDamage()),2,"FX_CHAMP_KAISA_APEX")) apexHit=true; }
                         finally { if(curCtx) { if(hadNoCrit) curCtx.noCrit106=true; else delete curCtx.noCrit106; } }
                      }
-                      if(apexHit && hp>0 && victim.hp>0) champKaisaApplyBeacon106(victim,duration);
+                      if(apexHit) champKaisaApplyBeacon106(victim,duration);
                   }
                }
                if(hp>0 && primary.hp>0) champKaisaStanceDebuff106(primary,duration);

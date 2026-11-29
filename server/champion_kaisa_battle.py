@@ -171,10 +171,10 @@ def detonate_beacon(battle, owner, target, p_action=None):
     beacons = target.get('_champ_kaisa_beacons') or {}
     if owner_key not in beacons:
         return False
-    beacons.pop(owner_key, None)
     p_action = p_action or kit_action(owner, 'skillB', 'wings')
     if not p_action or owner.get('hp', 0) <= 0 or battle._buff(owner, 'camille_wild') is not None:
         return False
+    beacons.pop(owner_key, None)
     heal_hp, heal_ap, stun_turns, curse_layers = p_action[19:23]
     team_num = battle._team_number(owner)
     roster = battle.a if team_num == 1 else battle.b
@@ -213,16 +213,16 @@ def detonate_beacon(battle, owner, target, p_action=None):
 
 
 def apply_beacon(battle, owner, target, duration=2):
-    if owner.get('hp', 0) <= 0 or target.get('hp', 0) <= 0:
+    if owner.get('hp', 0) <= 0:
         return
     p_action = kit_action(owner, 'skillB', 'wings')
+    if p_action:
+        detonate_beacon(battle, owner, target, p_action)
+    if owner.get('hp', 0) <= 0 or target.get('hp', 0) <= 0:
+        return
     reduce_rate = float(p_action[17]) if p_action else 0.15
     cap = int(p_action[18]) if p_action else 2
     owner_key = id(owner)
-    if owner_key in (target.get('_champ_kaisa_beacons') or {}) and p_action and battle._buff(owner, 'camille_wild') is None:
-        detonate_beacon(battle, owner, target, p_action)
-        if owner.get('hp', 0) <= 0 or target.get('hp', 0) <= 0:
-            return
     foes = battle.b if battle._team_number(owner) == 1 else battle.a
     holders = [
         u for u in foes
@@ -354,14 +354,13 @@ def execute(battle, owner, ability, action):
                 key=lambda u: abs(u['pos'] - front['pos']),
             )
             victims = [front, *nearby[:max(0, int(max_lane) - 1)]]
-            wings = kit_action(owner, 'skillB', 'wings')
             for victim in victims:
                 if owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0:
                     hit = _hit(battle, owner, victim, float(phys_atk), 1)
                     if victim.get('hp', 0) > 0 and push_dist > 0 and not battle._buff(victim, 'purify'):
                         battle._check_move(victim, False, int(push_dist), forced=True)
-                    if hit and wings and owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0 and not battle._buff(owner, 'camille_wild'):
-                        detonate_beacon(battle, owner, victim, wings)
+                    if hit:
+                        detonate_beacon(battle, owner, victim)
 
         if owner.get('hp', 0) <= 0:
             return True
@@ -373,9 +372,10 @@ def execute(battle, owner, ability, action):
             candidates = heroes or pool
             unmarked = [u for u in candidates if id(owner) not in (u.get('_champ_kaisa_beacons') or {})]
             lance_target = max(unmarked or candidates, key=battle._get_damage)
-            _hit(battle, owner, lance_target, float(lance_atk), 2, sure_hit=True)
-            if owner.get('hp', 0) > 0 and lance_target.get('hp', 0) > 0:
-                _add_curse(battle, owner, lance_target, int(curse_n))
+            lance_hit = _hit(battle, owner, lance_target, float(lance_atk), 2, sure_hit=True)
+            if lance_hit and owner.get('hp', 0) > 0:
+                if lance_target.get('hp', 0) > 0:
+                    _add_curse(battle, owner, lance_target, int(curse_n))
                 apply_beacon(battle, owner, lance_target, int(duration))
                 if owner.get('hp', 0) > 0 and lance_target.get('hp', 0) > 0:
                     apply_stance_debuff(battle, owner, lance_target, int(duration))
@@ -426,7 +426,7 @@ def execute(battle, owner, ability, action):
                     if owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0 and mag_hp > 0:
                         hp_ratio = owner['hp_max'] * float(mag_hp) / max(1, battle._get_damage(owner))
                         hit = _hit(battle, owner, victim, hp_ratio, 2, no_crit=True) or hit
-                    if hit and owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0:
+                    if hit:
                         apply_beacon(battle, owner, victim, int(duration))
             if owner.get('hp', 0) > 0 and primary.get('hp', 0) > 0:
                 apply_stance_debuff(battle, owner, primary, int(duration))

@@ -304,7 +304,12 @@
                   if(target.hp>0) {target.addBuff("poison",2,getDamage()*s2Value(skill,"poison"),0,-1,this);s2Egg(target);}break;
                case 1210:
                   stage=int(skin2.dance || 0);skin2.dance=(stage+1)%3;
-                  if(stage==0) {abilityDash(target);s2Shield(this,s2Value(skillB,"shield"));}
+                  if(stage==0)
+                  {
+                     abilityDash(target);
+                     if(ftCastInterrupted106()) return true;
+                     s2Shield(this,s2Value(skillB,"shield"));
+                  }
                   before=Number(currentAbilityAttack().damage);
                   for(i=0;i<(stage==2 ? 3 : 2);i++)
                      for each(unit in (stage==2 && skin2.awake ? targets : [target])) s2Hit(unit,s2Value(skill,stage==2 ? "third" : "hit"),1);
@@ -326,7 +331,9 @@
                   target=skin2.sonic as Avatar;
                   if(target && target.hp>0 && target.line==line)
                   {
-                     abilityDash(target);s2Hit(target,s2Value(skill,"second")*(1+s2Value(skill,"executeBonus")*(1-target.hp/target.hpMax)),1);skin2.sonic=null;
+                     abilityDash(target);
+                     if(ftCastInterrupted106()) return true;
+                     s2Hit(target,s2Value(skill,"second")*(1+s2Value(skill,"executeBonus")*(1-target.hp/target.hpMax)),1);skin2.sonic=null;
                      ally=skin2.ward as Avatar;if(ally && ally.hp>0 && ally.line==line) reline(line,Math.max(0,Math.min(GameMapConfig.LINE_POS,ally.pos+(team==1 ? -125 : 125))));
                      s2Shield(this,s2Value(skillB,"shield"));
                   }

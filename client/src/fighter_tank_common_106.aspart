@@ -1,0 +1,112 @@
+      // BEGIN FIGHTER TANK COMMON 106
+      private var ftMoveInterrupted106:Boolean = false;
+
+      private function ftPassive106(kind:String) : Array
+      {
+         var action:Array = sixStarPassive105();
+         return action && action[1] == kind ? action : null;
+      }
+
+      private function ftGroup106(primary:Avatar, radius:int, maximum:int = 3) : Array
+      {
+         return [primary].concat(abilityCandidates(otherTeam,primary.line,primary.pos,radius,maximum - 1,false,"nearest",[primary]));
+      }
+
+      private function ftFixedHeal106(amount:Number) : void
+      {
+         sixNextHeal105(amount);
+      }
+
+      private function ftHit106(target:Avatar, ratio:Number, kind:int, effect:String,
+            bonusRaw:Number = 0, rawOverride:Number = -1, defenseBase:Number = -1, noCrit:Boolean = false,
+            guaranteed:Boolean = false) : Boolean
+      {
+         if(!target || target.hp <= 0 || hp <= 0) return false;
+         var attack:Object = currentAbilityAttack();
+         var local:Object = null;
+         if(!attack || attack.owner !== this)
+         {
+            local = beginAbilityAttack(this,"active");
+            attack = local;
+         }
+         var savedCrit:* = attack.noCrit106;
+         var savedExtra:Object = attack.ftDamageBonus106;
+         var savedGuaranteed:* = attack.ftGuaranteed106;
+         var hits:int = int(attack.hitSerial);
+         if(noCrit) attack.noCrit106 = true;
+         if(guaranteed) attack.ftGuaranteed106 = true;
+         if(bonusRaw > 0) attack.ftDamageBonus106 = {target:target,value:bonusRaw,defense:defenseBase};
+         var chosen:Vector.<Avatar> = new Vector.<Avatar>();
+         chosen.push(target);
+         try
+         {
+            var raw:Number = rawOverride >= 0 ? rawOverride : getDamage() * ratio;
+            attackAimList(chosen,kind,ratio,0,effect,false,null,GameMapConfig.LINE_POS + 1,1,null,defenseBase,raw);
+            return int(attack.hitSerial) > hits;
+         }
+         finally
+         {
+            if(savedCrit === undefined) delete attack.noCrit106;
+            else attack.noCrit106 = savedCrit;
+            if(savedGuaranteed === undefined) delete attack.ftGuaranteed106;
+            else attack.ftGuaranteed106 = savedGuaranteed;
+            if(savedExtra) attack.ftDamageBonus106 = savedExtra;
+            else delete attack.ftDamageBonus106;
+            if(local) endAbilityAttack(local);
+         }
+      }
+
+      private function ftExtraDamage106(source:Avatar, kind:int) : int
+      {
+         if(!source || kind < 1 || kind > 3 || source.team == team) return 0;
+         var attack:Object = currentAbilityAttack();
+         if(!attack || attack.owner !== source || attack.sixDerived105) return 0;
+         var extra:Object = attack.ftDamageBonus106;
+         if(extra && extra.target === this)
+         {
+            delete attack.ftDamageBonus106;
+            return int(countDamage(source,this,int(extra.value),kind,1,Number(extra.defense))[0]);
+         }
+         if(attack.kind == "basic" && !source.camilleWild)
+         {
+            var bonus:Number = source.ftbBasicBonus106(this);
+            if(bonus > 0) return int(countDamage(source,this,int(bonus),kind)[0]);
+         }
+         return 0;
+      }
+
+      public function ftOpening106() : void
+      {
+         if(!skillB || hp <= 0 || isManualSummonUnit) return;
+         ftaOpening106();
+         ftbOpening106();
+      }
+
+      public function ftCastInterrupted106() : Boolean
+      {
+         var attack:Object = currentAbilityAttack();
+         return attack && attack.owner === this && Boolean(attack.ftMoveInterrupted106);
+      }
+
+      private function ftInterruptMove106() : void
+      {
+         ftMoveInterrupted106 = true;
+         var attack:Object = currentAbilityAttack();
+         if(attack && attack.owner === this) attack.ftMoveInterrupted106 = true;
+      }
+
+      private function ftMitigate106(amount:Number, source:Avatar, kind:int, dotKind:String) : Number
+      {
+         amount = ftaIncoming106(amount,source,kind,dotKind);
+         amount = ftbIncoming106(amount,source,kind,dotKind);
+         return ftcIncoming106(amount,source,kind,dotKind);
+      }
+
+      private function ftDeath106() : void
+      {
+         if(abilityState.ftDeath106) return;
+         abilityState.ftDeath106 = true;
+         ftaDeath106();
+         ftcDeath106();
+      }
+      // END FIGHTER TANK COMMON 106

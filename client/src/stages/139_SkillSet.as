@@ -1198,7 +1198,7 @@ package com.meng52.game.module.skill
 
       public function useSkill() : Boolean
       {
-         if(!avatar || avatar.camilleWild || !hasCastTargets()) return false;
+         if(!avatar || avatar.camilleWild || avatar.ftCastInterrupted106() || !hasCastTargets()) return false;
          var previousNativeSource:String = activeNativeSource;
          var modCastCompleted:Boolean = false;
          var previousNativeAction:Array = activeNativeAction;
@@ -1313,7 +1313,7 @@ package com.meng52.game.module.skill
          }
          GameMap.actionDelay += 0.5 / 2;
          _loc14_ = 0;
-         while(_loc14_ < skills.length)
+         while(_loc14_ < skills.length && !wholeAttack.ftMoveInterrupted106)
          {
             var nativeNodeRow:Object = GlobalData.$mConfig_skill[skillSetData.id];
             activeNativeSource = nativeNodeRow && nativeNodeRow.nativeActionSources ? nativeNodeRow.nativeActionSources[_loc14_] : null;
@@ -1489,6 +1489,7 @@ package com.meng52.game.module.skill
                      {
                         var dashStrikePos:int = _loc26_.getFinalPos(avatar.team,dashStrikeTarget.line,dashStrikeTarget.pos + (avatar.team == 1 ? -125 : 125));
                         avatar.reline(dashStrikeTarget.line,dashStrikePos,0,GameMap.actionDelay,0);
+                        if(wholeAttack.ftMoveInterrupted106) break;
                         var dashStrikeOne:Vector.<Avatar> = new Vector.<Avatar>();
                         dashStrikeOne.push(dashStrikeTarget);
                         avatar.attackAimList(dashStrikeOne,int(_loc20_[2]),Number(_loc20_[1]),0,String(_loc20_[4]),false,null,GameMapConfig.LINE_POS + 1);
@@ -2764,8 +2765,8 @@ package com.meng52.game.module.skill
          GameMap.actionDelay += 0.5 / 2;
          currentActionTargets = null;
          currentTargetGroups = null;
-         modCastCompleted = true;
-         return _loc4_;
+         modCastCompleted = !wholeAttack.ftMoveInterrupted106;
+         return _loc4_ || Boolean(wholeAttack.ftMoveInterrupted106);
 
          }
          finally

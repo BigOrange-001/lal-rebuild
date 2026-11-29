@@ -34,6 +34,7 @@ const avatar={team:1,line:1,pos:1500,hp:100,m_fightRes:{parent:{}},m_fightRange:
   rangePreviewQueued:false,getRange(){return 500;},getScale(){return 1;},
   hideRange(){if(this.m_fightRange)this.m_fightRange.visible=false;},
   findAimList(){return [{}];},attackAimList(){this.hits=(this.hits||0)+1;},
+  ftcTauntTarget106(){return null;},isResolvingSkill(){return Boolean(input.ability);},
   currentAbilityAttack(){return input.ability ? {kind:'active'} : null;}};
 GameMap.currentAvatar=avatar;
 function install(name,params){avatar[name]=vm.runInContext(

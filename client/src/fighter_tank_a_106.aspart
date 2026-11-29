@@ -1,0 +1,494 @@
+      // BEGIN FIGHTER TANK A 106
+      private function ftaCanCast106(kind:String, distance:int) : Boolean
+      {
+         switch(kind)
+         {
+            case "six_fta_trynd_c":
+            case "six_fta_renekton_c":
+            case "six_fta_aatrox_c":
+               return true;
+            case "six_fta_trynd_n":
+            case "six_fta_renekton_n":
+            case "six_fta_aatrox_n":
+            case "six_fta_illaoi_c":
+               if(abilityState.root) return false;
+               break;
+            case "six_fta_jayce_n":
+               if(abilityState.ftaJayceHammer && abilityState.root) return false;
+               break;
+            case "six_fta_jayce_c":
+            case "six_fta_illaoi_n":
+               break;
+            default:
+               return false;
+         }
+         return sixStarLane105(distance,true).length > 0;
+      }
+
+      private function ftaOpening106() : void
+      {
+         if(ftPassive106("six_fta_illaoi_p") && !abilityState.ftaTentacles)
+         {
+            abilityState.ftaTentacles = {};
+            abilityState.ftaTemporary = {};
+            abilityState.ftaTentacles[line] = 1;
+         }
+      }
+
+      private function ftaTentacleCount106(lane:int) : int
+      {
+         var count:int = abilityState.ftaTentacles ? int(abilityState.ftaTentacles[lane]) : 0;
+         if(abilityState.ftaTemporary)
+            for each(var pool:Object in abilityState.ftaTemporary[lane])
+               if(pool.until >= manualOwnerActionSerial) count += int(pool.count);
+         return count;
+      }
+
+      private function ftaSlam106(targets:Array, ratio:Number, effect:String) : void
+      {
+         var heroHit:Boolean = false;
+         for each(var foe:Avatar in targets)
+            if(ftHit106(foe,ratio,1,effect) && foe.getType() == 1 && !foe.isManualSummonUnit)
+               heroHit = true;
+         var attack:Object = currentAbilityAttack();
+         var passive:Array = ftPassive106("six_fta_illaoi_p");
+         if(heroHit && passive && (!attack || int(attack.ftaHealProcs) < 3))
+         {
+            if(attack) attack.ftaHealProcs = int(attack.ftaHealProcs) + 1;
+            ftFixedHeal106((hpMax - hp) * Number(passive[4]));
+         }
+      }
+
+      private function ftaCannon106(primary:Avatar, action:Array, effect:String) : void
+      {
+         for each(var foe:Avatar in ftGroup106(primary,280))
+            if(ftHit106(foe,Number(action[4]),1,effect))
+               abilityControl(foe,"sunder",2,sixFollowupDebuff105(Number(action[5])));
+      }
+
+      private function ftaHammer106(primary:Avatar, action:Array, effect:String) : void
+      {
+         for each(var foe:Avatar in ftGroup106(primary,250))
+            if(ftHit106(foe,Number(action[6]),1,effect,hpMax * Number(action[7])) && foe.hp > 0)
+               foe.checkMove(false,250,this,-1,true);
+      }
+
+      private function ftaRage106(amount:int) : void
+      {
+         if(hp > 0 && amount > 0)
+            abilityState.ftaRage = Math.min(100,int(abilityState.ftaRage) + amount);
+      }
+
+      private function ftaEnemySustain106() : void
+      {
+         for each(var foe:Avatar in abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS + 1,-1))
+         {
+            if(foe.camilleWild) continue;
+            var passive:Array = foe.ftPassive106("six_fta_renekton_p");
+            if(!passive) continue;
+            var round:int = GameMap.currentMap.roundNum;
+            if(foe.abilityState.ftaRageRound !== round)
+            {
+               foe.abilityState.ftaRageRound = round;
+               foe.abilityState.ftaRageGained = 0;
+            }
+            var gain:int = Math.min(int(passive[5]),Math.max(0,int(passive[6]) - int(foe.abilityState.ftaRageGained)));
+            foe.abilityState.ftaRageGained = int(foe.abilityState.ftaRageGained) + gain;
+            foe.ftaRage106(gain);
+         }
+      }
+
+      private function ftaExecute106(kind:String, effect:String, sourceSkill:SkillSet) : Boolean
+      {
+         var action:Array = sourceSkill.skills[0];
+         var reach:int = Math.abs(sourceSkill.skillSetData.range);
+         var targets:Array;
+         var primary:Avatar;
+         var foe:Avatar;
+         var ally:Avatar;
+         var passive:Array;
+         var attack:Object = currentAbilityAttack();
+         var multiplier:Number;
+         var hitCount:int;
+         var pulse:int;
+         var old:Object;
+         var bonus:int;
+         var priorStrong:Buff;
+         var priorSteel:Buff;
+         switch(kind)
+         {
+            case "six_fta_trynd_n":
+               primary = sixStarLane105(reach,true)[0] as Avatar;
+               if(!abilityDash(primary)) return false;
+               if(attack)
+               {
+                  attack.ftaSpinning = true;
+                  attack.ftaSpinCrits = [];
+                  attack.ftaSpinHeal = Number(action[5]);
+               }
+               try
+               {
+                  for each(foe in ftGroup106(primary,250))
+                     ftHit106(foe,Number(action[4]),1,effect);
+               }
+               finally
+               {
+                  if(attack) delete attack.ftaSpinning;
+               }
+               hitCount = attack ? attack.ftaSpinCrits.length : 0;
+               sourceSkill.abilityCooldownOverride = Math.max(0,sourceSkill.skillSetData.cooldown - Math.min(2,hitCount));
+               return true;
+            case "six_fta_trynd_c":
+               removeAllDebuff();
+               addBuff("strong",2,Number(action[7]));
+               addBuff("critup",2,Number(action[8]));
+               abilityState.ftaUndying = {left:2,stacks:0,base:Number(action[4]),stack:Number(action[5]),heal:Number(action[6]),effect:effect};
+               return true;
+            case "six_fta_jayce_n":
+               primary = sixStarLane105(reach,true)[0] as Avatar;
+               if(!primary) return false;
+               passive = ftPassive106("six_fta_jayce_p");
+               if(!abilityState.ftaJayceHammer)
+               {
+                  ftaCannon106(primary,action,effect);
+                  if(hp > 0)
+                  {
+                     abilityState.ftaJayceHammer = true;
+                     multiplier = 1 + Number(abilityState.ftaShieldBonus || 0);
+                     delete abilityState.ftaShieldBonus;
+                     sixNextGuard105(hpMax * (passive ? Number(passive[4]) : 0.16) * multiplier);
+                     addBuff("steel",2,passive ? Number(passive[5]) : 0.5);
+                  }
+               }
+               else
+               {
+                  if(!abilityDash(primary)) return false;
+                  ftaHammer106(primary,action,effect);
+                  if(hp > 0)
+                  {
+                     abilityState.ftaJayceHammer = false;
+                     checkMove(false,250);
+                     multiplier = 1 + Number(abilityState.ftaGateBonus || 0);
+                     delete abilityState.ftaGateBonus;
+                     for each(ally in abilityCandidates(team,line,pos,GameMapConfig.LINE_POS + 1,-1))
+                     {
+                        ally.addBuff("strong",2,(passive ? Number(passive[6]) : 0.25) * multiplier,0,-1,this);
+                        ally.addBuff("hitup",2,Math.round((passive ? Number(passive[7]) : 3000) * multiplier),0,-1,this);
+                     }
+                  }
+               }
+               return true;
+            case "six_fta_jayce_c":
+               primary = sixStarLane105(reach,true)[0] as Avatar;
+               if(!primary) return false;
+               ftaCannon106(primary,action,effect);
+               if(hp > 0)
+               {
+                  primary = sixStarLane105(reach,true)[0] as Avatar;
+                  if(primary && (abilityState.root ? Math.abs(pos - primary.pos) <= 350 : abilityDash(primary)))
+                     ftaHammer106(primary,action,effect);
+                  if(hp > 0)
+                  {
+                     abilityState.ftaShieldBonus = Number(action[8]);
+                     abilityState.ftaGateBonus = Number(action[8]);
+                  }
+               }
+               return true;
+            case "six_fta_renekton_n":
+               primary = sixStarLane105(reach,true)[0] as Avatar;
+               if(!abilityDash(primary)) return false;
+               var empowered:Boolean = int(abilityState.ftaRage) >= 50;
+               if(empowered) abilityState.ftaRage -= 50;
+               for each(foe in ftGroup106(primary,250))
+               {
+                  if(hp <= 0 || foe.hp <= 0) continue;
+                  if(empowered && foe.shieldValue104() > 0)
+                  {
+                     foe.removeBuff("shield");
+                     foe.emitModEvent("shield_break",this,foe);
+                  }
+                  if(!ftHit106(foe,Number(action[empowered ? 5 : 4]),1,effect)) continue;
+                  if(empowered)
+                  {
+                     abilityControl(foe,"curse",1);
+                     abilityControl(foe,"curse",1);
+                     abilityControl(foe,"sunder",2,sixFollowupDebuff105(Number(action[7])));
+                  }
+                  if(foe === primary) abilityControl(foe,"stun",1);
+               }
+               ftFixedHeal106(hpMax * Number(action[6]));
+               return true;
+            case "six_fta_renekton_c":
+               ftaRage106(50);
+               old = abilityState.ftaDominus;
+               if(old)
+               {
+                  hpMax = Math.max(1,hpMax - int(old.bonus));
+                  hp = Math.min(hp,hpMax);
+               }
+               bonus = Tools.toInt(hpMax * Number(action[4]));
+               hpMax += bonus;
+               hp = Math.min(hpMax,hp + bonus);
+               abilityState.ftaDominus = {until:manualOwnerActionSerial+3,bonus:bonus,burn:Number(action[5]),amp:Number(action[6]),effect:effect};
+               queueVitalBar104();
+               return true;
+            case "six_fta_aatrox_n":
+               primary = sixStarLane105(reach,true)[0] as Avatar;
+               if(!abilityDash(primary)) return false;
+               var before:Number = attack ? Number(attack.damage) : 0;
+               for(pulse = 0; pulse < 3 && hp > 0; ++pulse)
+               {
+                  targets = sixStarLane105(300,false,true).slice(0,3);
+                  for each(foe in targets)
+                  {
+                     if(!ftHit106(foe,Number(action[pulse < 2 ? 4 : 5]),1,effect) || foe.hp <= 0) continue;
+                     if(pulse < 2) foe.checkMove(true,100,this,-1,true);
+                     else if(foe === primary) abilityControl(foe,"stun",1);
+                  }
+               }
+               if(attack) ftFixedHeal106(Math.max(0,Number(attack.damage) - before) * Number(action[6]));
+               return true;
+            case "six_fta_aatrox_c":
+               priorStrong = buffs.strong as Buff;
+               priorSteel = buffs.steel as Buff;
+               addBuff("strong",2,Number(action[4]));
+               addBuff("steel",2,Number(action[5]));
+               abilityState.ftaWorldEnder = {until:manualOwnerActionSerial+2,amp:Number(action[6]),heal:Number(action[7]),extensions:0,
+                  strong:buffs.strong !== priorStrong ? buffs.strong : null,
+                  steel:buffs.steel !== priorSteel ? buffs.steel : null};
+               return true;
+            case "six_fta_illaoi_n":
+               ftaOpening106();
+               primary = sixStarLane105(reach,true)[0] as Avatar;
+               if(!primary) return false;
+               abilityMark(primary,"fta_illaoi_soul",2);
+               abilityControl(primary,"sunder",2,sixFollowupDebuff105(Number(action[5])));
+               ftaSlam106(ftGroup106(primary,250),Number(action[4]),effect);
+               return true;
+            case "six_fta_illaoi_c":
+               ftaOpening106();
+               primary = sixStarLane105(reach,true)[0] as Avatar;
+               if(!abilityDash(primary)) return false;
+               hitCount = 0;
+               for each(foe in sixStarLane105(300,false,true).slice(0,3))
+                  if(ftHit106(foe,Number(action[4]),1,effect) && foe.getType() == 1 && !foe.isManualSummonUnit) ++hitCount;
+               if(hitCount)
+               {
+                  if(!abilityState.ftaTemporary) abilityState.ftaTemporary = {};
+                  if(!abilityState.ftaTemporary[line]) abilityState.ftaTemporary[line] = [];
+                  abilityState.ftaTemporary[line].push({until:manualOwnerActionSerial+2,count:hitCount});
+               }
+               var tentacles:int = ftaTentacleCount106(line);
+               for(pulse = 0; pulse < tentacles && hp > 0; ++pulse)
+               {
+                  targets = sixStarLane105(300,false,true).slice(0,3);
+                  if(!targets.length) break;
+                  ftaSlam106(targets,Number(action[5]) * (pulse == 0 ? 1 : Number(action[6])),effect);
+               }
+               return true;
+         }
+         return false;
+      }
+
+      private function ftaTurn106() : void
+      {
+         var turn:int = manualOwnerActionSerial;
+         var state:Object = abilityState.ftaUndying;
+         var foe:Avatar;
+         if(state && --state.left <= 0)
+         {
+            delete abilityState.ftaUndying;
+            if(!camilleWild && hp > 0)
+            {
+               var slash:Number = Number(state.base) + Number(state.stack) * int(state.stacks);
+               for each(foe in sixStarLane105(300,false,true)) ftHit106(foe,slash,1,String(state.effect));
+               ftFixedHeal106(hpMax * Number(state.heal));
+            }
+         }
+         state = abilityState.ftaDominus;
+         if(state)
+         {
+            if(turn > state.until)
+            {
+               delete abilityState.ftaDominus;
+               hpMax = Math.max(1,hpMax - int(state.bonus));
+               hp = Math.min(hp,hpMax);
+               queueVitalBar104();
+            }
+            else if(!camilleWild && hp > 0)
+            {
+               for each(foe in sixStarLane105(300)) ftHit106(foe,Number(state.burn),2,String(state.effect));
+               ftaRage106(15);
+            }
+         }
+         state = abilityState.ftaWorldEnder;
+         if(state && turn > state.until) delete abilityState.ftaWorldEnder;
+         if(abilityState.ftaTentacles && turn % 2 == 0)
+            abilityState.ftaTentacles[line] = Math.min(3,int(abilityState.ftaTentacles[line]) + 1);
+      }
+
+      private function ftaDeath106() : void
+      {
+         if(getType() != 1 || isManualSummonUnit) return;
+         for each(var foe:Avatar in abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS + 1,-1))
+         {
+            if(foe.camilleWild) continue;
+            var state:Object = foe.abilityState.ftaWorldEnder;
+            if(!state || state.until < foe.manualOwnerActionSerial) continue;
+            if(int(state.extensions) < 2)
+            {
+               ++state.extensions;
+               ++state.until;
+               if(state.strong && state.strong === foe.buffs.strong) ++state.strong.round;
+               if(state.steel && state.steel === foe.buffs.steel) ++state.steel.round;
+            }
+            foe.ftFixedHeal106(foe.hpMax * Number(state.heal));
+         }
+      }
+
+      private function ftaFinished106(sourceSkill:SkillSet) : void
+      {
+         if((sourceSkill === skill0 || sourceSkill === skill1) && ftPassive106("six_fta_aatrox_p"))
+         {
+            abilityState.ftaBladeReady = true;
+            abilityState.ftaBladeStacks = 0;
+         }
+      }
+
+      private function ftaEvent106(event:String, target:Avatar) : void
+      {
+         if(hp <= 0) return;
+         var attack:Object = currentAbilityAttack();
+         var passive:Array;
+         if(event == "crit" && attack && attack.owner === this && !attack.sixDerived105)
+         {
+            if(attack.ftaSpinning && target && attack.ftaSpinCrits.indexOf(target) < 0)
+            {
+               attack.ftaSpinCrits.push(target);
+               ftFixedHeal106(getDamage() * Number(attack.ftaSpinHeal));
+            }
+            else if(attack.kind == "basic" && (passive = ftPassive106("six_fta_trynd_p")))
+            {
+               if(skill0) skill0.cooldown();
+               ftFixedHeal106((hpMax - hp) * Number(passive[8]));
+            }
+         }
+         if(event == "hit" && target && attack && attack.owner === this && attack.kind == "basic" && !attack.sixDerived105 && !attack.ftaProc)
+         {
+            attack.ftaProc = true;
+            try
+            {
+               passive = ftPassive106("six_fta_aatrox_p");
+               if(passive && abilityState.ftaBladeReady)
+               {
+                  abilityState.ftaBladeReady = false;
+                  abilityState.ftaBladeConsumed = true;
+                  var before:int = target.hp;
+                  var bonus:Object = beginAbilityAttack(this,"passive");
+                  try
+                  {
+                     if(ftHit106(target,1,1,String(passive[3]),0,target.hpMax * Number(passive[5]),-1,true,true))
+                        ftFixedHeal106(Math.max(0,before - Math.max(0,target.hp)));
+                  }
+                  finally {endAbilityAttack(bonus);}
+                  if(skill0) skill0.cooldown();
+               }
+               if(target.line == line && ftPassive106("six_fta_illaoi_p") && target.abilityHasMark(this,"fta_illaoi_soul"))
+               {
+                  var normal:Array = skill0 && skill0.skills.length ? skill0.skills[0] : null;
+                  if(normal && normal[1] == "six_fta_illaoi_n")
+                  {
+                     var extra:Array = abilityCandidates(otherTeam,line,target.pos,250,target.hp > 0 ? 2 : 3,false,"nearest",[target]);
+                     if(target.hp > 0) extra.unshift(target);
+                     ftaSlam106(extra,Number(normal[4]),String(normal[3]));
+                  }
+               }
+            }
+            finally {delete attack.ftaProc;}
+         }
+         if(event == "basic_attack" && target)
+         {
+            passive = ftPassive106("six_fta_renekton_p");
+            if(passive) ftaRage106(int(passive[4]));
+            if(ftPassive106("six_fta_aatrox_p"))
+            {
+               if(abilityState.ftaBladeConsumed) delete abilityState.ftaBladeConsumed;
+               else if(!abilityState.ftaBladeReady)
+               {
+                  abilityState.ftaBladeStacks = int(abilityState.ftaBladeStacks) + 1;
+                  if(int(abilityState.ftaBladeStacks) >= 3)
+                  {
+                     abilityState.ftaBladeReady = true;
+                     abilityState.ftaBladeStacks = 0;
+                  }
+               }
+            }
+         }
+      }
+
+      private function ftaAfterDamage106(source:Avatar, kind:int, damage:Number, shield:Number, dotKind:String) : void
+      {
+         if(hp <= 0 || camilleWild || !source || team == source.team || kind < 1 || kind > 3 || dotKind || damage + shield <= 0) return;
+         var passive:Array = ftPassive106("six_fta_renekton_p");
+         if(passive) ftaRage106(int(passive[4]));
+      }
+
+      private function ftaIncoming106(amount:Number, source:Avatar, kind:int, dotKind:String) : Number
+      {
+         var state:Object;
+         if(kind == 4 && !camilleWild)
+         {
+            var passive:Array = ftPassive106("six_fta_aatrox_p");
+            state = abilityState.ftaWorldEnder;
+            var amp:Number = passive ? Number(passive[4]) : 0;
+            if(state && state.until >= manualOwnerActionSerial) amp += Number(state.amp);
+            return Tools.toInt(amount * (1 + amp));
+         }
+         if(kind >= 1 && kind <= 3 && !dotKind && source && source.team != team && !source.camilleWild && buffs.curse)
+         {
+            state = source.abilityState.ftaDominus;
+            if(state && state.until >= source.manualOwnerActionSerial) return Tools.toInt(amount * (1 + Number(state.amp)));
+         }
+         return amount;
+      }
+
+      private function ftaLethal106() : Boolean
+      {
+         var state:Object = abilityState.ftaUndying;
+         if(!state || state.left <= 0) return false;
+         hp = 1;
+         state.stacks = Math.min(4,int(state.stacks) + 1);
+         return true;
+      }
+
+      private function ftaAttack106(base:Number) : Number
+      {
+         var passive:Array = ftPassive106("six_fta_trynd_p");
+         return passive && hpMax ? Tools.toInt(base * (1 + Math.min(Number(passive[5]), Math.max(0,1-Math.max(0,hp)/hpMax)*100*Number(passive[4])))) : base;
+      }
+
+      private function ftaCrit106() : int
+      {
+         var passive:Array = ftPassive106("six_fta_trynd_p");
+         return passive && hpMax ? Tools.toInt(Math.min(Number(passive[7]),Math.max(0,1-Math.max(0,hp)/hpMax)*100*Number(passive[6]))) : 0;
+      }
+
+      private function ftaFieldRows106(rows:Array) : void
+      {
+         for(var laneKey:String in abilityState.ftaTentacles)
+         {
+            var lane:int = int(laneKey);
+            var count:int = ftaTentacleCount106(lane);
+            if(count > 0) rows.push({key:"ftaTentacles"+lane,kind:"ftaTentacle",lane:lane,
+               pos:int(GameMapConfig.LINE_POS/2),count:count,ground:true});
+         }
+         for(laneKey in abilityState.ftaTemporary)
+         {
+            lane = int(laneKey);
+            if(abilityState.ftaTentacles && abilityState.ftaTentacles[laneKey]) continue;
+            count = ftaTentacleCount106(lane);
+            if(count > 0) rows.push({key:"ftaTentacles"+lane,kind:"ftaTentacle",lane:lane,
+               pos:int(GameMapConfig.LINE_POS/2),count:count,ground:true});
+         }
+      }
+      // END FIGHTER TANK A 106

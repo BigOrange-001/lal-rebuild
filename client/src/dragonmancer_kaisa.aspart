@@ -139,6 +139,7 @@
             // reline refreshes its visual at +1.4s, then scales back in.
             // Read the launch position only after that landing has completed.
             GameMap.actionDelay=Math.max(GameMap.actionDelay,landingDelay);
+            if(ftCastInterrupted106()) return true;
             // Run the real normal-skill path (including its cast events),
             // bypassing only readiness and preserving its pre-existing timer.
             var savedCooldown:int=skill0.m_cooldownNum;

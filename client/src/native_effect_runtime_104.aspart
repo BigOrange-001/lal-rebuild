@@ -118,6 +118,12 @@
          if(row.kind=="charge")return ["c15"];
          if(row.kind=="hammer")return ["c0"];
          if(row.kind=="bomb")return ["c5"];
+         if(row.kind=="ftaTentacle")
+         {
+            var tentacles:Array=[];
+            for(var tentacle:int=0;tentacle<int(row.count);++tentacle) tentacles.push("c27");
+            return tentacles;
+         }
          if(row.kind=="summon")return ["c12"];
          return [];
       }

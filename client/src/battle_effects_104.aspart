@@ -72,6 +72,7 @@
          if(manualBattleStacks) for(key in manualBattleStacks) if(Number(manualBattleStacks[key])>0) {result.push({key:"battleGrowth",kind:"growth",target:this});break;}
          count=0;if(manualTimedStacks)for each(state in manualTimedStacks)if(state.expiresAt>=manualOwnerActionSerial)++count;
          if(count)result.push({key:"timedGrowth",kind:"charge",target:this,count:count});
+         if(abilityState.ftaTentacles || abilityState.ftaTemporary) ftaFieldRows106(result);
          if(isManualSummonUnit && statisticsOwner104 && statisticsOwner104.hp>0) result.push({key:"summon",kind:"summon",target:this});
          return result;
       }

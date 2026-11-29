@@ -1,0 +1,387 @@
+      // BEGIN FIGHTER TANK C 106
+      private function ftcPassive106(name:String) : Array
+      {
+         return hp>0 && !camilleWild ? ftPassive106("six_ftc_"+name+"_p") : null;
+      }
+
+      private function ftcLane106(distance:int = 3001) : Array
+      {
+         return abilityCandidates(otherTeam,line,pos,distance,-1,false,"front");
+      }
+
+      private function ftcArea106(radius:int, center:Avatar = null, forward:Boolean = false, excluded:Array = null) : Array
+      {
+         center=center || this;
+         return abilityCandidates(otherTeam,center.line,center.pos,skillAreaRadius(radius),-1,false,"nearest",excluded,forward);
+      }
+
+      private function ftcCanCast106(kind:String, distance:int) : Boolean
+      {
+         return hp>0 && !abilityState.ftcZacClump && kind.slice(-2)!="_p" && ftcLane106(distance).length>0;
+      }
+
+      private function ftcStrike106(target:Avatar, ratio:Number, type:int, effect:String, hpRatio:Number = 0,
+                                   raw:Number = -1, defenseBase:Number = -1, noCrit:Boolean = false, guaranteed:Boolean = false) : Boolean
+      {
+         if(hp<=0 || !target || target.hp<=0 || abilityState.ftcZacClump) return false;
+         return ftHit106(target,ratio,type,effect,hpMax*hpRatio,raw,defenseBase,noCrit,guaranteed);
+      }
+
+      private function ftcCurrentTarget106(foes:Array) : Avatar
+      {
+         var compelled:Avatar=ftcTauntTarget106();
+         return compelled && foes.indexOf(compelled)>=0 ? compelled : foes[0] as Avatar;
+      }
+
+      private function ftcExecute106(kind:String, effect:String, sourceSkill:SkillSet) : Boolean
+      {
+         var foes:Array=ftcLane106(sourceSkill.getCastRange());
+         if(!foes.length || abilityState.ftcZacClump) return false;
+         var action:Array=sourceSkill.getNativeAction();
+         var first:Avatar=foes[0] as Avatar;
+         switch(kind)
+         {
+            case "six_ftc_zac_n": return ftcZacStretch106(foes,action,effect);
+            case "six_ftc_zac_c": return ftcZacBounce106(first,action,effect);
+            case "six_ftc_nunu_n": return ftcNunuConsume106(ftcCurrentTarget106(foes),action,effect);
+            case "six_ftc_nunu_c": return ftcNunuZero106(action,effect);
+            case "six_ftc_rammus_n": return ftcRammusSpikes106(first,action,effect);
+            case "six_ftc_rammus_c": return ftcRammusQuake106(action,effect);
+            case "six_ftc_poppy_n": return ftcPoppyCharge106(ftcCurrentTarget106(foes),action,effect);
+            case "six_ftc_poppy_c": return ftcPoppyHammer106(foes.slice(0,2),action,effect);
+         }
+         return false;
+      }
+
+      private function ftcZacMucus106() : void
+      {
+         if(ftcPassive106("zac")) abilityState.ftcZacMucus=Math.min(4,int(abilityState.ftcZacMucus)+1);
+      }
+
+      private function ftcZacStrike106(target:Avatar, action:Array, effect:String) : Boolean
+      {
+         var hit:Boolean=ftcStrike106(target,action[4],2,effect,action[5]);
+         if(hit && target.getType()==1 && !target.isManualSummonUnit) ftcZacMucus106();
+         return hit;
+      }
+
+      private function ftcZacStretch106(foes:Array, action:Array, effect:String) : Boolean
+      {
+         hp=Math.max(1,hp-int(hp*Number(action[6])));
+         queueVitalBar104();
+         var front:Avatar=foes[0] as Avatar;
+         var rear:Avatar=foes[foes.length-1] as Avatar;
+         var distance:int=Math.min(300,Math.abs(rear.pos-front.pos));
+         if(distance>0) rear.checkMove(true,distance,front,-1,true);
+         if(ftcZacStrike106(front,action,effect) && rear!==front) abilityControl(front,"stun",1);
+         if(rear!==front && ftcZacStrike106(rear,action,effect)) abilityControl(rear,"stun",1);
+         return true;
+      }
+
+      private function ftcZacBounce106(first:Avatar, action:Array, effect:String) : Boolean
+      {
+         if(!abilityDash(first)) return false;
+         for(var jump:int=0;jump<3;jump++)
+         {
+            if(hp<=0 || abilityState.ftcZacClump) return true;
+            for each(var target:Avatar in ftcArea106(350,this,true)) ftcZacStrike106(target,action,effect);
+            ftcZacMucus106();
+         }
+         if(!abilityState.ftcZacClump) sixNextGuard105(hpMax*Number(action[6]),2);
+         return true;
+      }
+
+      private function ftcLethal106() : Boolean
+      {
+         if(hp>0 || camilleWild || abilityState.ftcZacRevived) return false;
+         var action:Array=ftPassive106("six_ftc_zac_p");
+         if(!action) return false;
+         abilityState.ftcZacRevived=true;
+         abilityState.ftcZacClump=true;
+         hp=Math.max(1,int(hpMax*Number(action[5])));
+         queueVitalBar104();
+         abilityFeedback("细胞分裂",String(action[3]));
+         return true;
+      }
+
+      private function ftcIncoming106(amount:Number, source:Avatar, kind:int, dotKind:String) : Number
+      {
+         if(kind>0 && kind!=4 && kind!=5 && abilityState.ftcZacClump)
+         {
+            var action:Array=ftcPassive106("zac");
+            if(action) return int(amount*(1-Number(action[6])));
+         }
+         return amount;
+      }
+
+      private function ftcNunuConsume106(target:Avatar, action:Array, effect:String) : Boolean
+      {
+         if(!abilityDash(target)) return false;
+         var shield:Number=target.shieldValue104();
+         if(shield>0)
+         {
+            target.removeBuff("shield");
+            target.queueVitalBar104();
+            target.emitModEvent("shield_break",this,target);
+            var reward:Number=shield*Number(action[7]);
+            target.injured(int(reward),1,null,3,this,false,this);
+            sixNextGuard105(reward,2);
+         }
+         var summon:Boolean=target.isManualSummonUnit;
+         ftcStrike106(target,action[summon ? 6 : 4],summon ? 3 : 2,effect);
+         sixNextHeal105(hpMax*Number(action[5]));
+         return true;
+      }
+
+      private function ftcNunuZero106(action:Array, effect:String) : Boolean
+      {
+         sixNextGuard105(hpMax*Number(action[4]),2);
+         for each(var target:Avatar in ftcArea106(350))
+            abilityControl(target,"weak",1,1/(1-Number(action[5]))-1);
+         var ctx:Object=currentAbilityAttack();
+         abilityState.ftcNunuPending={ratio:action[6],bonus:action[7],effect:effect,
+            damageMultiplier:ctx ? ctx.manualDamageMultiplier : 1,effectMultiplier:ctx ? ctx.manualEffectMultiplier : 1};
+         return true;
+      }
+
+      private function ftcNunuFeed106() : void
+      {
+         if(!GameMap.currentMap) return;
+         for each(var owner:Avatar in abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS,-1))
+         {
+            var action:Array=owner.ftcPassive106("nunu");
+            if(!action) continue;
+            owner.abilityState.ftcNunuSated=Math.min(4,int(owner.abilityState.ftcNunuSated)+1);
+            var ctx:Object=beginAbilityAttack(owner,"passive");
+            try { owner.sixNextHeal105(owner.hpMax*Number(action[4])); }
+            finally { endAbilityAttack(ctx); }
+            owner.abilityFeedback("饱腹 "+int(owner.abilityState.ftcNunuSated)+"/4");
+         }
+      }
+
+      private function ftcShieldLost106(source:Avatar) : void
+      {
+         ftcNunuFeed106();
+      }
+
+      private function ftcDeath106() : void
+      {
+         if(hp>0 || abilityState.ftcNunuDeathSeen || (!isManualSummonUnit && !statisticsOwner104)) return;
+         abilityState.ftcNunuDeathSeen=true;
+         ftcNunuFeed106();
+      }
+
+      private function ftcEvent106(event:String, source:Avatar, target:Avatar, amount:Number, overheal:Number) : void
+      {
+         if(event=="basic_attack") ftcBasicAttack106();
+      }
+
+      private function ftcPhysicalDefense106(base:Number) : Number
+      {
+         var action:Array=ftcPassive106("rammus");
+         if(action) return int(base*(1+Number(action[4])));
+         return ftcMagicDefense106(base);
+      }
+
+      private function ftcMagicDefense106(base:Number) : Number
+      {
+         var action:Array=ftcPassive106("nunu");
+         return action ? int(base*(1+Number(action[5])*int(abilityState.ftcNunuSated))) : base;
+      }
+
+      private function ftcAttack106(base:Number) : Number
+      {
+         var action:Array=ftcPassive106("rammus");
+         return action ? base+int(getDePh()*Number(action[5])) : base;
+      }
+
+      private function ftcFlee106(base:Number) : Number
+      {
+         var penalty:Object=abilityState.ftcRammusFlee;
+         return penalty && abilitySerial<=penalty.until ? base-Number(penalty.amount) : base;
+      }
+
+      private function ftcRammusSpikes106(first:Avatar, action:Array, effect:String) : Boolean
+      {
+         if(!abilityDash(first)) return false;
+         var defense:Number=getDePh();
+         ftcStrike106(first,1,2,effect,0,defense*Number(action[4]),defense);
+         if(hp<=0) return true;
+         addBuff("armor",2,action[5],0,-1,this);
+         for each(var target:Avatar in ftcLane106().slice(0,2))
+         {
+            if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
+            target.abilityState.ftcRammusTaunt={owner:this,until:target.abilitySerial+2,debuff:true};
+         }
+         return true;
+      }
+
+      private function ftcTauntTarget106() : Avatar
+      {
+         var taunt:Object=abilityState.ftcRammusTaunt;
+         if(!taunt || abilitySerial>taunt.until || taunt.owner.hp<=0 || taunt.owner.line!=line) return null;
+         return taunt.owner as Avatar;
+      }
+
+      private function ftcRammusQuake106(action:Array, effect:String) : Boolean
+      {
+         for each(var target:Avatar in ftcArea106(350))
+         {
+            if(!ftcStrike106(target,action[4],2,effect) || target.hp<=0) continue;
+            if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
+            target.abilityState.ftcRammusFlee={amount:action[5],until:target.abilitySerial+2,debuff:true};
+         }
+         abilityState.ftcRammusQuake={until:abilitySerial+2,charges:4,ratio:action[6],effect:effect};
+         return true;
+      }
+
+      private function ftcAfterDamage106(source:Avatar, kind:int, health:Number, shield:Number, dotKind:String, crit:Boolean) : void
+      {
+         if(!source || source.hp<=0 || source.team==team || dotKind || kind<1 || kind>3) return;
+         var action:Array=ftcPassive106("rammus");
+         var attack:Object=currentAbilityAttack();
+         if(!action || !attack || attack.owner!==source || (attack.kind!="basic" && (attack.kind!="active" || kind!=1))) return;
+         var defense:Number=getDePh();
+         var response:Object=beginAbilityAttack(this,"response");
+         try { ftcStrike106(source,1,2,String(action[3]),0,defense*Number(action[crit ? 7 : 6]),defense,true,true); }
+         finally { endAbilityAttack(response); }
+      }
+
+      private function ftcBasicAttack106() : void
+      {
+         if(!GameMap.currentMap) return;
+         for each(var owner:Avatar in abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS,-1))
+         {
+            if(owner.camilleWild) continue;
+            var quake:Object=owner.abilityState.ftcRammusQuake;
+            if(!quake || quake.charges<=0 || owner.abilitySerial>quake.until) continue;
+            --quake.charges;
+            var defense:Number=owner.getDePh();
+            var response:Object=beginAbilityAttack(owner,"response");
+            try
+            {
+               for each(var target:Avatar in owner.ftcArea106(350))
+                  owner.ftcStrike106(target,1,2,quake.effect,0,defense*Number(quake.ratio),defense);
+            }
+            finally { endAbilityAttack(response); }
+         }
+      }
+
+      private function ftcPoppyCharge106(target:Avatar, action:Array, effect:String) : Boolean
+      {
+         if(!abilityDash(target)) return false;
+         if(!ftcStrike106(target,action[4],1,effect) || target.hp<=0) return true;
+         var behind:Array=[];
+         for each(var foe:Avatar in ftcLane106())
+            if(foe!==target && (foe.pos-target.pos)*(target.team==1 ? 1 : -1)>=0) behind.push(foe);
+         target.checkMove(false,250,this,-1,true);
+         var collision:Boolean=target.pos==(target.team==1 ? GameMapConfig.LINE_POS : 0);
+         for each(foe in behind) if(Math.abs(foe.pos-target.pos)<=200) collision=true;
+         if(collision)
+         {
+            ftcStrike106(target,action[5],1,effect);
+            abilityControl(target,"stun",1);
+         }
+         return true;
+      }
+
+      private function ftcPoppyHammer106(targets:Array, action:Array, effect:String) : Boolean
+      {
+         abilityState.ftcPoppyRound=GameMap.currentMap.roundNum;
+         abilityState.ftcPoppyUsed=0;
+         for each(var target:Avatar in targets)
+         {
+            if(!ftcStrike106(target,action[4],1,effect) || target.hp<=0) continue;
+            var previous:int=target.pos;
+            target.checkMove(false,800,this,-1,true);
+            if(target.pos==previous) continue;
+            for each(var foe:Avatar in ftcArea106(250,target,false,[target]))
+               ftcStrike106(foe,0,1,effect,action[5],-1,-1,true);
+         }
+         return true;
+      }
+
+      private function ftcBeforeMove106(destinationLane:int, forward:Boolean, forced:Boolean, landed:Boolean = false) : Boolean
+      {
+         if(forced || (!forward && !landed) || !GameMap.currentMap || hp<=0 || getType()!=1 || isManualSummonUnit) return true;
+         var currentRound:int=GameMap.currentMap.roundNum;
+         for each(var owner:Avatar in abilityCandidates(otherTeam,destinationLane,pos,GameMapConfig.LINE_POS,-1))
+         {
+            var action:Array=owner.ftcPassive106("poppy");
+            if(!action) continue;
+            if(owner.abilityState.ftcPoppyRound!==currentRound)
+            {
+               owner.abilityState.ftcPoppyRound=currentRound;
+               owner.abilityState.ftcPoppyUsed=0;
+            }
+            if(int(owner.abilityState.ftcPoppyUsed)>=2) continue;
+            owner.abilityState.ftcPoppyUsed=int(owner.abilityState.ftcPoppyUsed)+1;
+            var response:Object=beginAbilityAttack(owner,"response");
+            try
+            {
+               owner.ftcStrike106(this,action[7],1,String(action[3]),action[6]);
+               owner.abilityControl(this,"stun",1);
+               owner.abilityControl(this,"weak",2,1/(1-Number(action[8]))-1);
+            }
+            finally { endAbilityAttack(response); }
+            owner.abilityFeedback("坚定风采");
+            return false;
+         }
+         return true;
+      }
+
+      private function ftcTurn106() : Boolean
+      {
+         var action:Array=ftcPassive106("zac");
+         var target:Avatar;
+         var ctx:Object;
+         if(action)
+         {
+            ctx=beginAbilityAttack(this,"passive");
+            try
+            {
+               sixNextHeal105(hpMax*Number(action[4])*int(abilityState.ftcZacMucus));
+               delete abilityState.ftcZacMucus;
+               if(abilityState.ftcZacClump)
+               {
+                  delete abilityState.ftcZacClump;
+                  hp=Math.max(hp,int(hpMax*Number(action[7])));
+                  removeAllDebuff();
+                  for each(target in ftcArea106(250)) target.checkMove(false,200,this,-1,true);
+                  queueVitalBar104();
+                  abilityFeedback("凝块重组",String(action[3]));
+                  return true;
+               }
+            }
+            finally { endAbilityAttack(ctx); }
+         }
+         var pending:Object=abilityState.ftcNunuPending;
+         delete abilityState.ftcNunuPending;
+         if(pending && hp>0 && !camilleWild)
+         {
+            var sated:int=int(abilityState.ftcNunuSated);
+            ctx=beginAbilityAttack(this,"active");
+            ctx.manualDamageMultiplier=pending.damageMultiplier;
+            ctx.manualEffectMultiplier=pending.effectMultiplier;
+            try
+            {
+               for each(target in ftcArea106(350))
+                  if(ftcStrike106(target,Number(pending.ratio)*(1+sated*Number(pending.bonus)),2,pending.effect) && sated>=3)
+                     abilityControl(target,"stun",1);
+            }
+            finally { endAbilityAttack(ctx); }
+         }
+         if(abilitySerial%2==0 && (action=ftcPassive106("poppy")))
+         {
+            ctx=beginAbilityAttack(this,"passive");
+            try
+            {
+               var foes:Array=ftcLane106();
+               if(foes.length) ftcStrike106(foes[0],action[4],1,String(action[3]));
+               sixNextGuard105(hpMax*Number(action[5]),2);
+            }
+            finally { endAbilityAttack(ctx); }
+         }
+         return false;
+      }
+      // END FIGHTER TANK C 106

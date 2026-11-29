@@ -93,11 +93,13 @@ class MechanismTextTests(unittest.TestCase):
                     text=self.cfg['skill'][sid].get(field,'')
                     for note in old:self.assertNotIn(note,text,(aid,sid,field))
                 self.assertNotRegex(self.cfg['skill'][sid].get('info',''),r'\{(rank|flat):',(aid,sid))
-        self.assertEqual(self.tokens(self.row('A_1028_6',10),'每次施放命中敌人后'),['battle_stack'])
+        self.assertEqual(self.tokens(self.row('A_1028_6',10),'突进至本路'),
+                         ['manual_ability', 'manual_ability'])
         self.assertEqual(self.tokens(self.row('A_1217_6',10),'每次施放另外获得'),['battle_stack_unconditional'])
         self.assertEqual(self.tokens(self.row('A_1103_6',10),'同时对本路最前方'),['damage'])
         self.assertEqual(self.tokens(self.row('A_1134_6',10),'随后突进，并对本路生命比例最低的敌人'),['damage'])
-        self.assertEqual(self.tokens(self.row('A_1049_6',10),'为全队生命比例最低'),['target_hp_shield'])
+        self.assertEqual(self.tokens(self.row('A_1049_6',10),'突进至本路'),
+                         ['manual_ability', 'manual_ability', 'manual_ability'])
         self.assertEqual(self.tokens(self.row('A_1212_6',11),'全队生命比例最低'),['target_hp_shield'])
         # Garen's normal is shared by two variant pairs, so both additions apply.
         self.assertEqual(self.tokens(self.row('A_1001_6',10),'为全队生命比例最低'),['cure','cure'])

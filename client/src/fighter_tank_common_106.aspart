@@ -79,6 +79,7 @@
          if(!skillB || hp <= 0 || isManualSummonUnit) return;
          ftaOpening106();
          ftbOpening106();
+         rangedOpening106();
       }
 
       public function ftCastInterrupted106() : Boolean
@@ -99,7 +100,7 @@
       {
          amount = ftaIncoming106(amount,source,kind,dotKind);
          amount = ftbIncoming106(amount,source,kind,dotKind);
-         return ftcIncoming106(amount,source,kind,dotKind);
+         return rangedIncoming106(ftcIncoming106(amount,source,kind,dotKind),source,kind,dotKind);
       }
 
       private function ftDeath106() : void
@@ -108,5 +109,6 @@
          abilityState.ftDeath106 = true;
          ftaDeath106();
          ftcDeath106();
+         rangedDeath106();
       }
       // END FIGHTER TANK COMMON 106

@@ -191,7 +191,9 @@ def apply_skill_rank_growth_104(document):
                  for sid, slot in refs.items()}
     for sid, slot in sorted(refs.items()):
         row = cfg['skill'][sid]
-        factor = final_factors.get(sid, 1)
+        # Full six-star reworks have new endpoints. Legacy family tuning
+        # still applies to the lower-star kits and independent replacement skills.
+        factor = 1 if row.get('sixStarRanged106') else final_factors.get(sid, 1)
         endpoint = endpoints[sid]['skills']
         actions = copy.deepcopy(endpoint)
         shallow, nested, fields, checked = [], [], {}, []

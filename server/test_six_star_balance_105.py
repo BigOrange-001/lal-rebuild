@@ -7,6 +7,7 @@ from gateway import load_game_config
 from equipment_bonds_104 import skill_id
 from manual_ability_sim import SkillCompleteBattle
 from native_skill_snapshot import _native_skill_snapshot
+from six_star_ranged_106 import KITS
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / 'config/reconstruction/full-config.json'
@@ -15,7 +16,7 @@ EXTENDED_IDS = (1115,1117,1119,1120,1123,1124,1125,1126,1128,1136,1206,1214,1223
 REACTION_IDS = (1029,1030,1032,1033,1036,1040)
 FIGHTER_TANK_IDS = (1028, 1041, 1049, 1073, 1074, 1077, 1085, 1090, 1101, 1106, 1108, 1112, 1113, 1143)
 NEXT_IDS = (1053,1054,1056,1060,1078,1086,1098,1103,1114,1127,1203,1205,1211)
-IDS = {f'A_{i}_6' for i in range(1001,1026) if i not in (1008,1024)} | {f'A_{i}_6' for i in FOLLOWUP_IDS + EXTENDED_IDS + REACTION_IDS + NEXT_IDS + FIGHTER_TANK_IDS}
+IDS = {f'A_{i}_6' for i in range(1001,1026) if i not in (1008,1024)} | {f'A_{i}_6' for i in FOLLOWUP_IDS + EXTENDED_IDS + REACTION_IDS + NEXT_IDS + FIGHTER_TANK_IDS} | {f'A_{number}_6' for number, *_ in KITS}
 
 
 class SixStarBalanceTests(TestCase):

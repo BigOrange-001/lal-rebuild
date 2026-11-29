@@ -775,7 +775,10 @@ class ReferenceBattle:
         else:
             hit, flee = max(0, self._get_hit(attacker)), max(0, self._get_flee(target))
             critical, tough = max(0, self._get_crit(attacker)), max(0, self._get_tough(target))
-        if not attacker.get("_champ_kaisa_sure_hit") and self._get_action_type(target) != 3 and roll_percent(self.rng, miss_chance(hit, flee, attack, rules), rules):
+        ctx = self._context(attacker) if hasattr(self, '_context') else None
+        blind = ctx and ctx['kind'] == 'basic' and self.state(attacker).get('ranged_blind')
+        sure_hit = attacker.get('_champ_kaisa_sure_hit') or ctx and ctx.get('ranged_sure')
+        if blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(self.rng, miss_chance(hit, flee, attack, rules), rules):
             self._emit_mod_event(attacker, 'miss', attacker, target)
             self._emit_mod_event(target, 'dodge', attacker, target)
             return 0

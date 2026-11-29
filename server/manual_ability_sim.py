@@ -18,6 +18,7 @@ from combat_rules import ratio_enabled
 from six_star_battle_105 import SixStarBattleMixin, passive_kind
 from six_star_fta_battle_106 import SixStarFtaBattle
 from six_star_ftc_battle_106 import SixStarFtcBattle
+from six_star_ranged_battle_106 import SixStarRangedBattle
 from six_star_followup_battle_105 import IRELIA_IMMUNITIES
 
 
@@ -27,7 +28,7 @@ KINDS = frozenset(f'{hero}_{slot}' for hero in (
     'tahm','caitlyn','kaelthas','karthus','aoxing') for slot in ('n','c'))
 
 
-class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMixin, SixStarBattleMixin,
+class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMixin, SixStarBattleMixin,
                           YasuoBattleMixin, KaisaBattleMixin, ReferenceBattle):
     def __init__(self, *args, trace_abilities=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -52,6 +53,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
                 self.six_fta_init_unit(unit)
                 if self.yasuo_passive(unit):unit['_yasuo_crit_bonus']=self._get_crit(unit)
         self.six_ftb_battle_start()
+        self.ranged_opening()
 
     def state(self, unit):
         if '_ability' not in unit:
@@ -277,6 +279,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         if kind.startswith('champion_kaisa_'):
             from champion_kaisa_battle import execute
             return execute(self, owner, kind.removeprefix('champion_kaisa_'), skill['skills'][0])
+        if kind.startswith('six_ranged_'):
+            return self.ranged_execute(owner, kind, skill)
         if kind.startswith('six_ftc_'):
             return self.six_ftc_execute(owner, kind, skill)
         if kind.startswith('six_'):return self.six_star_execute(owner,kind,skill)
@@ -803,6 +807,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             if self._buff(unit, 'stun') is not old_stun:
                 self.six_reaction_stun(unit)
                 self.six_next_stun(unit)
+                self.ranged_stunned(unit)
         if kind == 'burn':
             burn = self._buff(unit, 'burn')
             if burn and burn.layers > burn_layers:
@@ -816,6 +821,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
 
     def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0):
         if owner is not None:
+            self.ranged_event(owner, event, source, target, amount)
             if event in ('shield_break', 'death'):
                 self.six_ftc_event(owner, event)
             if event == 'death':
@@ -871,6 +877,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             if isinstance(value,dict) and value.get('debuff') is False:state.pop(key,None)
 
     def _resolve_lethal(self, target):
+        if target.get('hp', 0) <= 0:
+            self.ranged_lethal(target)
         super()._resolve_lethal(target)
         if target.get('hp', 0) <= 0:
             self.six_ftc_lethal(target)
@@ -893,6 +901,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         amount=self.six_followup_damage_received(target,amount,damage_type,source,dot_kind)
         amount = self.six_ftb_incoming(target, amount, damage_type, source, dot_kind)
         amount = self.six_ftc_incoming(target, amount, damage_type)
+        amount = self.ranged_incoming(target, amount, damage_type, source, dot_kind)
         before=target.get('hp',0);shield_before=self._buff_value(target,'shield')
         source_can_trigger = source is not None and not self._buff(source, 'camille_wild')
         sustain = source_can_trigger and damage_type in (1, 2, 3, 6, 7, 8) and self.six_reaction_passive(source, 'mf')
@@ -942,6 +951,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             return super()._native_damage(attacker,target,multiplier*share,damage_type)
         ctx=self._context(attacker)
         no_crit = bool(no_crit or (ctx and ctx.get('no_crit')))
+        if ctx is not None:
+            ctx['ranged_aim'] = target
         rengar=self.six_followup_passive(attacker,'rengar')
         crit_rate = rengar[0] if rengar and ctx and ctx['kind']=='active' else 1
         force_crit = bool(not (no_crit or guaranteed) and ctx and ctx.get('six_force_crit'))
@@ -1014,12 +1025,15 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
                 shen['charges']-=1
             if not self.six_batch_kayle_attack(attacker, damage_type):
                 targets=[target]
+                if self.state(attacker).get('ranged_spray'):
+                    targets = [target, *(u for u in self.ranged_foes(attacker) if u is not target)]
                 if self.six_next_passive(attacker,'diana'):
                     targets=self.six_star_lane(attacker,350,forward=True) or targets
                 for victim in targets:
                     before=victim['hp']
                     self._native_damage(attacker,victim,ratio,damage_type)
                     if self._ability_last_hit:self._book_attack_effects(attacker,victim,max(0,before-victim['hp']))
+        self.ranged_basic_finished(attacker, target, id(target) in ctx['targets'])
         self.six_ftc_basic_attack(attacker)
         self.polar_basic_attack(attacker)
         if len(riven_targets) > 3 and attacker['hp'] > 0:
@@ -1036,7 +1050,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
 
     def _intercept_skill_move(self, mover, lane):
         ctx = self._context(mover)
-        if not ctx or ctx['kind'] != 'active' or not self.six_ftc_intercept(mover, lane):
+        if not ctx or ctx['kind'] != 'active' or not (self.ranged_intercept(mover) or self.six_ftc_intercept(mover, lane)):
             return False
         ctx['ftc_move_interrupted'] = True
         return True
@@ -1044,15 +1058,19 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
     def _apply_dash(self, attacker, enemies, distance):
         if distance > 0 and not self._rooted(attacker) and self._intercept_skill_move(attacker, attacker['line']):
             return
-        return super()._apply_dash(attacker, enemies, distance)
+        previous = (attacker['line'], attacker['pos'])
+        result = super()._apply_dash(attacker, enemies, distance)
+        self.ranged_moved(attacker, *previous, advance=distance > 0)
+        return result
 
     def _check_move(self, unit, forward, distance=0, forced=False):
         if unit.get("_six_star_turret") or forced and self.state(unit).get("channel"):return False
-        if (forward and distance and not forced and not self._rooted(unit)
-                and self._intercept_skill_move(unit, unit['line'])):
+        if (distance and not forced and not self._rooted(unit)
+                and (self._intercept_skill_move(unit, unit['line']) if forward else self.ranged_intercept(unit))):
             return 0
         previous=unit['pos'];result=super()._check_move(unit,forward,distance,forced)
         if unit['pos']!=previous:self.state(unit).pop('channel',None)
+        self.ranged_moved(unit, unit['line'], previous, forced=forced, advance=forward)
         return result
 
     def _reline(self, unit, line, pos=None, offset=None, forced=False):
@@ -1061,6 +1079,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         previous = (unit['line'], unit['pos'])
         cross_lane = previous[0] != int(line)
         active_movement = not forced and not self._rooted(unit) and self._context(unit) is not None
+        if active_movement and self.ranged_intercept(unit):
+            return False
         if active_movement and not cross_lane and pos is not None:
             destination = self._get_final_pos(self._team_number(unit), line, pos)
             direction = -1 if self._team_number(unit) == 1 else 1
@@ -1069,6 +1089,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         result = super()._reline(unit, line, pos, offset, forced)
         if (unit['line'], unit['pos']) != previous:
             self.state(unit).pop('channel', None)
+        direction = -1 if self._team_number(unit) == 1 else 1
+        self.ranged_moved(unit, *previous, forced=forced, advance=cross_lane or (unit['pos']-previous[1])*direction > 0)
         if result and active_movement and cross_lane and self._intercept_skill_move(unit, line):
             return False
         return result
@@ -1118,6 +1140,9 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         if ctx.get('ftc_move_interrupted'):
             return True  # An interrupted attempt uses its cooldown without completing the cast.
         self.six_star_finished(attacker,slot,skill,ctx,result)
+        if result and slot in ('skill', 'leader_skill'):
+            hits = [entry[0] for entry in ctx['targets'].values() if entry[0]['hp'] > 0]
+            self.ranged_cooperate(attacker, next(iter(hits), None))
         if result:
             self.six_ftb_finished(attacker, slot)
         if result and slot=='skill':
@@ -1164,6 +1189,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             for victim in targets:self.hit(owner,victim,bomb['coefficient'],2)
 
     def death(self, unit):
+        self.ranged_death(unit)
         self.six_ftc_event(unit, 'death')
         self.six_batch_notify_death(unit, None)
         state=self.state(unit)
@@ -1185,6 +1211,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
 
     def turn_start(self, owner):
         state=self.state(owner);state['serial']+=1;serial=state['serial']
+        self.ranged_owner_turn(owner)
         for key,entry in list(state.items()):
             if not isinstance(entry,dict):continue
             if isinstance(key,tuple) and key[0]=='bomb' and serial>=entry['until']:

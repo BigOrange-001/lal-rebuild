@@ -127,9 +127,10 @@ def apply_six_star_redesigns(cfg, plan):
     from six_star_fta_106 import SIX_STAR_REDESIGNS_FTA
     from six_star_ftb_106 import SIX_STAR_REDESIGNS_FTB
     from six_star_ftc_106 import SIX_STAR_REDESIGNS_FTC
+    from six_star_ranged_106 import EQUIP_REBINDS as RANGED_REBINDS
     slots = {'normal': 10, 'captain': 11, 'passive': 13}
     redesigns = (*SIX_STAR_REDESIGNS, *SIX_STAR_REDESIGNS_FTA,
-                 *SIX_STAR_REDESIGNS_FTB, *SIX_STAR_REDESIGNS_FTC)
+                 *SIX_STAR_REDESIGNS_FTB, *SIX_STAR_REDESIGNS_FTC, *RANGED_REBINDS)
     for aid, eid, slot, part, index, expected, targets, share in redesigns:
         effect = next(row for row in plan['heroes'][aid]['affinities'] if row['equipment'] == eid)
         source = cfg['skill'][cfg['avatar'][aid]['pl'][slots[slot]]]

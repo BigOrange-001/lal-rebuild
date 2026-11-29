@@ -1,0 +1,1078 @@
+"""State and skill resolution for the seventeen six-star reworks."""
+
+from combat_math import level_stats
+from six_star_followup_battle_105 import percent_debuff
+
+
+NORMAL_CD = '_skill_cd'
+CAPTAIN_CD = '_skill_cd_leader'
+
+
+class SixStarRangedBattle:
+    def ranged_kind(self, unit):
+        actions = (unit.get('skillB') or {}).get('skills') or []
+        if actions and actions[0][0] == 'manual_ability':
+            key = actions[0][1]
+            if key.startswith('six_ranged_'):
+                return key.removeprefix('six_ranged_').removesuffix('_p')
+        return None
+
+    def ranged_roster(self, unit):
+        return self.a if self._team_number(unit) == 1 else self.b
+
+    def ranged_allies(self, owner, *, exclude=False):
+        return [u for u in self.ranged_roster(owner)
+                if u['hp'] > 0 and u['line'] == owner['line'] and self.hero(u)
+                and (not exclude or u is not owner)]
+
+    def ranged_low(self, units):
+        return min(units, key=lambda u: u['hp'] / u['hp_max'], default=None)
+
+    def ranged_high(self, units):
+        return max(units, key=self._get_damage, default=None)
+
+    def ranged_foes(self, owner, center=None, radius=3000, maximum=-1):
+        center = center or owner
+        return self.candidates(owner, 3-self._team_number(owner), center['line'], center['pos'],
+                               radius, maximum, order='nearest')
+
+    def ranged_cd(self, unit, field, reduction=None):
+        pending = self.state(unit).get('ranged_pending_cd')
+        if pending is not None and pending['field'] == field:
+            pending['value'] = -1 if reduction is None else max(-1, pending['value']-reduction)
+        if reduction is None:
+            unit[field] = -1
+        else:
+            unit[field] = max(-1, unit.get(field, -1) - reduction)
+
+    def ranged_limit(self, unit, name, limit):
+        state = self.state(unit)
+        round_index, used = state.get(name, (-1, 0))
+        if round_index != self.round_index:
+            used = 0
+        if used >= limit:
+            return False
+        state[name] = (self.round_index, used + 1)
+        return True
+
+    def ranged_state(self, unit, key, rounds, *, debuff=False, **data):
+        if debuff and (unit['hp'] <= 0 or self._status_immune(unit) or self._ranged_spend_purify(unit)):
+            return False
+        state = self.state(unit)
+        state[key] = dict(until=state['serial'] + rounds, debuff=debuff, **data)
+        return True
+
+    def _ranged_spend_purify(self, unit):
+        if not self._buff(unit, 'purify'):
+            return False
+        self._remove_buff(unit, 'purify', consume=True)
+        return True
+
+    def ranged_hit(self, owner, target, ratio, kind=2, *, bonus=0, raw=None, defense=None,
+                   sure=False, critical=False, penetration=0):
+        if target is None or target['hp'] <= 0 or owner['hp'] <= 0:
+            return False
+        ctx = self._context(owner)
+        before = {key: ctx.get(key) for key in ('ranged_sure', 'six_force_crit', 'ranged_pen')}
+        ctx['ranged_sure'] = sure
+        ctx['six_force_crit'] = critical
+        ctx['ranged_pen'] = (kind, penetration)
+        try:
+            self._native_damage(owner, target, ratio, kind, raw_override=raw,
+                                defense_base=defense, no_crit=raw is not None,
+                                no_crit_raw=bonus)
+            return self._ability_last_hit
+        finally:
+            ctx.update(before)
+
+    def ranged_heal(self, owner, target, amount, *, lifesteal=False):
+        receipt = {}
+        self._injured(target, amount, 4, source=owner, receipt=receipt, fixed_recovery=lifesteal)
+        return receipt.get('healing_overflow', 0)
+
+    def ranged_shield(self, owner, target, value):
+        if target['hp'] > 0:
+            self._add_buff(target, 'shield', 2, value, source=owner)
+
+    def ranged_status(self, owner, target, kind, duration, value=0):
+        if target['hp'] > 0:
+            self.control(owner, target, kind, duration, percent_debuff(value) if value else 0)
+
+    def ranged_dot(self, owner, target, key, kind, ratio, duration):
+        if target['hp'] > 0:
+            self._add_manual_skill_dot(target, (owner['_owner_token'], key), kind,
+                                       self._get_damage(owner) * ratio, 0, duration, owner, 2, False)
+
+    def ranged_push(self, target, distance, *, forward=False):
+        before = target['pos']
+        self._check_move(target, forward, distance, forced=True)
+        return target['pos'] != before
+
+    def ranged_pull(self, target, position, distance):
+        direction = -1 if self._team_number(target) == 1 else 1
+        delta = position - target['pos']
+        if delta:
+            self.ranged_push(target, min(distance, abs(delta)), forward=delta * direction > 0)
+
+    def ranged_link(self, owner, mode, *, refresh=False):
+        state = self.state(owner)
+        target = state.get('ranged_link')
+        if refresh or not target or target['hp'] <= 0 or target['line'] != owner['line']:
+            allies = self.ranged_allies(owner, exclude=True)
+            if mode == 'orianna':
+                target = min(allies, key=lambda u: u['pos'] * (1 if self._team_number(u) == 1 else -1),
+                             default=owner)
+            else:
+                target = self.ranged_high(allies) or owner
+            state['ranged_link'] = target
+        return target
+
+    def ranged_opening(self):
+        for owner in self.a + self.b:
+            kind = self.ranged_kind(owner)
+            state = self.state(owner)
+            if kind == 'vladimir':
+                health = owner['hp_max']
+                # Snapshot both inputs so neither conversion feeds the other.
+                row = self._avatar_definition(owner)
+                base = level_stats(row, owner.get('lv', 1), enforce_cap=False)['attack'] if row else owner['ap']
+                attack_bonus = max(0, owner['ap']-base)
+                owner['hp_max'] += int(1.8 * attack_bonus)
+                owner['hp'] += owner['hp_max'] - health
+                state['ranged_ap'] = int(.05 * health)
+            elif kind == 'teemo':
+                state['ranged_mushrooms'] = {owner['line']: 1}
+            elif kind == 'twistedfate':
+                self.ranged_dice(owner)
+        for owner in self.a + self.b:
+            if (kind := self.ranged_kind(owner)) in ('lulu', 'taric', 'orianna'):
+                self.ranged_link(owner, kind)
+
+    def _use_skill_slot(self, attacker, enemies, slot, cd_key):
+        routed = slot in ('skill', 'leader_skill') and self.ranged_kind(attacker)
+        skill = attacker.get(slot)
+        if not routed or not skill or not skill.get('pl'):
+            return super()._use_skill_slot(attacker, enemies, slot, cd_key)
+        state = self.state(attacker)
+        previous = state.get('ranged_pending_cd')
+        cooldown = skill['pl'][1]
+        pending = {'field': cd_key, 'value': cooldown}
+        state['ranged_pending_cd'] = pending
+        try:
+            result = super()._use_skill_slot(attacker, enemies, slot, cd_key)
+            if result and pending['value'] != cooldown:
+                attacker[cd_key] = pending['value']
+            return result
+        finally:
+            if previous is None:
+                state.pop('ranged_pending_cd', None)
+            else:
+                state['ranged_pending_cd'] = previous
+
+    def ranged_execute(self, owner, kind, skill):
+        key = kind.removeprefix('six_ranged_')
+        name, slot = key.rsplit('_', 1)
+        if slot == 'p':
+            return False
+        resolve = getattr(self, f'_ranged_{name}', None)
+        return bool(resolve and resolve(owner, slot == 'c', skill['skills'][0][4:]))
+
+    def _ranged_fizz(self, owner, captain, values):
+        lane = self.six_star_lane(owner, front=True)
+        if not lane:
+            return False
+        if captain:
+            target = self.ranged_high(u for u in lane if self.hero(u)) or lane[0]
+            if self.ranged_hit(owner, target, values[0]):
+                for enemy in self.ranged_foes(owner, target, 300):
+                    if enemy is not target:
+                        self.ranged_pull(enemy, target['pos'], 150)
+                entry = dict(owner=owner, ratio=values[1], hp_ratio=values[2])
+                if target['hp'] <= 0:
+                    self.ranged_detonate(target, 'fizz', entry)
+                else:
+                    self.ranged_delay(target, 'fizz', 1, entry)
+        else:
+            if not self.dash(owner, lane[0]):
+                return False
+            target = self.ranged_low(self.ranged_foes(owner, radius=450))
+            self.ranged_hit(owner, target, values[0])
+            self._check_move(owner, False, 250)
+            self._cancel_earliest_debuff(owner)
+            self._add_buff(owner, 'fleeup', 1, 6500)
+        return True
+
+    def _ranged_orianna(self, owner, captain, values):
+        host = self.ranged_link(owner, 'orianna', refresh=not captain)
+        state = self.state(owner)
+        if not captain:
+            attack_shield, health_shield, ratio = values
+            state['ranged_ball_shield'] = (attack_shield, health_shield)
+        else:
+            ratio = values[0]
+            normal = ((owner.get('skill') or {}).get('skills') or [[]])[0]
+            shield = normal[4:6] if normal[:2] == ['manual_ability', 'six_ranged_orianna_n'] else (1.8, .10)
+            attack_shield, health_shield = state.get('ranged_ball_shield', shield)
+        self.ranged_shield(owner, host, self._get_damage(owner)*attack_shield + owner['hp_max']*health_shield)
+        for target in self.ranged_foes(owner, host, 400 if captain else 320, 4 if captain else 3):
+            if captain:
+                self.ranged_pull(target, host['pos'], 220)
+            if self.ranged_hit(owner, target, ratio):
+                if captain:
+                    self.ranged_status(owner, target, 'stun', 1)
+                    self.ranged_status(owner, target, 'sunder', 2, .30)
+                else:
+                    self.ranged_status(owner, target, 'weak', 2, .25)
+        return True
+
+    def _ranged_fiddlesticks(self, owner, captain, values):
+        if captain:
+            front = next(iter(self.six_star_lane(owner, front=True)), None)
+            if front is None or not self.dash(owner, front):
+                return False
+            targets = self.ranged_foes(owner, radius=400)
+            for target in targets:
+                self._remove_buff(target, 'purify', consume=True)
+                self.ranged_status(owner, target, 'silence', 1)
+            ctx = self._context(owner)
+            before = ctx.get('hp_damage', 0)
+            for _ in range(5):
+                for target in targets:
+                    self.ranged_hit(owner, target, values[0]/5)
+            overflow = self.ranged_heal(owner, owner, values[1]*(ctx.get('hp_damage', 0)-before), lifesteal=True)
+            self.ranged_shield(owner, owner, overflow*.60)
+        else:
+            targets = self.candidates(owner, 3-self._team_number(owner), owner['line'],
+                                      owner['pos'], 550, 3, forward=True)
+            if not targets:
+                return False
+            for target in targets:
+                low = target['hp'] < .5*target['hp_max']
+                ctx = self._context(owner)
+                before = ctx.get('hp_damage', 0)
+                if self.ranged_hit(owner, target, values[0], bonus=(target['hp_max']-target['hp'])*values[2] if low else 0):
+                    self.ranged_heal(owner, owner, values[1]*(ctx.get('hp_damage', 0)-before), lifesteal=True)
+                    if low:
+                        self.ranged_status(owner, target, 'silence', 1)
+        return True
+
+    def _ranged_anivia(self, owner, captain, values):
+        lane = self.six_star_lane(owner, front=True)
+        if not lane:
+            return False
+        target = lane[0]
+        if captain:
+            self.ranged_push(target, 200)
+            targets = self.candidates(owner, 3-self._team_number(owner), owner['line'],
+                                      owner['pos'], 450, 4, forward=True)
+            ratio = values[0] * (1+.20*sum(bool(self._buff(u, 'stun')) for u in targets))
+            for enemy in targets:
+                if self.ranged_hit(owner, enemy, ratio):
+                    self.ranged_status(owner, enemy, 'sunder', 2, .30)
+                    self.ranged_status(owner, enemy, 'weak', 2, .30)
+        else:
+            for enemy in self.ranged_foes(owner, target, 250, 3):
+                if self.ranged_hit(owner, enemy, values[0]) and enemy is target:
+                    self.ranged_status(owner, target, 'stun', 1)
+            self.ranged_hit(owner, target, values[1]*(2 if self._buff(target, 'stun') else 1))
+        return True
+
+    def _ranged_twistedfate(self, owner, captain, values):
+        lane = self.ranged_foes(owner)
+        if captain:
+            for ally in self.ranged_roster(owner):
+                if ally['hp'] > 0:
+                    self._add_buff(ally, 'hitup', 2, 4000)
+            target = None
+            if self.ranged_allies(owner, exclude=True):
+                target = self.ranged_low(u for u in self.opponents(owner)
+                                         if u['line'] != owner['line'] and self.hero(u))
+            if target is not None and not self._reline(owner, target['line'], owner['pos']):
+                return True
+            target = target or self.ranged_low(u for u in lane if self.hero(u)) or next(iter(lane), None)
+            if self.ranged_hit(owner, target, values[0]):
+                self.ranged_status(owner, target, 'stun', 1)
+            if target:
+                for enemy in self.ranged_foes(owner, target, 300):
+                    if enemy is not target and self.ranged_hit(owner, enemy, values[1]):
+                        self.ranged_status(owner, enemy, 'sunder', 2, .30)
+        elif lane:
+            state = self.state(owner)
+            card = state.get('ranged_card', 0)
+            state['ranged_card'] = (card+1) % 3
+            target = lane[0]
+            for enemy in self.ranged_foes(owner, target, 300) if card == 1 else [target]:
+                if self.ranged_hit(owner, enemy, values[card]):
+                    if card == 0:
+                        self.ranged_status(owner, enemy, 'stun', 1)
+                    elif card == 1:
+                        self.ranged_status(owner, enemy, 'sunder', 2, .30)
+            if card == 2:
+                self.ranged_cd(owner, CAPTAIN_CD, 1)
+        else:
+            return False
+        return True
+
+    def _ranged_nidalee(self, owner, captain, values):
+        state = self.state(owner)
+        if captain:
+            ally = self.ranged_low(self.ranged_allies(owner, exclude=True))
+            for target in [owner] + ([ally] if ally else []):
+                self.ranged_heal(owner, target, self._get_damage(owner)*values[0] + owner['hp_max']*values[1])
+                self._add_buff(target, 'strong', 2, .30)
+                self._add_buff(target, 'critup', 2, 3500)
+            self.ranged_cd(owner, NORMAL_CD)
+            state['ranged_full_spear'] = True
+            return True
+        lane = self.six_star_lane(owner, front=True)
+        if not lane:
+            return False
+        if state.get('ranged_cougar'):
+            if not self.dash(owner, lane[0]):
+                return False
+            nearby = self.ranged_foes(owner, radius=350)
+            target = next((u for u in nearby if self.marked(owner, u, 'ranged_hunt')), lane[0])
+            hunted = self.marked(owner, target, 'ranged_hunt')
+            if self.ranged_hit(owner, target, values[2]*(1.4 if hunted else 1),
+                               bonus=(target['hp_max']-target['hp'])*values[3] if hunted else 0):
+                self.state(target).pop(('mark', 'ranged_hunt', state['index']), None)
+            state['ranged_cougar'] = False
+            self._cancel_earliest_debuff(owner)
+            self._check_move(owner, False, 200)
+        else:
+            target = next(iter(self.ranged_foes(owner)), None)
+            self._check_move(owner, False, 200)
+            distance = abs(target['pos']-owner['pos'])
+            fraction = 1 if state.pop('ranged_full_spear', False) else min(1, distance/600)
+            if self.ranged_hit(owner, target, values[0]+(values[1]-values[0])*fraction):
+                self.mark(owner, target, 'ranged_hunt', 2)
+            state['ranged_cougar'] = True
+            self.ranged_shield(owner, owner, owner['hp_max']*.18)
+        return True
+
+    def _ranged_vladimir(self, owner, captain, values):
+        state = self.state(owner)
+        if captain:
+            targets = self.candidates(owner, 3-self._team_number(owner), owner['line'],
+                                      owner['pos'], 450, 4, forward=True)
+            if not targets:
+                return False
+            owner['hp'] = max(1, owner['hp']-int(owner['hp']*.10))
+            self._remove_all_debuff(owner)
+            self.ranged_state(owner, 'ranged_pool', 1, reduction=.60)
+            for target in targets:
+                if self.ranged_state(target, ('ranged_plague', owner['_owner_token']), 2, debuff=True):
+                    self.ranged_delay(target, 'vladimir', 2, dict(owner=owner, ratio=values[0], hp_ratio=values[1]))
+            return True
+        target = next(iter(self.ranged_foes(owner)), None)
+        if not target:
+            return False
+        state['ranged_transfusions'] = state.get('ranged_transfusions', 0)+1
+        red = state['ranged_transfusions'] % 2 == 0
+        factor = 1.5 if red else 1
+        self.ranged_hit(owner, target, values[0]*factor, penetration=.30 if red else 0)
+        self.ranged_heal(owner, owner, factor*(self._get_damage(owner)*values[1]+(owner['hp_max']-owner['hp'])*values[2]))
+        return True
+
+
+    def _ranged_tristana(self, owner, captain, values):
+        target = next(iter(self.ranged_foes(owner)), None)
+        if target is None:
+            return False
+        key = ('ranged_firework', owner['_owner_token'])
+        if captain:
+            self._check_move(owner, False, 200)
+            attack = self._context(owner)
+            attack['ranged_no_firework'] = True
+            if self.ranged_hit(owner, target, values[0], 1):
+                if target['hp'] > 0:
+                    self.ranged_push(target, 450)
+                    for enemy in self.ranged_foes(owner, target, 250):
+                        self.ranged_status(owner, enemy, 'stun', 1)
+                entry = self.state(target).pop(key, None)
+                if entry:
+                    self.ranged_firework(target, entry, 4, 1.3)
+        else:
+            self._add_buff(owner, 'strong', 2, .35)
+            self._add_buff(owner, 'critup', 2, 3000)
+            self.ranged_state(target, key, 2, debuff=True, owner=owner, layers=1, values=values)
+        return True
+
+    def _ranged_twitch(self, owner, captain, values):
+        lane = self.ranged_foes(owner)
+        if not lane:
+            return False
+        if captain:
+            self._add_buff(owner, 'strong', 2, .40)
+            self._add_buff(owner, 'hitup', 2, 5000)
+            self.ranged_state(owner, 'ranged_spray', 2)
+            for _ in range(3):
+                for target in lane:
+                    self.ranged_hit(owner, target, values[0], 1)
+        else:
+            self._context(owner)['ranged_poison_layers'] = 2
+            for target in self.ranged_foes(owner, lane[0], 300):
+                self.ranged_hit(owner, target, values[0], 1)
+            self._context(owner)['ranged_poison_layers'] = 0
+            for target in lane:
+                layers = self.ranged_twitch_layers(owner, target)
+                if layers and self.ranged_hit(owner, target, values[1]*layers, 1) and layers == 6:
+                    self.ranged_hit(owner, target, 0, 3, raw=target['hp_max']*values[2], sure=True)
+        return True
+
+    def _ranged_lulu(self, owner, captain, values):
+        if captain:
+            target = self.ranged_low(self.ranged_allies(owner))
+            self._remove_all_debuff(target)
+            state = self.state(target)
+            old = state.get('ranged_giant', {}).get('bonus', 0)
+            bonus = int(owner['hp_max']*values[0])
+            target['hp_max'] += bonus-old
+            target['hp'] = min(target['hp_max'], target['hp']+bonus)
+            self.ranged_state(target, 'ranged_giant', 2, bonus=bonus)
+            self._add_buff(target, 'steel', 2, .60)
+            for enemy in self.ranged_foes(owner, target, 320):
+                if self.ranged_hit(owner, enemy, 0, raw=owner['hp_max']*values[1]):
+                    self.ranged_push(enemy, 250)
+                    self.ranged_status(owner, enemy, 'stun', 1)
+        else:
+            target = self.ranged_link(owner, 'lulu', refresh=True)
+            self.ranged_shield(owner, target, owner['hp_max']*values[0])
+            self._add_buff(target, 'strong', 2, .30)
+            self._add_buff(target, 'critup', 2, 3000)
+            enemy = self.ranged_high(self.ranged_foes(owner))
+            if self.ranged_hit(owner, enemy, 0, raw=owner['hp_max']*values[1]):
+                self.ranged_status(owner, enemy, 'silence', 1)
+                self.ranged_state(enemy, 'ranged_polymorph', 2, debuff=True, attack=.35)
+                self.ranged_status(owner, enemy, 'sunder', 2, .25)
+        return True
+
+    def _ranged_taric(self, owner, captain, values):
+        partner = self.ranged_link(owner, 'taric')
+        pair = [owner] if partner is owner else [owner, partner]
+        if captain:
+            for ally in self.ranged_allies(owner):
+                if any(ally is unit for unit in pair):
+                    self.ranged_shield(owner, ally, owner['hp_max']*values[0])
+                    self._add_buff(ally, 'purify', 1, source=owner)
+                self.ranged_state(ally, ('ranged_sanctuary', owner['_owner_token']), 2,
+                                  reduction=.70 if any(ally is unit for unit in pair) else .35)
+                self._add_buff(ally, 'bless', 2, source=owner)
+        else:
+            defense = self._get_de_ph(owner)+self._get_de_ma(owner)
+            hits = set()
+            for origin in pair:
+                for enemy in self.ranged_foes(owner, origin, 320):
+                    if self.ranged_hit(owner, enemy, 0, raw=defense*values[0], defense=defense):
+                        self.ranged_status(owner, enemy, 'stun', 1)
+                        if id(enemy) in hits:
+                            self.ranged_status(owner, enemy, 'sunder', 2, .30)
+                        hits.add(id(enemy))
+            for ally in pair:
+                self.ranged_heal(owner, ally, owner['hp_max']*values[1])
+        self.state(owner)['ranged_bravado'] = 2
+        return True
+
+    def _ranged_zilean(self, owner, captain, values):
+        if captain:
+            ally = self.ranged_low(self.ranged_allies(owner))
+            self._remove_all_debuff(ally)
+            amount = self._get_damage(owner)*values[0]+(ally['hp_max']-ally['hp'])*values[1]
+            self.ranged_heal(owner, ally, amount)
+            self.ranged_state(ally, 'ranged_hourglass', 3, owner=owner, amount=amount)
+        else:
+            target = next(iter(self.ranged_foes(owner)), None)
+            if target is None:
+                return False
+            for enemy in self.ranged_foes(owner, target, 300, 3):
+                if self.ranged_hit(owner, enemy, values[0]):
+                    self.ranged_status(owner, enemy, 'stun', 1)
+                    self.ranged_status(owner, enemy, 'weak', 2, .30)
+            if ally := self.ranged_high(self.ranged_allies(owner, exclude=True)):
+                self.ranged_cd(ally, NORMAL_CD, 1)
+        return True
+
+    def _ranged_cassiopeia(self, owner, captain, values):
+        if captain:
+            targets = self.candidates(owner, 3-self._team_number(owner), owner['line'],
+                                      owner['pos'], 650, 4, forward=True)
+            for target in targets:
+                lunged = self.state(target).get('ranged_advance') == self.round_index
+                poisoned = self._has_manual_dot_kind(target, 'poison')
+                if self.ranged_hit(owner, target, values[0]):
+                    self.ranged_status(owner, target, 'stun', 2 if lunged or poisoned else 1)
+                    self.ranged_status(owner, target, 'sunder', 2, .30)
+            return bool(targets)
+        target = next(iter(self.ranged_foes(owner)), None)
+        return bool(target and self.ranged_fangs(owner, target, values))
+
+    def ranged_fangs(self, owner, target, values):
+        bound = self.ranged_ground(owner, target) is not None or bool(self._buff(target, 'stun'))
+        hp_before = target['hp']
+        landed = False
+        for _ in range(2):
+            landed = self.ranged_hit(owner, target, values[0] * (1 if bound else .5), sure=bound) or landed
+        if landed:
+            self.ranged_dot(owner, target, 'ranged_fangs', 'poison', values[1], 2)
+        if bound:
+            self.ranged_heal(owner, owner, max(0, hp_before-target['hp'])*.45, lifesteal=True)
+        return True
+
+    def _ranged_brand(self, owner, captain, values):
+        target = next(iter(self.ranged_foes(owner)), None)
+        if target is None:
+            return False
+        attack = self._context(owner)
+        if captain:
+            hits = {}
+            for _ in range(5):
+                if target is None:
+                    break
+                hits[id(target)] = hits.get(id(target), 0)+1
+                self.ranged_hit(owner, target, values[0])
+                target = next((enemy for enemy in self.ranged_foes(owner, target, 350)
+                               if enemy is not target and hits.get(id(enemy), 0)<3), None)
+        else:
+            for enemy in self.ranged_foes(owner, target, 280, 3):
+                burning = self._has_manual_dot_kind(enemy, 'burn')
+                attack['ranged_brand_layers'] = 2 if burning else 1
+                self.ranged_hit(owner, enemy, values[0]*(1.3 if burning else 1))
+        return True
+
+    def ranged_isolated(self, owner, target):
+        radius = 240 if self.state(owner).get('ranged_evolved') else 320
+        return self.hero(target) and not any(
+            u is not target for u in self.candidates(owner, self._team_number(target), target['line'],
+                                                     target['pos'], radius, -1, hero=True))
+
+    def _ranged_khazix(self, owner, captain, values):
+        lane = self.six_star_lane(owner, front=True)
+        if not lane:
+            return False
+        if not self.dash(owner, lane[0]):
+            return False
+        nearby = self.ranged_foes(owner, radius=450)
+        target = next((u for u in nearby if self.ranged_isolated(owner, u)), lane[0])
+        isolated = self.ranged_isolated(owner, target)
+        if captain:
+            self._add_buff(owner, 'purify', 1, source=owner)
+            self._add_buff(owner, 'fleeup', 2, 5500)
+            self.ranged_hit(owner, target, values[int(isolated)], 1, critical=isolated)
+            if target['hp'] <= 0 or isolated and target['hp'] < .30*target['hp_max']:
+                self.ranged_cd(owner, NORMAL_CD)
+                self.ranged_heal(owner, owner, owner['hp_max']*.20)
+        else:
+            self.ranged_hit(owner, target, values[0]*(2 if isolated else 1),
+                            1, penetration=.40 if isolated else 0)
+        if isolated:
+            state = self.state(owner)
+            state['ranged_isolated_casts'] = state.get('ranged_isolated_casts', 0)+1
+            if state['ranged_isolated_casts'] >= 2:
+                state['ranged_evolved'] = True
+        return True
+
+    def _ranged_teemo(self, owner, captain, values):
+        if captain:
+            self._check_move(owner, False, 200)
+            self._add_buff(owner, 'fleeup', 2, 4500)
+            self.state(owner)['ranged_mushrooms'][owner['line']] = 2
+            target = next(iter(self.six_star_lane(owner, front=True)), None)
+            if target:
+                for enemy in self.ranged_foes(owner, target, 320):
+                    if self.ranged_hit(owner, enemy, values[0]):
+                        self.ranged_status(owner, enemy, 'weak', 2, .35)
+            return True
+        target = self.ranged_high(self.ranged_foes(owner))
+        if not target:
+            return False
+        if self.ranged_hit(owner, target, values[0]):
+            self.ranged_dot(owner, target, 'ranged_dart', 'poison', values[1], 3)
+            self.ranged_state(target, 'ranged_blind', 2, debuff=True)
+        return True
+
+    def _ranged_janna(self, owner, captain, values):
+        if captain:
+            pushed = 0
+            for target in self.ranged_foes(owner, radius=500):
+                near = abs(target['pos']-owner['pos']) <= 400
+                if self.ranged_push(target, 500) and near:
+                    pushed += 1
+            for ally in self.ranged_allies(owner):
+                self._remove_all_debuff(ally)
+                heal = (owner['hp_max']*values[0]+self._get_damage(owner)*values[1])*(1+.35*pushed)
+                self.ranged_heal(owner, ally, heal)
+                self.ranged_state(ally, ('ranged_monsoon', owner['_owner_token']), 2, reduction=min(.45, .15*pushed))
+        else:
+            ally = self.ranged_high(self.ranged_allies(owner))
+            shield = owner['hp_max']*values[0]
+            previous = self._buff(ally, 'shield')
+            self.ranged_shield(owner, ally, shield)
+            active = self._buff(ally, 'shield')
+            if active is not None and active is not previous:
+                self.ranged_state(ally, ('ranged_eye', owner['_owner_token']), 2, shield=active)
+            target = next(iter(self.six_star_lane(owner, front=True)), None)
+            if target:
+                near = abs(target['pos']-owner['pos']) <= 400
+                if self.ranged_hit(owner, target, 0, raw=owner['hp_max']*values[1]):
+                    self.ranged_push(target, 220)
+                    if self.ranged_dispel(target) or near:
+                        self.ranged_status(owner, target, 'stun', 1)
+        return True
+
+    def ranged_dispel(self, target):
+        for kind, buff in tuple(target.get('_buffs', {}).items()):
+            if buff.type in ('strong', 'steel', 'armor', 'hitup', 'critup', 'fleeup', 'toughup', 'shield'):
+                self._remove_buff(target, kind)
+                return True
+        return False
+
+
+    def ranged_delay(self, target, mode, duration, entry):
+        owner = entry['owner']
+        ctx = self._context(owner)
+        data = dict(entry, damage=ctx['damage_factor'], effect=ctx['effect_factor'])
+        key = ('ranged_delay', mode, owner['_owner_token'])
+        self.ranged_state(target, key, duration, entry=data)
+        self.state(target)[key]['debuff'] = mode == 'vladimir'
+
+    def ranged_detonate(self, target, mode, entry):
+        owner = entry['owner']
+        if owner['hp'] <= 0:
+            return
+        with self.context(owner, 'response', damage=entry.get('damage', 1), effect=entry.get('effect', 1)):
+            if mode == 'fizz':
+                bonus = (target['hp_max']-target['hp'])*entry['hp_ratio']
+                for enemy in self.ranged_foes(owner, target, 300):
+                    if self.ranged_hit(owner, enemy, entry['ratio'], bonus=bonus):
+                        self.ranged_status(owner, enemy, 'stun', 1)
+                        self.ranged_fizz_wound(owner, enemy)
+            elif mode == 'vladimir':
+                self.ranged_hit(owner, target, entry['ratio'], bonus=owner['hp_max']*entry['hp_ratio'])
+                if self.hero(target):
+                    self.ranged_heal(owner, owner, owner['hp_max']*.12)
+
+    def ranged_firework(self, target, entry, layers, multiplier=1):
+        owner = entry['owner']
+        if owner['hp'] <= 0:
+            return
+        base, layer = entry['values']
+        with self.context(owner, 'response'):
+            for enemy in self.ranged_foes(owner, target, 300):
+                self.ranged_hit(owner, enemy, multiplier*(base+layers*layer), 1)
+        if layers == 4:
+            self.ranged_cd(owner, NORMAL_CD, 2)
+
+    def ranged_owner_turn(self, owner):
+        state = self.state(owner)
+        serial = state['serial']
+        for key, entry in tuple(state.items()):
+            if not isinstance(entry, dict) or entry.get('until', serial+1) > serial or key not in state:
+                continue
+            if isinstance(key, tuple) and key[0] == 'ranged_delay':
+                state.pop(key)
+                if key[1] == 'vladimir':
+                    state.pop(('ranged_plague', key[2]), None)
+                self.ranged_detonate(owner, key[1], entry['entry'])
+            elif isinstance(key, tuple) and key[0] == 'ranged_firework':
+                state.pop(key)
+                self.ranged_firework(owner, entry, entry['layers'])
+            elif key == 'ranged_hourglass':
+                state.pop(key)
+                self.ranged_heal(entry['owner'], owner, entry['amount'])
+                self.ranged_cd(owner, CAPTAIN_CD, 1)
+            elif key == 'ranged_giant':
+                state.pop(key)
+                owner['hp_max'] -= entry['bonus']
+                owner['hp'] = min(owner['hp'], owner['hp_max'])
+        if owner['hp'] <= 0 or self._buff(owner, 'camille_wild'):
+            return
+        kind = self.ranged_kind(owner)
+        if self.round_index % 2 == 0 and self.round_index > 0:
+            if kind == 'teemo':
+                pool = state['ranged_mushrooms']
+                pool[owner['line']] = min(3, pool.get(owner['line'], 0)+1)
+            elif kind == 'zilean':
+                ally = self.ranged_high(self.ranged_allies(owner, exclude=True)) or owner
+                fields = [field for field, slot in ((NORMAL_CD, 'skill'), (CAPTAIN_CD, 'leader_skill')) if ally.get(slot)]
+                if fields:
+                    self.ranged_cd(ally, max(fields, key=lambda field: ally.get(field, -1)), 1)
+                self._add_buff(ally, 'hitup', 1, 3000)
+                self._add_buff(ally, 'strong', 1, .25)
+        if kind in ('lulu', 'taric', 'orianna'):
+            self.ranged_link(owner, kind)
+
+    def ranged_lethal(self, target):
+        state = self.state(target)
+        if self.ranged_kind(target) == 'anivia' and not state.get('ranged_egg'):
+            state['ranged_egg'] = True
+            target['hp'] = max(1, int(target['hp_max']*.55))
+            self._remove_all_debuff(target)
+            self.ranged_shield(target, target, target['hp_max']*.25)
+            self.ranged_cd(target, NORMAL_CD)
+            self.ranged_cd(target, CAPTAIN_CD)
+        elif state.get('ranged_hourglass'):
+            del state['ranged_hourglass']
+            target['hp'] = max(1, int(target['hp_max']*.55))
+            self._add_buff(target, 'strong', 2, .45)
+            self.ranged_cd(target, NORMAL_CD)
+
+    def ranged_death(self, dead):
+        state = self.state(dead)
+        if state.get('ranged_death_handled'):
+            return
+        state['ranged_death_handled'] = True
+        for key, entry in tuple(state.items()):
+            if not isinstance(key, tuple) or key not in state:
+                continue
+            if key[0] == 'ranged_delay':
+                state.pop(key)
+                self.ranged_detonate(dead, key[1], entry['entry'])
+            elif key[0] == 'ranged_firework':
+                cast = self._context(entry['owner'])
+                if not cast or not cast.get('ranged_no_firework'):
+                    state.pop(key)
+        for owner in self.opponents(dead):
+            if owner['line'] != dead['line'] or not self.hero(dead) or self._buff(owner, 'camille_wild'):
+                continue
+            kind = self.ranged_kind(owner)
+            if kind == 'fiddlesticks':
+                self.ranged_fear(owner)
+            elif kind == 'twitch' and self.ranged_twitch_layers(owner, dead):
+                self._add_buff(owner, 'fleeup', 1, 5000)
+                self.ranged_cd(owner, NORMAL_CD)
+
+    def ranged_fear(self, owner):
+        for enemy in self.ranged_foes(owner, radius=400):
+            self.ranged_status(owner, enemy, 'silence', 1)
+            self.ranged_status(owner, enemy, 'sunder', 2, .30)
+        self.ranged_cd(owner, CAPTAIN_CD, 1)
+
+    def ranged_dice(self, owner, *, kill=False):
+        value = 6 if kill else 3 + self.rng.get_random(4)
+        self._add_buff(owner, 'strong', 2, value*.07)
+        self._add_buff(owner, 'critup', 2, value*700)
+
+    def ranged_event(self, owner, event, source, target, amount=0):
+        if owner is None:
+            return
+        if event == 'death':
+            contributors = self.state(owner).pop('ranged_contributors', {})
+            if self.hero(owner):
+                for ally in contributors.values():
+                    if ally is not source and ally['hp'] > 0 and not self._buff(ally, 'camille_wild'):
+                        self.ranged_takedown(ally)
+            return
+        if owner['hp'] <= 0 or self._buff(owner, 'camille_wild'):
+            return
+        kind = self.ranged_kind(owner)
+        if event == 'kill' and target and self.hero(target):
+            self.ranged_takedown(owner)
+        elif (event == 'damage_dealt' and kind in ('fizz', 'twistedfate', 'khazix', 'tristana')
+              and target and self.hero(target) and self._team_number(owner) != self._team_number(target)):
+            self.state(target).setdefault('ranged_contributors', {})[owner['_owner_token']] = owner
+            if kind == 'khazix' and self.state(owner).get('ranged_evolved') and self.ranged_isolated(owner, target):
+                self.ranged_heal(owner, owner, .35*amount, lifesteal=True)
+        elif event == 'dodge' and kind == 'fizz':
+            self.ranged_fizz_recover(owner)
+        elif event == 'damage_taken' and kind == 'fiddlesticks':
+            state = self.state(owner)
+            if owner['hp'] < .5*owner['hp_max'] and not state.get('ranged_frightened'):
+                state['ranged_frightened'] = True
+                self.ranged_fear(owner)
+        elif event == 'miss' and target:
+            ctx = self._context(owner)
+            if ctx and ctx['kind'] == 'basic':
+                self.ranged_mushroom(owner)
+        elif event == 'hit' and target:
+            ctx = self._context(owner)
+            if ctx and ctx['kind'] in ('basic', 'active') and ctx.get('six_slot') != 'skillB':
+                self.ranged_on_hit(owner, target, kind, ctx)
+
+    def ranged_takedown(self, owner):
+        kind = self.ranged_kind(owner)
+        if kind == 'fizz':
+            self.ranged_fizz_recover(owner)
+        elif kind == 'twistedfate':
+            self.ranged_dice(owner, kill=True)
+        elif kind == 'khazix':
+            self.state(owner)['ranged_evolved'] = True
+        elif kind == 'tristana':
+            self.ranged_cd(owner, NORMAL_CD, 2)
+
+    def ranged_fizz_recover(self, owner):
+        if self.ranged_limit(owner, 'ranged_fizz_recover', 1):
+            self.ranged_cd(owner, NORMAL_CD, 1)
+            self.ranged_heal(owner, owner, owner['hp_max']*.10)
+
+    def ranged_fizz_wound(self, owner, target):
+        self.ranged_dot(owner, target, 'ranged_trident', 'bleed', .60, 2)
+        self.ranged_state(target, ('ranged_wound', owner['_owner_token']), 2, debuff=True, reduction=.35)
+
+    def ranged_on_hit(self, owner, target, kind, ctx):
+        if kind == 'tristana' and not ctx.get('ranged_no_firework'):
+            key = ('ranged_firework', owner['_owner_token'])
+            entry = self.state(target).get(key)
+            if entry:
+                entry['layers'] += 1
+                if entry['layers'] == 4:
+                    self.state(target).pop(key)
+                    self.ranged_firework(target, entry, 4)
+        if target['hp'] <= 0:
+            return
+        if kind == 'fizz':
+            self.ranged_fizz_wound(owner, target)
+        elif kind == 'twitch':
+            stacks = ctx.get('ranged_poison_layers', 1)
+            if stacks and not self._status_immune(target):
+                layers = min(6, self.ranged_twitch_layers(owner, target)+stacks)
+                self.ranged_dot(owner, target, 'ranged_twitch_poison', 'poison', .30*layers, 3)
+                key = ('ranged_twitch_poison', owner['_owner_token'])
+                self.ranged_state(target, key, 3, layers=layers)
+        elif kind == 'cassiopeia':
+            self.ranged_ground_apply(owner, target)
+        elif kind == 'brand' and ctx['kind'] == 'active':
+            self.ranged_brand_stack(owner, target, ctx.get('ranged_brand_layers', 1))
+        if ctx['kind'] == 'basic':
+            state = self.state(owner)
+            if kind == 'taric' and state.get('ranged_bravado', 0):
+                state['ranged_bravado'] -= 1
+                defense = self._get_de_ph(owner)+self._get_de_ma(owner)
+                with self.context(owner, 'response'):
+                    self.ranged_hit(owner, target, 0, raw=.90*defense, defense=defense, sure=True)
+                self.ranged_cd(owner, NORMAL_CD, 1)
+
+    def ranged_basic_finished(self, owner, target, landed):
+        if self.ranged_kind(owner) == 'teemo' and owner['hp'] > 0:
+            state = self.state(owner)
+            state['ranged_teemo_basic'] = (state.get('ranged_teemo_basic', 0)+1) % 3
+            if state['ranged_teemo_basic'] == 0 and target['hp'] > 0 and landed:
+                self.ranged_state(target, 'ranged_blind', 1, debuff=True)
+        self.ranged_cooperate(owner, target if landed else None)
+
+    def ranged_cooperate(self, ally, target):
+        if ally['hp'] <= 0:
+            return
+        for owner in self.ranged_allies(ally):
+            if self._buff(owner, 'camille_wild'):
+                continue
+            kind = self.ranged_kind(owner)
+            if kind not in ('orianna', 'lulu') or self.ranged_link(owner, kind) is not ally:
+                continue
+            if kind == 'orianna':
+                victim = next(iter(self.ranged_foes(owner, ally, 300, 1)), None)
+            else:
+                victim = target
+            if victim is None or victim['hp'] <= 0 or not self.ranged_limit(owner, 'ranged_assist', 2):
+                continue
+            with self.context(owner, 'response'):
+                if kind == 'orianna':
+                    self.ranged_hit(owner, victim, .95)
+                else:
+                    self.ranged_hit(owner, victim, 0, raw=.55*self._get_damage(ally)+.03*owner['hp_max'])
+
+    def ranged_twitch_layers(self, owner, target):
+        dots = target.get('_manual_dots', {})
+        if (owner['_owner_token'], 'ranged_twitch_poison') not in dots:
+            return 0
+        return self.state(target).get(('ranged_twitch_poison', owner['_owner_token']), {}).get('layers', 0)
+
+    def ranged_brand_stack(self, owner, target, count):
+        if self._status_immune(target):
+            return
+        key = (owner['_owner_token'], 'ranged_brand_burn')
+        dots = target.get('_manual_dots', {})
+        layers = dots.get(key, {}).get('layers', 0)+count
+        if layers < 3:
+            self.ranged_dot(owner, target, 'ranged_brand_burn', 'burn', .35*layers, 3)
+            dots = target.get('_manual_dots', {})
+            if key in dots:
+                dots[key]['layers'] = layers
+            return
+        dots.pop(key, None)
+        amount = min(.13*target['hp_max'], self._get_damage(owner)*3.8)
+        with self.context(owner, 'response'):
+            for enemy in self.ranged_foes(owner, target, 300):
+                self.ranged_hit(owner, enemy, 0, raw=amount, sure=True)
+
+    def ranged_ground(self, owner, target):
+        return self.state(target).get(('ranged_ground', owner.get('_owner_token')))
+
+    def ranged_ground_apply(self, owner, target):
+        state = self.ranged_ground(owner, target)
+        removed = state['removed'] if state else min(5000, self._get_flee(target))
+        self.ranged_state(target, ('ranged_ground', owner['_owner_token']), 2,
+                          debuff=True, owner=owner, removed=max(0, removed))
+
+    def ranged_intercept(self, mover):
+        ctx = self._context(mover)
+        if not ctx or ctx['kind'] != 'active':
+            return False
+        for key, state in tuple(self.state(mover).items()):
+            if not isinstance(key, tuple) or key[0] != 'ranged_ground':
+                continue
+            owner = state['owner']
+            if owner['hp'] > 0 and owner['line'] == mover['line'] and self.ranged_limit(owner, 'ranged_fangs', 2):
+                with self.context(owner, 'response'):
+                    self.ranged_fangs(owner, mover, owner['skill']['skills'][0][4:])
+            ctx['ftc_move_interrupted'] = True
+            return True
+        return False
+
+    def ranged_mushroom(self, mover):
+        for owner in self.opponents(mover):
+            if owner['line'] != mover['line'] or self.ranged_kind(owner) != 'teemo':
+                continue
+            pool = self.state(owner)['ranged_mushrooms']
+            if pool.get(mover['line'], 0) and self.ranged_limit(owner, 'ranged_traps', 2):
+                pool[mover['line']] -= 1
+                with self.context(owner, 'response'):
+                    for target in self.ranged_foes(owner, mover, 250):
+                        self.ranged_hit(owner, target, 1.70, bonus=.08*mover['hp_max'])
+
+    def ranged_moved(self, mover, old_line, old_pos, *, forced=False, advance=False):
+        if old_line == mover['line'] and old_pos == mover['pos']:
+            return
+        if self.ranged_kind(mover) == 'twistedfate' and old_line != mover['line']:
+            self.ranged_dice(mover)
+        if not forced and advance:
+            ctx = self._context(mover)
+            if ctx and ctx['kind'] == 'active':
+                self.state(mover)['ranged_advance'] = self.round_index
+                self.ranged_mushroom(mover)
+        for owner in self.opponents(mover):
+            if owner['line'] != mover['line'] or self.ranged_kind(owner) != 'janna' or not self.hero(mover):
+                continue
+            protected = [owner] + [u for u in self.ranged_allies(owner, exclude=True)
+                                   if self.ranged_eye(owner, u)]
+            entered = any(abs(mover['pos']-u['pos']) <= 350
+                          and (old_line != u['line'] or abs(old_pos-u['pos']) > 350) for u in protected)
+            if entered and self.ranged_limit(owner, 'ranged_tornado', 2):
+                self.ranged_push(mover, 300)
+                self.ranged_status(owner, mover, 'weak', 2, .30)
+
+    def ranged_eye(self, owner, ally):
+        entry = self.state(ally).get(('ranged_eye', owner['_owner_token']))
+        return bool(entry and self._buff(ally, 'shield') is entry['shield'] and entry['shield'].value > 0)
+
+    def ranged_defense_bonus(self, unit):
+        factor = 1
+        flat = 0
+        for owner in self.ranged_allies(unit):
+            kind = self.ranged_kind(owner)
+            if kind == 'orianna' and self.state(owner).get('ranged_link') is unit:
+                factor += .45
+            elif kind == 'taric' and (owner is unit or self.state(owner).get('ranged_link') is unit):
+                flat += .35*owner['de_ph']
+        return flat, factor
+
+    def ranged_incoming(self, target, amount, kind, source, dot_kind):
+        state = self.state(target)
+        if kind == 4:
+            wounds = [entry['reduction'] for key, entry in state.items()
+                      if isinstance(key, tuple) and key[0] == 'ranged_wound']
+            if self.ranged_kind(target) == 'vladimir' and target['hp'] <= .60*target['hp_max']:
+                amount *= 1.30
+            return int(amount*(1-max(wounds, default=0)))
+        if kind in (1, 2, 3, 6, 7, 8):
+            if source is not None:
+                hero = self.ranged_kind(source)
+                if hero == 'fiddlesticks' and (self._buff(target, 'silence') or self._buff(target, 'stun')):
+                    amount *= 1.30
+                if hero == 'vladimir' and source['hp'] > .60*source['hp_max']:
+                    ctx = self._context(source)
+                    if ctx and ctx['kind'] != 'basic' or dot_kind:
+                        amount *= 1.20
+                bound = self.ranged_ground(source, target)
+                if bound:
+                    amount *= 1+(bound['removed']//1000)*.08
+            if any(isinstance(key, tuple) and key[0] == 'ranged_plague' for key in state):
+                amount *= 1.20
+            if not dot_kind and kind <= 3:
+                reductions = [state.get('ranged_pool', {}).get('reduction', 0)]
+                for key, value in state.items():
+                    if isinstance(key, tuple) and key[0] in ('ranged_sanctuary', 'ranged_monsoon'):
+                        reductions.append(value['reduction'])
+                amount *= 1-max(reductions)
+        return amount
+
+    def _get_damage(self, unit):
+        value = super()._get_damage(unit)
+        state = self.state(unit)
+        value += state.get('ranged_ap', 0)
+        value *= 1-state.get('ranged_polymorph', {}).get('attack', 0)
+        shield = self._buff(unit, 'shield')
+        if shield and shield.value > 0 and any(
+            isinstance(key, tuple) and key[0] == 'ranged_eye' and entry['shield'] is shield
+            for key, entry in state.items()
+        ):
+            value *= 1.30
+        if stacks := state.get('ranged_frost', {}).get('stacks', 0):
+            value *= 1+.15*stacks
+        return value
+
+    def _get_de_ph(self, unit, ignore_sunder=False):
+        value = super()._get_de_ph(unit, ignore_sunder)
+        flat, factor = self.ranged_defense_bonus(unit)
+        stacks = sum(self.ranged_twitch_layers(owner, unit) for owner in self.opponents(unit)
+                     if self.ranged_kind(owner) == 'twitch')
+        return int((value+flat)*factor*(1-min(.90, .05*stacks)))
+
+    def _get_de_ma(self, unit, ignore_sunder=False):
+        value = super()._get_de_ma(unit, ignore_sunder)
+        flat, factor = self.ranged_defense_bonus(unit)
+        return int((value+flat)*factor)
+
+    def _defense_against(self, source, target, damage_type):
+        value = super()._defense_against(source, target, damage_type)
+        ctx = self._context(source) if source is not None else None
+        pen = ctx.get('ranged_pen') if ctx else None
+        return int(value*(1-pen[1])) if pen and pen[0] == damage_type else value
+
+    def _get_flee(self, unit):
+        value = super()._get_flee(unit)
+        if any(self.ranged_kind(owner) == 'janna' for owner in self.ranged_allies(unit)):
+            value += 2500
+        return max(0, value-max((entry['removed'] for key, entry in self.state(unit).items()
+                                 if isinstance(key, tuple) and key[0] == 'ranged_ground'), default=0))
+
+    def _get_hit(self, unit):
+        value = super()._get_hit(unit)
+        ctx = self._context(unit)
+        if (ctx and self.ranged_kind(unit) == 'nidalee' and (target := ctx.get('ranged_aim'))
+                and self.marked(unit, target, 'ranged_hunt')):
+            return value+3500
+        return value
+
+    def _get_speed(self, unit):
+        value = super()._get_speed(unit)
+        return int(value*1.25) if any(self.ranged_kind(owner) == 'janna' for owner in self.ranged_allies(unit)) else value
+
+    def _get_raw_attack_range(self, unit):
+        base = super()._get_raw_attack_range(unit)
+        state = self.state(unit)
+        kind = self.ranged_kind(unit)
+        if kind == 'nidalee':
+            return 350 if state.get('ranged_cougar') else 650
+        if kind == 'tristana':
+            return 750+50*min(4, self.round_index//2)
+        return base+(250 if state.get('ranged_spray') else 0)
+
+    def _is_ranged_skill_caster(self, unit):
+        if self.ranged_kind(unit) == 'nidalee' and self.state(unit).get('ranged_cougar'):
+            return False
+        return super()._is_ranged_skill_caster(unit)
+
+    def _roll_attack(self, attacker, target, **options):
+        critical = super()._roll_attack(attacker, target, **options)
+        if critical > 1 and self.ranged_kind(attacker) == 'tristana':
+            critical *= 1+.08*min(4, self.round_index//2)
+        return critical
+
+
+    def ranged_stunned(self, target):
+        for owner in self.opponents(target):
+            if (owner['line'] == target['line'] and self.ranged_kind(owner) == 'anivia'
+                    and not self._buff(owner, 'camille_wild')):
+                state = self.state(owner)
+                stacks = min(3, 1+state.get('ranged_frost', {}).get('stacks', 0))
+                self.ranged_state(owner, 'ranged_frost', 2, stacks=stacks)

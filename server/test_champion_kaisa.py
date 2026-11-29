@@ -6,6 +6,7 @@ from battle_engine import base_unit
 from bonds_104 import profile_bonds
 from champion_camille import CHAMPION as CAMILLE
 from champion_kaisa import AID as KAISA, CAPTAIN, NORMAL, PASSIVE, builtin_asset
+from champion_kaisa_battle import apply_beacon
 from gameplay_roster import GameplayRosterEquipment
 from gateway import load_game_config
 from manual_ability_sim import SkillCompleteBattle
@@ -122,6 +123,38 @@ class ChampionKaisaTests(unittest.TestCase):
         self.assertTrue(battle._apply_native_skill(owner, battle.b))
         self.assertIsNotNone(battle._buff(other_a, 'stun'))
         self.assertLess(other_a['hp'], hp_before_detonate)
+
+    def test_seeker_physical_hit_consumes_existing_beacon_before_lance_marks_other_lane(self):
+        for physical_hit in (False, True):
+            with self.subTest(physical_hit=physical_hit):
+                owner = self.unit(KAISA, 1, 0, .9)
+                front = self.unit('A_1001_5', 2, 0, .3)
+                lance_target = self.unit('A_1028_6', 2, 1, .3)
+                battle = SkillCompleteBattle([owner], [front, lance_target], config=self.cfg)
+                owner = battle.a[0]
+                front, lance_target = battle.b
+                apply_beacon(battle, owner, front)
+                with patch.object(battle, 'hit', side_effect=lambda a, t, ratio, kind, **kwargs: physical_hit if kind == 1 else True):
+                    self.assertTrue(battle._apply_native_skill(owner, battle.b))
+                self.assertEqual(id(owner) in front['_champ_kaisa_beacons'], not physical_hit)
+                self.assertEqual(battle._buff(front, 'stun') is not None, physical_hit)
+                self.assertIn(id(owner), lance_target['_champ_kaisa_beacons'])
+
+    def test_apex_detonates_existing_beacon_only_if_either_component_hits(self):
+        for damage_hits in ((False, False), (True, False), (False, True)):
+            with self.subTest(damage_hits=damage_hits):
+                owner = self.unit(KAISA, 1, 0, .8, leader=True)
+                foe = self.unit('A_1001_5', 2, 0, .3)
+                battle = SkillCompleteBattle([owner], [foe], config=self.cfg)
+                owner, foe = battle.a[0], battle.b[0]
+                apply_beacon(battle, owner, foe)
+                mark = foe['_champ_kaisa_beacons'][id(owner)]
+                outcomes = iter(damage_hits)
+                with patch.object(battle, 'hit', side_effect=lambda *args, **kwargs: next(outcomes, False)) as hit:
+                    self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+                self.assertGreaterEqual(hit.call_count, 2)
+                self.assertEqual(battle._buff(foe, 'stun') is not None, any(damage_hits))
+                self.assertEqual(foe['_champ_kaisa_beacons'][id(owner)] is mark, not any(damage_hits))
 
     def test_camille_cross_lane_synergy_conducts_stun_protects_both_lanes_and_honors_bond(self):
         kaisa = self.unit(KAISA, 1, 2, .80, bonds=('champion_twins_106',))

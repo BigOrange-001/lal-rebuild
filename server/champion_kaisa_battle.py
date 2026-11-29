@@ -354,11 +354,14 @@ def execute(battle, owner, ability, action):
                 key=lambda u: abs(u['pos'] - front['pos']),
             )
             victims = [front, *nearby[:max(0, int(max_lane) - 1)]]
+            wings = kit_action(owner, 'skillB', 'wings')
             for victim in victims:
                 if owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0:
-                    _hit(battle, owner, victim, float(phys_atk), 1)
+                    hit = _hit(battle, owner, victim, float(phys_atk), 1)
                     if victim.get('hp', 0) > 0 and push_dist > 0 and not battle._buff(victim, 'purify'):
                         battle._check_move(victim, False, int(push_dist), forced=True)
+                    if hit and wings and owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0 and not battle._buff(owner, 'camille_wild'):
+                        detonate_beacon(battle, owner, victim, wings)
 
         if owner.get('hp', 0) <= 0:
             return True
@@ -419,12 +422,11 @@ def execute(battle, owner, ability, action):
             victims = [primary, *(u for u in ordered if u is not primary)][:int(max_foes)] if primary in ordered else ordered[:int(max_foes)]
             for victim in victims:
                 if owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0:
-                    if mag_atk > 0:
-                        _hit(battle, owner, victim, float(mag_atk), 2)
+                    hit = mag_atk > 0 and _hit(battle, owner, victim, float(mag_atk), 2)
                     if owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0 and mag_hp > 0:
                         hp_ratio = owner['hp_max'] * float(mag_hp) / max(1, battle._get_damage(owner))
-                        _hit(battle, owner, victim, hp_ratio, 2, no_crit=True)
-                    if owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0:
+                        hit = _hit(battle, owner, victim, hp_ratio, 2, no_crit=True) or hit
+                    if hit and owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0:
                         apply_beacon(battle, owner, victim, int(duration))
             if owner.get('hp', 0) > 0 and primary.get('hp', 0) > 0:
                 apply_stance_debuff(battle, owner, primary, int(duration))

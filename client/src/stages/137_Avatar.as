@@ -14447,13 +14447,15 @@ package com.meng52.game.module.avatar
                   reline(line,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+towardOwner*int(action[6]))));
                victims=[front].concat(abilityCandidates(otherTeam,line,front.pos,Number(action[7]),Math.max(0,int(action[8])-1),false,"nearest",[front]));
                var pushDist:int=int(action[10]);
+                var wings:Array=champKaisaAction(skillB,"wings");
                for each(victim in victims)
                {
                   if(hp>0 && victim.hp>0)
                   {
-                     abilityHit(victim,Number(action[9]),1,"FX_CHAMP_KAISA_SEEK");
+                      var seekerHit:Boolean=abilityHit(victim,Number(action[9]),1,"FX_CHAMP_KAISA_SEEK");
                      if(victim.hp>0 && pushDist>0 && !victim.buffs["purify"] && !victim.s2AnnieImmune())
                         victim.checkMove(false,pushDist,this,-1,true);
+                      if(seekerHit && wings && !camilleWild && hp>0 && victim.hp>0) champKaisaDetonate106(victim,wings);
                   }
                }
             }
@@ -14519,16 +14521,16 @@ package com.meng52.game.module.avatar
                {
                   if(hp>0 && victim.hp>0)
                   {
-                     if(magAtk>0) abilityHit(victim,magAtk,2,"FX_CHAMP_KAISA_APEX");
+                      var apexHit:Boolean=magAtk>0 && abilityHit(victim,magAtk,2,"FX_CHAMP_KAISA_APEX");
                      if(hp>0 && victim.hp>0 && magHp>0)
                      {
                         var curCtx:Object=currentAbilityAttack();
                         var hadNoCrit:Boolean=Boolean(curCtx && curCtx.noCrit106);
                         if(curCtx) curCtx.noCrit106=true;
-                        try { abilityHit(victim,hpMax*magHp/Math.max(1,getDamage()),2,"FX_CHAMP_KAISA_APEX"); }
+                         try { if(abilityHit(victim,hpMax*magHp/Math.max(1,getDamage()),2,"FX_CHAMP_KAISA_APEX")) apexHit=true; }
                         finally { if(curCtx) { if(hadNoCrit) curCtx.noCrit106=true; else delete curCtx.noCrit106; } }
                      }
-                     if(hp>0 && victim.hp>0) champKaisaApplyBeacon106(victim,duration);
+                      if(apexHit && hp>0 && victim.hp>0) champKaisaApplyBeacon106(victim,duration);
                   }
                }
                if(hp>0 && primary.hp>0) champKaisaStanceDebuff106(primary,duration);

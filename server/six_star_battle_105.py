@@ -257,13 +257,15 @@ class SixStarBattleMixin(SixStarFollowupBattle, SixStarExtendedBattle, SixStarRe
         derived = bool(ctx.get('six_force_crit'))
         if ctx.get('six_fiora_true'):
             damage_type=3
-            amount=self._final_direct_damage(int(target['hp_max']*ctx['six_fiora_true']),target,crit,ctx.get('six_force_crit',False))
+            derived = False
+            amount=self._final_direct_damage(int(target['hp_max']*ctx['six_fiora_true']),target,1,False)
         elif ctx.get('six_shen_strike') and shen is not None:
             damage_type = 1
+            derived = False
             amount = damage_before_final(int(attacker['hp_max']*shen['ratio']), sign_a, sign_b, 1,
                                          self._defense_against(attacker,target,1), 0, self._attack, 1,
                                          base_attack=attacker.get('ap',0), rules=self._combat_rules)
-            amount = self._final_direct_damage(amount, target, crit)
+            amount = self._final_direct_damage(amount, target, 1)
         elif ctx['kind'] in ('basic', 'active') and ctx.get('six_slot') != 'skillB' and state.get('highlander', {}).get('extra'):
             damage_type = 3
             derived = True

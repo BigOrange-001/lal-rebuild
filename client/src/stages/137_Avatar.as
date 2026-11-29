@@ -1363,13 +1363,21 @@ package com.meng52.game.module.avatar
             if(!target) return false;
             neighbors=sixBatchNear105(target,500);
             var attack:Number=Tools.toInt(getDamage()*(1+checkTalent(1)));
-            var damage:Number=attack*Number(action[4])+(target.hpMax-target.hp)*Number(action[5]);
+            var baseDamage:Number=attack*Number(action[4]);
+            var missingDamage:Number=Math.max(0,target.hpMax-target.hp)*Number(action[5]);
             context.sixBatchJinxRocket105=true;
             try
             {
-               sixStarHit105(target,damage/Math.max(1,attack),1,effect);
+               sixStarHit105(target,baseDamage/Math.max(1,attack),1,effect);
+               if(hp>0 && target.hp>0 && missingDamage>0)
+                  sixNextRaw105(target,missingDamage,1,effect,-1,true);
                for each(foe in neighbors)
-                  sixStarHit105(foe,damage*Number(action[6])/Math.max(1,Tools.toInt(getDamage()*(1+checkTalent(1)))),1,effect);
+               {
+                  if(hp>0 && foe.hp>0)
+                     sixStarHit105(foe,baseDamage*Number(action[6])/Math.max(1,Tools.toInt(getDamage()*(1+checkTalent(1)))),1,effect);
+                  if(hp>0 && foe.hp>0 && missingDamage>0)
+                     sixNextRaw105(foe,missingDamage*Number(action[6]),1,effect,-1,true);
+               }
             }
             finally { delete context.sixBatchJinxRocket105; }
             return true;
@@ -1610,11 +1618,17 @@ package com.meng52.game.module.avatar
          return action && action[1]=="six_next_"+name+"_p" ? action : null;
       }
 
-      private function sixNextRaw105(target:Avatar, amount:Number, type:int, effect:String, defenseBase:Number = -1) : void
+      private function sixNextRaw105(target:Avatar, amount:Number, type:int, effect:String, defenseBase:Number = -1, noCrit:Boolean = false) : void
       {
          var attack:Number=Tools.toInt(getDamage()*(1+checkTalent(1)));
          if(amount>0 && attack>0)
-            sixStarHit105(target,type==3 ? trueSkillCoefficient104(amount/attack) : amount/attack,type,effect,defenseBase);
+         {
+            var current:Object=currentAbilityAttack();
+            var hadNoCrit:Boolean=Boolean(current && current.noCrit106);
+            if(noCrit && current) current.noCrit106=true;
+            try { sixStarHit105(target,type==3 ? trueSkillCoefficient104(amount/attack) : amount/attack,type,effect,defenseBase); }
+            finally { if(noCrit && current) { if(hadNoCrit) current.noCrit106=true; else delete current.noCrit106; } }
+         }
       }
 
       private function sixNextHeal105(amount:Number) : void
@@ -1961,7 +1975,7 @@ package com.meng52.game.module.avatar
                abilityControl(primary,"stun",1);
                for each(target in foes)
                {
-                  sixNextRaw105(target,hpMax*Number(a[5]),2,effect);
+                  sixNextRaw105(target,hpMax*Number(a[5]),2,effect,-1,true);
                   if(target.hp>0)
                   {
                      target.checkMove(false,400,this,-1,true);
@@ -1976,7 +1990,7 @@ package com.meng52.game.module.avatar
                   if(!foes.length) continue;
                   target=foes[0];
                   abilityControl(target,"stun",2);
-                  sixNextRaw105(target,hpMax*Number(a[4]),2,effect);
+                  sixNextRaw105(target,hpMax*Number(a[4]),2,effect,-1,true);
                }
                return true;
          }
@@ -2573,7 +2587,8 @@ package com.meng52.game.module.avatar
             attack.sixDerived105=true;
             try
             {
-               target.injured(bonus,bonusType==1 || fiora ? crit : 1,DisplayTools.getAttrs("FX60_SLASH"),
+               // Percentage-HP bonus damage (Fiora/Shen) cannot crit unless explicitly declared.
+               target.injured(bonus,1,DisplayTools.getAttrs("FX60_SLASH"),
                   bonusType,this,false,this,null,"",bonusType==3 && !fiora);
             }
             finally { delete attack.sixDerived105; }
@@ -10548,6 +10563,8 @@ package com.meng52.game.module.avatar
             case "ecommand": return .8;
             case "eguard": return .8;
             case "egrow": return .8;
+            case "epurge": return .95;
+            case "eretaliate": return .9;
             case "kblade": return .7;
             case "kback": return .75;
             case "kphase": return .6;
@@ -11456,6 +11473,41 @@ package com.meng52.game.module.avatar
             }
             hfxDMotes106(out,"star",seed+2,t,sx,sy+10,4,.05,.65,60,50,.16,CREAM);
          }
+         else if(kind=="epurge")
+         {
+            // Unreasonable team cleanse: a jade-gold festive lantern halo wraps each ally and lifts away debuffs.
+            e=hfxDEnv106(t,0,.9,.12,.35);
+            hfxDP106(out,"glow",sx,sy,.95,.95,0,.3*e,JADE);
+            hfxDP106(out,"ring",sx,sy+2,.48,.48,t*2.4,.52*e,JADE);
+            hfxDRing106(out,t,sx,sy+30,0,.55,.18,.85,.65,GOLD);
+            hfxDRing106(out,t,sx,sy+30,.12,.5,.16,.72,.55,JADE);
+            hfxDMotes106(out,"star",seed,t,sx,sy+14,6,0,.78,76,66,.2,CREAM);
+            hfxDMotes106(out,"dot",seed+5,t,sx,sy+18,8,.05,.72,70,74,.28,GOLD);
+         }
+         else if(kind=="eretaliate")
+         {
+            // Unreasonable global retaliation: a crimson-gold firecracker streaks to each enemy and bursts in festive flames.
+            fl=.35;p=t/fl;
+            if(p<=1)
+            {
+               px=sx+dx*p;py=sy+dy*p-52*Math.sin(p*Math.PI);
+               for(i=1;i<5;i++)
+               {
+                  f=Math.max(0,p-i*.06);
+                  hfxDP106(out,"spark",sx+dx*f,sy+dy*f-52*Math.sin(f*Math.PI),.55,.4,ang,.65-.12*i,i%2 ? GOLD : ORANGE);
+               }
+               hfxDP106(out,"glow",px,py,.45,.45,0,.65,RED);
+               hfxDP106(out,"cracker",px,py,.72,.72,t*16,.9,0xFFFFFF,false);
+               hfxDP106(out,"glow",px+4,py-12,.28,.28,0,.65,GOLD);
+            }
+            hfxDFlash106(out,"glow",t,tx,ty,fl,.28,.35,1.05,.75,RED);
+            hfxDFlash106(out,"glow",t,tx,ty,fl+.04,.24,.28,.75,.65,GOLD);
+            hfxDRing106(out,t,tx,ty+28,fl,.45,.16,.8,.7,GOLD);
+            hfxDRing106(out,t,tx,ty+28,fl+.08,.4,.14,.62,.6,RED);
+            hfxDSparks106(out,seed,t,tx,ty,10,fl,.36,52,CREAM);
+            hfxDBurst106(out,"dot",seed+3,t,tx,ty,8,fl+.02,.52,54,68,.26,RED,false,0);
+            hfxDSmoke106(out,seed+7,t,tx,ty+6,3,fl+.06,.48,28,.34,.28,0xE8D8C8);
+         }
       }
       private static function hfxDEkko106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
       {
@@ -11800,9 +11852,25 @@ package com.meng52.game.module.avatar
       private function hfxDCast106(kind:String, target:Avatar, extra:Object) : Boolean
       {
          var n:int=0;
+         var unit:Avatar;
+         if(kind=="1221_unreasonable")
+         {
+            if(extra && extra.allies) for each(unit in extra.allies)
+            {
+               if(!unit || unit.hp<=0) continue;
+               heroFx106("d:epurge",unit,{from:unit,follow:true});
+            }
+            var delay:Number=extra && extra.delay!=null ? Number(extra.delay) : .45;
+            if(extra && extra.enemies) for each(unit in extra.enemies)
+            {
+               if(!unit || unit.hp<=0) continue;
+               heroFx106("d:eretaliate",unit,{delay:delay});
+            }
+            return true;
+         }
          if(kind!="1201_purge") return false;
          // A King's Verdict kill cleanses the lane: after the sword lands.
-         if(extra && extra.allies) for each(var unit:Avatar in extra.allies)
+         if(extra && extra.allies) for each(unit in extra.allies)
          {
             if(!unit || unit.hp<=0 || n>=6) continue;
             heroFx106("d:gpurge",unit,{delay:.75+n*.05});++n;
@@ -12977,16 +13045,29 @@ package com.meng52.game.module.avatar
          return action && action[0]=="manual_ability" && action[1]=="champion_camille_"+ability ? action : null;
       }
 
+      private function camilleSoloInLane() : Boolean
+      {
+         if(!GameMap.currentMap) return false;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            if(ally && ally!==this && ally.hp>0 && ally.line==line) return false;
+         return true;
+      }
+
       private function camilleTarget(health:Boolean) : Avatar
       {
          if(!GameMap.currentMap) return null;
-         var best:Avatar=null;
+         var laneOnly:Boolean=health && camilleSoloInLane();
+         var bestHero:Avatar=null;
+         var bestAny:Avatar=null;
          for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
          {
-            if(!foe || foe.hp<=0 || foe.getType()!=1 || foe.isManualSummonUnit) continue;
-            if(!best || (health ? foe.hpMax>best.hpMax : foe.getDamage()>best.getDamage())) best=foe;
+            if(!foe || foe.hp<=0) continue;
+            if(laneOnly && foe.line!=line) continue;
+            if(!bestAny || (health ? foe.hpMax>bestAny.hpMax : foe.getDamage()>bestAny.getDamage())) bestAny=foe;
+            if(foe.getType()!=1 || foe.isManualSummonUnit) continue;
+            if(!bestHero || (health ? foe.hpMax>bestHero.hpMax : foe.getDamage()>bestHero.getDamage())) bestHero=foe;
          }
-         return best;
+         return bestHero ? bestHero : bestAny;
       }
 
       private function camilleCanCast(ability:String) : Boolean
@@ -13099,8 +13180,19 @@ package com.meng52.game.module.avatar
             for each(var victim:Avatar in victims)
                if(victim.hp>0 && hp>0)
                {
-                  var ratio:Number=Number(action[5+2*index])+Number(action[6+2*index])*victim.hpMax/Math.max(1,getDamage());
-                  abilityHit(victim,ratio,index==0 ? 1 : 3,"");
+                  var kind:int=index==0 ? 1 : 3;
+                  var attackRatio:Number=Number(action[5+2*index]);
+                  var healthRatio:Number=Number(action[6+2*index]);
+                  if(attackRatio>0) abilityHit(victim,attackRatio,kind,"");
+                  if(victim.hp>0 && hp>0 && healthRatio>0)
+                  {
+                     // Percentage-HP damage cannot crit unless explicitly declared.
+                     var current:Object=currentAbilityAttack();
+                     var hadNoCrit:Boolean=Boolean(current && current.noCrit106);
+                     if(current) current.noCrit106=true;
+                     try { abilityHit(victim,healthRatio*victim.hpMax/Math.max(1,getDamage()),kind,""); }
+                     finally { if(current) { if(hadNoCrit) current.noCrit106=true; else delete current.noCrit106; } }
+                  }
                }
          return true;
       }
@@ -13204,19 +13296,32 @@ package com.meng52.game.module.avatar
          var launchTime:Number=castTime+0.45;
          var flightTime:Number=0.35;
          layer.delayCall(layer.infoLayer.showSkill,castTime,"不讲道理",this,team==1 ? "skill0Bg" : "skill1Bg");
-         for each(var target:Avatar in targets)
+         var allies:Vector.<Avatar>=map ? map.getAliveList(team) : null;
+         if(allies && layer.infoLayer && layer.infoLayer.popTextForAvatar != null)
          {
-            if(!target || target.hp<=0) continue;
-            var bullet:Object=DisplayTools.getAttrs("FX60_MAGIC");
-            if(!bullet) continue;
-            bullet.a1=this;
-            bullet.par=layer.effectLayer;
-            bullet.x1=GameMapConfig.lineToPixel(map.getShowLine(line),offset);
-            bullet.y1=GameMapConfig.posToPixel(pos);
-            bullet.x2=GameMapConfig.lineToPixel(map.getShowLine(target.line),target.offset);
-            bullet.y2=GameMapConfig.posToPixel(target.pos);
-            bullet.sp=Math.max(1,new Point(bullet.x2-bullet.x1,bullet.y2-bullet.y1).length/flightTime);
-            layer.delayCall(DisplayTools.addBullet,launchTime,bullet);
+            for each(var ally:Avatar in allies)
+            {
+               if(!ally || ally.hp<=0) continue;
+               layer.delayCall(layer.infoLayer.popTextForAvatar,castTime,"净化·免疫",ally,0x8CFFB0,-1,false);
+            }
+         }
+         var claimed:Boolean=heroFxClaim106("cast","1221_unreasonable",this,{allies:allies,enemies:targets,delay:launchTime-castTime});
+         if(!claimed)
+         {
+            for each(var target:Avatar in targets)
+            {
+               if(!target || target.hp<=0) continue;
+               var bullet:Object=DisplayTools.getAttrs("FX60_MAGIC");
+               if(!bullet) continue;
+               bullet.a1=this;
+               bullet.par=layer.effectLayer;
+               bullet.x1=GameMapConfig.lineToPixel(map.getShowLine(line),offset);
+               bullet.y1=GameMapConfig.posToPixel(pos);
+               bullet.x2=GameMapConfig.lineToPixel(map.getShowLine(target.line),target.offset);
+               bullet.y2=GameMapConfig.posToPixel(target.pos);
+               bullet.sp=Math.max(1,new Point(bullet.x2-bullet.x1,bullet.y2-bullet.y1).length/flightTime);
+               layer.delayCall(DisplayTools.addBullet,launchTime,bullet);
+            }
          }
          // Settle rules in the current action and schedule status visuals at impact.
          GameMap.actionDelay=launchTime+flightTime;
@@ -15650,7 +15755,9 @@ package com.meng52.game.module.avatar
          var _loc4_:Number = ratioDamage104() ? opposedCritChance105(delta) :
              Tools.toInt(Math.min(_loc6_[7],Math.max(0,_loc6_[5]+100*delta/(_loc5_+_loc8_+_loc6_[11]))));
          GameMapTools.gameTrace("暴击判定",param1.id,param2.id);
-         var sixAttack:Object=param1.skillB ? currentAbilityAttack() : null;
+         var currentAttack106:Object=currentAbilityAttack();
+         if(currentAttack106 && currentAttack106.owner===param1 && currentAttack106.noCrit106) return 1;
+         var sixAttack:Object=param1.skillB ? currentAttack106 : null;
          var force:Boolean=sixAttack && sixAttack.owner===param1 && sixAttack.sixForceCrit105;
          var chance:Number=_loc4_;
          if(sixAttack && sixAttack.owner===param1 && sixAttack.kind=="active" && param1.skillB)

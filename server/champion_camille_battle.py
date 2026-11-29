@@ -46,11 +46,17 @@ def execute(battle, owner, ability, action):
     if battle._rooted(owner):
         return False
     foes = battle.opponents(owner)
-    heroes = [unit for unit in foes if battle._get_type(unit) == 1 and not battle._buff(unit, 'summon')]
-    if not heroes:
+    if not foes:
         return False
     if ability == 'smite':
-        target = max(heroes, key=lambda unit: unit['hp_max'])
+        allies = owner.get('_team') or (battle.a if battle._team_number(owner) == 1 else battle.b)
+        solo = not any(unit is not owner and unit.get('hp', 0) > 0 and unit.get('line') == owner['line']
+                       for unit in allies)
+        pool = [unit for unit in foes if unit['line'] == owner['line']] if solo else foes
+        if not pool:
+            return False
+        heroes = [unit for unit in pool if battle._get_type(unit) == 1 and not battle._buff(unit, 'summon')]
+        target = max(heroes or pool, key=lambda unit: unit['hp_max'])
         ratio, turns, forms = action[4:7]
         battle._add_buff(target, WILD, turns)
         if battle._buff(target, WILD) is not None:
@@ -61,11 +67,13 @@ def execute(battle, owner, ability, action):
         return True
 
     trophy_aid, p_atk, p_hp, t_atk, t_hp, radius, extra, stun, lifetime = action[4:13]
-    target = max(heroes, key=battle._get_damage)
+    heroes = [unit for unit in foes if battle._get_type(unit) == 1 and not battle._buff(unit, 'summon')]
+    target = max(heroes or foes, key=battle._get_damage)
     original_pos = owner['pos']
     trophy = battle._spawn_summon(owner, trophy_aid, 1, lifetime, bounded=True, skill_level=1)
     if trophy is None:
         return False
+    trophy['_skill_cd'] = trophy['skill']['pl'][0]
     trophy['pos'] = original_pos
     trophy['ap'] = trophy['range'] = 0
     trophy['new_4attrs'] = dict.fromkeys(('hit', 'flee', 'crit', 'tough'), 0)
@@ -90,6 +98,10 @@ def execute(battle, owner, ability, action):
     for kind, attack_ratio, health_ratio in ((1, p_atk, p_hp), (3, t_atk, t_hp)):
         for victim in targets:
             if owner['hp'] > 0 and victim['hp'] > 0:
-                ratio = attack_ratio + victim['hp_max'] * health_ratio / max(1, battle._get_damage(owner))
-                battle.hit(owner, victim, ratio, kind)
+                if attack_ratio > 0:
+                    battle.hit(owner, victim, attack_ratio, kind)
+                if owner['hp'] > 0 and victim['hp'] > 0 and health_ratio > 0:
+                    # Percentage-HP damage cannot crit unless explicitly declared.
+                    hp_ratio = victim['hp_max'] * health_ratio / max(1, battle._get_damage(owner))
+                    battle.hit(owner, victim, hp_ratio, kind, no_crit=True)
     return True

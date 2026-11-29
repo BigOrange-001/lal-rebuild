@@ -159,6 +159,8 @@ def build_static_config(path):
  apply_resource_drops_104(document)
  from six_star_balance_105 import apply_six_star_balance
  apply_six_star_balance(document)
+ from erlang_xinzhao_balance import apply_erlang_xinzhao_balance
+ apply_erlang_xinzhao_balance(document)
  from bonds_104 import apply_bonds_104
  apply_bonds_104(document)
  from equipment_bonds_104 import apply_equipment_bonds_104

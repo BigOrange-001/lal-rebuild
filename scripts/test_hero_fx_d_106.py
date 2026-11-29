@@ -233,6 +233,9 @@ annie.skin2.castSkill=null;claim(annie,'strike','1221',a);claim(annie,'shield','
 assert.deepEqual(kinds(played),['d:efeast','d:eroar','d:eslam','d:ecommand','d:eguard']);
 assert.equal(played[1][2].from,bear);
 const cub=hero(0);cub.skin2.bearOwner=annie;played=[];assert.ok(claim(cub,'pulse','bear'));assert.deepEqual(kinds(played),['d:egrow']);
+played=[];assert.ok(claim(annie,'cast','1221_unreasonable',annie,{allies:[annie,bear],enemies:[a,b],delay:.45}));
+assert.deepEqual(kinds(played),['d:epurge','d:epurge','d:eretaliate','d:eretaliate']);
+assert.equal(played[0][2].from,annie);assert.equal(played[1][2].from,bear);assert.equal(played[2][2].delay,.45);
 
 // Ekko: out and back; after Chronobreak the next Timewinder opens with the phase strike.
 let ekko=hero(1140,{skin2:{castSkill:{}}});played=[];

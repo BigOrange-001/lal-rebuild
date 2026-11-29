@@ -45,12 +45,18 @@ class ChampionCamilleTests(unittest.TestCase):
         for unit, ap in ((target, 100), (front, 10)):
             unit.update(ap=ap, hp=100000, hp_max=100000)
         self.assertEqual(owner['skill']['skills'][0][5:9], [2, .15, 4, .20])
-        self.assertEqual(owner['skill']['pl'][:2], [0, 3])
+        self.assertEqual(owner['skill']['pl'][:2], [0, 2])
+        self.assertEqual(owner['leader_skill']['pl'][:2], [1, 2])
+        self.assertEqual(owner['skillB']['pl'][:2], [0, 1])
         origin = owner['pos']
         with patch.object(battle, 'hit', wraps=battle.hit) as hit:
             self.assertTrue(battle._apply_native_skill(owner, battle.b))
-            self.assertEqual([call.args[3] for call in hit.call_args_list], [1, 1, 3, 3])
+            self.assertEqual([(call.args[3], bool(call.kwargs.get('no_crit'))) for call in hit.call_args_list],
+                             [(1, False), (1, True), (1, False), (1, True),
+                              (3, False), (3, True), (3, False), (3, True)])
         cup = battle.a[-1]
+        self.assertEqual(cup['skill']['pl'][:2], [1, 0])
+        self.assertEqual(cup['_skill_cd'], 1)
         self.assertEqual((owner['line'], cup['line'], cup['pos']), (1, 0, origin))
         self.assertGreater(target['pos'], front['pos'])
         self.assertEqual(battle._buff(target, 'stun').round, 2)
@@ -84,16 +90,24 @@ class ChampionCamilleTests(unittest.TestCase):
         for unit in (owner, friend, other, cup):
             unit.update(hp=500, hp_max=1000)
         battle._add_buff(owner, 'stun', 2)
-        self.assertTrue(battle._apply_native_skill(cup, battle.b))
+        sides = {1: battle.a, 2: battle.b}
+        self.assertTrue(battle._run_unit_turn(cup, sides, 1))
+        self.assertEqual(cup['_skill_cd'], 0)
+        self.assertEqual([unit['hp'] for unit in (owner, friend, other, cup)], [500, 500, 500, 500])
+        self.assertTrue(battle._buff(owner, 'stun'))
+        self.assertTrue(battle._run_unit_turn(cup, sides, 1))
+        self.assertEqual(cup['_skill_cd'], 0)
         self.assertEqual([unit['hp'] for unit in (owner, friend, other, cup)], [700, 700, 500, 700])
         self.assertEqual([battle._buff(u, 'purify').value for u in (owner, friend, cup)], [1, 2, 2])
         self.assertFalse(battle._buff(owner, 'stun'))
         self.assertFalse(battle._buff(owner, 'bless'))
+        self.assertTrue(battle._buff(cup, 'bless'))
+        self.assertTrue(battle._run_unit_turn(cup, sides, 1))
+        self.assertEqual([unit['hp'] for unit in (owner, friend, other, cup)], [900, 900, 500, 900])
         life = battle._buff(cup, 'summon')
-        self.assertEqual(life.round, 5)
-        for _ in range(4):
-            battle._settle_turn_buffs(cup)
-        self.assertEqual(cup['hp'], 700)
+        self.assertEqual(life.round, 2)
+        battle._settle_turn_buffs(cup)
+        self.assertEqual(cup['hp'], 900)
         self.assertEqual(life.round, 1)
         cup['hp'] = 0
         battle._resolve_lethal(cup)
@@ -106,7 +120,7 @@ class ChampionCamilleTests(unittest.TestCase):
         self.assertEqual(cup['hp'], 0)
 
     def test_wild_form_keeps_stats_and_two_actions_and_can_be_purified(self):
-        battle = self.battle()
+        battle = self.battle(extra_allies=(self.unit('A_1001_5', 1, 0, .90),))
         owner = battle.a[0]
         target = max(battle.b, key=lambda unit: unit['hp_max'])
         stats = {key: target[key] for key in ('hp_max', 'ap', 'de_ph', 'de_ma', 'line')}
@@ -125,27 +139,128 @@ class ChampionCamilleTests(unittest.TestCase):
         self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
         self.assertFalse(battle._buff(target, 'camille_wild'))
 
+    def test_smite_stays_in_lane_when_camille_is_solo(self):
+        same_lane = self.unit('A_1001_5', 2, 0, .20)
+        other_lane = self.unit('A_1028_6', 2, 1, .20)
+        same_lane.update(hp=10000, hp_max=10000)
+        other_lane.update(hp=50000, hp_max=50000)
+        battle = self.battle(enemies=[same_lane, other_lane])
+        owner = battle.a[0]
+        same_lane, other_lane = battle.b
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertEqual(owner['line'], 0)
+        self.assertTrue(battle._buff(same_lane, 'camille_wild'))
+        self.assertIsNone(battle._buff(other_lane, 'camille_wild'))
+
+        battle = self.battle(enemies=[self.unit('A_1028_6', 2, 1, .20)])
+        owner, other_lane = battle.a[0], battle.b[0]
+        self.assertFalse(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertEqual(owner['line'], 0)
+        self.assertIsNone(battle._buff(other_lane, 'camille_wild'))
+
+        battle = self.battle(enemies=[self.unit('A_1028_6', 2, 1, .20)],
+                             extra_allies=(self.unit('A_1001_5', 1, 0, .90),))
+        owner, other_lane = battle.a[0], battle.b[0]
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertEqual(owner['line'], 1)
+        self.assertTrue(battle._buff(other_lane, 'camille_wild'))
+
+    def test_engage_and_smite_fall_back_to_non_hero_foes(self):
+        monster = self.unit('A_4014_5', 2, 0, .20)
+        monster.update(hp=100000, hp_max=100000, ap=5000)
+        battle = self.battle(enemies=[monster])
+        owner, foe = battle.a[0], battle.b[0]
+        self.assertTrue(battle._apply_native_skill(owner, battle.b))
+        self.assertEqual(battle._buff(foe, 'stun').round, 2)
+        self.assertEqual(len(battle.a), 2)
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertTrue(battle._buff(foe, 'camille_wild'))
+
+        hero = self.unit('A_1001_5', 2, 0, .25)
+        monster = self.unit('A_4014_5', 2, 0, .20)
+        hero.update(hp=10000, hp_max=10000, ap=100)
+        monster.update(hp=90000, hp_max=90000, ap=9000)
+        battle = self.battle(enemies=[monster, hero])
+        owner = battle.a[0]
+        foe_monster, foe_hero = battle.b
+        self.assertTrue(battle._apply_native_skill(owner, battle.b))
+        self.assertIsNotNone(battle._buff(foe_hero, 'stun'))
+        self.assertIsNone(battle._buff(foe_monster, 'stun'))
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertIsNotNone(battle._buff(foe_hero, 'camille_wild'))
+        self.assertIsNone(battle._buff(foe_monster, 'camille_wild'))
+
+    def test_percent_hp_damage_never_crits_by_default(self):
+        battle = self.battle(enemies=[self.unit('A_1028_6', 2, 0, .20)])
+        owner, target = battle.a[0], battle.b[0]
+        owner['new_4attrs']['crit'] = 999999
+        owner['new_4attrs']['hit'] = 999999
+        target['new_4attrs']['tough'] = 0
+        target['new_4attrs']['flee'] = 0
+        target.update(hp=100000, hp_max=100000)
+        rolls = []
+        original_roll = battle._roll_attack
+        def spy_roll(attacker, foe, **kwargs):
+            mult = original_roll(attacker, foe, **kwargs)
+            rolls.append((bool(kwargs.get('no_crit')), mult))
+            return mult
+        with patch.object(battle, '_roll_attack', side_effect=spy_roll):
+            self.assertTrue(battle._apply_native_skill(owner, battle.b))
+        no_crit_rolls = [mult for no_crit, mult in rolls if no_crit]
+        self.assertEqual(len(no_crit_rolls), 2)
+        self.assertTrue(all(mult == 1 for mult in no_crit_rolls))
+
+        maokai = self.unit('A_1205_6', 1, 0, .80, leader=True)
+        maokai['new_4attrs']['crit'] = 999999
+        maokai['new_4attrs']['hit'] = 999999
+        foe = self.unit('A_1028_6', 2, 0, .20)
+        foe['new_4attrs']['tough'] = 0
+        foe['new_4attrs']['flee'] = 0
+        foe.update(hp=100000, hp_max=100000)
+        mbattle = SkillCompleteBattle([maokai], [foe], config=self.cfg)
+        mrolls = []
+        morig = mbattle._roll_attack
+        def mspy(attacker, victim, **kwargs):
+            mult = morig(attacker, victim, **kwargs)
+            mrolls.append((bool(kwargs.get('no_crit')), mult))
+            return mult
+        with patch.object(mbattle, '_roll_attack', side_effect=mspy):
+            self.assertTrue(mbattle._apply_native_skill(mbattle.a[0], mbattle.b, 'leader_skill'))
+        self.assertEqual(mrolls, [(True, 1)])
+
     def test_fmvp_requires_alive_crossing_and_has_opening_readiness(self):
         battle = self.battle()
         owner, source = battle.a[0], battle.b[0]
-        owner.update(hp=310, hp_max=1000, _skill_cd_b=0)
+        owner.update(hp=510, hp_max=1000, _skill_cd_b=0)
         battle._injured(owner, 21, 3, source=source, derived=True)
-        self.assertEqual(owner['hp'], 289)
+        self.assertEqual(owner['hp'], 489)
         self.assertEqual(battle._buff(owner, 'purify').value, 1)
         self.assertEqual(battle._buff(owner, 'bless').round, 2)
         self.assertGreaterEqual(battle._buff_value(owner, 'shield'), 500)
-        self.assertEqual(owner['_skill_cd_b'], 2)
+        self.assertEqual(owner['_skill_cd_b'], 1)
+        battle._remove_buff(owner, 'shield')
+        owner['hp'] = 510
+        battle._tick_slot_cd(owner, '_skill_cd_b')
+        self.assertEqual(owner['_skill_cd_b'], 0)
+        battle._injured(owner, 21, 3, source=source, derived=True)
+        self.assertEqual(battle._buff_value(owner, 'shield'), 0)
+        owner['hp'] = 510
+        battle._tick_slot_cd(owner, '_skill_cd_b')
+        self.assertEqual(owner['_skill_cd_b'], -1)
+        battle._injured(owner, 21, 3, source=source, derived=True)
+        self.assertGreaterEqual(battle._buff_value(owner, 'shield'), 500)
+        self.assertEqual(owner['_skill_cd_b'], 1)
 
         battle = self.battle()
         owner, source = battle.a[0], battle.b[0]
-        owner.update(hp=310, hp_max=1000)
-        battle._injured(owner, 310, 3, source=source, derived=True)
+        owner.update(hp=510, hp_max=1000)
+        battle._injured(owner, 510, 3, source=source, derived=True)
         self.assertEqual(owner['hp'], 0)
         self.assertFalse(battle._buff(owner, 'bless'))
         self.assertFalse(owner.get('_camille_fmvp_fired'))
 
     def test_wild_form_keeps_demonblade_endless_rage_on_lethal_hit(self):
-        battle = self.battle(enemies=[self.unit('A_1803_6', 2, 1, .2)])
+        battle = self.battle(enemies=[self.unit('A_1803_6', 2, 0, .2)])
         owner, target = battle.a[0], battle.b[0]
         self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
         self.assertTrue(battle._buff(target, 'camille_wild'))
@@ -157,7 +272,7 @@ class ChampionCamilleTests(unittest.TestCase):
     def test_wild_form_blocks_direct_on_hit_passives_without_blocking_basic_damage(self):
         for aid in ('A_1086_6', 'A_1103_6'):
             with self.subTest(aid=aid):
-                battle = self.battle(enemies=[self.unit(aid, 2, 1, .2)])
+                battle = self.battle(enemies=[self.unit(aid, 2, 0, .2)])
                 owner, transformed = battle.a[0], battle.b[0]
                 self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
                 self.assertTrue(battle._buff(transformed, 'camille_wild'))

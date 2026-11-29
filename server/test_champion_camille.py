@@ -191,20 +191,20 @@ class ChampionCamilleTests(unittest.TestCase):
     def test_fmvp_requires_alive_crossing_and_has_opening_readiness(self):
         battle = self.battle()
         owner, source = battle.a[0], battle.b[0]
-        owner.update(hp=310, hp_max=1000, _skill_cd_b=0)
+        owner.update(hp=510, hp_max=1000, _skill_cd_b=0)
         battle._injured(owner, 21, 3, source=source, derived=True)
-        self.assertEqual(owner['hp'], 289)
+        self.assertEqual(owner['hp'], 489)
         self.assertEqual(battle._buff(owner, 'purify').value, 1)
         self.assertEqual(battle._buff(owner, 'bless').round, 2)
         self.assertGreaterEqual(battle._buff_value(owner, 'shield'), 500)
         self.assertEqual(owner['_skill_cd_b'], 1)
         battle._remove_buff(owner, 'shield')
-        owner['hp'] = 310
+        owner['hp'] = 510
         battle._tick_slot_cd(owner, '_skill_cd_b')
         self.assertEqual(owner['_skill_cd_b'], 0)
         battle._injured(owner, 21, 3, source=source, derived=True)
         self.assertEqual(battle._buff_value(owner, 'shield'), 0)
-        owner['hp'] = 310
+        owner['hp'] = 510
         battle._tick_slot_cd(owner, '_skill_cd_b')
         self.assertEqual(owner['_skill_cd_b'], -1)
         battle._injured(owner, 21, 3, source=source, derived=True)
@@ -213,8 +213,8 @@ class ChampionCamilleTests(unittest.TestCase):
 
         battle = self.battle()
         owner, source = battle.a[0], battle.b[0]
-        owner.update(hp=310, hp_max=1000)
-        battle._injured(owner, 310, 3, source=source, derived=True)
+        owner.update(hp=510, hp_max=1000)
+        battle._injured(owner, 510, 3, source=source, derived=True)
         self.assertEqual(owner['hp'], 0)
         self.assertFalse(battle._buff(owner, 'bless'))
         self.assertFalse(owner.get('_camille_fmvp_fired'))

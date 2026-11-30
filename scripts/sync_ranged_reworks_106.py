@@ -18,7 +18,7 @@ def sync():
         raise ValueError('Expected exactly one reserved Avatar insertion point')
     body = '\n\n'.join((CLIENT / 'src' / filename).read_text(encoding='utf-8').rstrip()
                        for filename in ('ranged_reworks_106.aspart', 'master_ranged_kits_106.aspart',
-                                        'master_promoted_kits_106.aspart'))
+                                        'master_promoted_kits_106.aspart', 'master_skill_fx_106.aspart'))
     AVATAR.write_text(source.replace(ANCHOR, START + body + '\n' + END + ANCHOR),
                       encoding='utf-8', newline='')
     update_build_hashes()

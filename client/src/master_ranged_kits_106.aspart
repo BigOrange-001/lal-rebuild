@@ -29,6 +29,7 @@
          var anchor:int = (front ? front.pos : pos)+(team == 1 ? -1 : 1)*125;
          GameMap.currentMap.addAvatar(unit,team,line,GameMap.currentMap.getFinalPos(team,line,anchor),false);
          if(!abilityState.masterPets) abilityState.masterPets = [];
+         heroFx106(wolf ? "b:vayne_hunt" : "t:master_sand",unit);
          abilityState.masterPets.push(unit);
          return unit;
       }
@@ -127,6 +128,7 @@
                   {
                      if(wolf.abilityDash(primary))
                      {
+                        wolf.heroFx106("c:gbite",target);
                         var expose:String = "masterExposed_"+abilityIndex;
                         mark = Boolean(target.abilityState[expose]);
                         delete target.abilityState[expose];
@@ -277,6 +279,7 @@
          abilityState.masterCharge = int(abilityState.masterCharge)+1;
          if(abilityState.masterCharge == 5)
          {
+            heroFx106("t:jayce_overload",this);
             abilityState.masterOverdrive = true;
             removeAllDebuff();
             addBuff("bless",99);
@@ -287,6 +290,7 @@
       {
          var front:Avatar = sixStarLane105(3000,true)[0] as Avatar;
          if(!front || hp <= 0) return;
+         heroFx106("t:master_cage",front);
          var attack:Object = beginAbilityAttack(this,"response");
          try
          {
@@ -355,7 +359,10 @@
                {
                   for each(var unit:Avatar in rangedFoes106(soldiers[i] as Avatar,320,-1,true))
                      if(rangedHit106(unit,i == 0 ? .45 : .225,2,"FX_A_1124_MAGIC"))
+                     {
+                        heroFx106("t:jayce_bolt",unit,{from:soldiers[i]});
                         rangedState106(unit,"masterHitdown_"+abilityIndex,1,{amount:2000},true);
+                     }
                }
                finally {endAbilityAttack(attack);}
             }
@@ -374,6 +381,7 @@
             attack = beginAbilityAttack(this,"response");
             try
             {
+               if(target) heroFx106("e:gspray",target);
                var second:Boolean = rangedHit106(target,.75,1,"FX_A_1136_PHYSICAL");
                if(second)
                {

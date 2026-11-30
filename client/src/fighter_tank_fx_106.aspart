@@ -297,6 +297,7 @@
       }
       public static function heroFxLifeT106(kind:String) : Number
       {
+         if(kind == "master_spear" || kind == "master_sand" || kind == "master_shark" || kind == "master_clock" || kind == "master_wall" || kind == "master_cage" || kind == "master_sanctuary") return 1;
          var F:Number=HFX_T_HIT106;
          switch(kind)
          {
@@ -336,6 +337,7 @@
       public static function heroFxSpritesT106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
       {
          if(!(heroFxLifeT106(kind)>0)) return;
+         if(kind.indexOf("master_")==0) {masterDraw106(kind,t,sx,sy,tx,ty,out);return;}
          var hero:String=kind.substr(0,kind.indexOf("_"));
          switch(hero)
          {
@@ -356,6 +358,74 @@
          }
       }
       // ---- Shared pieces
+      private static function masterDraw106(kind:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array) : void
+      {
+         var fade:Number = Math.min(1,t*9,(1-t)*4);
+         var i:int;
+         var a:Number;
+         var x:Number;
+         var y:Number;
+         var p:Number = Math.min(1,t*2.5);
+         if(kind == "master_clock")
+         {
+            hfxTRing106(out,t,tx,ty,.55,0xFFCA4E,1,1);
+            for(i=0;i<12;i++)
+            {
+               a = i*Math.PI/6;
+               hfxPut106(out,"streak",tx+27*Math.cos(a),ty+27*Math.sin(a),.10,.12,a,fade,0xFFD780);
+            }
+            a = -1.57-5*t;
+            hfxPut106(out,"streak",tx+10*Math.cos(a),ty+10*Math.sin(a),.34,.18,a,fade,0x82FFFF);
+         }
+         else if(kind == "master_shark")
+         {
+            hfxTRing106(out,t,tx,ty,.95,0x49DEFF,.95);
+            y = ty-42*Math.sin(Math.PI*t);
+            hfxPut106(out,"jaw",tx,y,1,1,-.16,fade,0xFFFFFF,false);
+            for(i=0;i<6;i++) hfxPut106(out,"crystal",tx+(i-2.5)*12*t,y+30*t,.22,.26,i-2.5,fade,0x80EFFF,false);
+         }
+         else if(kind == "master_spear")
+         {
+            a = Math.atan2(ty-sy,tx-sx);
+            x = sx+(tx-sx)*p;
+            y = sy+(ty-sy)*p;
+            if(t<.4)
+            {
+               hfxPut106(out,"streak",x-14*Math.cos(a),y-14*Math.sin(a),.62,.22,a,.85,0xFFC67A);
+               hfxPut106(out,"crystal",x,y,.23,.48,a+1.57,.95,0xB3FFE0,false);
+            }
+            hfxTFlash106(out,t-.40,tx,ty,.6,0x9BFFB1,.38);
+         }
+         else if(kind == "master_sand")
+         {
+            hfxTRing106(out,t,tx,ty,.8,0xE5AB55,.8);
+            hfxTBits106(out,t,tx,ty,10,38,45,.78,"rock",.24,0xDAA04C,0xFFDF9B,1,27);
+         }
+         else if(kind == "master_wall")
+         {
+            for(i=-2;i<=2;i++)
+            {
+               x = sx+(tx-sx)*p+i*5;
+               y = sy+(ty-sy)*p+i*11;
+               hfxPut106(out,"buckler",x,y,.65,.86,0,fade,0xFFE5A0,false);
+               hfxPut106(out,"spike",x+5,y-17,.35,.85,.25,fade,0xFFFFFF,false);
+            }
+         }
+         else
+         {
+            var sanctuary:Boolean = kind == "master_sanctuary";
+            var color:uint = sanctuary ? 0xA4EEFF : 0xA655FF;
+            hfxTRing106(out,t,tx,ty,1.05,color,1);
+            for(i=0;i<6;i++)
+            {
+               a = i*Math.PI/3+(sanctuary ? t*.7 : 0);
+               x = tx+48*Math.cos(a);
+               y = ty+15*Math.sin(a);
+               hfxPut106(out,sanctuary ? "wing" : "crystal",x,y-12*p,.32,.65*p,a*.09,fade,color,false);
+            }
+         }
+      }
+
       public static function hfxTHead106(sx:Number, sy:Number, tx:Number, ty:Number) : Number
       {
          var dx:Number=tx-sx;var dy:Number=ty-sy;

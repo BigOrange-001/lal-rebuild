@@ -28,6 +28,23 @@ class FighterTankFxTimelineTests(unittest.TestCase):
         run_timelines(self, FX, 'T', kinds(), SOLID, COVERAGE)
 
 
+    def test_master_skill_timelines_and_bindings(self):
+        sources = ROOT / 'client/src'
+        hooks = '\n'.join((sources / name).read_text('utf-8') for name in (
+            'master_skill_fx_106.aspart', 'master_ranged_kits_106.aspart',
+            'master_promoted_kits_106.aspart', 'ranged_reworks_106.aspart'))
+        master = sorted(set(re.findall(r'"t:(master_\w+)"', hooks)))
+        self.assertEqual(set(master), {'master_shark', 'master_sanctuary', 'master_wall',
+                                      'master_sand', 'master_clock', 'master_cage', 'master_spear'})
+        run_timelines(self, FX, 'T', master, SOLID, COVERAGE)
+        groups = dict(t=FX, **{g: sources / f'hero_fx_{g}_106.aspart' for g in 'abcde'})
+        for group, path in groups.items():
+            code = path.read_text('utf-8')
+            life = code.split(f'function heroFxLife{group.upper()}106(', 1)[1].split('return 0;', 1)[0]
+            for kind in set(re.findall(fr'"{group}:(\w+)"', hooks)):
+                self.assertIn(f'"{kind}"', life, f'{group}:{kind}')
+
+
 class FighterTankFxWiringTests(unittest.TestCase):
     def setUp(self):
         self.kits = ''.join(path.read_text('utf-8') for path in KITS)

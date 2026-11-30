@@ -1957,6 +1957,7 @@ package com.meng52.game.module.avatar
                   for each(unit in rangedFoes106(this,350))
                      if(unit.abilityHasMark(this,"ranged_hunt")) {target = unit; break;}
                   flag = target.abilityHasMark(this,"ranged_hunt");
+                  heroFx106("d:rcut0",target);
                   if(rangedHit106(target,action[6]*(flag ? 1.4 : 1),2,effect,flag ? (target.hpMax-target.hp)*action[7] : 0))
                      delete target.abilityState["mark_ranged_hunt_"+abilityIndex];
                   delete abilityState.rangedCougar;
@@ -1968,6 +1969,7 @@ package com.meng52.game.module.avatar
                   checkMove(false,200);
                   ratio = abilityState.rangedFullSpear ? 1 : Math.min(1,Math.abs(target.pos-pos)/600);
                   delete abilityState.rangedFullSpear;
+                  heroFx106("t:master_spear",target);
                   if(rangedHit106(target,action[4]+(action[5]-action[4])*ratio,2,effect))
                      abilityMark(target,"ranged_hunt",2);
                   abilityState.rangedCougar = true;
@@ -1979,6 +1981,7 @@ package com.meng52.game.module.avatar
                targets = ally ? [this,ally] : [this];
                for each(unit in targets)
                {
+                  heroFx106("c:wheal",unit);
                   rangedHeal106(unit,getDamage()*action[4]+hpMax*action[5]);
                   unit.addBuff("strong",2,.28);
                   unit.addBuff("critup",2,3500);
@@ -2055,6 +2058,7 @@ package com.meng52.game.module.avatar
                {
                   rangedStatus106(target,"silence",1);
                   rangedState106(target,"rangedDisarm",1,{},true);
+                  heroFx106("c:wcurse",target);
                   rangedState106(target,"rangedPolymorph",2,{attack:.35},true);
                   rangedStatus106(target,"sunder",2,.25);
                }
@@ -2068,6 +2072,7 @@ package com.meng52.game.module.avatar
                ally.hpMax += amount-(entry ? Number(entry.bonus) : 0);
                ally.hp = Math.min(ally.hpMax,ally.hp+amount);
                ally.rangedHealthDisplay106();
+               heroFx106("d:egrow",ally);
                rangedState106(ally,"rangedGiant",2,{bonus:amount});
                ally.addBuff("steel",2,.60);
                for each(unit in rangedFoes106(ally,320))
@@ -2143,6 +2148,7 @@ package com.meng52.game.module.avatar
                ally.removeAllDebuff();
                amount = getDamage()*action[4]+(ally.hpMax-ally.hp)*action[5];
                rangedHeal106(ally,amount);
+               heroFx106("t:master_clock",ally);
                rangedState106(ally,"rangedHourglass",3,{owner:this,amount:amount});
                return true;
             case "six_ranged_cassiopeia_n":
@@ -2212,6 +2218,7 @@ package com.meng52.game.module.avatar
                return true;
             case "six_ranged_janna_n":
                ally = rangedPick106(rangedFriends106(),"attack");
+               heroFx106("c:wshield",ally);
                var previousShield:Buff = ally.buffs["shield"] as Buff;
                rangedShield106(ally,hpMax*action[4]);
                if(ally.buffs["shield"] && ally.buffs["shield"] !== previousShield)
@@ -2234,6 +2241,7 @@ package com.meng52.game.module.avatar
                {
                   unit.removeAllDebuff();
                   rangedHeal106(unit,(hpMax*action[4]+getDamage()*action[5])*(1+.40*count));
+                  heroFx106("c:wheal",unit);
                   rangedState106(unit,"rangedMonsoon_"+abilityIndex,2,{reduction:count > 0 ? .18 : 0});
                }
                return true;
@@ -2287,6 +2295,7 @@ package com.meng52.game.module.avatar
          {
             if(kind == "fizz")
             {
+               heroFx106("t:master_shark",target);
                var bonus:Number = (target.hpMax-target.hp)*entry.hpRatio;
                for each(var unit:Avatar in rangedFoes106(target,300))
                {
@@ -2314,6 +2323,7 @@ package com.meng52.game.module.avatar
                rangedHit106(unit,(entry.base+layers*entry.layer)*factor,1,entry.effect);
          }
          finally {endAbilityAttack(context);}
+         heroFx106("d:epop",target);
          if(layers == 4) rangedReduce106(skill0,2);
       }
 
@@ -2371,6 +2381,7 @@ package com.meng52.game.module.avatar
       {
          if(rangedKind106() == "anivia" && !abilityState.rangedEgg)
          {
+            heroFx106("d:ncore",this);
             abilityState.rangedEgg = true;
             hp = Math.max(1,int(hpMax*.60));
             removeAllDebuff();
@@ -2381,6 +2392,7 @@ package com.meng52.game.module.avatar
          }
          if(abilityState.rangedHourglass)
          {
+            heroFx106("t:master_clock",this);
             delete abilityState.rangedHourglass;
             hp = Math.max(1,int(hpMax*.60));
             addBuff("strong",2,.45);
@@ -2435,6 +2447,7 @@ package com.meng52.game.module.avatar
 
       private function rangedDice106(kill:Boolean = false) : void
       {
+         heroFx106("b:ryze_growth",this);
          var count:int = kill ? 6 : 3+int(Random.getRandom(4));
          addBuff("strong",2,.07*count);
          addBuff("critup",2,700*count);
@@ -2495,6 +2508,7 @@ package com.meng52.game.module.avatar
          else if(kind == "twistedfate") rangedDice106(true);
          else if(kind == "khazix")
          {
+            if(int(abilityState.rangedEvolution) < 2) heroFx106("d:rawake",this);
             abilityState.rangedEvolution = Math.min(2,int(abilityState.rangedEvolution)+1);
             if(abilityState.rangedEvolution == 2)
             {
@@ -2549,6 +2563,7 @@ package com.meng52.game.module.avatar
             rangedBrand106(target,context.rangedBrandLayers106 === undefined ? 1 : int(context.rangedBrandLayers106));
          else if(kind == "taric" && context.kind == "basic" && int(abilityState.rangedBravado) > 0)
          {
+            heroFx106("t:sejuani_shatter",target);
             abilityState.rangedBravado--;
             var defense:Number = getDePh()+getDeMa();
             var response:Object = beginAbilityAttack(this,"response");
@@ -2569,6 +2584,7 @@ package com.meng52.game.module.avatar
             var context:Object = beginAbilityAttack(owner,"response");
             try
             {
+               heroFx106(kind == "orianna" ? "c:ebolt" : "e:kbolt",victim);
                if(kind == "orianna") owner.rangedHit106(victim,.95,2,"FX_A_1071_MAGIC");
                else owner.rangedHit106(victim,0,2,"FX_A_1045_MAGIC",0,.55*getDamage()+.03*owner.hpMax);
             }
@@ -2600,6 +2616,7 @@ package com.meng52.game.module.avatar
             dot.apTick = 0;
             dot.rangedLayers = 0;
          }
+         heroFx106("b:ryze_hell",target);
          var amount:Number = .16*target.hpMax;
          if(target.isBoss) amount = Math.min(amount,getDamage()*3.8);
          var response:Object = beginAbilityAttack(this,"response");
@@ -2644,6 +2661,7 @@ package com.meng52.game.module.avatar
             if(owner.rangedKind106() != "teemo" || owner.camilleWild) continue;
             var pool:Object = owner.abilityState.rangedMushrooms;
             if(!pool || int(pool[line]) <= 0) continue;
+            owner.heroFx106("c:mpuff",this);
             pool[line]--;
             var context:Object = beginAbilityAttack(owner,"response");
             try
@@ -2671,6 +2689,7 @@ package com.meng52.game.module.avatar
                if(Math.abs(pos-ally.pos) > 350 || oldLine == ally.line && Math.abs(oldPos-ally.pos) <= 350) continue;
                if(owner.rangedLimit106("rangedTornado_"+abilityIndex,1))
                {
+                  owner.heroFx106("c:ywhirl",this,{from:ally});
                   owner.rangedPush106(this,320);
                   owner.rangedStatus106(this,"weak",2,.30);
                }
@@ -2828,6 +2847,7 @@ package com.meng52.game.module.avatar
          var anchor:int = (front ? front.pos : pos)+(team == 1 ? -1 : 1)*125;
          GameMap.currentMap.addAvatar(unit,team,line,GameMap.currentMap.getFinalPos(team,line,anchor),false);
          if(!abilityState.masterPets) abilityState.masterPets = [];
+         heroFx106(wolf ? "b:vayne_hunt" : "t:master_sand",unit);
          abilityState.masterPets.push(unit);
          return unit;
       }
@@ -2926,6 +2946,7 @@ package com.meng52.game.module.avatar
                   {
                      if(wolf.abilityDash(primary))
                      {
+                        wolf.heroFx106("c:gbite",target);
                         var expose:String = "masterExposed_"+abilityIndex;
                         mark = Boolean(target.abilityState[expose]);
                         delete target.abilityState[expose];
@@ -3076,6 +3097,7 @@ package com.meng52.game.module.avatar
          abilityState.masterCharge = int(abilityState.masterCharge)+1;
          if(abilityState.masterCharge == 5)
          {
+            heroFx106("t:jayce_overload",this);
             abilityState.masterOverdrive = true;
             removeAllDebuff();
             addBuff("bless",99);
@@ -3086,6 +3108,7 @@ package com.meng52.game.module.avatar
       {
          var front:Avatar = sixStarLane105(3000,true)[0] as Avatar;
          if(!front || hp <= 0) return;
+         heroFx106("t:master_cage",front);
          var attack:Object = beginAbilityAttack(this,"response");
          try
          {
@@ -3154,7 +3177,10 @@ package com.meng52.game.module.avatar
                {
                   for each(var unit:Avatar in rangedFoes106(soldiers[i] as Avatar,320,-1,true))
                      if(rangedHit106(unit,i == 0 ? .45 : .225,2,"FX_A_1124_MAGIC"))
+                     {
+                        heroFx106("t:jayce_bolt",unit,{from:soldiers[i]});
                         rangedState106(unit,"masterHitdown_"+abilityIndex,1,{amount:2000},true);
+                     }
                }
                finally {endAbilityAttack(attack);}
             }
@@ -3173,6 +3199,7 @@ package com.meng52.game.module.avatar
             attack = beginAbilityAttack(this,"response");
             try
             {
+               if(target) heroFx106("e:gspray",target);
                var second:Boolean = rangedHit106(target,.75,1,"FX_A_1136_PHYSICAL");
                if(second)
                {
@@ -3269,6 +3296,7 @@ package com.meng52.game.module.avatar
       private function promotedFinished106(sourceSkill:SkillSet, attack:Object) : void
       {
          if(sourceSkill !== skill0 && sourceSkill !== skill1) return;
+         masterCastArt106(sourceSkill,attack);
          var hero:int = orangeNumber106();
          var friend:Avatar;
          var target:Avatar;
@@ -3297,7 +3325,7 @@ package com.meng52.game.module.avatar
          {
             for each(friend in GameMap.currentMap.getAliveList(team))
                if(friend.line == line && friend.statisticsOwner104 === this && friend.abilityState.sixTurret105)
-                  friend.promotedResponse106(target,.75);
+                  {friend.heroFx106("c:tlaser",target);friend.promotedResponse106(target,.75);}
          }
          else if(hero == 1018)
          {
@@ -3355,6 +3383,7 @@ package com.meng52.game.module.avatar
                   target.abilityState[key] = int(target.abilityState[key])+1;
                   if(target.abilityState[key] == 3)
                   {
+                     heroFx106("t:sejuani_freeze",target);
                      delete target.abilityState[key];
                      rangedStatus106(target,"stun",1);
                   }
@@ -3395,6 +3424,7 @@ package com.meng52.game.module.avatar
                for each(unit in GameMap.currentMap.getAliveList(team))
                   if(unit.statisticsOwner104 === this && GlobalData.baseModHeroId(unit.avatarData.id) == "A_2024_6")
                   {
+                     unit.heroFx106("c:gbite",target);
                      attack.masterErlang = true;
                      if(unit.promotedResponse106(target,1.40,1)) unit.rangedStatus106(target,"sunder",1,.25);
                      break;
@@ -3430,18 +3460,20 @@ package com.meng52.game.module.avatar
                   if(!unit || unit.hp <= 0) continue;
                   if(!unit.abilityState.sixShen105)
                      unit.abilityState.sixShen105 = {charges:0,ratio:Number(unit.skill0.getNativeAction()[4])};
+                  unit.heroFx106("b:fb_shield",this);
                   unit.abilityState.sixShen105.charges++;
                }
          }
          else if(event == "heal_done" && hero == 1004 && target && slot)
          {
-            if(overheal > 0) rangedShield106(target,.60*overheal);
+            if(overheal > 0) {heroFx106("b:fb_shield",target);rangedShield106(target,.60*overheal);}
             if(slot === skill1 && target.hp-amount < .45*target.hpMax)
                rangedState106(target,"rangedMonsoon_"+abilityIndex,1,{reduction:.30});
          }
          else if(event == "damage_taken" && hero == 1139 && skillB && hp < .55*hpMax && hp+amount >= .55*hpMax &&
                  abilitySerial >= int(abilityState.masterKarmaReady))
          {
+            heroFx106("a:karmaShield",this);
             abilityState.masterKarmaReady = abilitySerial+2;
             skillB.useSkill();
          }
@@ -3474,6 +3506,7 @@ package com.meng52.game.module.avatar
          delete abilityState.masterMonkeyOwner;
          if(owner && owner.hp > 0)
          {
+            owner.heroFx106("t:gragas_slam",this);
             for each(var enemy:Avatar in owner.rangedFoes106(this,300)) owner.promotedResponse106(enemy,1.40,1);
             owner.rangedHeal106(owner,.10*owner.hpMax);
             rangedReduce106(owner.skill0,1);
@@ -3491,6 +3524,73 @@ package com.meng52.game.module.avatar
             if(attack.kind == "active") amount *= .45;
          }
          return amount;
+      }
+
+      // Additional cast accents. The underlying native hit/launch effects still play.
+      private static const MASTER_CAST_ART106:Object = {
+         "1001":["a:judgeQ","d:gverdict"],
+         "1002":["d:nfeather","t:sejuani_glacial"],
+         "1003":["b:ryze_brand","b:ryze_domain"],
+         "1004":["e:kmend","a:karmaHeal"],
+         "1005":["e:sclone","t:trynd_spin"],
+         "1006":["a:sonaHeal","a:sonaEncore"],
+         "1007":["t:poppy_charge","t:malphite_quake"],
+         "1008":["t:poppy_guard","b:lee_wave"],
+         "1009":["t:jayce_shock","t:renekton_slice"],
+         "1010":["e:sdagger","d:rmoon"],
+         "1011":["e:gshell","e:gblast"],
+         "1012":["d:rdash","c:vult"],
+         "1013":["a:blitzGrab","a:blitzMute"],
+         "1014":["t:jayce_gate","e:gspray"],
+         "1015":["e:sblink","d:kblade"],
+         "1016":["e:achain","e:astorm"],
+         "1017":["t:jayce_bolt","t:poppy_land"],
+         "1018":["a:blitzLock","b:fb_shield"],
+         "1019":["t:renekton_slice","t:aatrox_slam"],
+         "1020":["d:gaegis","e:kjudge"],
+         "1021":["c:ebolt","c:ewave"],
+         "1052":["c:wsplash","c:wspit"],
+         "1071":["a:karmaShield","c:khole"],
+         "1079":["d:fdrain","d:fswarm"],
+         "1081":["d:nshatter","d:nstorm"],
+         "1096":[null,"c:kwalk"],
+         "1109":["d:rleech","d:rmoon"],
+         "1083":["e:gblast","e:gshell"],
+         "1099":["c:gspit","c:gvenom"],
+         "1045":["a:karmaShield",null],
+         "1093":["d:gaegis","t:sejuani_shatter"],
+         "1095":["t:master_clock",null],
+         "1063":["c:gfang","c:wsnake"],
+         "1068":["b:malz_flame","b:ryze_hell"],
+         "1097":["d:rcut0","e:sblink"],
+         "1082":["a:teemoDart","c:mspore"],
+         "1094":["c:ywhirl",null],
+         "1142":["b:vayne_bolt","t:master_sanctuary"],
+         "1124":[null,"t:master_wall"],
+         "1027":["c:kbolt","c:khole"],
+         "1136":["t:jayce_bolt","e:gspray"],
+         "1222":["c:ebolt","c:ewave"],
+         "1311":[null,"c:tlaser"],
+         "1226":[null,"d:ecommand"],
+         "1129":[null,"d:kblade"],
+         "1217":[null,"c:kbolt"],
+         "1202":["d:nfeather","d:nstorm"]
+      };
+
+      private function masterCastArt106(slot:SkillSet, attack:Object) : void
+      {
+         var hero:int = orangeNumber106();
+         var pair:Array = MASTER_CAST_ART106[String(hero)] as Array;
+         if(!pair) return;
+         var art:String = pair[slot === skill1 ? 1 : 0];
+         if(!art) return;
+         var target:Avatar;
+         for each(var hit:Object in attack.targets)
+            if(hit.target) {target = hit.target as Avatar; break;}
+         if(hero == 1071 || hero == 1045 || hero == 1093)
+            target = abilityState.rangedLink as Avatar;
+         if(hero == 1142 && slot === skill1) target = this;
+         heroFx106(art,target || this);
       }
       // END RANGED REWORKS 106 SOURCE
       // BEGIN FIGHTER TANK 106 SOURCE
@@ -10777,6 +10877,7 @@ package com.meng52.game.module.avatar
       }
       public static function heroFxLifeT106(kind:String) : Number
       {
+         if(kind == "master_spear" || kind == "master_sand" || kind == "master_shark" || kind == "master_clock" || kind == "master_wall" || kind == "master_cage" || kind == "master_sanctuary") return 1;
          var F:Number=HFX_T_HIT106;
          switch(kind)
          {
@@ -10816,6 +10917,7 @@ package com.meng52.game.module.avatar
       public static function heroFxSpritesT106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
       {
          if(!(heroFxLifeT106(kind)>0)) return;
+         if(kind.indexOf("master_")==0) {masterDraw106(kind,t,sx,sy,tx,ty,out);return;}
          var hero:String=kind.substr(0,kind.indexOf("_"));
          switch(hero)
          {
@@ -10836,6 +10938,74 @@ package com.meng52.game.module.avatar
          }
       }
       // ---- Shared pieces
+      private static function masterDraw106(kind:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array) : void
+      {
+         var fade:Number = Math.min(1,t*9,(1-t)*4);
+         var i:int;
+         var a:Number;
+         var x:Number;
+         var y:Number;
+         var p:Number = Math.min(1,t*2.5);
+         if(kind == "master_clock")
+         {
+            hfxTRing106(out,t,tx,ty,.55,0xFFCA4E,1,1);
+            for(i=0;i<12;i++)
+            {
+               a = i*Math.PI/6;
+               hfxPut106(out,"streak",tx+27*Math.cos(a),ty+27*Math.sin(a),.10,.12,a,fade,0xFFD780);
+            }
+            a = -1.57-5*t;
+            hfxPut106(out,"streak",tx+10*Math.cos(a),ty+10*Math.sin(a),.34,.18,a,fade,0x82FFFF);
+         }
+         else if(kind == "master_shark")
+         {
+            hfxTRing106(out,t,tx,ty,.95,0x49DEFF,.95);
+            y = ty-42*Math.sin(Math.PI*t);
+            hfxPut106(out,"jaw",tx,y,1,1,-.16,fade,0xFFFFFF,false);
+            for(i=0;i<6;i++) hfxPut106(out,"crystal",tx+(i-2.5)*12*t,y+30*t,.22,.26,i-2.5,fade,0x80EFFF,false);
+         }
+         else if(kind == "master_spear")
+         {
+            a = Math.atan2(ty-sy,tx-sx);
+            x = sx+(tx-sx)*p;
+            y = sy+(ty-sy)*p;
+            if(t<.4)
+            {
+               hfxPut106(out,"streak",x-14*Math.cos(a),y-14*Math.sin(a),.62,.22,a,.85,0xFFC67A);
+               hfxPut106(out,"crystal",x,y,.23,.48,a+1.57,.95,0xB3FFE0,false);
+            }
+            hfxTFlash106(out,t-.40,tx,ty,.6,0x9BFFB1,.38);
+         }
+         else if(kind == "master_sand")
+         {
+            hfxTRing106(out,t,tx,ty,.8,0xE5AB55,.8);
+            hfxTBits106(out,t,tx,ty,10,38,45,.78,"rock",.24,0xDAA04C,0xFFDF9B,1,27);
+         }
+         else if(kind == "master_wall")
+         {
+            for(i=-2;i<=2;i++)
+            {
+               x = sx+(tx-sx)*p+i*5;
+               y = sy+(ty-sy)*p+i*11;
+               hfxPut106(out,"buckler",x,y,.65,.86,0,fade,0xFFE5A0,false);
+               hfxPut106(out,"spike",x+5,y-17,.35,.85,.25,fade,0xFFFFFF,false);
+            }
+         }
+         else
+         {
+            var sanctuary:Boolean = kind == "master_sanctuary";
+            var color:uint = sanctuary ? 0xA4EEFF : 0xA655FF;
+            hfxTRing106(out,t,tx,ty,1.05,color,1);
+            for(i=0;i<6;i++)
+            {
+               a = i*Math.PI/3+(sanctuary ? t*.7 : 0);
+               x = tx+48*Math.cos(a);
+               y = ty+15*Math.sin(a);
+               hfxPut106(out,sanctuary ? "wing" : "crystal",x,y-12*p,.32,.65*p,a*.09,fade,color,false);
+            }
+         }
+      }
+
       public static function hfxTHead106(sx:Number, sy:Number, tx:Number, ty:Number) : Number
       {
          var dx:Number=tx-sx;var dy:Number=ty-sy;

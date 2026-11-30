@@ -24,6 +24,7 @@
       private function promotedFinished106(sourceSkill:SkillSet, attack:Object) : void
       {
          if(sourceSkill !== skill0 && sourceSkill !== skill1) return;
+         masterCastArt106(sourceSkill,attack);
          var hero:int = orangeNumber106();
          var friend:Avatar;
          var target:Avatar;
@@ -52,7 +53,7 @@
          {
             for each(friend in GameMap.currentMap.getAliveList(team))
                if(friend.line == line && friend.statisticsOwner104 === this && friend.abilityState.sixTurret105)
-                  friend.promotedResponse106(target,.75);
+                  {friend.heroFx106("c:tlaser",target);friend.promotedResponse106(target,.75);}
          }
          else if(hero == 1018)
          {
@@ -110,6 +111,7 @@
                   target.abilityState[key] = int(target.abilityState[key])+1;
                   if(target.abilityState[key] == 3)
                   {
+                     heroFx106("t:sejuani_freeze",target);
                      delete target.abilityState[key];
                      rangedStatus106(target,"stun",1);
                   }
@@ -150,6 +152,7 @@
                for each(unit in GameMap.currentMap.getAliveList(team))
                   if(unit.statisticsOwner104 === this && GlobalData.baseModHeroId(unit.avatarData.id) == "A_2024_6")
                   {
+                     unit.heroFx106("c:gbite",target);
                      attack.masterErlang = true;
                      if(unit.promotedResponse106(target,1.40,1)) unit.rangedStatus106(target,"sunder",1,.25);
                      break;
@@ -185,18 +188,20 @@
                   if(!unit || unit.hp <= 0) continue;
                   if(!unit.abilityState.sixShen105)
                      unit.abilityState.sixShen105 = {charges:0,ratio:Number(unit.skill0.getNativeAction()[4])};
+                  unit.heroFx106("b:fb_shield",this);
                   unit.abilityState.sixShen105.charges++;
                }
          }
          else if(event == "heal_done" && hero == 1004 && target && slot)
          {
-            if(overheal > 0) rangedShield106(target,.60*overheal);
+            if(overheal > 0) {heroFx106("b:fb_shield",target);rangedShield106(target,.60*overheal);}
             if(slot === skill1 && target.hp-amount < .45*target.hpMax)
                rangedState106(target,"rangedMonsoon_"+abilityIndex,1,{reduction:.30});
          }
          else if(event == "damage_taken" && hero == 1139 && skillB && hp < .55*hpMax && hp+amount >= .55*hpMax &&
                  abilitySerial >= int(abilityState.masterKarmaReady))
          {
+            heroFx106("a:karmaShield",this);
             abilityState.masterKarmaReady = abilitySerial+2;
             skillB.useSkill();
          }
@@ -229,6 +234,7 @@
          delete abilityState.masterMonkeyOwner;
          if(owner && owner.hp > 0)
          {
+            owner.heroFx106("t:gragas_slam",this);
             for each(var enemy:Avatar in owner.rangedFoes106(this,300)) owner.promotedResponse106(enemy,1.40,1);
             owner.rangedHeal106(owner,.10*owner.hpMax);
             rangedReduce106(owner.skill0,1);

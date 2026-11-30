@@ -1,0 +1,165 @@
+"""Acceptance checks for the six-star roster pass and new battle state."""
+
+from unittest import TestCase
+from unittest.mock import patch
+
+from battle_engine import base_unit
+from gateway import load_game_config
+from manual_ability_sim import SkillCompleteBattle
+from panel_balance_106 import PANELS, blend_panel
+from prepared_config import SOURCE
+
+
+class MasterHeroBalanceTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cfg = load_game_config(SOURCE)['cfg']
+
+    def battle(self, number, *, two_enemies=True):
+        a = base_unit(self.cfg, f'A_{number}_6', 60, 10, team=1, leader=True)
+        b = base_unit(self.cfg, 'A_1008_6', 60, 10, team=2, leader=True)
+        c = base_unit(self.cfg, 'A_1001_6', 60, 10, team=2)
+        a.update(pos=1750, hp=100_000, hp_max=100_000)
+        b.update(pos=1500, hp=300_000, hp_max=300_000)
+        c.update(pos=1420, hp=300_000, hp_max=300_000)
+        return SkillCompleteBattle([a], [b, c] if two_enemies else [b], config=self.cfg)
+
+    def test_panel_roster_has_131_non_abandoned_orange_heroes(self):
+        applied = self.cfg['panel_balance_106']
+        self.assertEqual(len(applied), 131)
+        for aid, role in applied.items():
+            with self.subTest(aid=aid):
+                panel = self.cfg['avatar'][aid]['pl']
+                self.assertTrue(aid.endswith('_6'))
+                self.assertIn(role, PANELS)
+                for i in (0, 2, 4, 6):
+                    self.assertAlmostEqual(panel[i+1], panel[i]/24.5)
+        for family in ('A_1224', 'A_1225', 'A_1997', 'A_1999', 'A_4001'):
+            self.assertNotIn(family+'_6', applied)
+        for aid, value in (('A_1005_6',350), ('A_1027_6',750), ('A_1105_6',650)):
+            self.assertEqual(self.cfg['avatar'][aid]['pl'][9], value)
+
+    def test_extreme_original_stat_cannot_dominate_role_budget(self):
+        panel = blend_panel(PANELS['artillery'], (1, 900000, 1, 1))
+        for actual, base in zip(panel, PANELS['artillery'], strict=True):
+            self.assertLessEqual(abs(actual/base-1), .106)
+
+    def test_kindred_wolf_respite_and_two_global_round_respawn(self):
+        battle = self.battle(1142)
+        owner, wolf = battle.a
+        self.assertEqual(wolf['aid'], 'A_4001_3')
+        self.assertEqual(wolf['hp_max'], 140000)
+        battle.state(owner)['master_marks'] = 10
+        marked_attack = battle._get_damage(wolf)
+        enemy = battle.b[0]
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        battle._injured(owner, 300000, 2, source=enemy)
+        self.assertEqual(owner['hp'], 15000)
+        battle._injured(wolf, 300000, 2, source=enemy)
+        self.assertEqual(wolf['hp'], 21000)
+        battle.turn_start(owner)
+        battle.turn_start(owner)
+        self.assertGreater(owner['hp'], 15000)
+        battle._injured(wolf, 300000, 2, source=enemy)
+        self.assertFalse(battle.master_pets(owner, 'wolf'))
+        battle.round_index = 1
+        battle.turn_start(owner)
+        self.assertFalse(battle.master_pets(owner, 'wolf'))
+        battle.round_index = 2
+        battle.turn_start(owner)
+        self.assertEqual(len(battle.master_pets(owner, 'wolf')), 1)
+
+        replacement, = battle.master_pets(owner, 'wolf')
+        self.assertIs(replacement['_ability_focus'], battle.state(owner)['master_prey'])
+        self.assertAlmostEqual(battle._get_damage(replacement), marked_attack, delta=2)
+        battle.master_hunt(owner)
+        self.assertGreater(battle._get_damage(replacement), marked_attack)
+
+    def test_lulu_dispel_restores_original_health_cap(self):
+        battle = self.battle(1045)
+        owner = battle.a[0]
+        owner['hp'] = 1
+        previous = owner['hp_max']
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertGreater(owner['hp_max'], previous)
+        owner['hp'] = owner['hp_max']
+        battle._remove_all_good(owner)
+        self.assertEqual((owner['hp_max'], owner['hp']), (previous, previous))
+        battle._remove_all_good(owner)
+        self.assertEqual(owner['hp_max'], previous)
+
+    def test_teemo_selects_lowest_ratio_heroes_before_summons(self):
+        battle = self.battle(1309)
+        owner = battle.a[0]
+        skill = owner['skill']
+        heroes = [dict(battle.b[0], hp=hp, pos=1500-hp) for hp in (90, 80, 70, 60)]
+        summon = dict(heroes[0], hp=1, summon_owner_token='summoned')
+        targets = battle._skill_targets(owner, [summon, *heroes], [0,0,9999,0,3], skill=skill, index=0)
+        self.assertEqual([target['hp'] for target in targets], [60, 70, 80])
+
+    def test_clone_pays_out_once_on_expiry_and_replacement(self):
+        for removal in ('expiry', 'replacement'):
+            with self.subTest(removal=removal):
+                battle = self.battle(1005)
+                owner = battle.a[0]
+                battle.summon(owner, owner['aid'], 1, .55, 1, 'wukong', clone=True)
+                clone, = battle.state(owner)['summons_wukong']
+                owner.update(hp=1000, _skill_cd=4)
+                if removal == 'expiry':
+                    battle._buff(clone, 'summon').round = 0
+                    battle._settle_turn_buffs(clone)
+                else:
+                    battle.summon(owner, owner['aid'], 1, .55, 1, 'wukong', clone=True)
+                self.assertEqual((clone['hp'], owner['hp'], owner['_skill_cd']), (0, 11000, 3))
+                battle.death(clone)
+                self.assertEqual((owner['hp'], owner['_skill_cd']), (11000, 3))
+
+    def test_egg_skips_action_until_rebirth(self):
+        battle = self.battle(1216)
+        owner = battle.a[0]
+        battle.state(owner)['master_egg'] = {'until': 2}
+        before = [(e['hp'], e['pos']) for e in battle.b]
+        battle._run_unit_turn_base(owner, [battle.a, battle.b], 0)
+        self.assertEqual(before, [(e['hp'], e['pos']) for e in battle.b])
+        self.assertEqual(battle.state(owner)['serial'], 1)
+        battle.turn_start(owner)
+        self.assertNotIn('master_egg', battle.state(owner))
+
+    def test_azir_summons_and_refreshes_two_real_sand_soldiers(self):
+        battle = self.battle(1124)
+        owner = battle.a[0]
+        with patch.object(battle, '_roll_attack', return_value=1):
+            for _ in range(2):
+                self.assertTrue(battle._apply_native_skill(owner, battle.b))
+            soldiers = battle.master_pets(owner, 'sand')
+            self.assertEqual(len(soldiers), 2)
+            self.assertTrue(all(u['ap'] == 0 and u['hp_max'] == 800000 for u in soldiers))
+            soldiers[0]['hp'] = 1
+            self.assertTrue(battle._apply_native_skill(owner, battle.b))
+            self.assertEqual(soldiers[0]['hp'], soldiers[0]['hp_max'])
+            self.assertEqual(len(battle.master_pets(owner, 'sand')), 2)
+            target = battle.b[0]
+            before = target['hp']
+            battle._basic_attack(owner, target)
+            self.assertLess(target['hp'], before)
+            hitdown = battle.state(target)[('master_hitdown', battle.state(owner)['index'])]
+            self.assertEqual(hitdown['amount'], 2000)
+
+    def test_fizz_recovery_has_no_round_cap(self):
+        battle = self.battle(1052)
+        owner, source = battle.a[0], battle.b[0]
+        owner.update(hp=50000, _skill_cd=3)
+        for _ in range(3):
+            battle._emit_mod_event(owner, 'dodge', source, owner)
+        self.assertEqual(owner['hp'], 80000)
+        self.assertEqual(owner['_skill_cd'], 0)
+
+    def test_ashe_frost_takes_three_hits_and_can_reapply(self):
+        battle = self.battle(1002)
+        owner, target = battle.a[0], battle.b[0]
+        with patch.object(battle, '_roll_attack', return_value=1):
+            for _ in range(2):
+                for _ in range(3):
+                    battle._basic_attack(owner, target)
+                self.assertIsNotNone(battle._buff(target, 'stun'))
+                battle._remove_buff(target, 'stun')

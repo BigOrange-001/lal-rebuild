@@ -1,0 +1,119 @@
+      // Seekable MP3 bank shared by the painted timelines, skin atlases and state marks.
+      private static var hSoundBank106:flash.utils.ByteArray;
+      private static var hSoundIndex106:Object;
+      private static var hSoundBase106:uint;
+      private static var hSoundClips106:Object = {};
+      private static var hSoundOrder106:Array = [];
+      private static var hSoundLast106:Object = {};
+      private static var hSoundChannels106:Array = [];
+
+      private static const heroFinisherAudio106:Object = {
+         "a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
+         "b:cait_snipe":true,"b:lee_kick":true,"c:yult2":true,"c:wflood":true,"c:estar4":true,
+         "d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
+         "e:anova":true,"e:kjudge":true,"e:gshell":true,"m:fmvp":true,"f:crash":true,
+         "w:apex":true,"demon:fury":true,"night:whirl":true,"t:nunu_zero":true,"t:poppy_verdict":true
+      };
+
+      private static function heroSoundClip106(key:String) : flash.media.Sound
+      {
+         if(!hSoundIndex106)
+         {
+            var file:Object = MainConfig.$appAssetsDir.resolvePath(MainConfig.$appAssetsDirString+"assets/audio/hero_fx106.bank");
+            var streamClass:Class = flash.system.ApplicationDomain.currentDomain.getDefinition("flash.filesystem.FileStream") as Class;
+            var stream:Object = new streamClass();
+            stream.open(file,"read");
+            var bank:flash.utils.ByteArray = new flash.utils.ByteArray();
+            try {stream.readBytes(bank);} finally {stream.close();}
+            bank.position = 0;
+            var size:uint = bank.readUnsignedInt();
+            hSoundIndex106 = JSON.parse(bank.readUTFBytes(size));
+            hSoundBase106 = bank.position;
+            hSoundBank106 = bank;
+         }
+         var clip:flash.media.Sound = hSoundClips106[key];
+         if(clip) return clip;
+         var entry:Array = hSoundIndex106[key] as Array;
+         if(!entry) return null;
+         var data:flash.utils.ByteArray = new flash.utils.ByteArray();
+         hSoundBank106.position = hSoundBase106+uint(entry[0]);
+         hSoundBank106.readBytes(data,0,uint(entry[1]));
+         data.position = 0;
+         clip = new flash.media.Sound();
+         clip.loadCompressedDataFromByteArray(data,data.length);
+         if(hSoundOrder106.length>=48) delete hSoundClips106[hSoundOrder106.shift()];
+         hSoundOrder106.push(key);
+         hSoundClips106[key] = clip;
+         return clip;
+      }
+
+      private static function heroSoundClear106() : void
+      {
+         for each(var voice:Object in hSoundChannels106) voice.channel.stop();
+         hSoundChannels106 = [];
+         hSoundLast106 = {};
+      }
+
+      private static function heroQueueSound106(key:String, delay:Number) : void
+      {
+         if(GameMapLayer.gl && GameMap.currentMap && !GameMapLayer.isFastest)
+            GameMapLayer.gl.delayCall(heroBattleSound106,Math.max(0,delay),key,GameMap.currentMap);
+      }
+
+      private static function heroBattleSound106(key:String, battle:Object) : void
+      {
+         if(battle===GameMap.currentMap) heroSound106(key);
+      }
+
+      private static function heroSound106(key:String, quiet:Boolean = false) : void
+      {
+         if(GameMapLayer.isFastest || !SoundManager.isSoundPlay) return;
+         var now:Number = new Date().getTime();
+         var priority:int = quiet ? 0 : key=="e:sdagger" || key.indexOf("proc:")==0 ? 3 : (key.indexOf("cast:")==0 || key.indexOf("t:master_")==0 || heroFinisherAudio106[key]) ? 2 : 1;
+         if(priority<3 && hSoundLast106[key]!=undefined && now-Number(hSoundLast106[key])<(quiet ? 170 : 65)) return;
+         for(var i:int=hSoundChannels106.length-1;i>=0;i--)
+            if(hSoundChannels106[i].end<=now) hSoundChannels106.splice(i,1);
+         if(quiet && hSoundChannels106.length>=3) return;
+         var replace:int = -1;
+         if(hSoundChannels106.length>=8)
+         {
+            for(i=0;i<hSoundChannels106.length;i++)
+               if(replace<0 || hSoundChannels106[i].priority<hSoundChannels106[replace].priority) replace=i;
+            if(hSoundChannels106[replace].priority>priority || (priority<2 && hSoundChannels106[replace].priority==priority)) return;
+         }
+         try
+         {
+            var clip:flash.media.Sound = heroSoundClip106(key);
+            if(!clip) return;
+            if(replace>=0)
+            {
+               hSoundChannels106[replace].channel.stop();
+               hSoundChannels106.splice(replace,1);
+            }
+            var channel:flash.media.SoundChannel = clip.play(0,0,new flash.media.SoundTransform((quiet ? .38 : priority>=2 ? .95 : .76)/Math.sqrt(1+.24*hSoundChannels106.length)));
+            if(!channel) return;
+            hSoundLast106[key] = now;
+            hSoundChannels106.push({channel:channel,end:now+clip.length,priority:priority});
+         }
+         catch(error:Error) {trace("Hero sound "+key+": "+error.message);}
+      }
+
+      private static function heroMarkSound106(group:String, row:Object) : void
+      {
+         var name:String;
+         switch(group)
+         {
+            case "a": name=hfxAStateKind106(row);break;
+            case "b": name=hfxBMarkKind106(row);break;
+            case "c": name=hfxCStateKind106(row);break;
+            case "d": name=hfxDStateKind106(row);break;
+            case "e": name=hfxEStateKind106(row);break;
+            case "w": name=hfxWStateKind106(row);break;
+         }
+         if(!group)
+         {
+            var key:String = String(row.key);
+            name = ("|frost|zone|channel|trap|record|rebirth|crows|cold|windGuard|").indexOf("|"+key+"|")>=0 ? key : String(row.kind);
+         }
+         if(name) heroSound106("mark:"+name,true);
+      }

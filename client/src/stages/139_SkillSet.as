@@ -1966,7 +1966,7 @@ package com.meng52.game.module.skill
                   break;
                case "recast_on_kill":
                   var sourceKill:Object = int(_loc20_[1]) >= 0 && int(_loc20_[1]) < actionKillContexts.length ? actionKillContexts[int(_loc20_[1])] : null;
-                  var recastLimit:int = Math.min(2,Math.max(0,int(_loc20_[2])));
+                  var recastLimit:int = int(_loc20_[2]) < 0 ? _loc26_.getAliveList(avatar.otherTeam).length : Math.min(2,Math.max(0,int(_loc20_[2])));
                   var ownsKillRecastBudget:Boolean = killRecastRemaining < 0;
                   if(ownsKillRecastBudget) killRecastRemaining = recastLimit;
                   if(sourceKill && sourceKill.killed && sourceKill.killedTarget && (int(_loc20_[3]) == 0 || sourceKill.killedType == 1) && (int(_loc20_[4]) == 0 || !sourceKill.killedSummon) && killRecastRemaining > 0)
@@ -3374,6 +3374,26 @@ package com.meng52.game.module.skill
       private function applyActionTargetPolicy(param1:Vector.<Avatar>, param2:int, param3:String = null) : Vector.<Avatar>
       {
          var shenRow105:Object=skillSetData.id && GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         if(shenRow105 && shenRow105.sixStarMasterHeroTarget106 && param1 && param1.length && param1[0].team != avatar.team)
+         {
+            var heroFirst:Array = [];
+            var backup:Array = [];
+            for each(var candidate106:Avatar in param1)
+               if(candidate106.hp > 0)
+               {
+                  if(candidate106.getType() == 1 && !candidate106.isManualSummonUnit) heroFirst.push(candidate106);
+                  else backup.push(candidate106);
+               }
+            var order106:Function = getActionSortFunction(param2,null,param3);
+            if(order106 != null)
+            {
+               heroFirst.sort(order106);
+               backup.sort(order106);
+            }
+            var best106:Vector.<Avatar> = new Vector.<Avatar>();
+            for each(candidate106 in heroFirst.concat(backup).slice(0,int(shenRow105.sixStarMasterHeroTarget106))) best106.push(candidate106);
+            return best106;
+         }
          if(shenRow105 && shenRow105.sixStarZedRandom105 && param2<2 && !preparingCast)
          {
             var chosen105:Vector.<Avatar> = new Vector.<Avatar>();
@@ -3620,6 +3640,10 @@ package com.meng52.game.module.skill
          }
          _loc1_ = new Vector.<Avatar>();
          _loc1_.push(pendingShieldFollowupTarget);
+         if(avatar.avatarData.id == "A_1008_6")
+            for each(var closeEnemy:Avatar in GameMap.currentMap.getAliveList(avatar.otherTeam))
+               if(closeEnemy.line == pendingShieldFollowupTarget.line && Math.abs(closeEnemy.pos-pendingShieldFollowupTarget.pos) <= 300)
+                  closeEnemy.addBuff("stun",1);
          avatar.attackAimList(_loc1_,pendingShieldFollowupDamageType,pendingShieldFollowupDamage,0,pendingShieldFollowupEffect,false,null,GameMapConfig.LINE_POS + 1);
          if(pendingShieldFollowupTarget.hp > 0 && pendingShieldFollowupWeakPct > 0 && pendingShieldFollowupWeakTurns > 0)
          {
@@ -3781,6 +3805,7 @@ package com.meng52.game.module.skill
 
       private function executeHeimerTurretSummon(param1:Array) : void
       {
+         if(avatar.masterTurretCount106() >= 4) return;
          var turretLevel:int = 0;
          var turretScale:Number = NaN;
          var turret:Avatar = null;

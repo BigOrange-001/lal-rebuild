@@ -12,6 +12,10 @@ from equipment_bonds_104 import equipped_bonds, part_for_skill, skill_id
 from equipment_rebinding_105 import SIX_STAR_REDESIGNS, load_plan
 from native_skill_snapshot import _native_skill_snapshot
 from skill_balance_overlay import _get, _set
+from six_star_fta_106 import SIX_STAR_REDESIGNS_FTA
+from six_star_ftb_106 import SIX_STAR_REDESIGNS_FTB
+from six_star_ftc_106 import SIX_STAR_REDESIGNS_FTC
+from six_star_ranged_106 import EQUIP_REBINDS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,7 +55,10 @@ class EquipmentRebindingTests(unittest.TestCase):
             self.assertEqual(len(rows), len({r['equipment'] for r in rows}), aid)
 
     def test_untouched_equipment_effects_and_growth_are_unchanged(self):
-        redesigned = {(aid, eid) for aid, eid, *_ in SIX_STAR_REDESIGNS}
+        redesigned = {(aid, eid) for aid, eid, *_ in (
+            *SIX_STAR_REDESIGNS, *SIX_STAR_REDESIGNS_FTA, *SIX_STAR_REDESIGNS_FTB,
+            *SIX_STAR_REDESIGNS_FTC, *EQUIP_REBINDS,
+        )}
         for aid, rows in self.cfg['system_simple']['equipment_bonds_104'].items():
             old_rows = self.before['system_simple']['equipment_bonds_104'][aid]
             for row, old in zip(rows, old_rows):

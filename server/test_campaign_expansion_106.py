@@ -51,7 +51,7 @@ class CampaignExpansion106Tests(unittest.TestCase):
     def setUpClass(cls):
         cls.doc = load_game_config(CONFIG)
         cls.cfg = cls.doc['cfg']
-        with patch('campaign_expansion_106.apply_campaign_expansion'):
+        with patch('campaign_expansion_106.apply_campaign_expansion'), patch('panel_balance_106.apply_panel_balance'):
             cls.before = load_game_config(CONFIG)['cfg']
 
     def stage(self, cid):
@@ -126,7 +126,7 @@ class CampaignExpansion106Tests(unittest.TestCase):
                         expected = 99 if number != STAGES or row[5] else 98
                         self.assertEqual(row[1], expected)
                         self.assertTrue(0 < row[4] <= .5 and abs(row[11]) <= .5)
-                        self.assertEqual(row[12], self.cfg['avatar'][row[0]]['pl'][9])
+                        self.assertEqual(row[12], self.before['avatar'][row[0]]['pl'][9])
                         self.assertFalse(is_abandoned(self.cfg, row[0]) or is_test_hero(self.cfg, row[0]))
                         self.assertTrue(row[0] in minions or row[0] in POOL)
                         # Legends join the filler pool after leading their chapter;

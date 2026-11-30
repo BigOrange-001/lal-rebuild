@@ -1,0 +1,66 @@
+      // Additional cast accents. The underlying native hit/launch effects still play.
+      private static const MASTER_CAST_ART106:Object = {
+         "1001":["a:judgeQ","d:gverdict"],
+         "1002":["d:nfeather","t:sejuani_glacial"],
+         "1003":["b:ryze_brand","b:ryze_domain"],
+         "1004":["e:kmend","a:karmaHeal"],
+         "1005":["e:sclone","t:trynd_spin"],
+         "1006":["a:sonaHeal","a:sonaEncore"],
+         "1007":["t:poppy_charge","t:malphite_quake"],
+         "1008":["t:poppy_guard","b:lee_wave"],
+         "1009":["t:jayce_shock","t:renekton_slice"],
+         "1010":["e:sdagger","d:rmoon"],
+         "1011":["e:gshell","e:gblast"],
+         "1012":["d:rdash","c:vult"],
+         "1013":["a:blitzGrab","a:blitzMute"],
+         "1014":["t:jayce_gate","e:gspray"],
+         "1015":["e:sblink","d:kblade"],
+         "1016":["e:achain","e:astorm"],
+         "1017":["t:jayce_bolt","t:poppy_land"],
+         "1018":["a:blitzLock","b:fb_shield"],
+         "1019":["t:renekton_slice","t:aatrox_slam"],
+         "1020":["d:gaegis","e:kjudge"],
+         "1021":["c:ebolt","c:ewave"],
+         "1052":["c:wsplash","c:wspit"],
+         "1071":["a:karmaShield","c:khole"],
+         "1079":["d:fdrain","d:fswarm"],
+         "1081":["d:nshatter","d:nstorm"],
+         "1096":[null,"c:kwalk"],
+         "1109":["d:rleech","d:rmoon"],
+         "1083":["e:gblast","e:gshell"],
+         "1099":["c:gspit","c:gvenom"],
+         "1045":["a:karmaShield",null],
+         "1093":["d:gaegis","t:sejuani_shatter"],
+         "1095":["t:master_clock",null],
+         "1063":["c:gfang","c:wsnake"],
+         "1068":["b:malz_flame","b:ryze_hell"],
+         "1097":["d:rcut0","e:sblink"],
+         "1082":["a:teemoDart","c:mspore"],
+         "1094":["c:ywhirl",null],
+         "1142":["b:vayne_bolt","t:master_sanctuary"],
+         "1124":[null,"t:master_wall"],
+         "1027":["c:kbolt","c:khole"],
+         "1136":["t:jayce_bolt","e:gspray"],
+         "1222":["c:ebolt","c:ewave"],
+         "1311":[null,"c:tlaser"],
+         "1226":[null,"d:ecommand"],
+         "1129":[null,"d:kblade"],
+         "1217":[null,"c:kbolt"],
+         "1202":["d:nfeather","d:nstorm"]
+      };
+
+      private function masterCastArt106(slot:SkillSet, attack:Object) : void
+      {
+         var hero:int = orangeNumber106();
+         var pair:Array = MASTER_CAST_ART106[String(hero)] as Array;
+         if(!pair) return;
+         var art:String = pair[slot === skill1 ? 1 : 0];
+         if(!art) return;
+         var target:Avatar;
+         for each(var hit:Object in attack.targets)
+            if(hit.target) {target = hit.target as Avatar; break;}
+         if(hero == 1071 || hero == 1045 || hero == 1093)
+            target = abilityState.rangedLink as Avatar;
+         if(hero == 1142 && slot === skill1) target = this;
+         heroFx106(art,target || this,{soundKey:"cast:"+hero+(slot===skill1 ? "_captain" : "_normal")});
+      }

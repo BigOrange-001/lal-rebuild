@@ -775,7 +775,10 @@ class ReferenceBattle:
         else:
             hit, flee = max(0, self._get_hit(attacker)), max(0, self._get_flee(target))
             critical, tough = max(0, self._get_crit(attacker)), max(0, self._get_tough(target))
-        if not attacker.get("_champ_kaisa_sure_hit") and self._get_action_type(target) != 3 and roll_percent(self.rng, miss_chance(hit, flee, attack, rules), rules):
+        ctx = self._context(attacker) if hasattr(self, '_context') else None
+        blind = ctx and ctx['kind'] == 'basic' and self.state(attacker).get('ranged_blind')
+        sure_hit = attacker.get('_champ_kaisa_sure_hit') or ctx and ctx.get('ranged_sure')
+        if blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(self.rng, miss_chance(hit, flee, attack, rules), rules):
             self._emit_mod_event(attacker, 'miss', attacker, target)
             self._emit_mod_event(target, 'dodge', attacker, target)
             return 0
@@ -940,6 +943,9 @@ class ReferenceBattle:
         if amount <= 0:
             return 0
         before_hit = int(target.get('hp', 0))
+        floor = getattr(self, 'master_floor', None)
+        if floor is not None:
+            amount = floor(target, amount, damage_type)
         target["hp"] = max(0, before_hit - amount)
         if target.get('skillB') and target['hp'] > 0:
             from champion_camille_battle import trigger_fmvp
@@ -1082,6 +1088,16 @@ class ReferenceBattle:
             policies = skill.get("actionTargetPolicies")
             if isinstance(policies, list) and 0 <= index < len(policies):
                 policy = policies[index]
+        priority = self._config.get('skill', {}).get(skill.get('skid'), {}).get('sixStarMasterHeroTarget106') if index is not None and skill else 0
+        if priority and all(self._team_number(u) != self._team_number(attacker) for u in alive):
+            if policy == 'enemy_lane_lowest_hp_ratio_any':
+                if (self._policy_args(skill, index) or {}).get('laneFilter') != 'all':
+                    alive = [u for u in alive if u['line'] == attacker['line']]
+                alive.sort(key=lambda u: (u['hp']/max(1, u['hp_max']), u['hp'], u['line'], u['pos'], u['aid']))
+            else:
+                alive.sort(key=lambda u: abs(u['pos']-attacker['pos']))
+            alive.sort(key=lambda u: self._get_type(u) != 1 or bool(u.get('summon_owner_token')))
+            return alive[:int(priority)]
         if policy == 'ally_self':
             return [attacker] if any(u is attacker for u in alive) else []
         if policy == 'ally_lane_lowest_hp_ratio_n' and self._six_star_setting(skill,'ExactHeal'):
@@ -2304,6 +2320,10 @@ class ReferenceBattle:
         if abs(float(victim.get("pos", 0)) - float(attacker.get("pos", 0))) > 600:
             return
         self._native_damage(attacker, victim, coefficient, damage_type)
+        if attacker.get('aid') == 'A_1008_6' and self._buff(attacker, 'shield'):
+            for unit in self._living_opponents(attacker):
+                if unit['line'] == victim['line'] and abs(unit['pos']-victim['pos']) <= 300:
+                    self._add_buff(unit, 'stun', 1)
         if len(action) == 9:
             weak_percent = float(action[6])
             weak_rounds = int(action[7])
@@ -3179,6 +3199,11 @@ class ReferenceBattle:
                       extra_multiplier=1, skill_level=None, position_anchor=None,
                       action_type=None, sand_hp_ratio=8):
         """Create a live-panel snapshot; never use template growth as inherited stats."""
+        if owner.get('aid') == 'A_1014_6' and aid == 'A_2001_4':
+            count = sum(u.get('aid') == aid and u.get('hp',0)>0 and
+                        u.get('summon_owner_token') == owner.get('_owner_token') for u in owner['_team'])
+            if count >= 4:
+                return None
         if type(scale) not in (int, float) or not math.isfinite(scale) or not 0.01 <= scale <= 100:
             return None
         ratios = {key: float(scale) for key in ("hp_max", "ap", "de_ph", "de_ma", "hit", "flee", "crit", "tough")}
@@ -3422,7 +3447,8 @@ class ReferenceBattle:
         if len(action) < 5:
             raise ValueError("recast_on_kill needs a source index and a limit")
         record = context.get("kills", {}).get(_to_int(action[1]))
-        limit = min(2, max(0, _to_int(action[2])))
+        unlimited = _to_int(action[2]) < 0
+        limit = len(self._living_opponents(attacker)) if unlimited else min(2, max(0, _to_int(action[2])))
         owns = _to_int(attacker.get("_kill_recast_remaining", -1)) < 0
         if owns:
             attacker["_kill_recast_remaining"] = limit
@@ -3430,7 +3456,8 @@ class ReferenceBattle:
                 and (_to_int(action[4]) == 0 or not record.get("killed_summon")) \
                 and _to_int(attacker.get("_kill_recast_remaining", 0)) > 0:
             attacker["_kill_recast_remaining"] = _to_int(attacker["_kill_recast_remaining"]) - 1
-            self._apply_native_skill(attacker, enemies)
+            self._apply_native_skill(attacker, self._living_opponents(attacker),
+                                     'leader_skill' if unlimited else 'skill')
         if owns:
             attacker["_kill_recast_remaining"] = -1
 

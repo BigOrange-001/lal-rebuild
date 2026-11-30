@@ -109,7 +109,6 @@ SIX_STAR_REDESIGNS = (
     ('A_1086_6', 'E_4027_6', 'captain', '月神降临每段的双抗伤害系数', 0, 'six_next_diana_c', (4,), 1),
     ('A_1098_6', 'E_4002_6', 'captain', '安魂曲引导完成后的全场伤害', 0, 'six_next_karthus_c', (4,), 1),
     ('A_1114_6', 'E_1502_5', 'normal', '连锁闪电每次释放的首击伤害', 0, 'six_next_aoxing_n', (4,), .55),
-    ('A_1124_6', 'E_4015_6', 'captain', '沙兵支援的正面冲击伤害', 0, 'damage', (1,), 1),
     ('A_1127_6', 'E_1505_5', 'normal', '幻影魔弹引爆恶意魔印的真伤', 0, 'six_next_leblanc_n', (5,), .6),
     ('A_1133_6', 'E_1999_5', 'passive', '灵魂庇护的生命值护盾', 0, 'six_morgana_p', (4,), 1),
     ('A_1214_6', 'E_3006_6', 'captain', '逆命对当前目标的魔法伤害', 0, 'six_batch_tf_c', (4,), 1),
@@ -127,9 +126,10 @@ def apply_six_star_redesigns(cfg, plan):
     from six_star_fta_106 import SIX_STAR_REDESIGNS_FTA
     from six_star_ftb_106 import SIX_STAR_REDESIGNS_FTB
     from six_star_ftc_106 import SIX_STAR_REDESIGNS_FTC
+    from six_star_ranged_106 import EQUIP_REBINDS as RANGED_REBINDS
     slots = {'normal': 10, 'captain': 11, 'passive': 13}
     redesigns = (*SIX_STAR_REDESIGNS, *SIX_STAR_REDESIGNS_FTA,
-                 *SIX_STAR_REDESIGNS_FTB, *SIX_STAR_REDESIGNS_FTC)
+                 *SIX_STAR_REDESIGNS_FTB, *SIX_STAR_REDESIGNS_FTC, *RANGED_REBINDS)
     for aid, eid, slot, part, index, expected, targets, share in redesigns:
         effect = next(row for row in plan['heroes'][aid]['affinities'] if row['equipment'] == eid)
         source = cfg['skill'][cfg['avatar'][aid]['pl'][slots[slot]]]

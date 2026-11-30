@@ -82,9 +82,10 @@ def apply_six_star_balance(document):
     from six_star_fta_106 import PASSIVE_NAMES as FTA_NAMES, apply_fta
     from six_star_ftb_106 import PASSIVE_NAMES as FTB_NAMES, apply_ftb
     from six_star_ftc_106 import PASSIVE_NAMES as FTC_NAMES, apply_ftc
+    from six_star_ranged_106 import PASSIVE_NAMES as RANGED_NAMES, apply_ranged
     passive_names = {1022:'满盈灵息', 1023:'暗影流血', 1025:'远程狙击',
                      **PASSIVE_NAMES, **EXTENDED_NAMES, **REACTION_NAMES, **NEXT_NAMES,
-                     **FTA_NAMES, **FTB_NAMES, **FTC_NAMES}
+                     **FTA_NAMES, **FTB_NAMES, **FTC_NAMES, **RANGED_NAMES}
     avatars, skills = cfg['avatar'], cfg['skill']
     changed = {}
 
@@ -106,7 +107,7 @@ def apply_six_star_balance(document):
             skills[private] = dict(deepcopy(original), id=private,
                                   equipment_source_skill_104=original.get('equipment_source_skill_104', sid))
             skills[private].setdefault('res', sid)
-            summon = {1132: 'A_2904004_6', 1223: 'A_2904006_6'}.get(number)
+            summon = {1132: 'A_2904004_6', 1134: 'A_2904001_6', 1223: 'A_2904006_6'}.get(number)
             if summon and slot==10 and avatars[summon]['pl'][10]==sid:
                 # Independently configured summons keep their calibrated skill.
                 cfg.setdefault('six_star_legacy_skill_slots_105',{})[sid]=slot
@@ -359,6 +360,10 @@ def apply_six_star_balance(document):
     apply_fta(avatars, normal, captain, passive)
     apply_ftb(cfg, normal, captain, passive)
     apply_ftc(cfg, normal, captain, passive)
+    apply_ranged(cfg, normal, captain, passive)
+    from hero_master_overlays_106 import apply_promoted_upgrades, apply_skin_tuning
+    apply_promoted_upgrades(normal, captain, passive)
+    apply_skin_tuning(normal, captain, passive)
     for aid in changed:
         pl = avatars[aid]['pl']
         actions = skills.get(pl[13], {}).get('skill', []) if len(pl)>13 else []

@@ -1,0 +1,459 @@
+      private function masterPets106(kind:String) : Array
+      {
+         var pets:Array = [];
+         for each(var unit:Avatar in abilityState.masterPets)
+            if(unit.hp > 0 && unit.line == line && unit.abilityState.masterPet == kind) pets.push(unit);
+         return pets;
+      }
+
+      private function masterSpawn106(kind:String) : Avatar
+      {
+         var wolf:Boolean = kind == "wolf";
+         var aid:String = wolf ? "A_4001_3" : "A_3002_2";
+         var unit:Avatar = new Avatar(GlobalData.modDefinitionId(aid,"summoned"),{lv:lv,slv:1});
+         unit.goFight(team,line,0,false);
+         unit.manualActionTypeOverride = 1;
+         if(!unit.inheritSummonPanel(this,wolf ? .9 : 1,wolf ? 1.4 : 8,wolf ? 1.25 : 1,wolf ? 1.25 : 1)) return null;
+         if(wolf)
+         {
+            unit.range = 350;
+            unit.abilityState.masterSpawnMarks = int(abilityState.masterMarks);
+         }
+         else
+         {
+            unit.dePh *= 1.35;
+            unit.deMa *= 1.35;
+            unit.addBuff("taunt",1);
+         }
+         unit.skill0 = unit.skill1 = unit.skill2 = unit.skillB = null;
+         unit.addBuff("summon",wolf ? 9999 : 4);
+         unit.abilityState.masterPet = kind;
+         unit.abilityState.masterOwner = this;
+         var front:Avatar = sixStarLane105(3000,true)[0] as Avatar;
+         var anchor:int = (front ? front.pos : pos)+(team == 1 ? -1 : 1)*125;
+         GameMap.currentMap.addAvatar(unit,team,line,GameMap.currentMap.getFinalPos(team,line,anchor),false);
+         if(!abilityState.masterPets) abilityState.masterPets = [];
+         heroFx106(wolf ? "b:vayne_hunt" : "t:master_sand",unit);
+         abilityState.masterPets.push(unit);
+         return unit;
+      }
+
+      private function masterWolf106() : Avatar
+      {
+         for each(var wolf:Avatar in abilityState.masterPets)
+            if(wolf.hp > 0 && wolf.abilityState.masterPet == "wolf")
+            {
+               if(wolf.line != line) wolf.reline(line,wolf.pos,-2147483648,0,0,true);
+               return wolf;
+            }
+         return null;
+      }
+
+      private function masterPrey106(opening:Boolean = false) : Avatar
+      {
+         var prey:Avatar = abilityState.masterPrey as Avatar;
+         if(!prey || prey.hp <= 0 || prey.line != line)
+         {
+            var pool:Array = abilityCandidates(otherTeam,line,pos,3001,-1,true,"front");
+            prey = opening ? pool[0] as Avatar : rangedPick106(pool,"ratio",true);
+            abilityState.masterPrey = prey;
+         }
+         for each(var wolf:Avatar in masterPets106("wolf")) wolf.manualFocusTarget = prey;
+         return prey;
+      }
+
+      private function masterHunt106() : void
+      {
+         abilityState.masterMarks = int(abilityState.masterMarks)+1;
+         rangedHeal106(this,.06*hpMax);
+         for each(var wolf:Avatar in masterPets106("wolf")) rangedHeal106(wolf,.06*wolf.hpMax);
+      }
+
+      private function masterExecute106(kind:String,effect:String,action:Array) : Boolean
+      {
+         var context:Object = currentAbilityAttack();
+         var captain:Boolean = kind.substr(-2) == "_c";
+         var foes:Array = sixStarLane105(3000,true);
+         var target:Avatar;
+         var primary:Avatar = foes[0] as Avatar;
+         var unit:Avatar;
+         var pets:Array;
+         var wolf:Avatar;
+         var ratio:Number;
+         var share:Number;
+         var amount:Number;
+         var count:int;
+         var i:int;
+         var mark:Boolean;
+         switch(kind.substring(11,kind.length-2))
+         {
+            case "super_wukong":
+               for each(target in foes)
+               {
+                  for each(var shield:Buff in target.buffs)
+                     if(shield && shield.type == "shield") shield.value *= .5;
+                  if(rangedHit106(target,action[4],2,effect))
+                  {
+                     rangedPush106(target,1000);
+                     rangedStatus106(target,"sunder",2,.30);
+                     rangedState106(target,"masterHitdown_"+abilityIndex,2,{amount:3000},true);
+                  }
+                  target.queueVitalBar104();
+               }
+               if(primary && buffs["bless"]) rangedStatus106(primary,"stun",1);
+               return foes.length > 0;
+            case "kindred":
+               wolf = masterWolf106();
+               if(captain)
+               {
+                  if(!wolf) wolf = masterSpawn106("wolf");
+                  if(!wolf) return false;
+                  masterPrey106();
+                  rangedState106(this,"masterRespite",2,{action:action,lane:line});
+                  return true;
+               }
+               if(!primary) return false;
+               target = masterPrey106();
+               checkMove(false,200);
+               addBuff("hitup",1,4500);
+               if(target)
+               {
+                  foes.splice(foes.indexOf(target),1);
+                  foes.unshift(target);
+               }
+               for each(unit in foes.slice(0,3)) rangedHit106(unit,action[4],1,effect);
+               if(wolf && wolf.hp > 0)
+               {
+                  wolf.removeAllDebuff();
+                  rangedHeal106(wolf,.25*wolf.hpMax);
+                  if(!primary || primary.hp <= 0) primary = sixStarLane105(3000,true)[0] as Avatar;
+                  target = target && target.hp > 0 ? target : primary;
+                  if(!target) return true;
+                  var attack:Object = beginAbilityAttack(wolf,"active");
+                  try
+                  {
+                     if(wolf.abilityDash(primary))
+                     {
+                        wolf.heroFx106("c:gbite",target);
+                        var expose:String = "masterExposed_"+abilityIndex;
+                        mark = Boolean(target.abilityState[expose]);
+                        delete target.abilityState[expose];
+                        amount = (target.hpMax-target.hp)*action[6]+(mark ? .06*target.hp : 0);
+                        if(wolf.rangedHit106(target,action[5],1,effect,amount,-1,-1,mark,mark))
+                           wolf.rangedStatus106(target,"sunder",2,.25);
+                     }
+                  }
+                  finally {endAbilityAttack(attack);}
+               }
+               return true;
+            case "azir":
+               pets = masterPets106("sand");
+               if(captain)
+               {
+                  if(!pets.length)
+                  {
+                     unit = masterSpawn106("sand");
+                     if(unit) pets.push(unit);
+                  }
+                  for each(target in sixStarLane105(3000,true,true).slice(0,3))
+                     if(rangedHit106(target,action[4],2,effect))
+                     {
+                        rangedPush106(target,600);
+                        if(pets.length == 2) rangedStatus106(target,"stun",1);
+                     }
+                  for each(unit in pets) {unit.hp = unit.hpMax; unit.queueVitalBar104();}
+                  for each(unit in rangedFriends106())
+                  {
+                     unit.addBuff("strong",2,.55);
+                     rangedShield106(unit,hpMax*action[5]);
+                  }
+               }
+               else if(pets.length < 2) return masterSpawn106("sand") != null;
+               else
+               {
+                  for each(unit in pets)
+                  {
+                     unit.hp = unit.hpMax;
+                     unit.removeBuff("summon");
+                     unit.addBuff("summon",4);
+                     unit.addBuff("taunt",1);
+                     unit.queueVitalBar104();
+                  }
+                  if(primary)
+                     for each(target in rangedFoes106(primary,350))
+                        if(rangedHit106(target,action[4],2,effect))
+                        {
+                           rangedStatus106(target,"sunder",2,.30);
+                           rangedStatus106(target,"weak",2,.25);
+                        }
+               }
+               return true;
+            case "veigar":
+               if(captain)
+               {
+                  target = rangedPick106(foes,"ratio",true);
+                  if(!target) return false;
+                  context.masterPrecision106 = 10000;
+                  share = 1-target.hp/target.hpMax;
+                  ratio = action[4]+action[5]*share;
+                  if(rangedHit106(target,action[4],2,effect,getDamage()*action[5]*share) && target.hp <= 0)
+                  {
+                     rangedReduce106(skill1);
+                     for each(unit in rangedFoes106(target,320)) rangedHit106(unit,ratio*.5,2,effect);
+                  }
+               }
+               else
+                  for each(unit in foes.slice(0,2))
+                     if(rangedHit106(unit,action[4],2,effect))
+                        abilityState.masterEvil = int(abilityState.masterEvil)+(unit.getType() == 1 && !unit.isManualSummonUnit ? 1 : 0)+(unit.hp <= 0 ? 2 : 0);
+               return foes.length > 0;
+            case "lucian":
+               if(!primary) return false;
+               if(captain)
+               {
+                  addBuff("hitup",2,6000);
+                  addBuff("strong",2,.30);
+                  for(i=0;i<10;i++)
+                  {
+                     target = rangedFoes106()[0] as Avatar;
+                     if(!target) break;
+                     if(rangedHit106(target,action[4],1,effect) && target.abilityHasMark(this,"masterLucian"))
+                        rangedHit106(target,0,2,effect,0,target.hpMax*action[5],-1,true);
+                  }
+               }
+               else
+               {
+                  if(rangedFoes106(this,350,1).length) checkMove(false,200);
+                  addBuff("critup",1,3500);
+                  count = 0;
+                  for each(target in foes)
+                  {
+                     if(Math.abs(target.pos-primary.pos) > 300) continue;
+                     if(rangedHit106(target,action[count == 0 ? 4 : 5],1,effect))
+                     {
+                        abilityMark(target,"masterLucian",2);
+                        rangedStatus106(target,"sunder",2,.25);
+                     }
+                     if(++count == 3) break;
+                  }
+               }
+               return true;
+            case "super_ezreal":
+               if(captain)
+               {
+                  var cross:Array = [];
+                  for each(unit in GameMap.currentMap.getAliveList(otherTeam))
+                     if(unit.line != line) cross.push(unit);
+                  var pursuit:Avatar = rangedPick106(cross,"ratio",true);
+                  if(pursuit) foes.push(pursuit);
+                  var overdrive:Boolean = Boolean(abilityState.masterOverdrive);
+                  if(overdrive) context.masterCritBonus106 = 35;
+                  amount = Number(context.damage);
+                  for each(target in foes)
+                  {
+                     share = target === pursuit ? .70 : 1;
+                     if(share == 1) target.addBuff("curse",1,0,0,-1,this);
+                     if(rangedHit106(target,action[4]*share,2,effect))
+                        rangedHit106(target,action[5]*share,3,effect,0,-1,-1,true);
+                  }
+                  if(overdrive) rangedHeal106(this,.25*(Number(context.damage)-amount),true);
+                  return foes.length > 0;
+               }
+               if(!primary) return false;
+               var highest:Avatar = rangedPick106(foes,"attack");
+               checkMove(false,150);
+               addBuff("hitup",1,4000);
+               addBuff("shield",1,hpMax*action[5],0,-1,this);
+               mark = false;
+               var chosen:Array = highest === primary ? [primary] : [primary,highest];
+               for each(target in chosen)
+                  if(rangedHit106(target,action[4],2,effect))
+                  {
+                     mark = true;
+                     rangedDispel106(target);
+                     if(abilityState.masterOverdrive) rangedHit106(target,action[6],3,effect,0,-1,-1,true);
+                  }
+               if(mark) rangedReduce106(skill1,1);
+               return true;
+         }
+         return false;
+      }
+
+      private function masterCharge106() : void
+      {
+         if(abilityState.masterOverdrive) return;
+         abilityState.masterCharge = int(abilityState.masterCharge)+1;
+         if(abilityState.masterCharge == 5)
+         {
+            heroFx106("t:jayce_overload",this);
+            abilityState.masterOverdrive = true;
+            removeAllDebuff();
+            addBuff("bless",99);
+         }
+      }
+
+      private function masterCage106() : void
+      {
+         var front:Avatar = sixStarLane105(3000,true)[0] as Avatar;
+         if(!front || hp <= 0) return;
+         heroFx106("t:master_cage",front);
+         var attack:Object = beginAbilityAttack(this,"response");
+         try
+         {
+            for each(var unit:Avatar in rangedFoes106(front,320))
+               if(rangedHit106(unit,2.30,2,"FX_A_1027_MAGIC")) rangedStatus106(unit,"stun",1);
+         }
+         finally {endAbilityAttack(attack);}
+      }
+
+      private function masterTurn106(kind:String) : void
+      {
+         if(kind == "veigar" && abilitySerial%2 == 0) masterCage106();
+         else if(kind == "kindred")
+         {
+            var respite:Object = abilityState.masterRespite;
+            var wolf:Avatar = masterWolf106();
+            if(respite && respite.until <= abilitySerial)
+            {
+               delete abilityState.masterRespite;
+               var allies:Array = rangedFriends106();
+               if(wolf) allies.push(wolf);
+               for each(var ally:Avatar in allies)
+               {
+                  ally.removeAllDebuff();
+                  rangedHeal106(ally,getDamage()*respite.action[4]+ally.hpMax*respite.action[5]);
+               }
+               if(wolf)
+               {
+                  var attack:Object = beginAbilityAttack(this,"response");
+                  try
+                  {
+                     for each(var unit:Avatar in rangedFoes106())
+                        rangedHit106(unit,respite.action[6],2,"FX_A_1142_PHYSICAL");
+                  }
+                  finally {endAbilityAttack(attack);}
+               }
+            }
+            if(!wolf && rangedRound106() >= int(abilityState.masterWolfReady)) masterSpawn106("wolf");
+            masterPrey106();
+         }
+      }
+
+      private function masterFloor106(amount:Number) : Number
+      {
+         if(!GameMap.currentMap) return amount;
+         for each(var friend:Avatar in GameMap.currentMap.getAliveList(team))
+         {
+            var respite:Object = friend.abilityState.masterRespite;
+            if(respite && respite.lane == line && (getType() == 1 && !isManualSummonUnit ||
+               abilityState.masterPet == "wolf" && abilityState.masterOwner === friend))
+               amount = Math.min(amount,Math.max(0,hp-Math.max(1,int(.15*hpMax))));
+         }
+         return amount;
+      }
+
+      private function masterBasic106(target:Avatar,landed:Boolean,kind:String) : void
+      {
+         var attack:Object;
+         if(kind == "azir")
+         {
+            var soldiers:Array = masterPets106("sand");
+            for(var i:int=0;i<soldiers.length;i++)
+            {
+               attack = beginAbilityAttack(this,"response");
+               try
+               {
+                  for each(var unit:Avatar in rangedFoes106(soldiers[i] as Avatar,320,-1,true))
+                     if(rangedHit106(unit,i == 0 ? .45 : .225,2,"FX_A_1124_MAGIC"))
+                     {
+                        heroFx106("t:jayce_bolt",unit,{from:soldiers[i]});
+                        rangedState106(unit,"masterHitdown_"+abilityIndex,1,{amount:2000},true);
+                     }
+               }
+               finally {endAbilityAttack(attack);}
+            }
+         }
+         else if(kind == "lucian" && abilityState.masterDoubleShot)
+         {
+            delete abilityState.masterDoubleShot;
+            var stacks:int = int(abilityState.masterVigilance);
+            delete abilityState.masterVigilance;
+            if(landed)
+            {
+               rangedReduce106(skill0,1);
+               rangedReduce106(skill1,1);
+            }
+            if(!target || target.hp <= 0) target = rangedFoes106()[0] as Avatar;
+            attack = beginAbilityAttack(this,"response");
+            try
+            {
+               if(target) heroFx106("e:gspray",target);
+               var second:Boolean = rangedHit106(target,.75,1,"FX_A_1136_PHYSICAL");
+               if(second)
+               {
+                  rangedReduce106(skill0,1);
+                  rangedReduce106(skill1,1);
+               }
+               if(stacks && (landed || second)) rangedHit106(target,.95*stacks,2,"FX_A_1136_PHYSICAL");
+            }
+            finally {endAbilityAttack(attack);}
+         }
+         else if(kind == "super_ezreal" && landed && abilityState.masterOverdrive)
+         {
+            attack = beginAbilityAttack(this,"response");
+            try {rangedHit106(target,.85,3,"FX_S9004_ARC",0,-1,-1,true);}
+            finally {endAbilityAttack(attack);}
+         }
+      }
+
+      private function masterEvent106(kind:String,event:String,source:Avatar,target:Avatar) : void
+      {
+         var owner:Avatar = abilityState.masterOwner as Avatar;
+         if(event == "death")
+         {
+            if(owner && abilityState.masterPet == "wolf") owner.abilityState.masterWolfReady = rangedRound106()+2;
+            for each(var enemy:Avatar in rangedFoes106())
+               if(enemy.abilityState.masterPrey === this)
+               {
+                  enemy.masterHunt106();
+                  enemy.masterPrey106();
+               }
+         }
+         if(event == "hit" && target && hp > 0)
+         {
+            if(kind == "kindred" && target.hp > 0 && masterPrey106() === target)
+               rangedState106(target,"masterExposed_"+abilityIndex,99,{});
+            if(owner && abilityState.masterPet == "wolf" && owner.abilityState.masterPrey === target) owner.masterHunt106();
+            if(target.abilityState.masterPet == "sand" && target.team != team)
+            {
+               var azir:Avatar = target.abilityState.masterOwner as Avatar;
+               if(azir && azir.hp > 0)
+               {
+                  azir.abilityState.masterSandHits = (int(azir.abilityState.masterSandHits)+1)%3;
+                  if(!azir.abilityState.masterSandHits)
+                  {
+                     var slot:SkillSet = azir.skill0;
+                     if(azir.skill1 && (!slot || azir.skill1.m_cooldownNum > slot.m_cooldownNum)) slot = azir.skill1;
+                     rangedReduce106(slot,1);
+                     azir.rangedHeal106(azir.rangedPick106(azir.rangedFriends106(),"ratio"),.05*azir.hpMax);
+                  }
+               }
+            }
+         }
+         else if(event == "skill_cast")
+         {
+            if(kind == "lucian") abilityState.masterDoubleShot = true;
+            else if(kind == "super_ezreal") masterCharge106();
+         }
+         else if(event == "crit" && kind == "super_ezreal") masterCharge106();
+         else if(event == "healed" && kind == "lucian" && source && source !== this && source.team == team)
+            abilityState.masterVigilance = int(abilityState.masterVigilance)+1;
+      }
+
+      private function masterAttack106(base:Number) : Number
+      {
+         var owner:Avatar = abilityState.masterOwner as Avatar;
+         if(owner && abilityState.masterPet == "wolf")
+            return base*(1+.08*int(owner.abilityState.masterMarks))/(1+.08*int(abilityState.masterSpawnMarks))*(owner.abilityState.masterRespite ? 1.4 : 1);
+         return base*(1+.08*int(abilityState.masterMarks)+.06*int(abilityState.masterEvil)+.07*int(abilityState.masterCharge));
+      }

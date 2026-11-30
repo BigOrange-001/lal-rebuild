@@ -551,6 +551,9 @@ def _depth_key(cfg, aid):
         return 0
     if family in SUPPORT_FAMILIES:
         return 6
+    # Kha'Zix ambushes from behind Rengar and Kassadin in chapters 37-38.
+    if aid == HEROES['卡兹克']:
+        return 4
     return 4 if _reach(cfg, aid) >= 500 else 1
 
 

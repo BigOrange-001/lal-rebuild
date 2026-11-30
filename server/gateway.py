@@ -112,6 +112,7 @@ def build_static_config(path):
  document=json.loads(pathlib.Path(path).read_text(encoding='utf-8-sig'),object_hook=_decode_date)
  if not isinstance(document,dict) or not isinstance(document.get('cfg'),dict):
   raise ValueError('Config file must contain {cfg_version, cfg: {...}, ...}')
+ authored_avatars={aid:tuple(row['pl']) for aid,row in document['cfg']['avatar'].items() if aid.startswith('A_1') and aid.endswith('_6') and len(row.get('pl', []))>=10}
  from roguelite_abyss import placeholder_families
  abyss_placeholders=placeholder_families(document['cfg'])
  from combat_rules import apply_combat_rules
@@ -209,6 +210,8 @@ def build_static_config(path):
  # recommended power is measured with them.
  from campaign_expansion_106 import apply_campaign_expansion
  apply_campaign_expansion(document)
+ from panel_balance_106 import apply_panel_balance
+ apply_panel_balance(document,authored_avatars)
  from game_calendar import apply_daily_reset_config
  apply_daily_reset_config(document)
  from stage_sweep import apply_stage_sweep

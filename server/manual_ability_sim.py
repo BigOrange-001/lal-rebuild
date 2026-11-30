@@ -18,6 +18,7 @@ from combat_rules import ratio_enabled
 from six_star_battle_105 import SixStarBattleMixin, passive_kind
 from six_star_fta_battle_106 import SixStarFtaBattle
 from six_star_ftc_battle_106 import SixStarFtcBattle
+from six_star_ranged_battle_106 import SixStarRangedBattle
 from six_star_followup_battle_105 import IRELIA_IMMUNITIES
 
 
@@ -27,7 +28,7 @@ KINDS = frozenset(f'{hero}_{slot}' for hero in (
     'tahm','caitlyn','kaelthas','karthus','aoxing') for slot in ('n','c'))
 
 
-class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMixin, SixStarBattleMixin,
+class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMixin, SixStarBattleMixin,
                           YasuoBattleMixin, KaisaBattleMixin, ReferenceBattle):
     def __init__(self, *args, trace_abilities=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -52,6 +53,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
                 self.six_fta_init_unit(unit)
                 if self.yasuo_passive(unit):unit['_yasuo_crit_bonus']=self._get_crit(unit)
         self.six_ftb_battle_start()
+        self.ranged_opening()
 
     def state(self, unit):
         if '_ability' not in unit:
@@ -223,7 +225,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         ctx=self._context(owner)
         if (clone and key == 'wukong' and ctx and
                 self.six_star_row(ctx.get('skill')).get('sixStarClone105')):
-            ratio = self.equipment_part(ctx['skill'], 'wukong_clone_panel', 1)
+            ratio = self.equipment_part(ctx['skill'], 'wukong_clone_panel', .55)
         else:
             ratio *= ctx['effect_factor'] if ctx else 1
         state=self.state(owner)
@@ -236,7 +238,10 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             unit.update(skill=None,leader_skill=None,book_skill=None,skillB=None)
             unit.update(speed=220,range=MIN_ATTACK_RANGE,manualActionTypeOverride=1)
             unit['pos']=self._get_final_pos(team,unit['line'],owner['pos']+(-1 if team==1 else 1)*(125+100*i))
-            if clone:self._add_buff(unit,'taunt',1,0)
+            if clone:
+                self._add_buff(unit,'taunt',1,0)
+                if key == 'wukong' and owner.get('aid') == 'A_1005_6':
+                    self.state(unit)['master_monkey_owner'] = owner
             if focus:unit['_ability_focus']=focus
             self.state(unit);units.append(unit)
         state['summons_'+key]=units
@@ -277,6 +282,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         if kind.startswith('champion_kaisa_'):
             from champion_kaisa_battle import execute
             return execute(self, owner, kind.removeprefix('champion_kaisa_'), skill['skills'][0])
+        if kind.startswith('six_ranged_'):
+            return self.ranged_execute(owner, kind, skill)
         if kind.startswith('six_ftc_'):
             return self.six_ftc_execute(owner, kind, skill)
         if kind.startswith('six_'):return self.six_star_execute(owner,kind,skill)
@@ -285,6 +292,9 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             return self.six_next_execute(owner,'six_next_baron_n',skill)
         if row.get('sixStarNextBaronDrain105'):
             return self.six_next_execute(owner,'six_next_baron_c',skill)
+        if kind.startswith(('skin2_1201_', 'skin2_1213_', 'skin2_1216_', 'skin2_1219_')) and owner['aid'].endswith('_6'):
+            _, family, slot = kind.split('_')
+            return self.master_skin_cast(owner,skill,int(family),int(slot))
         if kind in ('skin2_1206_0', 'skin2_1206_1') and self.six_star_row(skill).get('sixStarBatchRear105'):
             return self.six_batch_vayne(owner, kind, skill)
         if kind.startswith('dragon_kaisa_'):return self.execute_kaisa(owner,kind,skill)
@@ -370,7 +380,13 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             case 'wukong_n':
                 enemies=en(175)
                 if not enemies:return False
-                if hit(enemies[0],self.equipment_part(skill,'wukong_hit',1.4)*scale,1):ctl(enemies[0],'sunder',2,.25*scale)
+                if owner.get('aid') == 'A_1005_6':
+                    rank = skill.get('nativeSettings104', {}).get('manualFixedScale104', 1)
+                    landed = self.ranged_hit(owner,enemies[0],self.equipment_part(skill,'wukong_hit',1.80)*rank,1)
+                else:
+                    landed = hit(enemies[0],self.equipment_part(skill,'wukong_hit',1.4)*scale,1)
+                if landed:
+                    ctl(enemies[0],'sunder',2,.25*scale)
                 self.summon(owner,owner['aid'],1,.35*scale,2,'wukong',clone=True)
                 self._check_move(owner,False,200)
             case 'wukong_c':
@@ -384,7 +400,11 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             case 'gangplank_n':
                 marked=owner['hp']/owner['hp_max']<.5;enemies=en(600)
                 if not enemies:return False
-                hit(enemies[0],1.6*scale,1)
+                if owner.get('aid') == 'A_1011_6':
+                    rank = skill.get('nativeSettings104', {}).get('manualFixedScale104', 1)
+                    self.ranged_hit(owner,enemies[0],1.90*rank,1)
+                else:
+                    hit(enemies[0],1.6*scale,1)
                 if marked:
                     self._remove_all_debuff(owner)
                     self.heal(owner,owner,self.equipment_part(skill,'orange_heal_ap',.4)*scale)
@@ -632,7 +652,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             state=self.state(owner);old=state.get('veigar_cast_hit',0);state['veigar_cast_hit']=old+10000*float(skill.get('nativeSettings104',{}).get('manualFixedScale104',1))
             try:
                 for target in targets:
-                    if self.hit(owner,target,.3,3) and target['hp']>0:self.control(owner,target,'stun',1)
+                    if (self.ranged_hit(owner,target,1.65,3) if owner.get('aid')=='A_1217_6' else self.hit(owner,target,.3,3)) and target['hp']>0:self.control(owner,target,'stun',1)
             finally:state['veigar_cast_hit']=old
         self.manual_casts[kind]=self.manual_casts.get(kind,0)+1
         return True
@@ -756,7 +776,12 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             self.add_purify_charges(owner,2);ctx.update(cat_capture=True,cat_crits=0)
             try:
                 for _ in range(6):
-                    for target in self.opponents(owner):self.hit(owner,target,.3,3)
+                    for target in self.opponents(owner):
+                        if owner.get('aid') == 'A_1129_6':
+                            ctx['master_crit_bonus'] = 35 if target['hp'] < .35*target['hp_max'] else 0
+                            self.ranged_hit(owner,target,.38,3)
+                        else:
+                            self.hit(owner,target,.3,3)
             finally:ctx['cat_capture']=False
             if owner['hp']>0 and ctx['cat_crits']>0:self._add_buff(owner,'strong',2,.03*ctx['cat_crits'])
         self.manual_casts[kind]=self.manual_casts.get(kind,0)+1
@@ -788,6 +813,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         if self.six_ftb_immune(unit, kind):return
         if self.state(unit).get("channel") and kind in ("stun","silence","root","pull","push"):return
         ctx=self._context()
+        previous = self._buff(unit, kind)
         old_stun = self._buff(unit, 'stun') if kind == 'stun' else None
         old_burn = self._buff(unit, 'burn') if kind == 'burn' else None
         burn_layers = old_burn.layers if old_burn else 0
@@ -795,6 +821,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         # Purify layers and curse charges are counts, not scaled amounts.
         if ctx and value and kind not in ('summon','purify','curse') and not relic_shield:value*=ctx['effect_factor']
         result=super()._add_buff(unit,kind,rounds,value,source=source if source is not None else (ctx['owner'] if ctx else None),poison_hp_rate_104=poison_hp_rate_104)
+        self.master_friendly_buff(unit,kind,source if source is not None else (ctx['owner'] if ctx else None),previous)
         if kind in ('stun','silence') and self._buff(unit,kind):
             self.six_next_interrupt(unit)
         if kind=='stun' and self._buff(unit,'stun'):
@@ -803,6 +830,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             if self._buff(unit, 'stun') is not old_stun:
                 self.six_reaction_stun(unit)
                 self.six_next_stun(unit)
+                self.ranged_stunned(unit)
         if kind == 'burn':
             burn = self._buff(unit, 'burn')
             if burn and burn.layers > burn_layers:
@@ -816,6 +844,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
 
     def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0):
         if owner is not None:
+            self.ranged_event(owner, event, source, target, amount, overheal)
             if event in ('shield_break', 'death'):
                 self.six_ftc_event(owner, event)
             if event == 'death':
@@ -868,9 +897,14 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         super()._remove_all_good(unit)
         state=self.state(unit)
         for key,value in list(state.items()):
-            if isinstance(value,dict) and value.get('debuff') is False:state.pop(key,None)
+            if isinstance(value, dict) and value.get('debuff') is False:
+                if key == 'ranged_giant':
+                    self.ranged_end_giant(unit, value)
+                state.pop(key, None)
 
     def _resolve_lethal(self, target):
+        if target.get('hp', 0) <= 0:
+            self.ranged_lethal(target)
         super()._resolve_lethal(target)
         if target.get('hp', 0) <= 0:
             self.six_ftc_lethal(target)
@@ -893,6 +927,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         amount=self.six_followup_damage_received(target,amount,damage_type,source,dot_kind)
         amount = self.six_ftb_incoming(target, amount, damage_type, source, dot_kind)
         amount = self.six_ftc_incoming(target, amount, damage_type)
+        amount = self.ranged_incoming(target, amount, damage_type, source, dot_kind)
         before=target.get('hp',0);shield_before=self._buff_value(target,'shield')
         source_can_trigger = source is not None and not self._buff(source, 'camille_wild')
         sustain = source_can_trigger and damage_type in (1, 2, 3, 6, 7, 8) and self.six_reaction_passive(source, 'mf')
@@ -941,13 +976,18 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
                 multiplier = (raw + no_crit_raw) / max(1, attack_power)
             return super()._native_damage(attacker,target,multiplier*share,damage_type)
         ctx=self._context(attacker)
+        multiplier, no_crit_raw = self.promoted_direct(attacker, target, multiplier, damage_type, ctx, no_crit_raw)
         no_crit = bool(no_crit or (ctx and ctx.get('no_crit')))
+        if ctx is not None:
+            ctx['ranged_aim'] = target
         rengar=self.six_followup_passive(attacker,'rengar')
         crit_rate = rengar[0] if rengar and ctx and ctx['kind']=='active' else 1
-        force_crit = bool(not (no_crit or guaranteed) and ctx and ctx.get('six_force_crit'))
+        force_crit = bool(not (no_crit or guaranteed) and ctx and (
+            ctx.get('six_force_crit') or attacker.get('aid') == 'A_1017_6' and self.promoted_slot(attacker)
+            and target['hp'] < .35*target['hp_max']))
         crit = 1 if guaranteed else self._roll_attack(
             attacker, target, crit_rate=crit_rate, force_crit=force_crit,
-            crit_bonus=self.demon_crit_bonus(attacker), no_crit=no_crit)
+            crit_bonus=self.demon_crit_bonus(attacker)+(ctx.get('master_crit_bonus',0) if ctx else 0), no_crit=no_crit)
         self._ability_last_hit = bool(crit)
         if not crit:
             return 0
@@ -986,11 +1026,17 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         self.six_star_extra_damage(attacker,target,ctx,raw,share,crit,sign_a,sign_b)
         self._ability_last_hit=True
         if crit>1:
+            if attacker.get('aid') == 'A_1016_6' and ctx and ctx.get('six_slot') == 'skillB':
+                stunned = self._buff(target, 'stun')
+                if stunned:
+                    stunned.round += 1
             self._emit_mod_event(attacker,'crit',attacker,target,receipt.get('actual',0))
             self.yasuo_critical(attacker,target,receipt.get('settled',0))
         return result
 
     def _basic_attack(self, attacker, target):
+        if self.state(attacker).get('ranged_disarm'):
+            return
         from champion_camille_battle import kit_action
         from champion_kaisa_battle import kit_action as kaisa_action
         if kit_action(attacker, 'skill', 'rain'):
@@ -1014,12 +1060,15 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
                 shen['charges']-=1
             if not self.six_batch_kayle_attack(attacker, damage_type):
                 targets=[target]
+                if self.state(attacker).get('ranged_spray'):
+                    targets = [target, *(u for u in self.ranged_foes(attacker) if u is not target)]
                 if self.six_next_passive(attacker,'diana'):
                     targets=self.six_star_lane(attacker,350,forward=True) or targets
                 for victim in targets:
                     before=victim['hp']
                     self._native_damage(attacker,victim,ratio,damage_type)
                     if self._ability_last_hit:self._book_attack_effects(attacker,victim,max(0,before-victim['hp']))
+        self.ranged_basic_finished(attacker, target, id(target) in ctx['targets'])
         self.six_ftc_basic_attack(attacker)
         self.polar_basic_attack(attacker)
         if len(riven_targets) > 3 and attacker['hp'] > 0:
@@ -1036,7 +1085,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
 
     def _intercept_skill_move(self, mover, lane):
         ctx = self._context(mover)
-        if not ctx or ctx['kind'] != 'active' or not self.six_ftc_intercept(mover, lane):
+        if not ctx or ctx['kind'] != 'active' or not (self.ranged_intercept(mover) or self.six_ftc_intercept(mover, lane)):
             return False
         ctx['ftc_move_interrupted'] = True
         return True
@@ -1044,15 +1093,23 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
     def _apply_dash(self, attacker, enemies, distance):
         if distance > 0 and not self._rooted(attacker) and self._intercept_skill_move(attacker, attacker['line']):
             return
-        return super()._apply_dash(attacker, enemies, distance)
+        previous = (attacker['line'], attacker['pos'])
+        result = super()._apply_dash(attacker, enemies, distance)
+        self.ranged_moved(attacker, *previous, advance=distance > 0)
+        return result
 
     def _check_move(self, unit, forward, distance=0, forced=False):
         if unit.get("_six_star_turret") or forced and self.state(unit).get("channel"):return False
-        if (forward and distance and not forced and not self._rooted(unit)
-                and self._intercept_skill_move(unit, unit['line'])):
+        cast = self._context()
+        if forced and cast and cast['owner'].get('aid') == 'A_1009_6' and cast.get('six_slot') == 'leader_skill':
+            if self.state(unit).get(('master_duel', self.state(cast['owner'])['index'])):
+                return 0
+        if (distance and not forced and not self._rooted(unit)
+                and (self._intercept_skill_move(unit, unit['line']) if forward else self.ranged_intercept(unit))):
             return 0
         previous=unit['pos'];result=super()._check_move(unit,forward,distance,forced)
         if unit['pos']!=previous:self.state(unit).pop('channel',None)
+        self.ranged_moved(unit, unit['line'], previous, forced=forced, advance=forward)
         return result
 
     def _reline(self, unit, line, pos=None, offset=None, forced=False):
@@ -1061,6 +1118,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         previous = (unit['line'], unit['pos'])
         cross_lane = previous[0] != int(line)
         active_movement = not forced and not self._rooted(unit) and self._context(unit) is not None
+        if active_movement and self.ranged_intercept(unit):
+            return False
         if active_movement and not cross_lane and pos is not None:
             destination = self._get_final_pos(self._team_number(unit), line, pos)
             direction = -1 if self._team_number(unit) == 1 else 1
@@ -1069,6 +1128,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         result = super()._reline(unit, line, pos, offset, forced)
         if (unit['line'], unit['pos']) != previous:
             self.state(unit).pop('channel', None)
+        direction = -1 if self._team_number(unit) == 1 else 1
+        self.ranged_moved(unit, *previous, forced=forced, advance=cross_lane or (unit['pos']-previous[1])*direction > 0)
         if result and active_movement and cross_lane and self._intercept_skill_move(unit, line):
             return False
         return result
@@ -1118,6 +1179,10 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         if ctx.get('ftc_move_interrupted'):
             return True  # An interrupted attempt uses its cooldown without completing the cast.
         self.six_star_finished(attacker,slot,skill,ctx,result)
+        if result and slot in ('skill', 'leader_skill'):
+            self.promoted_finished(attacker,slot,skill,ctx)
+            hits = [entry[0] for entry in ctx['targets'].values() if entry[0]['hp'] > 0]
+            self.ranged_cooperate(attacker, next(iter(hits), None))
         if result:
             self.six_ftb_finished(attacker, slot)
         if result and slot=='skill':
@@ -1146,6 +1211,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         return result
 
     def _use_turn_start_passive(self, attacker, enemies):
+        if self.six_star_row(attacker.get('skillB')).get('sixStarMasterAuto106'):
+            return self._use_skill_slot(attacker,enemies,'skillB','_skill_cd_b')
         if self.six_ftb_turn_start_passive(attacker, mark_opening=True):
             return True
         if passive_kind(attacker) in ('six_next_aoxing_p','six_next_sivir_p'):
@@ -1164,6 +1231,8 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
             for victim in targets:self.hit(owner,victim,bomb['coefficient'],2)
 
     def death(self, unit):
+        self.promoted_clone_end(unit)
+        self.ranged_death(unit)
         self.six_ftc_event(unit, 'death')
         self.six_batch_notify_death(unit, None)
         state=self.state(unit)
@@ -1185,6 +1254,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
 
     def turn_start(self, owner):
         state=self.state(owner);state['serial']+=1;serial=state['serial']
+        self.ranged_owner_turn(owner)
         for key,entry in list(state.items()):
             if not isinstance(entry,dict):continue
             if isinstance(key,tuple) and key[0]=='bomb' and serial>=entry['until']:
@@ -1241,7 +1311,7 @@ class SkillCompleteBattle(SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMi
         if net and net.pop('skip', False):
             net['until'] = self.state(attacker)['serial']
             return True
-        if self._buff(attacker,'stun'):return True
+        if self._buff(attacker,'stun') or self.state(attacker).get('master_egg'):return True
         if self.six_next_channel_turn(attacker):return True
         if self.state(attacker).get('next_storm'):
             if attacker.get('leader'):

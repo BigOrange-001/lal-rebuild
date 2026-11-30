@@ -53,7 +53,8 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
             'six_yi_n', 'six_gangplank_c', 'six_ahri_c'), forward=kind == 'six_talon_n')
         if kind == 'six_kennen_p':
             targets = [target for target in targets if self._buff(target, 'stun')]
-            if len(targets) < 3:
+            living = self.six_star_lane(owner)
+            if len(targets) < 2 and not (len(targets) == len(living) == 1):
                 return False
             for target in targets:
                 self._native_damage(owner, target, ratio, 2)
@@ -166,10 +167,16 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
         opposition = self.opponents(target)
         allies = self.b if self._team_number(target)==2 else self.a
         for opponent in opposition:
-            if opponent['line']==target['line'] and passive_kind(opponent)=='six_kennen_p':
-                warmup = opponent['skillB']['pl'][0]
-                if opponent.get('_skill_cd_b',warmup)<0:
-                    self._use_turn_start_passive(opponent,allies)
+            if opponent['line'] != target['line'] or passive_kind(opponent) != 'six_kennen_p':
+                continue
+            state = self.state(opponent)
+            if state.get('six_kennen_resolving'):
+                continue
+            state['six_kennen_resolving'] = True
+            try:
+                self._apply_native_skill(opponent, allies, 'skillB')
+            finally:
+                state.pop('six_kennen_resolving')
 
     def six_star_owner_turn(self, owner):
         self.six_followup_turn(owner)
@@ -217,7 +224,9 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
                 self._add_manual_skill_dot(target, (owner['_owner_token'], 'fire'), 'burn',
                                            self._get_damage(owner)*action[4], 0, 2, owner, 1, False)
             elif kind == 'six_darius_p':
-                self.six_star_bleed(owner, target, action[4], action[5])
+                for _ in range(5 if state.get('six_bloodrage') and not self._has_manual_dot_kind(target, 'bleed')
+                               else 2 if ctx.get('six_slot') == 'skill' and self.hero(target) else 1):
+                    self.six_star_bleed(owner, target, action[4], action[5])
             elif kind == 'six_talon_p' and ctx['kind'] == 'active' and ctx.get('six_slot') != 'skillB':
                 key = (owner['_owner_token'], 'talon_hits')
                 hits = (self.state(target).get(key, 0)+1) % 3

@@ -635,6 +635,7 @@
          if(looping)
             for each(var live:Object in demonFxLive105)
                if(live.kind==kind && live.source===source && !live.stop) return;
+         heroSound106("demon:"+kind);
          var from:Point=demonFxOrigin105(source);var to:Point=demonFxOrigin105(target);
          if(!from || !to) return;
          var holder:Sprite=new Sprite();holder.touchable=false;demonFxLayer105.addChild(holder);

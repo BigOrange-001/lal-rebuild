@@ -23,6 +23,9 @@ def emit(battle,owner,event,source=None,target=None,amount=0,overheal=0):
     summon=other is not None and (battle._get_type(other)==2 or other.get('summoned') or other.get('unitType')=='summon' or battle._buff(other,'summon') is not None)
     if gate.get('unitType')=='summon' and not summon or gate.get('unitType')=='hero' and (other is None or summon or battle._get_type(other)!=1):return False
     if amount<gate.get('minAmount',0) or max(0,owner.get('hp',0))/max(1,owner.get('hp_max',1))>gate.get('hpBelow',1):return False
+    if gate.get('masterMelee106') and (other is None or battle._get_raw_attack_range(other) > 350):return False
+    if owner.get('aid') == 'A_1021_6' and battle._get_manual_battle_stack(owner,'attack') >= .375:
+        gate = dict(gate,maxPerRound=0)
     if gate.get('requiredBuff') and not has_buff(battle,owner,gate['requiredBuff']):return False
     from battle_mod_effects import targets, zed_shadow_can_spawn, zed_shadow_policy
     shadow = zed_shadow_policy(battle, owner)
@@ -32,6 +35,10 @@ def emit(battle,owner,event,source=None,target=None,amount=0,overheal=0):
     if 'otherHpBelow' in gate and (other is None or max(0,other.get('hp',0))/max(1,other.get('hp_max',1))>gate['otherHpBelow']):return False
     if gate.get('otherHpNotFull105') and (other is None or other['hp'] >= other['hp_max']):return False
     if gate.get('otherRequiredBuff') and (other is None or not has_buff(battle,other,gate['otherRequiredBuff'])):return False
+    if gate.get('masterOwnTurret106') and not any(
+        u.get('_six_star_turret') and u.get('hp',0)>0 and u.get('line')==owner.get('line')
+        and u.get('summon_owner_token')==owner.get('_owner_token') for u in owner['_team']
+    ):return False
     radius=gate.get('nearbyRadius',600)
     near=[u for u in battle.a+battle.b if u is not owner and u.get('hp',0)>0 and u.get('line')==owner.get('line') and abs(u.get('pos',0)-owner.get('pos',0))<=radius]
     friendly=[u for u in near if battle._team_number(u)==battle._team_number(owner)]

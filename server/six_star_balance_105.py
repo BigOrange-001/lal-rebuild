@@ -362,7 +362,7 @@ def apply_six_star_balance(document):
     apply_ftc(cfg, normal, captain, passive)
     apply_ranged(cfg, normal, captain, passive)
     from hero_master_overlays_106 import apply_promoted_upgrades, apply_skin_tuning
-    apply_promoted_upgrades(normal, captain, passive)
+    apply_promoted_upgrades(avatars, normal, captain, passive)
     apply_skin_tuning(normal, captain, passive)
     for aid in changed:
         pl = avatars[aid]['pl']

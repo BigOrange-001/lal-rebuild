@@ -16,6 +16,8 @@ TOKEN = re.compile(r'\{scale:([0-9.]+):([0-9.]+)\}|([0-9]+(?:\.[0-9]+)?)%')
 
 
 def scale_manual_output_text(row, kind, factor, *, all_effects=False, damage_only=False):
+    if row.get('sixStarFixedManualText106'):
+        return
     positions = set(_MANUAL_DAMAGE_PERCENT_INDICES.get(kind, SKIN_DAMAGE.get(kind, ()))) | set(HEAL_SHIELD.get(kind, ()))
     if damage_only:
         positions -= set(HEAL_SHIELD.get(kind, ()))

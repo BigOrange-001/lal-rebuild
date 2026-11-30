@@ -5,6 +5,7 @@ passive skills retain rank 1. Run after all variant/output generation.
 """
 import copy
 import math
+import re
 
 from captain_strength import _EXTRA_PATHS
 from native_skill_snapshot import _native_skill_snapshot
@@ -104,6 +105,8 @@ def _put(target, path, value):
 
 
 def _manual_rank_text(row, kind, slot):
+    if row.get('sixStarFixedManualText106'):
+        return
     from skill_description_104 import HEAL_SHIELD, SKIN_DAMAGE, TOKEN
     from captain_strength import _MANUAL_EFFECT_PERCENT_INDICES
     from skill_balance_overlay import _MANUAL_DAMAGE_PERCENT_INDICES
@@ -193,7 +196,7 @@ def apply_skill_rank_growth_104(document):
         row = cfg['skill'][sid]
         # Full six-star reworks have new endpoints. Legacy family tuning
         # still applies to the lower-star kits and independent replacement skills.
-        factor = 1 if row.get('sixStarRanged106') else final_factors.get(sid, 1)
+        factor = 1 if (row.get('sixStarRanged106') or row.get('sixStarFixedManualText106')) else final_factors.get(sid, 1)
         endpoint = endpoints[sid]['skills']
         actions = copy.deepcopy(endpoint)
         shallow, nested, fields, checked = [], [], {}, []
@@ -259,13 +262,50 @@ def apply_skill_rank_growth_104(document):
                 _skin_rank_text(row, action[1])
         if row.get('sixStarBalance105'):
             template = row.get('rankInfoTemplate', row.get('info',''))
+            if row.get('sixStarManualText106') == 'wukong_n':
+                first_line, *extra_lines = template.splitlines()
+                extra_suffix = ('\n' + '\n'.join(extra_lines)) if extra_lines else ''
+                scales = re.findall(r'\{scale:[0-9.]+:[0-9.]+\}', first_line)
+                sunder_tok = scales[1] if len(scales) > 1 else '{scale:0:19.1}'
+                parts = row.get('equipment_parts_104', {})
+                hit_base = round(90 * float(parts.get('wukong_hit', 1)), 2)
+                clone_pct = round(55 * float(parts.get('wukong_clone_panel', 1)), 2)
+                template = (
+                    f'对本路当前目标造成{{linear:{hit_base:g}}}物理伤害并施加{sunder_tok}破甲2回合；'
+                    f'原地留下继承{clone_pct:g}%属性的分身（存续2次行动，进场嘲讽1回合），本体后退200。'
+                    '分身到期或阵亡时对周围300范围敌人造成140%攻击物伤，本体回复10%最大生命并缩短本技能1回合冷却。'
+                    + extra_suffix
+                )
+                row['info'] = row['rankInfoTemplate'] = template
+            elif row.get('sixStarManualText106') == 'gangplank_n':
+                first_line, *extra_lines = template.splitlines()
+                extra_suffix = ('\n' + '\n'.join(extra_lines)) if extra_lines else ''
+                scales = re.findall(r'\{scale:([0-9.]+):([0-9.]+)\}', first_line)
+                parts = row.get('equipment_parts_104', {})
+                orange_mult = float(parts.get('orange_heal_ap', 1))
+                if len(scales) > 2:
+                    ap_a = round(float(scales[1][0]) * orange_mult, 10)
+                    ap_b = round(float(scales[1][1]) * orange_mult, 10)
+                    hp_a = round(float(scales[2][0]) * orange_mult, 10)
+                    hp_b = round(float(scales[2][1]) * orange_mult, 10)
+                    ap_tok = f'{{scale:{ap_a}:{ap_b}}}'
+                    hp_tok = f'{{scale:{hp_a}:{hp_b}}}'
+                else:
+                    ap_tok = f'{{scale:0:{round(34.9 * orange_mult, 4)}}}'
+                    hp_tok = f'{{scale:0:{round(3.8 * orange_mult, 4)}}}'
+                template = (
+                    '对本路当前目标造成{linear:95}物理伤害；暴击时对周围280范围其他敌人溅射等额物理伤害，并获得3000暴击2回合。'
+                    f'施放前自身生命低于50%时吃下橘子，清除负面状态并回复{ap_tok}攻击力＋{hp_tok}自身最大生命的生命。'
+                    + extra_suffix
+                )
+                row['info'] = row['rankInfoTemplate'] = template
             if '{sixVeigarStack}' in template:
                 multiplier = row.get('equipment_parts_104', {}).get('evil_stack', 1)
                 text = template.replace('{sixVeigarStack}', f'{7*multiplier:.4g}%')
                 row['info'] = row['rankInfoTemplate'] = text
             if '{sixClonePanel}' in template:
                 ratio = row['manualClonePolicy']['panelStatRatio']
-                text = template.replace('{sixClonePanel}', f'{100*ratio:.6g}%')
+                text = template.replace('{sixClonePanel}', f'{100*ratio:.4g}%')
                 row['info'] = row['rankInfoTemplate'] = text
             from hero_iteration_103 import _render_base_info
             _render_base_info(row)

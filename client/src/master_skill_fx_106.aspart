@@ -62,5 +62,5 @@
          if(hero == 1071 || hero == 1045 || hero == 1093)
             target = abilityState.rangedLink as Avatar;
          if(hero == 1142 && slot === skill1) target = this;
-         heroFx106(art,target || this);
+         heroFx106(art,target || this,{soundKey:"cast:"+hero+(slot===skill1 ? "_captain" : "_normal")});
       }

@@ -217,13 +217,14 @@
       }
       private static function fxSpawn104(piece:Object, source:Avatar, target:Avatar, ground:Point, battle:Object, epoch:int, cue:String = null) : void
       {
-         if(battle!==GameMap.currentMap || epoch!=fxEpoch104 || !fxLayer104 || fxPulseCount104>=48)return;
+         if(battle!==GameMap.currentMap || epoch!=fxEpoch104)return;
+         if(cue) heroSound106("atlas:"+cue);
+         if(!fxLayer104 || fxPulseCount104>=48)return;
          var start:Point=fxOrigin104(source);var finish:Point=ground || fxOrigin104(target);
          var origin:Point=piece.at=="source" || piece.at=="flight" ? start : finish;
          if(!origin || !finish)return;
          var art:DisplayObject=fxNative104(piece.id,piece.scale);if(!art)return;
          var container:Sprite=new Sprite();container.touchable=false;container.x=origin.x;container.y=origin.y;
-         if(cue) heroSound106("atlas:"+cue);
          container.addChild(art);fxLayer104.addChild(container);++fxPulseCount104;
          art.rotation=Number(piece.rotation||0);
          var life:Number=Number(piece.life);

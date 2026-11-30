@@ -154,9 +154,9 @@
       {
          return heroFxAnimateW106(art,row,index,fxTime104,seed) || heroFxAnimateA106(art,row,index,fxTime104,seed) || heroFxAnimateB106(art,row,index,fxTime104,seed) || heroFxAnimateC106(art,row,index,fxTime104,seed) || heroFxAnimateD106(art,row,index,fxTime104,seed) || heroFxAnimateE106(art,row,index,fxTime104,seed);
       }
-      public static function heroFxClear106() : void
+      public static function heroFxClear106(clearAudio:Boolean = true) : void
       {
-         heroSoundClear106();
+         if(clearAudio) heroSoundClear106();
          if(hfxLayer106) hfxLayer106.removeFromParent(true);
          hfxLayer106=null;hfxMap106=null;hfxLive106=[];
       }
@@ -166,7 +166,7 @@
          if(!layer || !GameMap.currentMap || GameMapLayer.isFastest) return false;
          if(hfxMap106!==GameMap.currentMap || !hfxLayer106 || !hfxLayer106.parent)
          {
-            heroFxClear106();
+            heroFxClear106(hfxMap106!=null && hfxMap106!==GameMap.currentMap);
             hfxMap106=GameMap.currentMap;
             hfxLayer106=new Sprite();hfxLayer106.touchable=false;hfxLayer106.name="heroCodeEffects106";
             layer.effectLayer.addChild(hfxLayer106);
@@ -191,12 +191,13 @@
          if(looping)
             for each(var live:Object in hfxLive106)
                if(live.kind==kind && live.source===source && !live.stop) return;
+         // An off-screen recipient can lack a display node when a valid reaction fires.
+         if(!extra || !extra.soundHandled) heroSound106(extra && extra.soundKey ? String(extra.soundKey) : kind);
          var ground:Point=extra && extra.lane!=undefined && extra.pos!=undefined ? heroFxGround106(int(extra.lane),Number(extra.pos)) : null;
          var from:Point=heroFxOrigin106(source);var to:Point=ground || heroFxOrigin106(target);
          if(!from) from=to;
          if(!from || !to) return;
          var holder:Sprite=new Sprite();holder.touchable=false;hfxLayer106.addChild(holder);
-         heroSound106(kind);
          hfxLive106.push({kind:kind,age:0,source:source,target:target,sx:from.x,sy:from.y,tx:to.x,ty:to.y,ground:ground!=null,
             seed:++hfxSeed106,holder:holder,images:[],follow:looping || (extra && extra.follow),fade:1,stop:false,p:p});
          if(hfxLive106.length>HFX_MAX_LIVE106) heroFxDrop106(0);

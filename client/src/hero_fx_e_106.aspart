@@ -917,7 +917,11 @@
                return true;
             case "A_1128":
                if(kind=="FX_A_1128_PHYSICAL") {heroFx106("e:sstab",target);return true;}
-               if(kind=="FX60_MAGIC" && hfxESlot106()=="p") {heroFx106("e:sdagger",target);return true;}
+               if(kind=="FX60_MAGIC" && hfxESlot106()=="p")
+               {
+                  heroFx106("e:sdagger",target,{soundHandled:currentAbilityAttack().shacoDaggerSound106});
+                  return true;
+               }
                if(kind=="FX60_STRONG" && target===this) {heroFx106("e:smad",this,{follow:true});return true;}
                return false;
             case "A_1120":

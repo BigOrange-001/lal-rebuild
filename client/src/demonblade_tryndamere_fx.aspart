@@ -635,10 +635,10 @@
          if(looping)
             for each(var live:Object in demonFxLive105)
                if(live.kind==kind && live.source===source && !live.stop) return;
+         heroSound106("demon:"+kind);
          var from:Point=demonFxOrigin105(source);var to:Point=demonFxOrigin105(target);
          if(!from || !to) return;
          var holder:Sprite=new Sprite();holder.touchable=false;demonFxLayer105.addChild(holder);
-         heroSound106("demon:"+kind);
          demonFxLive105.push({kind:kind,age:0,source:source,target:target,sx:from.x,sy:from.y,tx:to.x,ty:to.y,
             seed:++demonFxSeed105,holder:holder,images:[],follow:looping || kind=="calm" || kind=="mend" || kind=="warcry",fade:1,stop:false});
          if(demonFxLive105.length>24) demonFxDrop105(0);

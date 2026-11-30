@@ -401,7 +401,7 @@
          else if(kind == "super_ezreal" && landed && abilityState.masterOverdrive)
          {
             attack = beginAbilityAttack(this,"response");
-            try {rangedHit106(target,.85,3,"FX_S9004_ARC",0,-1,-1,true);}
+            try {rangedHit106(target,Number(skillB.skills[0][4]),3,"FX_S9004_ARC",0,-1,-1,true);}
             finally {endAbilityAttack(attack);}
          }
       }

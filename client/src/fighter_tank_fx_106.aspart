@@ -329,7 +329,7 @@
             case "trynd_rage": case "jayce_gate": case "alistar_will": case "gragas_drink": case "malphite_quake":
             case "rammus_quake":
                return 1.2;
-            case "renekton_dominus": case "aatrox_wings": case "zac_clump": case "nunu_zero":
+            case "renekton_dominus": case "aatrox_wings": case "aatrox_wings_cast": case "zac_clump": case "nunu_zero":
                return 1.4;
          }
          return 0;
@@ -746,10 +746,11 @@
                hfxTBits106(out,s,x,ty+16,6,200,130,.55,"rock",.38,HFX_T_STONE106,HFX_T_BLOOD106,seed,30);
                return;
             case "aatrox_wings":
+            case "aatrox_wings_cast":
                // World Ender: two darkin wings unfold behind him over a crimson glow.
                a=t<1 ? 1 : (1.4-t)/.4;
                k=hfxBack106(Math.min(1,t/.45));
-               for(i=0;i<2;i++)
+               for(i=0;kind=="aatrox_wings" && i<2;i++)
                {
                   var dir:Number=i ? 1 : -1;
                   hfxPut106(out,"wing",x+dir*(30+22*k),y-44-8*k,dir*(.25+.42*k),.25+.42*k,dir*(.3-.3*k),.95*a*Math.min(1,t/.1),0xFFFFFF,false);
@@ -790,6 +791,21 @@
                   }
                return;
          }
+      }
+
+      private static function heroFxAnimateT106(art:DisplayObject, row:Object, index:int) : Boolean
+      {
+         if(row.kind!="ftaWorldEnder") return false;
+         var age:Number = Math.max(0,fxTime104-Number(row.openedAt));
+         var unfold:Number = hfxBack106(Math.min(1,age/.45));
+         var side:int = index ? 1 : -1;
+         art.x = side*(30+22*unfold);
+         art.y = -44-8*unfold;
+         art.scaleY = .25+.42*unfold;
+         art.scaleX = side*art.scaleY;
+         art.rotation = side*(.3-.3*unfold);
+         art.alpha = .95*Math.min(1,age/.1);
+         return true;
       }
       // ---- 俄洛伊 Illaoi
       private static function hfxTIllaoi106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void

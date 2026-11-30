@@ -1136,6 +1136,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def _get_speed(self, unit):
         value=super()._get_speed(unit)
+        value *= 1 + self._aatrox_world_ender(unit).get('attack', 0)
         return _to_int(value*(1+self._buff_value(unit,'strong'))/(1+self._buff_value(unit,'weak'))*self.six_followup_speed(unit)*self.six_batch_speed(unit))
 
     def _get_range(self, unit):
@@ -1254,6 +1255,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def turn_start(self, owner):
         state=self.state(owner);state['serial']+=1;serial=state['serial']
+        self.six_fta_pre_control(owner)
         self.ranged_owner_turn(owner)
         for key,entry in list(state.items()):
             if not isinstance(entry,dict):continue

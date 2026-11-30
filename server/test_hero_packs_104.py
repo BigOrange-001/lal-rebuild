@@ -23,6 +23,13 @@ class HeroPacks104Tests(unittest.TestCase):
         battle.a[0]['_team']=battle.a;battle.b[0]['_team']=battle.b
         return battle,battle.a[0],battle.b[0]
 
+    def test_white_passive_describes_its_trigger_and_damage(self):
+        for quality, damage in ((5, '172.3%'), (6, '300%')):
+            row = self.cfg['skill'][f'S_91040025_{quality}']
+            expected = '自身回合开始时，若没有净化且技能已就绪，对本路生命比例最低的敌人造成{}攻击力魔法伤害。'
+            self.assertEqual(row['info'], expected.format(damage))
+            self.assertEqual(row['rankInfoTemplate'], expected.format('{rank:0:5}'))
+
     def test_event_summons_respect_conditions_capacity_and_no_recursion(self):
         battle,owner,enemy=self.battle('A_1132_6')
         owner['_mod_owner_turn']=1

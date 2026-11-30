@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from battle_engine import ReferenceBattle, curse_layers
+from battle_engine import ReferenceBattle
 from manual_ability_sim import SkillCompleteBattle
 from purify_curse_text_106 import (CURSE_TERM, PURIFY_INFO, PURIFY_TERM,
                                    apply_purify_curse_text, rewrite)
@@ -96,6 +96,10 @@ class CurseLayerTests(unittest.TestCase):
         entry = self.target.get('_buffs', {}).get('curse')
         return int(entry.value) if entry else 0
 
+    def curse_layers(self):
+        entry = self.target.get('_buffs', {}).get('curse')
+        return len(entry.curse_layers) if entry else 0
+
     def test_hero_specific_shields_are_outside_curse(self):
         from battle_engine import _Buff
         # An independent hero shield: type shield, but not a generic buff key.
@@ -137,7 +141,7 @@ class CurseLayerTests(unittest.TestCase):
         for _ in range(5):
             self.battle._add_buff(self.target, 'curse', 1)
         self.assertEqual(self.charges(), 6)
-        self.assertEqual(curse_layers(self.charges()), 3)
+        self.assertEqual(self.curse_layers(), 3)
         for kind in self.GOOD[:6]:
             self.battle._add_buff(self.target, kind, 2, 100)
         self.assertEqual(set(self.target['_buffs']), set())
@@ -156,10 +160,33 @@ class CurseLayerTests(unittest.TestCase):
         self.assertEqual(set(self.target['_buffs']), set())
         self.battle._add_buff(self.target, 'curse', 1)
         self.battle._add_buff(self.target, 'curse', 1)
-        self.assertEqual(curse_layers(self.charges()), 2)
+        self.assertEqual(self.curse_layers(), 2)
         self.battle._add_buff(self.target, 'purify', 1)
-        self.assertEqual(curse_layers(self.charges()), 1)
+        self.assertEqual(self.curse_layers(), 1)
         self.assertNotIn('purify', self.target['_buffs'])
+
+    def test_purify_removes_only_the_partially_spent_curse_layer_in_order(self):
+        add = self.battle._add_buff
+        add(self.target, 'curse', 1)
+        add(self.target, 'strong', 1, .3)
+        add(self.target, 'stun', 1)
+        add(self.target, 'curse', 1)
+        self.assertEqual(self.charges(), 3)
+        add(self.target, 'purify', 0, 2)
+        self.assertEqual(set(self.target['_buffs']), {'curse'})
+        self.assertEqual(self.curse_layers(), 1)
+        self.assertEqual(self.charges(), 2)
+        add(self.target, 'steel', 1, .3)
+        add(self.target, 'strong', 1, .3)
+        self.assertEqual(set(self.target['_buffs']), set())
+
+    def test_curse_cancels_one_purify_layer_before_stripping_good_buffs(self):
+        add = self.battle._add_buff
+        add(self.target, 'strong', 1, .3)
+        add(self.target, 'purify', 0, 2)
+        add(self.target, 'curse', 1)
+        self.assertEqual(set(self.target['_buffs']), {'strong', 'purify'})
+        self.assertEqual(self.target['_buffs']['purify'].value, 1)
 
     def test_purify_is_not_blocked_by_curse(self):
         self.battle._add_buff(self.target, 'curse', 1)

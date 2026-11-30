@@ -107,7 +107,58 @@ class FighterTankATests(TestCase):
         battle.turn_start(owner)
         self.assertEqual(owner['hp_max'], 100_000)
 
-    def test_aatrox_skill_arms_blade_and_death_extends_once(self):
+    def test_renekton_cleanses_before_his_action_and_buffs_the_same_turn_skill(self):
+        battle, owner, _ = self.arena(1101)
+        for kind, value in (('stun', 0), ('silence', 0), ('root', 0), ('weak', .3), ('poison', 1000), ('curse', 0)):
+            battle._add_buff(owner, kind, 2, value)
+        owner['_skill_cd'] = 0
+        owner['_skill_cd_leader'] = 3
+        before = owner['hp']
+        normal = owner['skill']['skills'][0][4]
+        with patch.object(battle, '_native_damage', wraps=battle._native_damage) as damage:
+            battle._run_unit_turn(owner, {1: battle.a, 2: battle.b}, 1)
+        for kind in ('stun', 'silence', 'root', 'weak', 'poison', 'curse'):
+            self.assertFalse(battle._buff(owner, kind))
+        self.assertGreater(owner['hp'], before)
+        self.assertGreaterEqual(damage.call_count, 2)
+        for call in damage.call_args_list:
+            self.assertAlmostEqual(call.args[2], normal * 1.5)
+        self.assertNotIn('renek_fury_stacks', battle.state(owner))
+
+    def test_renekton_stun_does_not_trigger_fury_during_camille_transformation(self):
+        battle, owner, _ = self.arena(1101)
+        battle._add_buff(owner, 'camille_wild', 2)
+        battle._add_buff(owner, 'stun', 2)
+        battle._add_buff(owner, 'weak', 2, .3)
+        battle.turn_start(owner)
+        for kind in ('camille_wild', 'stun', 'weak'):
+            self.assertTrue(battle._buff(owner, kind))
+        self.assertNotIn('renek_fury_stacks', battle.state(owner))
+
+    def test_renekton_fury_caps_at_two_and_only_a_successful_normal_cast_spends_it(self):
+        battle, owner, _ = self.arena(1101)
+        state = battle.state(owner)
+        for expected in (1, 2, 2):
+            battle._add_buff(owner, 'stun', 1)
+            battle.turn_start(owner)
+            self.assertEqual(state['renek_fury_stacks'], expected)
+        battle.turn_start(owner)
+        battle._remove_all_good(owner)
+        battle._add_buff(owner, 'curse', 1)
+        with patch.object(battle, 'dash', return_value=False):
+            self.assertFalse(self.cast(battle, owner))
+        self.assertTrue(self.cast(battle, owner, 'leader_skill'))
+        self.assertEqual(state['renek_fury_stacks'], 2)
+        state['renek_rage'] = 50
+        red_rage = owner['skill']['skills'][0][5]
+        with patch.object(battle, '_native_damage', wraps=battle._native_damage) as damage:
+            self.assertTrue(self.cast(battle, owner))
+        self.assertGreaterEqual(damage.call_count, 2)
+        for call in damage.call_args_list:
+            self.assertAlmostEqual(call.args[2], red_rage * 2)
+        self.assertNotIn('renek_fury_stacks', state)
+
+    def test_aatrox_skill_arms_blade_and_world_ender_extends_twice(self):
         battle, owner, enemies = self.arena(1113)
         state = battle.state(owner)
         self.assertTrue(self.cast(battle, owner, 'leader_skill'))
@@ -124,7 +175,39 @@ class FighterTankATests(TestCase):
             battle.death(target)
         self.assertEqual(world['extensions'], 2)
         self.assertEqual(world['end_serial'], 4)
-        self.assertEqual(battle._buff(owner, 'steel').round, 4)
+        for _ in range(4):
+            battle.turn_start(owner)
+            self.assertIs(battle._aatrox_world_ender(owner), world)
+        battle.turn_start(owner)
+        self.assertFalse(battle._aatrox_world_ender(owner))
+
+    def test_world_ender_is_independent_of_curse_and_purify(self):
+        battle, owner, _ = self.arena(1113)
+        owner.update(de_ph=1000, de_ma=1000)
+        stats = (battle._get_damage, battle._get_speed, battle._get_de_ph, battle._get_de_ma)
+        baseline = [stat(owner) for stat in stats]
+        baseline_heal = battle.six_fta_incoming(owner, 1000, 4, owner)
+        battle._add_buff(owner, 'curse', 1)
+        self.assertTrue(self.cast(battle, owner, 'leader_skill'))
+        self.assertEqual(battle._buff_value(owner, 'curse'), 2)
+        world = battle._aatrox_world_ender(owner)
+        active = [stat(owner) for stat in stats]
+        for actual, base, bonus in zip(active, baseline, [world['attack']]*2 + [world['defense']]*2):
+            self.assertAlmostEqual(actual, base*(1+bonus), delta=1)
+        battle._add_buff(owner, 'purify', 0, 2)
+        battle._add_buff(owner, 'curse', 1)
+        battle._add_buff(owner, 'strong', 2, .2)
+        battle._add_buff(owner, 'curse', 1)
+        self.assertEqual(battle._buff_value(owner, 'curse'), 1)
+        self.assertIsNone(battle._buff(owner, 'strong'))
+        self.assertIsNone(battle._buff(owner, 'steel'))
+        self.assertEqual([stat(owner) for stat in stats], active)
+        self.assertAlmostEqual(battle.six_fta_incoming(owner, 1000, 4, owner),
+                               baseline_heal + 1000*world['heal_amp'], delta=1)
+        for _ in range(3):
+            battle.turn_start(owner)
+        self.assertEqual([stat(owner) for stat in stats], baseline)
+        self.assertEqual(battle.six_fta_incoming(owner, 1000, 4, owner), baseline_heal)
 
     def test_illaoi_tracks_permanent_and_temporary_tentacles_in_the_cast_lane(self):
         battle, owner, _ = self.arena(1143)

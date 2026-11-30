@@ -78,6 +78,21 @@ _TARGETED_REWRITES = (
     ),
 )
 
+# Legacy roster copy includes patch notes and repeats limits already stated
+# in the same tooltip. Match the authored phrases so real conditions survive.
+_LEGACY_EFFECT_COPY = (
+    ('此技能不造成伤害。', ''),
+    ('拉拽不额外造成伤害。', ''),
+    ('炮台无技能，会移动并普通攻击', '炮台会移动并以普攻作战'),
+    ('没有技能，会向前移动并普攻', '会向前移动并以普攻作战'),
+    ('无技能，会移动和普攻', '会移动并以普攻作战'),
+    ('回血每次释放只结算一次，不随命中人数重复。', '每次施放回复一次。'),
+    ('不免疫控制，也不具备复活效果。', ''),
+    ('并开始蓄力。本次行动不造成伤害；到下一次自身行动开始时', '并开始蓄力；到下一次自身行动开始时'),
+    ('并在本击命中时消耗炸弹。被本技能消耗的炸弹，不再产生原本96%的范围爆炸。', '并在命中时直接消耗该炸弹。'),
+    ('只按自身行动判断一次，敌人数量不加速，获得的成长不被大招消耗。', ''),
+)
+
 _SHARED_CLEANUPS = (
     (re.compile(r'(^|\n)(?:普通技能|队长技能|队长技|长技能)[：:]\s*(?:远程[，,]?|近战[，,]?)?'), r'\1'),
     (re.compile(r'\s*释放距离[：:]\s*\d+[。；]?'), ''),
@@ -126,6 +141,8 @@ def polish_skill_text_106(text, *, is_template=False):
         return text
     for pattern, repl in _TARGETED_REWRITES:
         text = pattern.sub(repl, text)
+    for old, new in _LEGACY_EFFECT_COPY:
+        text = text.replace(old, new)
     for pattern, repl in _SHARED_CLEANUPS:
         text = pattern.sub(repl, text)
     if not is_template:

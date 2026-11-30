@@ -27,6 +27,23 @@ class FighterTankFxTimelineTests(unittest.TestCase):
     def test_timelines_run_in_node(self):
         run_timelines(self, FX, 'T', kinds(), SOLID, COVERAGE)
 
+    def test_world_ender_wings_stay_open_after_cast_animation(self):
+        run_timelines(self, FX, 'T', ['aatrox_wings_cast'], SOLID, COVERAGE, '''
+let fxTime104 = 7;
+const row = {kind:'ftaWorldEnder', openedAt:7};
+const left = {}, right = {};
+assert.ok(heroFxAnimateT106(left,row,0));
+fxTime104 += .45;
+assert.ok(heroFxAnimateT106(left,row,0));
+assert.ok(heroFxAnimateT106(right,row,1));
+assert.ok(left.alpha > .9 && right.alpha > .9);
+assert.ok(left.x === -right.x && left.scaleX === -right.scaleX);
+const open = JSON.stringify([left,right]);
+fxTime104 += 120;
+heroFxAnimateT106(left,row,0);
+heroFxAnimateT106(right,row,1);
+assert.strictEqual(JSON.stringify([left,right]),open);
+''')
 
     def test_master_skill_timelines_and_bindings(self):
         sources = ROOT / 'client/src'
@@ -58,6 +75,7 @@ class FighterTankFxWiringTests(unittest.TestCase):
 
     def test_every_hook_has_a_drawn_kind(self):
         pulses = set(re.findall(r'fxPulse104\("ft_(\w+)"', self.kits))
+        pulses.update(re.findall(r'heroFx106\("t:(\w+)"', self.kits))
         hits = {name.lower() for name in re.findall(r'"FX_FT_(\w+)"', self.kits)}
         self.assertGreaterEqual(len(pulses), 40)
         self.assertGreaterEqual(len(hits), 30)
@@ -65,7 +83,9 @@ class FighterTankFxWiringTests(unittest.TestCase):
         self.assertFalse(hits - self.kinds, 'hits without a look')
         # Every look is reachable: from a hook, or as a basic attack.
         basics = {f'{hero}_basic' for hero in HEROES} | {'jayce_bolt', 'gragas_brew'}
-        self.assertEqual(self.kinds, pulses | hits | basics)
+        # The preview draws the full cast in one timeline. The game attaches
+        # the wings to the persistent World Ender state instead.
+        self.assertEqual(self.kinds, pulses | hits | basics | {'aatrox_wings'})
         # The basic look is keyed by the six-star passive "six_ft<batch>_<hero>_p" the server defines.
         server = ''.join((ROOT / f'server/six_star_ft{part}_106.py').read_text('utf-8') for part in 'abc')
         self.assertEqual(set(re.findall(r"action\((?:row|passive\(\d+\)), '(\w+)_p'", server)), set(HEROES))

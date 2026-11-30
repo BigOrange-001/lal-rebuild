@@ -4,6 +4,8 @@ import re
 
 from six_star_balance_105 import compound
 
+SUPER_EZREAL_DAMAGE_SCALE = 2 / 3
+
 # number, key, normal reach, captain reach, normal values, captain values
 KITS = (
     (1052, 'fizz', 1500, 3000, (2.2,), (1.4, 3.2, 0.14)),
@@ -30,7 +32,9 @@ SECONDARY_KITS = (
     (1124, 'azir', 3001, 3001, (0.6,), (8, 0.15)),
     (1027, 'veigar', 3000, 3000, (2.15,), (4.5, 5)),
     (1136, 'lucian', 3000, 3000, (1.9, 1.35), (0.95, 0.012)),
-    (1222, 'super_ezreal', 3000, 3000, (1.85, 0.16, 0.85), (2.6, 0.95)),
+    (1222, 'super_ezreal', 3000, 3000,
+     (1.85 * SUPER_EZREAL_DAMAGE_SCALE, 0.16, 0.85 * SUPER_EZREAL_DAMAGE_SCALE),
+     (2.6 * SUPER_EZREAL_DAMAGE_SCALE, 0.95 * SUPER_EZREAL_DAMAGE_SCALE)),
 )
 
 # Both reviewed equipment affinities continue to strengthen one output of this
@@ -86,6 +90,7 @@ CAMPAIGN_PANEL_INPUTS = {
 
 def apply_ranged(cfg, normal, captain, passive):
     for number, key, reach_n, reach_c, values_n, values_c in KITS+SECONDARY_KITS:
+        values_p = (0.85 * SUPER_EZREAL_DAMAGE_SCALE,) if number == 1222 else ()
         hero = cfg['avatar'][f'A_{number}_6']
         panel = hero['pl']
         for index, value in CAMPAIGN_PANEL_INPUTS.get(number, {}).items():
@@ -101,7 +106,7 @@ def apply_ranged(cfg, normal, captain, passive):
         effect = f'FX_A_{number}_{"PHYSICAL" if number in (1083, 1097, 1099, 1136, 1142) else "MAGIC"}'
         for get_row, suffix, reach, values, data in zip(
             (normal, captain, passive), ('n', 'c', 'p'),
-            (reach_n, reach_c, 0), (values_n, values_c, ()), DESCRIPTIONS[number], strict=True,
+            (reach_n, reach_c, 0), (values_n, values_c, values_p), DESCRIPTIONS[number], strict=True,
         ):
             name, warmup, cooldown, description = data
             row = get_row(number)
@@ -110,12 +115,15 @@ def apply_ranged(cfg, normal, captain, passive):
                     del row[flag]
             row['name'] = name
             row['sixStarRanged106'] = True
-            fixed = {('fiddlesticks', 'n'): (5,), ('fiddlesticks', 'c'): (5,)}.get((key, suffix), ())
+            fixed = {('fiddlesticks', 'n'): (5,), ('fiddlesticks', 'c'): (5,),
+                     ('super_ezreal', 'p'): (4,)}.get((key, suffix), ())
             if fixed:
                 row['rankFixedPaths105'] = [[0, i] for i in fixed]
             else:
                 row.pop('rankFixedPaths105', None)
             for index, value in enumerate(values, 4):
+                if f'{{rank:0:{index}}}' in description:
+                    continue
                 percent = f'{value*100:g}%'
                 description = re.sub(r'(?<![0-9.])'+percent, f'{{rank:0:{index}}}', description, count=1)
             skill_effect = {
@@ -155,7 +163,7 @@ DESCRIPTIONS = {
         ('霜寒涅槃', 0, 0, '本路每有敌人被施加眩晕，自身获得15%力量2回合（最多3层）。每场首次受到致死伤害时触发霜寒涅槃：保留1点生命并清除负面状态，回复60%最大生命、获得30%最大生命护盾2回合，并重置全部主动技能冷却。'),
     ),
     1096: (
-        ('选牌大师', 0, 1, '按黄牌、红牌、蓝牌顺序循环切牌（开战首张为黄牌）打击当前目标：黄牌造成200%攻击魔伤并眩晕1回合；红牌对目标及周围300范围敌人造成230%攻击魔伤并施加30%破甲2回合；蓝牌造成290%攻击魔伤并缩短命运降临1回合冷却。'),
+        ('选牌大师', 0, 0, '按黄牌、红牌、蓝牌顺序循环切牌（开战首张为黄牌）打击当前目标：黄牌造成200%攻击魔伤并眩晕1回合；红牌对目标及周围300范围敌人造成230%攻击魔伤并施加30%破甲2回合；蓝牌造成290%攻击魔伤并缩短命运降临1回合冷却。'),
         ('命运降临', 2, 4, '全体友军获得4000精准2回合；本路有其他友军时飞至其他路最低血比敌方英雄所在分路（否则留在本路），对其齐甩三张王牌共造成410%攻击魔伤并眩晕1回合，对周围300范围其他敌人造成195%攻击魔伤与30%破甲2回合。'),
         ('灌铅骰子', 0, 0, '开战、换路或参与击败敌方英雄时掷出灌铅骰子（点数3至6，参与击败固定为6），获得“点数×7%”力量与“点数×700”暴击，持续2回合。'),
     ),
@@ -240,9 +248,9 @@ DESCRIPTIONS = {
         ('圣光银弹', 0, 0, '施放主动技能后，下次普攻连射两枪，依次造成100%、75%攻击物伤，每枪均缩短全部主动技能1回合冷却。每次获得友军治疗、护盾或属性增益时叠1层警惕，下次双枪连射消耗全部层数，每层附带95%攻击魔伤。'),
     ),
     1222: (
-        ('脉冲跃迁', 0, 1, '标记本路最前排与最高攻敌人（最多2人），后跃150获得4000精准与16%最大生命护盾1回合，随后引爆晶环各造成185%攻击魔伤、驱散1项增益并缩短队长技1回合冷却；超限形态下额外追加85%攻击真伤。'),
-        ('超限动感光波', 1, 2, '对本路全体敌人施加1层诅咒，轰出光波造成260%攻击魔伤＋95%攻击真伤，余晖跨路追击其他路最低血比的1名敌方英雄造成70%上述伤害；超限形态下暴击率提高35%并获得25%吸血。'),
-        ('超能核心', 0, 0, '每次施放主动技能或触发暴击获得1层超能充能（上限5层），每层提高7%攻击力与800暴击。叠满5层永久进入超限形态：立即净化自身并获得1次神佑，后续普攻追射85%攻击真伤激光。'),
+        ('脉冲跃迁', 0, 1, '标记本路最前排与最高攻敌人（最多2人），后跃150获得4000精准与{rank:0:5}最大生命护盾1回合，随后引爆晶环各造成{rank:0:4}攻击魔伤、驱散1项增益并缩短队长技1回合冷却；超限形态下额外追加{rank:0:6}攻击真伤。'),
+        ('超限动感光波', 1, 2, '对本路全体敌人施加1层诅咒，轰出光波造成{rank:0:4}攻击魔伤＋{rank:0:5}攻击真伤，余晖跨路追击其他路最低血比的1名敌方英雄造成70%上述伤害；超限形态下暴击率提高35%并获得25%吸血。'),
+        ('超能核心', 0, 0, '每次施放主动技能或触发暴击获得1层超能充能（上限5层），每层提高7%攻击力与800暴击。叠满5层永久进入超限形态：立即净化自身并获得1次神佑，后续普攻追射{rank:0:4}攻击真伤激光。'),
     ),
 }
 

@@ -142,6 +142,7 @@
       }
       private static function heroFxState106(row:Object) : Array
       {
+         if(row.kind=="ftaWorldEnder") return ["t:wing","t:wing"];
          var ids:Array=heroFxStateW106(row);
          if(!ids) ids=heroFxStateA106(row);
          if(!ids) ids=heroFxStateB106(row);
@@ -152,7 +153,7 @@
       }
       private static function heroFxAnimate106(art:DisplayObject, row:Object, index:int, seed:int) : Boolean
       {
-         return heroFxAnimateW106(art,row,index,fxTime104,seed) || heroFxAnimateA106(art,row,index,fxTime104,seed) || heroFxAnimateB106(art,row,index,fxTime104,seed) || heroFxAnimateC106(art,row,index,fxTime104,seed) || heroFxAnimateD106(art,row,index,fxTime104,seed) || heroFxAnimateE106(art,row,index,fxTime104,seed);
+         return heroFxAnimateT106(art,row,index) || heroFxAnimateW106(art,row,index,fxTime104,seed) || heroFxAnimateA106(art,row,index,fxTime104,seed) || heroFxAnimateB106(art,row,index,fxTime104,seed) || heroFxAnimateC106(art,row,index,fxTime104,seed) || heroFxAnimateD106(art,row,index,fxTime104,seed) || heroFxAnimateE106(art,row,index,fxTime104,seed);
       }
       public static function heroFxClear106(clearAudio:Boolean = true) : void
       {

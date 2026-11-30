@@ -61,6 +61,28 @@ class RangedReworkTests(TestCase):
                     for actual, value in zip(skill['skills'][0][4:], values, strict=True):
                         self.assertAlmostEqual(actual, value)
 
+    def test_twisted_fate_can_pick_a_card_again_next_turn(self):
+        battle, owner = self.battle(1096)
+        with patch.object(battle, '_roll_attack', return_value=1):
+            self.assertTrue(self.cast(battle, owner))
+            battle._tick_slot_cd(owner, '_skill_cd')
+            self.assertTrue(battle._use_skill_slot(owner, battle.opponents(owner), 'skill', '_skill_cd'))
+
+    def test_super_ezreal_cuts_active_and_passive_damage_to_two_thirds(self):
+        battle, owner = self.battle(1222)
+        normal = owner['skill']['skills'][0]
+        captain = owner['leader_skill']['skills'][0]
+        passive = owner['skillB']['skills'][0]
+        for actual, previous in zip([normal[4], normal[6], captain[4], captain[5], passive[4]],
+                                    [1.85, .85, 2.6, .95, .85], strict=True):
+            self.assertAlmostEqual(actual, previous * 2 / 3)
+        self.assertAlmostEqual(normal[5], .16)
+        battle.state(owner)['master_overdrive'] = True
+        with patch.object(battle, 'ranged_hit') as hit:
+            target = battle.opponents(owner)[0]
+            battle.master_basic(owner, target, True, 'super_ezreal')
+            hit.assert_called_once_with(owner, target, passive[4], 3, sure=True)
+
     def test_all_equipment_variants_rebind_a_live_coefficient(self):
         definitions = self.cfg['system_simple']['equipment_bonds_104']
         for aid, eid, slot, _, index, expected, fields, _ in EQUIP_REBINDS:

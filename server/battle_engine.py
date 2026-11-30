@@ -267,7 +267,7 @@ def _percent_debuff_value(raw):
 
 class _Buff:
     """Mirror of Buff(type, round, value) from 140_Buff.as."""
-    __slots__ = ("type", "round", "value", "source", "poison_hp_rate_104", "layers", "seq")
+    __slots__ = ("type", "round", "value", "source", "poison_hp_rate_104", "layers", "seq", "curse_layers")
     _serial = 0
 
     def __init__(self, kind, rounds, value=0, source=None, poison_hp_rate_104=1):
@@ -277,6 +277,7 @@ class _Buff:
         self.layers = int(self.type != 'burn' or (self.round > 0 and value > 0))
         self.value = value
         self.source = source
+        self.curse_layers = [] if self.type == 'curse' else None
         # Acquisition order: purify cancels the earliest debuff, curse strips
         # the earliest good buff. A refreshed buff keeps its first stamp.
         self.seq = self.next_sequence()
@@ -294,12 +295,6 @@ class _Buff:
 # independent shields) are outside both lists.
 CURSE_CHARGES_PER_LAYER = 2
 CURSE_MAX_LAYERS = 3
-CURSE_MAX_CHARGES = CURSE_CHARGES_PER_LAYER * CURSE_MAX_LAYERS
-
-
-def curse_layers(charges):
-    """Layers shown for a curse holding *charges* (a partly spent layer counts)."""
-    return -(-max(0, int(charges)) // CURSE_CHARGES_PER_LAYER)
 
 
 class ReferenceBattle:
@@ -419,7 +414,7 @@ class ReferenceBattle:
         container = unit.setdefault("_buffs", {})
         current = container.get(kind)
         incoming = _Buff(kind, rounds, value, source, poison_hp_rate_104)
-        if current is not None:
+        if current is not None and kind != 'curse':
             incoming.seq = current.seq
         if kind == 'bless' and current is not None:
             if current.value <= 0 < incoming.value:
@@ -445,7 +440,7 @@ class ReferenceBattle:
             return
         if container.get("curse") is not None and kind in _GOOD_BUFFS and kind != "shield":
             # Each curse charge rejects one incoming good buff; shields pass.
-            self._spend_curse(unit, 1)
+            self._spend_curse(unit)
             return
         if current is None:
             container[kind] = incoming
@@ -533,7 +528,7 @@ class ReferenceBattle:
             return False
         key = held[1]
         if key == "curse":
-            self._spend_curse(unit, CURSE_CHARGES_PER_LAYER)
+            self._spend_curse(unit, whole_layer=True)
         else:
             self._remove_buff(unit, key, clear_shields=False, clear_relic_dots=False)
         return True
@@ -542,44 +537,48 @@ class ReferenceBattle:
         """A new layer strips up to two good buffs, the rest block later ones."""
         container = unit["_buffs"]
         current = container.get("curse")
+        layers = current.curse_layers if current is not None else []
         charges = CURSE_CHARGES_PER_LAYER
         while charges > 0 and self._strip_earliest_good(unit):
             charges -= 1
-        held = int(current.value) if current is not None else 0
-        total = min(CURSE_MAX_CHARGES, held + charges)
-        if total > 0:
+        if charges > 0 and len(layers) < CURSE_MAX_LAYERS:
+            layers.append((incoming.seq, charges))
             incoming.round = 0
-            incoming.value = total
+            incoming.curse_layers = layers
+            incoming.seq = layers[0][0]
+            incoming.value = sum(remaining for _, remaining in layers)
             container["curse"] = incoming
-        else:
-            container.pop("curse", None)
         self._curse_applied(unit)
 
     def _curse_applied(self, unit):
         """Hook: a curse layer landed (even if it spent itself at once)."""
         pass
 
-    def _spend_curse(self, unit, charges):
+    def _spend_curse(self, unit, *, whole_layer=False):
         container = unit.get("_buffs") or {}
         curse = container.get("curse")
         if curse is None:
             return
-        curse.value = int(curse.value) - charges
-        if curse.value <= 0:
+        layers = curse.curse_layers
+        seq, remaining = layers[0]
+        curse.value -= remaining if whole_layer else 1
+        if whole_layer or remaining == 1:
+            layers.pop(0)
+        else:
+            layers[0] = (seq, remaining - 1)
+        if layers:
+            curse.seq = layers[0][0]
+        else:
             container.pop("curse", None)
 
     def _strip_earliest_good(self, unit):
         container = unit.get("_buffs") or {}
-        # Shields are outside curse: never stripped, never blocked.
+        # Purify has already intercepted an incoming curse. Shields pass.
         held = [(entry.seq, key) for key, entry in container.items()
-                if key in _GOOD_BUFFS and key != "shield"]
+                if key in _GOOD_BUFFS and key not in ('shield', 'purify')]
         if not held:
             return False
-        key = min(held)[1]
-        if key == "purify":
-            self._remove_buff(unit, key, consume=True)
-        else:
-            container.pop(key, None)
+        container.pop(min(held)[1], None)
         return True
 
     def _clear_other_debuffs(self, unit):
@@ -671,6 +670,12 @@ class ReferenceBattle:
                 return float(value)
         return 0.0
 
+    @staticmethod
+    def _aatrox_world_ender(unit):
+        state = unit.get('_ability') or {}
+        world = state.get('aatrox_world_ender')
+        return world if world and world['end_serial'] >= state['serial'] else {}
+
     def _get_damage(self, unit):
         """getDamage (137_Avatar.as:3222): weak/strong scale outgoing damage.
 
@@ -684,7 +689,7 @@ class ReferenceBattle:
         strong = self._buff_value(unit, "strong")
         if strong:
             value *= 1 + float(strong)
-        return value
+        return value * (1 + self._aatrox_world_ender(unit).get('attack', 0))
 
     def _ap_with_talent(self, unit):
         """The ``Tools.toInt(getDamage() * (1 + checkTalent(1)))`` call-site form."""
@@ -700,7 +705,7 @@ class ReferenceBattle:
         steel = self._buff_value(unit, "steel")
         if steel:
             value *= 1 + float(steel)
-        value *= defense_factor(self, unit)
+        value *= defense_factor(self, unit) * (1 + self._aatrox_world_ender(unit).get('defense', 0))
         value = max(_to_int(value), 0)
         armor = self._buff_value(unit, "armor")
         if armor:
@@ -717,7 +722,7 @@ class ReferenceBattle:
         steel = self._buff_value(unit, "steel")
         if steel:
             value *= 1 + float(steel)
-        value *= defense_factor(self, unit)
+        value *= defense_factor(self, unit) * (1 + self._aatrox_world_ender(unit).get('defense', 0))
         return max(_to_int(value), 0)
 
     def _raw_attr(self, unit, key):

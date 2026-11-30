@@ -69,6 +69,8 @@ package com.meng52.game.module.skill
 
       public var value:Number;
 
+      public var curseLayers106:Array;
+
       public var poisonHpRate104:Number = 1;
 
       // Acquisition order: purify cancels the earliest debuff and curse

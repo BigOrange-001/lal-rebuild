@@ -56,6 +56,11 @@ class SixStarRangedBattle(MasterRangedKits):
         state[name] = (self.round_index, used + 1)
         return True
 
+    @staticmethod
+    def ranged_end_giant(unit, entry):
+        unit['hp_max'] -= entry['bonus']
+        unit['hp'] = min(unit['hp'], unit['hp_max'])
+
     def ranged_state(self, unit, key, rounds, *, debuff=False, **data):
         if debuff and (unit['hp'] <= 0 or self._status_immune(unit) or self._ranged_spend_purify(unit)):
             return False
@@ -693,8 +698,7 @@ class SixStarRangedBattle(MasterRangedKits):
                 self.ranged_cd(owner, CAPTAIN_CD, 2)
             elif key == 'ranged_giant':
                 state.pop(key)
-                owner['hp_max'] -= entry['bonus']
-                owner['hp'] = min(owner['hp'], owner['hp_max'])
+                self.ranged_end_giant(owner, entry)
         if owner['hp'] <= 0 or self._buff(owner, 'camille_wild'):
             return
         kind = self.ranged_kind(owner)
@@ -1031,7 +1035,7 @@ class SixStarRangedBattle(MasterRangedKits):
         value += state.get('ranged_ap', 0)
         master = state.get('master_owner')
         if master and unit.get('master_pet') == 'wolf':
-            value *= 1+.08*self.state(master).get('master_marks', 0)
+            value *= (1+.08*self.state(master).get('master_marks', 0))/(1+.08*state['master_spawn_marks'])
             if self.state(master).get('master_respite'):
                 value *= 1.4
         elif self.ranged_kind(unit) == 'kindred':

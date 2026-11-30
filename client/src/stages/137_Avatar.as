@@ -2333,6 +2333,13 @@ package com.meng52.game.module.avatar
          if(layers == 4) rangedReduce106(skill0,2);
       }
 
+      private function rangedEndGiant106(entry:Object) : void
+      {
+         hpMax -= int(entry.bonus);
+         hp = Math.min(hp,hpMax);
+         rangedHealthDisplay106();
+      }
+
       private function rangedExpire106() : void
       {
          for(var key:String in abilityState)
@@ -2345,12 +2352,7 @@ package com.meng52.game.module.avatar
             var owner:Avatar = entry.owner as Avatar;
             if(key.indexOf("rangedDelay_") == 0) owner.rangedDetonate106(this,key.split("_")[1],entry);
             else if(key.indexOf("rangedFirework_") == 0) owner.rangedFirework106(this,entry,entry.layers);
-            else if(key == "rangedGiant")
-            {
-               hpMax -= int(entry.bonus);
-               hp = Math.min(hp,hpMax);
-               rangedHealthDisplay106();
-            }
+            else if(key == "rangedGiant") rangedEndGiant106(entry);
             else
             {
                owner.rangedHeal106(this,entry.amount);
@@ -2838,7 +2840,11 @@ package com.meng52.game.module.avatar
          unit.goFight(team,line,0,false);
          unit.manualActionTypeOverride = 1;
          if(!unit.inheritSummonPanel(this,wolf ? .9 : 1,wolf ? 1.4 : 8,wolf ? 1.25 : 1,wolf ? 1.25 : 1)) return null;
-         if(wolf) unit.range = 350;
+         if(wolf)
+         {
+            unit.range = 350;
+            unit.abilityState.masterSpawnMarks = int(abilityState.masterMarks);
+         }
          else
          {
             unit.dePh *= 1.35;
@@ -3272,7 +3278,7 @@ package com.meng52.game.module.avatar
       {
          var owner:Avatar = abilityState.masterOwner as Avatar;
          if(owner && abilityState.masterPet == "wolf")
-            return base*(1+.08*int(owner.abilityState.masterMarks))*(owner.abilityState.masterRespite ? 1.4 : 1);
+            return base*(1+.08*int(owner.abilityState.masterMarks))/(1+.08*int(abilityState.masterSpawnMarks))*(owner.abilityState.masterRespite ? 1.4 : 1);
          return base*(1+.08*int(abilityState.masterMarks)+.06*int(abilityState.masterEvil)+.07*int(abilityState.masterCharge));
       }
 
@@ -6310,7 +6316,11 @@ package com.meng52.game.module.avatar
          for(var key:String in abilityState)
          {
             var state:Object = abilityState[key];
-            if(state && !(state is Number) && !(state is Boolean) && !(state is String) && !(state is Avatar) && !(state is Array) && state.debuff === debuffs) delete abilityState[key];
+            if(state && !(state is Number) && !(state is Boolean) && !(state is String) && !(state is Avatar) && !(state is Array) && state.debuff === debuffs)
+            {
+               if(key == "rangedGiant") rangedEndGiant106(state);
+               delete abilityState[key];
+            }
          }
       }
 

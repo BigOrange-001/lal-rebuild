@@ -1083,16 +1083,21 @@ class ReferenceBattle:
         alive = [u for u in candidates if int(u.get("hp", 0)) > 0]
         if not alive:
             return []
-        priority = self._config.get('skill', {}).get(skill.get('skid'), {}).get('sixStarMasterHeroTarget106') if index is not None and skill else 0
-        if priority and all(self._team_number(u) != self._team_number(attacker) for u in alive):
-            alive.sort(key=lambda u:(self._get_type(u) != 1 or bool(u.get('summon_owner_token')),
-                                     abs(u['pos']-attacker['pos'])))
-            return alive[:int(priority)]
         policy = None
         if isinstance(skill, dict) and index is not None:
             policies = skill.get("actionTargetPolicies")
             if isinstance(policies, list) and 0 <= index < len(policies):
                 policy = policies[index]
+        priority = self._config.get('skill', {}).get(skill.get('skid'), {}).get('sixStarMasterHeroTarget106') if index is not None and skill else 0
+        if priority and all(self._team_number(u) != self._team_number(attacker) for u in alive):
+            if policy == 'enemy_lane_lowest_hp_ratio_any':
+                if (self._policy_args(skill, index) or {}).get('laneFilter') != 'all':
+                    alive = [u for u in alive if u['line'] == attacker['line']]
+                alive.sort(key=lambda u: (u['hp']/max(1, u['hp_max']), u['hp'], u['line'], u['pos'], u['aid']))
+            else:
+                alive.sort(key=lambda u: abs(u['pos']-attacker['pos']))
+            alive.sort(key=lambda u: self._get_type(u) != 1 or bool(u.get('summon_owner_token')))
+            return alive[:int(priority)]
         if policy == 'ally_self':
             return [attacker] if any(u is attacker for u in alive) else []
         if policy == 'ally_lane_lowest_hp_ratio_n' and self._six_star_setting(skill,'ExactHeal'):

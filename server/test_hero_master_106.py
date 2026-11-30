@@ -49,6 +49,8 @@ class MasterHeroBalanceTests(TestCase):
         owner, wolf = battle.a
         self.assertEqual(wolf['aid'], 'A_4001_3')
         self.assertEqual(wolf['hp_max'], 140000)
+        battle.state(owner)['master_marks'] = 10
+        marked_attack = battle._get_damage(wolf)
         enemy = battle.b[0]
         self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
         battle._injured(owner, 300000, 2, source=enemy)
@@ -66,6 +68,33 @@ class MasterHeroBalanceTests(TestCase):
         battle.round_index = 2
         battle.turn_start(owner)
         self.assertEqual(len(battle.master_pets(owner, 'wolf')), 1)
+
+        replacement, = battle.master_pets(owner, 'wolf')
+        self.assertAlmostEqual(battle._get_damage(replacement), marked_attack, delta=2)
+        battle.master_hunt(owner)
+        self.assertGreater(battle._get_damage(replacement), marked_attack)
+
+    def test_lulu_dispel_restores_original_health_cap(self):
+        battle = self.battle(1045)
+        owner = battle.a[0]
+        owner['hp'] = 1
+        previous = owner['hp_max']
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertGreater(owner['hp_max'], previous)
+        owner['hp'] = owner['hp_max']
+        battle._remove_all_good(owner)
+        self.assertEqual((owner['hp_max'], owner['hp']), (previous, previous))
+        battle._remove_all_good(owner)
+        self.assertEqual(owner['hp_max'], previous)
+
+    def test_teemo_selects_lowest_ratio_heroes_before_summons(self):
+        battle = self.battle(1309)
+        owner = battle.a[0]
+        skill = owner['skill']
+        heroes = [dict(battle.b[0], hp=hp, pos=1500-hp) for hp in (90, 80, 70, 60)]
+        summon = dict(heroes[0], hp=1, summon_owner_token='summoned')
+        targets = battle._skill_targets(owner, [summon, *heroes], [0,0,9999,0,3], skill=skill, index=0)
+        self.assertEqual([target['hp'] for target in targets], [60, 70, 80])
 
     def test_azir_summons_and_refreshes_two_real_sand_soldiers(self):
         battle = self.battle(1124)

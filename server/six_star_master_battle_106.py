@@ -15,6 +15,7 @@ class MasterRangedKits(MasterPromotedKits):
         unit.update(skill=None, skillB=None, leader_skill=None, book_skill=None)
         if wolf:
             unit['range'] = 350
+            self.state(unit)['master_spawn_marks'] = self.state(owner).get('master_marks', 0)
         else:
             # The generic sand soldier has its own existing inheritance rules.
             unit['de_ph'] = int(unit['de_ph']*1.35)

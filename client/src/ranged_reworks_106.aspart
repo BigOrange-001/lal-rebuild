@@ -704,6 +704,13 @@
          if(layers == 4) rangedReduce106(skill0,2);
       }
 
+      private function rangedEndGiant106(entry:Object) : void
+      {
+         hpMax -= int(entry.bonus);
+         hp = Math.min(hp,hpMax);
+         rangedHealthDisplay106();
+      }
+
       private function rangedExpire106() : void
       {
          for(var key:String in abilityState)
@@ -716,12 +723,7 @@
             var owner:Avatar = entry.owner as Avatar;
             if(key.indexOf("rangedDelay_") == 0) owner.rangedDetonate106(this,key.split("_")[1],entry);
             else if(key.indexOf("rangedFirework_") == 0) owner.rangedFirework106(this,entry,entry.layers);
-            else if(key == "rangedGiant")
-            {
-               hpMax -= int(entry.bonus);
-               hp = Math.min(hp,hpMax);
-               rangedHealthDisplay106();
-            }
+            else if(key == "rangedGiant") rangedEndGiant106(entry);
             else
             {
                owner.rangedHeal106(this,entry.amount);

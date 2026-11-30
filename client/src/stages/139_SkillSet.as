@@ -3384,6 +3384,12 @@ package com.meng52.game.module.skill
                   if(candidate106.getType() == 1 && !candidate106.isManualSummonUnit) heroFirst.push(candidate106);
                   else backup.push(candidate106);
                }
+            var order106:Function = getActionSortFunction(param2,null,param3);
+            if(order106 != null)
+            {
+               heroFirst.sort(order106);
+               backup.sort(order106);
+            }
             var best106:Vector.<Avatar> = new Vector.<Avatar>();
             for each(candidate106 in heroFirst.concat(backup).slice(0,int(shenRow105.sixStarMasterHeroTarget106))) best106.push(candidate106);
             return best106;

@@ -897,7 +897,10 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         super()._remove_all_good(unit)
         state=self.state(unit)
         for key,value in list(state.items()):
-            if isinstance(value,dict) and value.get('debuff') is False:state.pop(key,None)
+            if isinstance(value, dict) and value.get('debuff') is False:
+                if key == 'ranged_giant':
+                    self.ranged_end_giant(unit, value)
+                state.pop(key, None)
 
     def _resolve_lethal(self, target):
         if target.get('hp', 0) <= 0:

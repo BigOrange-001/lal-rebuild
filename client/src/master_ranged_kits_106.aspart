@@ -14,7 +14,11 @@
          unit.goFight(team,line,0,false);
          unit.manualActionTypeOverride = 1;
          if(!unit.inheritSummonPanel(this,wolf ? .9 : 1,wolf ? 1.4 : 8,wolf ? 1.25 : 1,wolf ? 1.25 : 1)) return null;
-         if(wolf) unit.range = 350;
+         if(wolf)
+         {
+            unit.range = 350;
+            unit.abilityState.masterSpawnMarks = int(abilityState.masterMarks);
+         }
          else
          {
             unit.dePh *= 1.35;
@@ -448,6 +452,6 @@
       {
          var owner:Avatar = abilityState.masterOwner as Avatar;
          if(owner && abilityState.masterPet == "wolf")
-            return base*(1+.08*int(owner.abilityState.masterMarks))*(owner.abilityState.masterRespite ? 1.4 : 1);
+            return base*(1+.08*int(owner.abilityState.masterMarks))/(1+.08*int(abilityState.masterSpawnMarks))*(owner.abilityState.masterRespite ? 1.4 : 1);
          return base*(1+.08*int(abilityState.masterMarks)+.06*int(abilityState.masterEvil)+.07*int(abilityState.masterCharge));
       }

@@ -6,18 +6,41 @@ from captain_strength import _scale_captain_row
 
 PLAN=Path(__file__).resolve().parents[1]/'config/reconstruction/hero-iteration-1.0.3.json'
 SCHEMA='hero-iteration-1.0.3-v1'
-_RANK_TOKEN=re.compile(r'\{(rank|flat):(\d+):(\d+)\}')
+_RANK_TOKEN=re.compile(r'\{(rank|flat):(\d+):([0-9.]+)\}')
+_LINEAR_TOKEN=re.compile(r'\{linear:([0-9.]+)\}')
+_SCALE_TOKEN=re.compile(r'\{scale:([0-9.]+):([0-9.]+)\}')
+
+
+def _fmt_pct(pct):
+    rounded=round(pct,2)
+    return f'{rounded:g}%'
 
 
 def _render_base_info(row):
     template=row.get('rankInfoTemplate')
-    if not isinstance(template,str) or not _RANK_TOKEN.search(template):return
-    def replace(match):
-        try:value=row['skill'][int(match[2])][int(match[3])]
+    if not isinstance(template,str):return
+    if not (_RANK_TOKEN.search(template) or _LINEAR_TOKEN.search(template) or _SCALE_TOKEN.search(template)):
+        return
+    def replace_rank(match):
+        try:
+            value=row['skill'][int(match[2])]
+            for part in match[3].split('.'):
+                value=value[int(part)]
         except (IndexError,KeyError,TypeError):return match[0]
         if type(value) not in (int,float) or not math.isfinite(value):return match[0]
-        return f'{value*100:g}%' if match[1]=='rank' else f'{value:g}'
-    row['info']=_RANK_TOKEN.sub(replace,template)
+        factor=row.get('rankDisplayFactors104',{}).get(f'{match[2]}:{match[3]}',1)
+        value*=factor
+        return _fmt_pct(value*100) if match[1]=='rank' else f'{round(value):g}'
+    text=_RANK_TOKEN.sub(replace_rank,template)
+    text=_LINEAR_TOKEN.sub(lambda m:_fmt_pct(float(m[1])),text)
+    def replace_scale(match):
+        idx=int(row.get('modScaleActionIndex',0))
+        try:mult=float(row['skill'][idx][2])
+        except (IndexError,KeyError,TypeError,ValueError):return match[0]
+        slot=(row.get('rankGrowth104') or {}).get('slot')
+        rank_div=0.5 if row.get('rankManualDisplay104') and slot==10 else 1.0
+        return _fmt_pct((float(match[1])+float(match[2])*mult)*rank_div)
+    row['info']=_SCALE_TOKEN.sub(replace_scale,text)
 
 def apply_hero_iteration_103(document,plan=None):
     plan=json.loads(PLAN.read_text('utf8')) if plan is None else plan

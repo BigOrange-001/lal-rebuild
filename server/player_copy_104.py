@@ -137,6 +137,8 @@ def apply_player_copy_104(document):
         from skin_revision_104 import refresh_bond_copy
         refresh_bond_copy(cfg)
     apply_display_names_104(document)
+    from hero_copy_unification_106 import apply_hero_copy_unification_106
+    apply_hero_copy_unification_106(cfg)
     from copy_polish_104 import polish_sections
     polish_sections(cfg)
     # The client fills 90401 with a rate already formatted by 2004 ("@0%"), so

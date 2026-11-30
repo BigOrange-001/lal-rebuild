@@ -89,13 +89,15 @@ class MasterHeroBalanceTests(TestCase):
         self.assertEqual(owner['hp_max'], previous)
 
     def test_teemo_selects_lowest_ratio_heroes_before_summons(self):
-        battle = self.battle(1309)
-        owner = battle.a[0]
-        skill = owner['skill']
-        heroes = [dict(battle.b[0], hp=hp, pos=1500-hp) for hp in (90, 80, 70, 60)]
-        summon = dict(heroes[0], hp=1, summon_owner_token='summoned')
-        targets = battle._skill_targets(owner, [summon, *heroes], [0,0,9999,0,3], skill=skill, index=0)
-        self.assertEqual([target['hp'] for target in targets], [60, 70, 80])
+        for number in (1309, 1139):
+            with self.subTest(number=number):
+                battle = self.battle(number)
+                owner = battle.a[0]
+                skill = owner['skill']
+                heroes = [dict(battle.b[0], hp=hp, pos=1500-hp) for hp in (90, 80, 70, 60)]
+                summon = dict(heroes[0], hp=1, summon_owner_token='summoned')
+                targets = battle._skill_targets(owner, [summon, *heroes], [0,0,9999,0,3], skill=skill, index=0)
+                self.assertEqual([target['hp'] for target in targets], [60, 70, 80])
 
     def test_clone_pays_out_once_on_expiry_and_replacement(self):
         for removal in ('expiry', 'replacement'):

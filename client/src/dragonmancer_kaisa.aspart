@@ -213,6 +213,7 @@
                mark.pivotX=texture.width*.5;mark.pivotY=texture.height*.5;
                kaisaPlasmaIcons104[key]=mark;
                m_fightRes.addChild(mark);
+               heroSound106("mark:plasma"+stacks,true);
             }
          }
          var active:Array=[];

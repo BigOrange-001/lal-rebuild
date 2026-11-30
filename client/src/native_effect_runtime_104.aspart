@@ -162,6 +162,7 @@
                      var ghost:Image=new Image(unit.m_icon.texture);ghost.pivotX=ghost.width/2;ghost.pivotY=ghost.height/2;
                      ghost.alpha=.2;ghost.color=0x70ddff;ghost.touchable=false;sprite.addChildAt(ghost,0);
                   }
+                  if(parts.length) heroMarkSound106(String(ids[0]).charAt(1)==":" ? String(ids[0]).charAt(0) : "",row);
                   fxLayer104.addChildAt(sprite,0);
                   node={sprite:sprite,parts:parts,signature:signature};fxNodes104[key]=node;
                }
@@ -206,7 +207,7 @@
          if(!fxEnsure104())return;
          var victim:Avatar=target || this;var profile:Array=fxProfile104(kind);var ground:Point=lane>=0 ? fxPosition104(lane,position) : null;
          for each(var piece:Object in profile)
-            GameMapLayer.gl.delayCall(fxSpawn104,GameMap.actionDelay+Number(piece.delay),piece,this,victim,ground,GameMap.currentMap,fxEpoch104);
+            GameMapLayer.gl.delayCall(fxSpawn104,GameMap.actionDelay+Number(piece.delay),piece,this,victim,ground,GameMap.currentMap,fxEpoch104,piece===profile[0] ? kind : null);
       }
       private function fxStrike104(target:Avatar) : void
       {
@@ -214,7 +215,7 @@
          if(skin2.castSkill && skin2.castSkill===skill1 && fxProfile104(kind+"_ult").length)kind+="_ult";
          if(target)fxPulse104(kind,target);
       }
-      private static function fxSpawn104(piece:Object, source:Avatar, target:Avatar, ground:Point, battle:Object, epoch:int) : void
+      private static function fxSpawn104(piece:Object, source:Avatar, target:Avatar, ground:Point, battle:Object, epoch:int, cue:String = null) : void
       {
          if(battle!==GameMap.currentMap || epoch!=fxEpoch104 || !fxLayer104 || fxPulseCount104>=48)return;
          var start:Point=fxOrigin104(source);var finish:Point=ground || fxOrigin104(target);
@@ -222,6 +223,7 @@
          if(!origin || !finish)return;
          var art:DisplayObject=fxNative104(piece.id,piece.scale);if(!art)return;
          var container:Sprite=new Sprite();container.touchable=false;container.x=origin.x;container.y=origin.y;
+         if(cue) heroSound106("atlas:"+cue);
          container.addChild(art);fxLayer104.addChild(container);++fxPulseCount104;
          art.rotation=Number(piece.rotation||0);
          var life:Number=Number(piece.life);

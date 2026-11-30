@@ -156,6 +156,7 @@
       }
       public static function heroFxClear106() : void
       {
+         heroSoundClear106();
          if(hfxLayer106) hfxLayer106.removeFromParent(true);
          hfxLayer106=null;hfxMap106=null;hfxLive106=[];
       }
@@ -195,6 +196,7 @@
          if(!from) from=to;
          if(!from || !to) return;
          var holder:Sprite=new Sprite();holder.touchable=false;hfxLayer106.addChild(holder);
+         heroSound106(kind);
          hfxLive106.push({kind:kind,age:0,source:source,target:target,sx:from.x,sy:from.y,tx:to.x,ty:to.y,ground:ground!=null,
             seed:++hfxSeed106,holder:holder,images:[],follow:looping || (extra && extra.follow),fade:1,stop:false,p:p});
          if(hfxLive106.length>HFX_MAX_LIVE106) heroFxDrop106(0);

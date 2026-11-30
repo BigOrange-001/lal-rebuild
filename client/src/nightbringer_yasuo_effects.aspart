@@ -41,6 +41,7 @@
          if(!texture) return;
          if(!yasuoNightVisual104)
          {
+            heroSound106("night:night");
             yasuoNightVisual104=new Sprite();yasuoNightVisual104.touchable=false;
             // Same m_buff layer, original e703 coordinates and authored scales.
             // Imported PNGs have the native rotated Symbol 39 canvas dimensions.
@@ -87,6 +88,7 @@
             if(GameMap.currentMap!==battle) return;
             var texture:starling.textures.Texture=GlobalData.$assetManager.getTexture("MOD_NIGHT_YASUO_VORTEX104_0");
             if(!texture) return;
+            heroSound106("night:whirl");
             var image:Image=new Image(texture);image.touchable=false;
             image.pivotX=texture.width*.5;image.pivotY=texture.height*.5;
             // Same 96-unit effect footprint as the project's native VFX atlas.

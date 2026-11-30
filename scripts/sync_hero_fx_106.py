@@ -10,7 +10,7 @@ import hashlib
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ['hero_fx_core_106.aspart', 'kaisa_rain_fx_106.aspart', 'champion_kaisa_fx_106.aspart',
+SOURCES = ['hero_sound_106.aspart', 'hero_fx_core_106.aspart', 'kaisa_rain_fx_106.aspart', 'champion_kaisa_fx_106.aspart',
            'champion_camille_fx_106.aspart', 'big_fish_fx_106.aspart', 'fighter_tank_fx_106.aspart', 'hero_fx_a_106.aspart', 'hero_fx_b_106.aspart', 'hero_fx_c_106.aspart',
            'hero_fx_d_106.aspart', 'hero_fx_e_106.aspart']
 START = '      // BEGIN HERO CODE FX 106\n'

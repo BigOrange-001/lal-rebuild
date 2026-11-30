@@ -31,7 +31,10 @@ class YasuoEffectTests(unittest.TestCase):
         media=ROOT/'config/reconstruction/nightbringer-yasuo-media'
         manifest=json.loads((media/'manifest.json').read_text('utf8'))
         layout=manifest['buffLayout']
-        atlas=ET.fromstring((ROOT.parents[1]/'analysis/embedded/11_texture_xml.bin').read_bytes())
+        atlas_path=ROOT.parents[1]/'analysis/embedded/11_texture_xml.bin'
+        if not atlas_path.exists():
+            atlas_path=ROOT.parent/'references/zhuabao-20261028/main/binaryData/11_texture_xml.bin'
+        atlas=ET.fromstring(atlas_path.read_bytes())
         native=next(t for t in atlas if t.get('name')=='Symbol 39')
         self.assertEqual((layout['width'],layout['height']),(int(native.get('height')),int(native.get('width'))))
         self.assertEqual(layout['runtimeScale'],1)
@@ -51,6 +54,7 @@ class YasuoEffectTests(unittest.TestCase):
 class Sprite{constructor(){this.children=[]}addChild(x){x.parent=this;this.children.push(x)}removeFromParent(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);this.parent=null}}
 class Image extends Sprite{constructor(texture){super();this.texture=texture}}
 const GameMapLayer={isFastest:false};
+const sounds=[];function heroSound106(key){sounds.push(key)}
 const GlobalData={$mConfig_avatar:{yasuo:{nightBuffLayout104:LAYOUT}},$assetManager:{getTexture:()=>({width:57,height:79})}};
 let owner={hp:100,yasuoNightShown104:true,yasuoNightVisual104:null,yasuoNightParts104:[],yasuoNightAge104:0,m_buff:new Sprite(),avatarData:{id:'yasuo'}};
 function update(elapsed){with(this){BODY}}
@@ -60,6 +64,7 @@ assert.equal(owner.yasuoNightParts104.length,12);
 for(let i=0;i<12;i++){let p=owner.yasuoNightParts104[i],s=LAYOUT.slots[i];assert.equal(p.x,s.x);assert.equal(p.y,s.y);assert.equal(p.scaleX,s.scaleX);assert.equal(p.scaleY,s.scaleY*s.keys[0].stretch)}
 update.call(owner,.035);assert(owner.yasuoNightParts104.some((p,i)=>p.y!==LAYOUT.slots[i].y));
 GameMapLayer.isFastest=true;update.call(owner,.01);assert.equal(owner.yasuoNightVisual104,null);
+assert.deepEqual(sounds,['night:night']);
 console.log('Native buff placement, scales, layer and fast-mode cleanup passed');
 '''.replace('LAYOUT',json.dumps(layout)).replace('BODY',method(source,'yasuoUpdateNight104'))
         # Keep repeated references readable instead of emitting an object literal
@@ -81,7 +86,7 @@ function countDamage(a,b,raw,kind,share){calls.push('damage');return [raw*share,
 function checkCrit(){calls.push('crit');return 2}
 function checkMiss(a,t){calls.push('miss');return t.dodged}
 let hit={hp:1000,injured:(raw,crit)=>raw*crit},miss={hp:1000,dodged:true,injured:()=>{throw Error('dodge must not take damage')}};
-function resolve(param1){let sixCritical105=false,sixDirect105=false,_loc41_={nativeContact104:true},_loc42_=true,_loc25_={},_loc14_=100,param2=1,param9=1,param7=null,_loc46_,_loc20_,_loc21_=0;CONTACT}
+function resolve(param1){let defenseBase=null,sixCritical105=false,sixDirect105=false,_loc41_={nativeContact104:true},_loc42_=true,_loc25_={},_loc14_=100,param2=1,param9=1,param7=null,_loc46_,_loc20_,_loc21_=0;CONTACT}
 assert.equal(resolve([hit,miss]),200);assert.deepEqual(calls,['miss','damage','crit','miss']);
 '''.replace('CONTACT',contact)
         result=subprocess.run(['node'],input=script,text=True,encoding='utf8',capture_output=True)

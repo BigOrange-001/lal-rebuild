@@ -1,0 +1,87 @@
+      // Seekable MP3 bank shared by the painted timelines, skin atlases and state marks.
+      private static var hSoundBank106:flash.utils.ByteArray;
+      private static var hSoundIndex106:Object;
+      private static var hSoundBase106:uint;
+      private static var hSoundClips106:Object = {};
+      private static var hSoundOrder106:Array = [];
+      private static var hSoundLast106:Object = {};
+      private static var hSoundChannels106:Array = [];
+
+      private static function heroSoundClip106(key:String) : flash.media.Sound
+      {
+         if(!hSoundIndex106)
+         {
+            var file:Object = MainConfig.$appAssetsDir.resolvePath(MainConfig.$appAssetsDirString+"assets/audio/hero_fx106.bank");
+            var streamClass:Class = flash.system.ApplicationDomain.currentDomain.getDefinition("flash.filesystem.FileStream") as Class;
+            var stream:Object = new streamClass();
+            stream.open(file,"read");
+            var bank:flash.utils.ByteArray = new flash.utils.ByteArray();
+            try {stream.readBytes(bank);} finally {stream.close();}
+            bank.position = 0;
+            var size:uint = bank.readUnsignedInt();
+            hSoundIndex106 = JSON.parse(bank.readUTFBytes(size));
+            hSoundBase106 = bank.position;
+            hSoundBank106 = bank;
+         }
+         var clip:flash.media.Sound = hSoundClips106[key];
+         if(clip) return clip;
+         var entry:Array = hSoundIndex106[key] as Array;
+         if(!entry) return null;
+         var data:flash.utils.ByteArray = new flash.utils.ByteArray();
+         hSoundBank106.position = hSoundBase106+uint(entry[0]);
+         hSoundBank106.readBytes(data,0,uint(entry[1]));
+         data.position = 0;
+         clip = new flash.media.Sound();
+         clip.loadCompressedDataFromByteArray(data,data.length);
+         if(hSoundOrder106.length>=48) delete hSoundClips106[hSoundOrder106.shift()];
+         hSoundOrder106.push(key);
+         hSoundClips106[key] = clip;
+         return clip;
+      }
+
+      private static function heroSoundClear106() : void
+      {
+         for each(var voice:Object in hSoundChannels106) voice.channel.stop();
+         hSoundChannels106 = [];
+         hSoundLast106 = {};
+      }
+
+      private static function heroSound106(key:String, quiet:Boolean = false) : void
+      {
+         if(GameMapLayer.isFastest || !SoundManager.isSoundPlay) return;
+         var now:Number = new Date().getTime();
+         if(hSoundLast106[key]!=undefined && now-Number(hSoundLast106[key])<(quiet ? 170 : 65)) return;
+         for(var i:int=hSoundChannels106.length-1;i>=0;i--)
+            if(hSoundChannels106[i].end<=now) hSoundChannels106.splice(i,1);
+         if(hSoundChannels106.length>=(quiet ? 3 : 8)) return;
+         try
+         {
+            var clip:flash.media.Sound = heroSoundClip106(key);
+            if(!clip) return;
+            var channel:flash.media.SoundChannel = clip.play(0,0,new flash.media.SoundTransform((quiet ? .30 : .68)/Math.sqrt(1+.48*hSoundChannels106.length)));
+            if(!channel) return;
+            hSoundLast106[key] = now;
+            hSoundChannels106.push({channel:channel,end:now+clip.length});
+         }
+         catch(error:Error) {trace("Hero sound "+key+": "+error.message);}
+      }
+
+      private static function heroMarkSound106(group:String, row:Object) : void
+      {
+         var name:String;
+         switch(group)
+         {
+            case "a": name=hfxAStateKind106(row);break;
+            case "b": name=hfxBMarkKind106(row);break;
+            case "c": name=hfxCStateKind106(row);break;
+            case "d": name=hfxDStateKind106(row);break;
+            case "e": name=hfxEStateKind106(row);break;
+            case "w": name=hfxWStateKind106(row);break;
+         }
+         if(!group)
+         {
+            var key:String = String(row.key);
+            name = ("|frost|zone|channel|trap|record|rebirth|crows|cold|windGuard|").indexOf("|"+key+"|")>=0 ? key : String(row.kind);
+         }
+         if(name) heroSound106("mark:"+name,true);
+      }

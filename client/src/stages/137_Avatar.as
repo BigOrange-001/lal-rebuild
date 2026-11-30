@@ -6693,6 +6693,7 @@ package com.meng52.game.module.avatar
                mark.pivotX=texture.width*.5;mark.pivotY=texture.height*.5;
                kaisaPlasmaIcons104[key]=mark;
                m_fightRes.addChild(mark);
+               heroSound106("mark:plasma"+stacks,true);
             }
          }
          var active:Array=[];
@@ -7029,6 +7030,7 @@ package com.meng52.game.module.avatar
          if(!texture) return;
          if(!yasuoNightVisual104)
          {
+            heroSound106("night:night");
             yasuoNightVisual104=new Sprite();yasuoNightVisual104.touchable=false;
             // Same m_buff layer, original e703 coordinates and authored scales.
             // Imported PNGs have the native rotated Symbol 39 canvas dimensions.
@@ -7075,6 +7077,7 @@ package com.meng52.game.module.avatar
             if(GameMap.currentMap!==battle) return;
             var texture:starling.textures.Texture=GlobalData.$assetManager.getTexture("MOD_NIGHT_YASUO_VORTEX104_0");
             if(!texture) return;
+            heroSound106("night:whirl");
             var image:Image=new Image(texture);image.touchable=false;
             image.pivotX=texture.width*.5;image.pivotY=texture.height*.5;
             // Same 96-unit effect footprint as the project's native VFX atlas.
@@ -8046,6 +8049,7 @@ package com.meng52.game.module.avatar
          var from:Point=demonFxOrigin105(source);var to:Point=demonFxOrigin105(target);
          if(!from || !to) return;
          var holder:Sprite=new Sprite();holder.touchable=false;demonFxLayer105.addChild(holder);
+         heroSound106("demon:"+kind);
          demonFxLive105.push({kind:kind,age:0,source:source,target:target,sx:from.x,sy:from.y,tx:to.x,ty:to.y,
             seed:++demonFxSeed105,holder:holder,images:[],follow:looping || kind=="calm" || kind=="mend" || kind=="warcry",fade:1,stop:false});
          if(demonFxLive105.length>24) demonFxDrop105(0);
@@ -8116,6 +8120,93 @@ package com.meng52.game.module.avatar
       // END DEMONBLADE TRYNDAMERE 105
 
       // BEGIN HERO CODE FX 106
+      // Seekable MP3 bank shared by the painted timelines, skin atlases and state marks.
+      private static var hSoundBank106:flash.utils.ByteArray;
+      private static var hSoundIndex106:Object;
+      private static var hSoundBase106:uint;
+      private static var hSoundClips106:Object = {};
+      private static var hSoundOrder106:Array = [];
+      private static var hSoundLast106:Object = {};
+      private static var hSoundChannels106:Array = [];
+
+      private static function heroSoundClip106(key:String) : flash.media.Sound
+      {
+         if(!hSoundIndex106)
+         {
+            var file:Object = MainConfig.$appAssetsDir.resolvePath(MainConfig.$appAssetsDirString+"assets/audio/hero_fx106.bank");
+            var streamClass:Class = flash.system.ApplicationDomain.currentDomain.getDefinition("flash.filesystem.FileStream") as Class;
+            var stream:Object = new streamClass();
+            stream.open(file,"read");
+            var bank:flash.utils.ByteArray = new flash.utils.ByteArray();
+            try {stream.readBytes(bank);} finally {stream.close();}
+            bank.position = 0;
+            var size:uint = bank.readUnsignedInt();
+            hSoundIndex106 = JSON.parse(bank.readUTFBytes(size));
+            hSoundBase106 = bank.position;
+            hSoundBank106 = bank;
+         }
+         var clip:flash.media.Sound = hSoundClips106[key];
+         if(clip) return clip;
+         var entry:Array = hSoundIndex106[key] as Array;
+         if(!entry) return null;
+         var data:flash.utils.ByteArray = new flash.utils.ByteArray();
+         hSoundBank106.position = hSoundBase106+uint(entry[0]);
+         hSoundBank106.readBytes(data,0,uint(entry[1]));
+         data.position = 0;
+         clip = new flash.media.Sound();
+         clip.loadCompressedDataFromByteArray(data,data.length);
+         if(hSoundOrder106.length>=48) delete hSoundClips106[hSoundOrder106.shift()];
+         hSoundOrder106.push(key);
+         hSoundClips106[key] = clip;
+         return clip;
+      }
+
+      private static function heroSoundClear106() : void
+      {
+         for each(var voice:Object in hSoundChannels106) voice.channel.stop();
+         hSoundChannels106 = [];
+         hSoundLast106 = {};
+      }
+
+      private static function heroSound106(key:String, quiet:Boolean = false) : void
+      {
+         if(GameMapLayer.isFastest || !SoundManager.isSoundPlay) return;
+         var now:Number = new Date().getTime();
+         if(hSoundLast106[key]!=undefined && now-Number(hSoundLast106[key])<(quiet ? 170 : 65)) return;
+         for(var i:int=hSoundChannels106.length-1;i>=0;i--)
+            if(hSoundChannels106[i].end<=now) hSoundChannels106.splice(i,1);
+         if(hSoundChannels106.length>=(quiet ? 3 : 8)) return;
+         try
+         {
+            var clip:flash.media.Sound = heroSoundClip106(key);
+            if(!clip) return;
+            var channel:flash.media.SoundChannel = clip.play(0,0,new flash.media.SoundTransform((quiet ? .30 : .68)/Math.sqrt(1+.48*hSoundChannels106.length)));
+            if(!channel) return;
+            hSoundLast106[key] = now;
+            hSoundChannels106.push({channel:channel,end:now+clip.length});
+         }
+         catch(error:Error) {trace("Hero sound "+key+": "+error.message);}
+      }
+
+      private static function heroMarkSound106(group:String, row:Object) : void
+      {
+         var name:String;
+         switch(group)
+         {
+            case "a": name=hfxAStateKind106(row);break;
+            case "b": name=hfxBMarkKind106(row);break;
+            case "c": name=hfxCStateKind106(row);break;
+            case "d": name=hfxDStateKind106(row);break;
+            case "e": name=hfxEStateKind106(row);break;
+            case "w": name=hfxWStateKind106(row);break;
+         }
+         if(!group)
+         {
+            var key:String = String(row.key);
+            name = ("|frost|zone|channel|trap|record|rebirth|crows|cold|windGuard|").indexOf("|"+key+"|")>=0 ? key : String(row.kind);
+         }
+         if(name) heroSound106("mark:"+name,true);
+      }
       // BEGIN HERO FX CORE 106
       // Code-painted hero skill effects. Five group files plug into this core:
       // hero_fx_a_106 / hero_fx_b_106 / hero_fx_c_106 / hero_fx_d_106 / hero_fx_e_106, each owning its own heroes;
@@ -8274,6 +8365,7 @@ package com.meng52.game.module.avatar
       }
       public static function heroFxClear106() : void
       {
+         heroSoundClear106();
          if(hfxLayer106) hfxLayer106.removeFromParent(true);
          hfxLayer106=null;hfxMap106=null;hfxLive106=[];
       }
@@ -8313,6 +8405,7 @@ package com.meng52.game.module.avatar
          if(!from) from=to;
          if(!from || !to) return;
          var holder:Sprite=new Sprite();holder.touchable=false;hfxLayer106.addChild(holder);
+         heroSound106(kind);
          hfxLive106.push({kind:kind,age:0,source:source,target:target,sx:from.x,sy:from.y,tx:to.x,ty:to.y,ground:ground!=null,
             seed:++hfxSeed106,holder:holder,images:[],follow:looping || (extra && extra.follow),fade:1,stop:false,p:p});
          if(hfxLive106.length>HFX_MAX_LIVE106) heroFxDrop106(0);
@@ -21761,6 +21854,7 @@ package com.meng52.game.module.avatar
                      var ghost:Image=new Image(unit.m_icon.texture);ghost.pivotX=ghost.width/2;ghost.pivotY=ghost.height/2;
                      ghost.alpha=.2;ghost.color=0x70ddff;ghost.touchable=false;sprite.addChildAt(ghost,0);
                   }
+                  if(parts.length) heroMarkSound106(String(ids[0]).charAt(1)==":" ? String(ids[0]).charAt(0) : "",row);
                   fxLayer104.addChildAt(sprite,0);
                   node={sprite:sprite,parts:parts,signature:signature};fxNodes104[key]=node;
                }
@@ -21807,7 +21901,7 @@ package com.meng52.game.module.avatar
          if(!fxEnsure104())return;
          var victim:Avatar=target || this;var profile:Array=fxProfile104(kind);var ground:Point=lane>=0 ? fxPosition104(lane,position) : null;
          for each(var piece:Object in profile)
-            GameMapLayer.gl.delayCall(fxSpawn104,GameMap.actionDelay+Number(piece.delay),piece,this,victim,ground,GameMap.currentMap,fxEpoch104);
+            GameMapLayer.gl.delayCall(fxSpawn104,GameMap.actionDelay+Number(piece.delay),piece,this,victim,ground,GameMap.currentMap,fxEpoch104,piece===profile[0] ? kind : null);
       }
       private function fxStrike104(target:Avatar) : void
       {
@@ -21816,7 +21910,7 @@ package com.meng52.game.module.avatar
          if(skin2.castSkill && skin2.castSkill===skill1 && fxProfile104(kind+"_ult").length)kind+="_ult";
          if(target)fxPulse104(kind,target);
       }
-      private static function fxSpawn104(piece:Object, source:Avatar, target:Avatar, ground:Point, battle:Object, epoch:int) : void
+      private static function fxSpawn104(piece:Object, source:Avatar, target:Avatar, ground:Point, battle:Object, epoch:int, cue:String = null) : void
       {
          if(battle!==GameMap.currentMap || epoch!=fxEpoch104 || !fxLayer104 || fxPulseCount104>=48)return;
          var start:Point=fxOrigin104(source);var finish:Point=ground || fxOrigin104(target);
@@ -21824,6 +21918,7 @@ package com.meng52.game.module.avatar
          if(!origin || !finish)return;
          var art:DisplayObject=fxNative104(piece.id,piece.scale);if(!art)return;
          var container:Sprite=new Sprite();container.touchable=false;container.x=origin.x;container.y=origin.y;
+         if(cue) heroSound106("atlas:"+cue);
          container.addChild(art);fxLayer104.addChild(container);++fxPulseCount104;
          art.rotation=Number(piece.rotation||0);
          var life:Number=Number(piece.life);

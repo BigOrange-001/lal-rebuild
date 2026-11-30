@@ -165,3 +165,17 @@ class MasterHeroBalanceTests(TestCase):
                     battle._basic_attack(owner, target)
                 self.assertIsNotNone(battle._buff(target, 'stun'))
                 battle._remove_buff(target, 'stun')
+
+    def test_jax_shield_duration_and_manual_equipment_variant_copy(self):
+        jax_n = self.cfg['skill']['S_985100810_6']
+        self.assertIn('{flat:1:2}回合', jax_n['rankInfoTemplate'])
+        self.assertIn('最大生命护盾1回合与5000闪避1回合', jax_n['info'])
+        ev = self.cfg['system_simple']['equipment_skill_variants_104']
+        gp_base = self.cfg['skill']['S_985101110_6']
+        gp_eq = self.cfg['skill'][ev['A_1011_6']['S_985101110_6']['E_3004_5']]
+        self.assertIn('34.9%攻击力', gp_base['info'])
+        self.assertIn('39.1%攻击力', gp_eq['info'])
+        self.assertIn('装备·枪火谈判', gp_eq['info'])
+        wk_eq = self.cfg['skill'][ev['A_1005_6']['S_985100510_6']['E_1017_6']]
+        self.assertIn('101.1%物理伤害', wk_eq['info'])
+        self.assertIn('装备·真假猴王', wk_eq['info'])

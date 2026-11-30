@@ -263,7 +263,9 @@ def apply_skill_rank_growth_104(document):
         if row.get('sixStarBalance105'):
             template = row.get('rankInfoTemplate', row.get('info',''))
             if row.get('sixStarManualText106') == 'wukong_n':
-                scales = re.findall(r'\{scale:[0-9.]+:[0-9.]+\}', template)
+                first_line, *extra_lines = template.splitlines()
+                extra_suffix = ('\n' + '\n'.join(extra_lines)) if extra_lines else ''
+                scales = re.findall(r'\{scale:[0-9.]+:[0-9.]+\}', first_line)
                 sunder_tok = scales[1] if len(scales) > 1 else '{scale:0:19.1}'
                 parts = row.get('equipment_parts_104', {})
                 hit_base = round(90 * float(parts.get('wukong_hit', 1)), 2)
@@ -272,15 +274,29 @@ def apply_skill_rank_growth_104(document):
                     f'对本路当前目标造成{{linear:{hit_base:g}}}物理伤害并施加{sunder_tok}破甲2回合；'
                     f'原地留下继承{clone_pct:g}%属性的分身（存续2次行动，进场嘲讽1回合），本体后退200。'
                     '分身到期或阵亡时对周围300范围敌人造成140%攻击物伤，本体回复10%最大生命并缩短本技能1回合冷却。'
+                    + extra_suffix
                 )
                 row['info'] = row['rankInfoTemplate'] = template
             elif row.get('sixStarManualText106') == 'gangplank_n':
-                scales = re.findall(r'\{scale:[0-9.]+:[0-9.]+\}', template)
-                ap_tok = scales[1] if len(scales) > 1 else '{scale:0:34.9}'
-                hp_tok = scales[2] if len(scales) > 2 else '{scale:0:3.8}'
+                first_line, *extra_lines = template.splitlines()
+                extra_suffix = ('\n' + '\n'.join(extra_lines)) if extra_lines else ''
+                scales = re.findall(r'\{scale:([0-9.]+):([0-9.]+)\}', first_line)
+                parts = row.get('equipment_parts_104', {})
+                orange_mult = float(parts.get('orange_heal_ap', 1))
+                if len(scales) > 2:
+                    ap_a = round(float(scales[1][0]) * orange_mult, 10)
+                    ap_b = round(float(scales[1][1]) * orange_mult, 10)
+                    hp_a = round(float(scales[2][0]) * orange_mult, 10)
+                    hp_b = round(float(scales[2][1]) * orange_mult, 10)
+                    ap_tok = f'{{scale:{ap_a}:{ap_b}}}'
+                    hp_tok = f'{{scale:{hp_a}:{hp_b}}}'
+                else:
+                    ap_tok = f'{{scale:0:{round(34.9 * orange_mult, 4)}}}'
+                    hp_tok = f'{{scale:0:{round(3.8 * orange_mult, 4)}}}'
                 template = (
                     '对本路当前目标造成{linear:95}物理伤害；暴击时对周围280范围其他敌人溅射等额物理伤害，并获得3000暴击2回合。'
                     f'施放前自身生命低于50%时吃下橘子，清除负面状态并回复{ap_tok}攻击力＋{hp_tok}自身最大生命的生命。'
+                    + extra_suffix
                 )
                 row['info'] = row['rankInfoTemplate'] = template
             if '{sixVeigarStack}' in template:

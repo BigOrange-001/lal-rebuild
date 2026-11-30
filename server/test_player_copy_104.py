@@ -3,6 +3,48 @@ import unittest
 from player_copy_104 import apply_player_copy_104, clean_player_text
 
 class PlayerCopyTests(unittest.TestCase):
+    def test_legacy_copy_keeps_actual_effects_and_trigger_limits(self):
+        from hero_copy_unification_106 import polish_skill_text_106
+
+        original = ('冲向一名敌人并降低其双防。此技能不造成伤害。'
+                    '若目标带有活体炸弹，造成{rank:0:5}魔法伤害，并在本击命中时消耗炸弹。'
+                    '被本技能消耗的炸弹，不再产生原本96%的范围爆炸。'
+                    '每名敌人每回合最多触发1次，附加伤害不暴击。')
+        expected = ('冲向一名敌人并降低其双防。'
+                    '若目标带有活体炸弹，造成{rank:0:5}魔法伤害，并在命中时直接消耗该炸弹。'
+                    '每名敌人每回合最多触发1次，附加伤害不暴击。')
+        self.assertEqual(polish_skill_text_106(original, is_template=True), expected)
+        self.assertEqual(polish_skill_text_106(expected, is_template=True), expected)
+
+    def test_effect_copy_uses_variant_values_and_keeps_equipment_notes(self):
+        from skill_effect_copy_106 import apply_skill_effect_copy_106
+
+        def wave(third):
+            return [['damage', .325842632, 1, 'FX']] * 2 + [
+                ['damage', third, 1, 'FX'], ['stat_flat', 'crit', 325.842632, 2, 'FX'],
+            ]
+
+        base = {'info': '三段各为65.2%的物理伤害。', 'skill': wave(.325842632)}
+        variant = {'info': base['info'] + '\n装备·末段伤害提高40%。',
+                   'skill': wave(.4561796848), 'equipment_source_skill_104': 'S_201310_6'}
+        cfg = {'skill': {'S_201310_6': base, 'steel_variant': variant}}
+        actions = copy.deepcopy(variant['skill'])
+        apply_skill_effect_copy_106(cfg)
+        self.assertIn('每段32.58%攻击力', base['info'])
+        self.assertIn('326点暴击，持续2回合', base['info'])
+        self.assertIn('32.58%、32.58%、45.62%', variant['info'])
+        self.assertTrue(variant['info'].endswith('装备·末段伤害提高40%。'))
+        self.assertEqual(variant['skill'], actions)
+
+    def test_effect_copy_displays_effective_radius_for_legacy_area_actions(self):
+        from skill_effect_copy_106 import apply_skill_effect_copy_106
+
+        row = {'info': '对本路当前目标及其附近200范围内最多3名敌人造成49.77%魔法伤害。',
+               'skill': [['locked_sequence_area', 1, .4977, 2, 0, 200, 4, 'FX']]}
+        apply_skill_effect_copy_106({'skill': {'S_621081_5': row},
+                                    'system_simple': {'skill_effect_radius_scale': 1.4}})
+        self.assertIn('附近280范围内最多4名敌人', row['info'])
+
     def test_keeps_effects_tokens_and_combat_growth(self):
         text='中毒每次结算{rank:2:3}攻击并沿用原版附加规则。每次击杀获得5%攻击。眩晕按原生命中与闪避结算。'
         self.assertEqual(clean_player_text(text),'中毒每次结算{rank:2:3}攻击。每次击杀获得5%攻击。')

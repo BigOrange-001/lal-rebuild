@@ -3229,7 +3229,7 @@ package com.meng52.game.module.avatar
          else if(kind == "super_ezreal" && landed && abilityState.masterOverdrive)
          {
             attack = beginAbilityAttack(this,"response");
-            try {rangedHit106(target,.85,3,"FX_S9004_ARC",0,-1,-1,true);}
+            try {rangedHit106(target,Number(skillB.skills[0][4]),3,"FX_S9004_ARC",0,-1,-1,true);}
             finally {endAbilityAttack(attack);}
          }
       }
@@ -3840,8 +3840,6 @@ package com.meng52.game.module.avatar
          var pulse:int;
          var old:Object;
          var bonus:int;
-         var priorStrong:Buff;
-         var priorSteel:Buff;
          switch(kind)
          {
             case "six_fta_trynd_n":
@@ -3933,6 +3931,10 @@ package com.meng52.game.module.avatar
                if(!abilityDash(primary)) return false;
                var empowered:Boolean = int(abilityState.ftaRage) >= 50;
                if(empowered) abilityState.ftaRage -= 50;
+               var furyStacks:int = int(abilityState.ftaRenekFuryStacks);
+               delete abilityState.ftaRenekFuryStacks;
+               multiplier = Number(action[empowered ? 5 : 4]);
+               if(furyStacks) multiplier *= 1 + furyStacks * Number(ftPassive106("six_fta_renekton_p")[7]);
                fxPulse104("ft_renekton_aura",primary);
                for each(foe in ftGroup106(primary,250))
                {
@@ -3943,7 +3945,7 @@ package com.meng52.game.module.avatar
                      fxPulse104("ft_renekton_shatter",foe);
                      foe.emitModEvent("shield_break",this,foe);
                   }
-                  if(!ftHit106(foe,Number(action[empowered ? 5 : 4]),1,empowered ? "FX_FT_RENEKTON_FURY" : "FX_FT_RENEKTON_SLICE")) continue;
+                  if(!ftHit106(foe,multiplier,1,empowered ? "FX_FT_RENEKTON_FURY" : "FX_FT_RENEKTON_SLICE")) continue;
                   if(empowered)
                   {
                      abilityControl(foe,"curse",1);
@@ -3986,14 +3988,12 @@ package com.meng52.game.module.avatar
                if(attack) ftFixedHeal106(Math.max(0,Number(attack.damage) - before) * Number(action[6]));
                return true;
             case "six_fta_aatrox_c":
-               fxPulse104("ft_aatrox_wings");
-               priorStrong = buffs.strong as Buff;
-               priorSteel = buffs.steel as Buff;
-               addBuff("strong",2,Number(action[4]));
-               addBuff("steel",2,Number(action[5]));
+               var effectScale:Number = attack ? Number(attack.manualEffectMultiplier) : 1;
+               if(!isFinite(effectScale) || effectScale <= 0) effectScale = 1;
+               old = ftaWorldEnder106();
                abilityState.ftaWorldEnder = {until:manualOwnerActionSerial+2,amp:Number(action[6]),heal:Number(action[7]),extensions:0,
-                  strong:buffs.strong !== priorStrong ? buffs.strong : null,
-                  steel:buffs.steel !== priorSteel ? buffs.steel : null};
+                  attack:Number(action[4])*effectScale,defense:Number(action[5])*effectScale,openedAt:old ? old.openedAt : fxTime104};
+               heroFx106("t:aatrox_wings_cast",this,{soundKey:"t:aatrox_wings"});
                return true;
             case "six_fta_illaoi_n":
                ftaOpening106();
@@ -4027,6 +4027,17 @@ package com.meng52.game.module.avatar
                return true;
          }
          return false;
+      }
+
+      private function ftaRenekPreControl106() : void
+      {
+         if(hp <= 0 || !buffs.stun) return;
+         var passive:Array = ftPassive106("six_fta_renekton_p");
+         if(!passive) return;
+         removeAllDebuff();
+         var stacks:int = Math.min(int(passive[8]),int(abilityState.ftaRenekFuryStacks) + 1);
+         abilityState.ftaRenekFuryStacks = stacks;
+         abilityFeedback("暴君狂击伤害+" + GameMapTools.toPercentage(stacks * Number(passive[7])));
       }
 
       private function ftaTurn106() : void
@@ -4070,18 +4081,17 @@ package com.meng52.game.module.avatar
 
       private function ftaDeath106() : void
       {
+         delete abilityState.ftaWorldEnder;
          if(getType() != 1 || isManualSummonUnit) return;
          for each(var foe:Avatar in abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS + 1,-1))
          {
             if(foe.camilleWild) continue;
-            var state:Object = foe.abilityState.ftaWorldEnder;
-            if(!state || state.until < foe.manualOwnerActionSerial) continue;
+            var state:Object = foe.ftaWorldEnder106();
+            if(!state) continue;
             if(int(state.extensions) < 2)
             {
                ++state.extensions;
                ++state.until;
-               if(state.strong && state.strong === foe.buffs.strong) ++state.strong.round;
-               if(state.steel && state.steel === foe.buffs.steel) ++state.steel.round;
             }
             foe.fxPulse104("ft_aatrox_feed");
             foe.ftFixedHeal106(foe.hpMax * Number(state.heal));
@@ -4181,9 +4191,9 @@ package com.meng52.game.module.avatar
          if(kind == 4 && !camilleWild)
          {
             var passive:Array = ftPassive106("six_fta_aatrox_p");
-            state = abilityState.ftaWorldEnder;
+            state = ftaWorldEnder106();
             var amp:Number = passive ? Number(passive[4]) : 0;
-            if(state && state.until >= manualOwnerActionSerial) amp += Number(state.amp);
+            if(state) amp += Number(state.amp);
             return Tools.toInt(amount * (1 + amp));
          }
          if(kind >= 1 && kind <= 3 && !dotKind && source && source.team != team && !source.camilleWild && buffs.curse)
@@ -4208,6 +4218,18 @@ package com.meng52.game.module.avatar
       {
          var passive:Array = ftPassive106("six_fta_trynd_p");
          return passive && hpMax ? Tools.toInt(base * (1 + Math.min(Number(passive[5]), Math.max(0,1-Math.max(0,hp)/hpMax)*100*Number(passive[4])))) : base;
+      }
+
+      private function ftaWorldEnder106() : Object
+      {
+         var state:Object = abilityState ? abilityState.ftaWorldEnder : null;
+         return state && state.until >= manualOwnerActionSerial ? state : null;
+      }
+
+      private function ftaWorldEnderFactor106(stat:String) : Number
+      {
+         var state:Object = ftaWorldEnder106();
+         return state ? 1 + Number(state[stat]) : 1;
       }
 
       private function ftaCrit106() : int
@@ -8403,6 +8425,7 @@ package com.meng52.game.module.avatar
       }
       private static function heroFxState106(row:Object) : Array
       {
+         if(row.kind=="ftaWorldEnder") return ["t:wing","t:wing"];
          var ids:Array=heroFxStateW106(row);
          if(!ids) ids=heroFxStateA106(row);
          if(!ids) ids=heroFxStateB106(row);
@@ -8413,7 +8436,7 @@ package com.meng52.game.module.avatar
       }
       private static function heroFxAnimate106(art:DisplayObject, row:Object, index:int, seed:int) : Boolean
       {
-         return heroFxAnimateW106(art,row,index,fxTime104,seed) || heroFxAnimateA106(art,row,index,fxTime104,seed) || heroFxAnimateB106(art,row,index,fxTime104,seed) || heroFxAnimateC106(art,row,index,fxTime104,seed) || heroFxAnimateD106(art,row,index,fxTime104,seed) || heroFxAnimateE106(art,row,index,fxTime104,seed);
+         return heroFxAnimateT106(art,row,index) || heroFxAnimateW106(art,row,index,fxTime104,seed) || heroFxAnimateA106(art,row,index,fxTime104,seed) || heroFxAnimateB106(art,row,index,fxTime104,seed) || heroFxAnimateC106(art,row,index,fxTime104,seed) || heroFxAnimateD106(art,row,index,fxTime104,seed) || heroFxAnimateE106(art,row,index,fxTime104,seed);
       }
       public static function heroFxClear106(clearAudio:Boolean = true) : void
       {
@@ -11055,7 +11078,7 @@ package com.meng52.game.module.avatar
             case "trynd_rage": case "jayce_gate": case "alistar_will": case "gragas_drink": case "malphite_quake":
             case "rammus_quake":
                return 1.2;
-            case "renekton_dominus": case "aatrox_wings": case "zac_clump": case "nunu_zero":
+            case "renekton_dominus": case "aatrox_wings": case "aatrox_wings_cast": case "zac_clump": case "nunu_zero":
                return 1.4;
          }
          return 0;
@@ -11472,10 +11495,11 @@ package com.meng52.game.module.avatar
                hfxTBits106(out,s,x,ty+16,6,200,130,.55,"rock",.38,HFX_T_STONE106,HFX_T_BLOOD106,seed,30);
                return;
             case "aatrox_wings":
+            case "aatrox_wings_cast":
                // World Ender: two darkin wings unfold behind him over a crimson glow.
                a=t<1 ? 1 : (1.4-t)/.4;
                k=hfxBack106(Math.min(1,t/.45));
-               for(i=0;i<2;i++)
+               for(i=0;kind=="aatrox_wings" && i<2;i++)
                {
                   var dir:Number=i ? 1 : -1;
                   hfxPut106(out,"wing",x+dir*(30+22*k),y-44-8*k,dir*(.25+.42*k),.25+.42*k,dir*(.3-.3*k),.95*a*Math.min(1,t/.1),0xFFFFFF,false);
@@ -11516,6 +11540,21 @@ package com.meng52.game.module.avatar
                   }
                return;
          }
+      }
+
+      private static function heroFxAnimateT106(art:DisplayObject, row:Object, index:int) : Boolean
+      {
+         if(row.kind!="ftaWorldEnder") return false;
+         var age:Number = Math.max(0,fxTime104-Number(row.openedAt));
+         var unfold:Number = hfxBack106(Math.min(1,age/.45));
+         var side:int = index ? 1 : -1;
+         art.x = side*(30+22*unfold);
+         art.y = -44-8*unfold;
+         art.scaleY = .25+.42*unfold;
+         art.scaleX = side*art.scaleY;
+         art.rotation = side*(.3-.3*unfold);
+         art.alpha = .95*Math.min(1,age/.1);
+         return true;
       }
       // ---- 俄洛伊 Illaoi
       private static function hfxTIllaoi106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
@@ -21740,6 +21779,10 @@ package com.meng52.game.module.avatar
          count=0;if(manualTimedStacks)for each(state in manualTimedStacks)if(state.expiresAt>=manualOwnerActionSerial)++count;
          if(count)result.push({key:"timedGrowth",kind:"charge",target:this,count:count});
          if(abilityState.ftaTentacles || abilityState.ftaTemporary) ftaFieldRows106(result);
+         if(int(abilityState.ftaRenekFuryStacks) > 0)
+            result.push({key:"ftaRenekFury",kind:"rings",target:this,count:int(abilityState.ftaRenekFuryStacks)});
+         var worldEnder:Object = ftaWorldEnder106();
+         if(worldEnder) result.push({key:"ftaWorldEnder",kind:"ftaWorldEnder",target:this,openedAt:worldEnder.openedAt});
          if(isManualSummonUnit && statisticsOwner104 && statisticsOwner104.hp>0) result.push({key:"summon",kind:"summon",target:this});
          heroFxRowsE106(result);
          return result;
@@ -24752,7 +24795,7 @@ package com.meng52.game.module.avatar
          _loc11_.source = source;
          if(param1 == "poison" && source && GlobalData.$mConfig_simple.hero_skill_output_rate_104 != null) _loc11_.poisonHpRate104 = source.poisonSkillOutputRate104();
          var _loc12_:Buff = buffs[param1];
-         if(_loc12_) _loc11_.seq = _loc12_.seq;
+         if(_loc12_ && param1 != "curse") _loc11_.seq = _loc12_.seq;
          var priorBurnLayers:int=param1=="burn" && _loc12_ && _loc12_.round>0 && _loc12_.value>0 ?
             Math.max(1,int(abilityState.sixReactionBurnLayers105)) : 0;
          // A timed revival must never shorten an existing permanent one.
@@ -24895,22 +24938,26 @@ package com.meng52.game.module.avatar
             // A new layer strips up to two good buffs; leftover charges block later ones.
             var curseCharges106:int = CURSE_CHARGES_PER_LAYER106;
             while(curseCharges106 > 0 && stripEarliestGood106()) --curseCharges106;
-            var heldCurse106:int = _loc12_ ? int(_loc12_.value) : 0;
-            _loc11_.round = 0;
-            _loc11_.value = Math.min(CURSE_MAX_LAYERS106 * CURSE_CHARGES_PER_LAYER106,heldCurse106 + curseCharges106);
-            if(_loc12_) removeBuff("curse",false,false);
-            if(_loc11_.value > 0)
+            var curseLayers:Array = _loc12_ ? _loc12_.curseLayers106 : [];
+            if(curseCharges106 > 0 && curseLayers.length < CURSE_MAX_LAYERS106)
             {
+               curseLayers.push({seq:_loc11_.seq,charges:curseCharges106});
+               _loc11_.round = 0;
+               _loc11_.value = (_loc12_ ? _loc12_.value : 0) + curseCharges106;
+               _loc11_.curseLayers106 = curseLayers;
+               _loc11_.seq = int(curseLayers[0].seq);
+               if(_loc12_) removeBuff("curse",false,false);
                buffs["curse"] = _loc11_;
                _loc7_.delayCall(showBuff,param4,_loc11_);
             }
+            else if(_loc12_) _loc11_ = _loc12_;
             stacked106 = true;
             _loc9_ = true;
          }
          else if(buffs["curse"] && Buff.LIST_BUFF.indexOf(param1) != -1 && param1 != "purify" && param1 != "shield")
          {
             // Each curse charge rejects one incoming good buff; shields pass.
-            spendCurse106(1);
+            spendCurse106();
             _loc8_ = 10526880;
             _loc13_ = GlobalLanguageStr.getLanguageStr(30025);
             _loc7_.delayCall(_loc7_.infoLayer.popTextForAvatar,param4,_loc13_,this,_loc8_,param5,_loc14_);
@@ -25050,7 +25097,7 @@ package com.meng52.game.module.avatar
                   break;
                case "curse":
                   _loc8_ = 10053222;
-                  _loc13_ = "诅咒" + (_loc11_.value > 0 ? curseLayers106(_loc11_.value) + "层" : "");
+                  _loc13_ = "诅咒" + (_loc11_.curseLayers106 ? _loc11_.curseLayers106.length + "层" : "");
                   break;
                case "bless":
                   _loc8_ = 16777164;
@@ -25221,11 +25268,6 @@ package com.meng52.game.module.avatar
       public static const CURSE_CHARGES_PER_LAYER106:int = 2;
       public static const CURSE_MAX_LAYERS106:int = 3;
 
-      public static function curseLayers106(charges:Number) : int
-      {
-         return Math.ceil(Math.max(0,int(charges)) / CURSE_CHARGES_PER_LAYER106);
-      }
-
       private function cancelEarliestDebuff106() : Boolean
       {
          var earliestKey:String = null;
@@ -25259,17 +25301,21 @@ package com.meng52.game.module.avatar
             return true;
          }
          if(!earliest) return false;
-         if(earliestKey == "curse") spendCurse106(CURSE_CHARGES_PER_LAYER106);
+         if(earliestKey == "curse") spendCurse106(true);
          else removeBuff(earliestKey,false,false,false);
          return true;
       }
 
-      private function spendCurse106(charges:int) : void
+      private function spendCurse106(wholeLayer:Boolean = false) : void
       {
          var curse:Buff = buffs["curse"] as Buff;
          if(!curse) return;
-         curse.value = int(curse.value) - charges;
-         if(curse.value <= 0) removeBuff("curse",false,false);
+         var layers:Array = curse.curseLayers106;
+         var oldest:Object = layers[0];
+         curse.value -= wholeLayer ? int(oldest.charges) : 1;
+         if(wholeLayer || --oldest.charges == 0) layers.shift();
+         if(layers.length) curse.seq = int(layers[0].seq);
+         else removeBuff("curse",false,false);
       }
 
       private function stripEarliestGood106() : Boolean
@@ -25279,15 +25325,15 @@ package com.meng52.game.module.avatar
          for(var key:String in buffs)
          {
             var entry:Buff = buffs[key] as Buff;
-            // Shields are outside curse: never stripped, never blocked.
-            if(entry && key != "shield" && Buff.LIST_BUFF.indexOf(key) > -1 && (!earliest || entry.seq < earliest.seq))
+            // Purify has already intercepted an incoming curse. Shields pass.
+            if(entry && key != "shield" && key != "purify" && Buff.LIST_BUFF.indexOf(key) > -1 && (!earliest || entry.seq < earliest.seq))
             {
                earliest = entry;
                earliestKey = key;
             }
          }
          if(!earliest) return false;
-         removeBuff(earliestKey,earliestKey == "purify",false);
+         removeBuff(earliestKey,false,false);
          return true;
       }
 
@@ -25868,6 +25914,7 @@ package com.meng52.game.module.avatar
                _loc4_ *= 1 + _loc5_.value;
             }
          }
+         if(abilityState && abilityState.ftaWorldEnder) _loc4_ *= ftaWorldEnderFactor106("attack");
          _loc6_ = Tools.toInt(_loc6_ * (1 + getManualBattleStack("attack") + getManualTimedStack("attack")) * _loc4_);
          if(hpMax && abilityEntryAttack > 0) _loc6_ += int(abilityEntryAttack * (abilityState.evilStackBonus != null ? Number(abilityState.evilStackBonus) : 0.03 * int(abilityState.evilStacks)));
          if(hpMax && this.abilityState && int(this.abilityState.santaStacks) > 0) _loc6_ = Tools.toInt(_loc6_ * (1+(skillB && skillB.skills && skillB.skills.length && skillB.skills[0][0]=="santa_kill" ? Number(skillB.skills[0][3]) : 0.05)*int(this.abilityState.santaStacks)));
@@ -25989,6 +26036,7 @@ package com.meng52.game.module.avatar
             }
          }
          if(hpMax && abilityState && abilityState.champKaisaDef106) _loc5_ *= 1 + Number(abilityState.champKaisaDef106);
+         if(abilityState && abilityState.ftaWorldEnder) _loc5_ *= ftaWorldEnderFactor106("defense");
           _loc4_ = Tools.toInt((_loc4_ * (1 + getManualBattleStack("defense")) +
              Number(abilityState.sixReactionDefense105_dePh || 0)) * _loc5_);
          _loc4_ = Math.max(Tools.toInt(_loc4_ * (buffs && buffs["armor"] ? 1 + Number(buffs["armor"].value) : 1)),0);
@@ -26085,6 +26133,7 @@ package com.meng52.game.module.avatar
             }
          }
          if(hpMax && abilityState && abilityState.champKaisaDef106) _loc5_ *= 1 + Number(abilityState.champKaisaDef106);
+         if(abilityState && abilityState.ftaWorldEnder) _loc5_ *= ftaWorldEnderFactor106("defense");
           _loc4_ = Tools.toInt((_loc4_ * (1 + getManualBattleStack("defense")) +
              Number(abilityState.sixReactionDefense105_deMa || 0)) * _loc5_);
          if(hpMax && !initializingFightAttributes)
@@ -26135,6 +26184,7 @@ package com.meng52.game.module.avatar
             if(hpMax && (skillB || abilityState.sixBatchTfMove105)) _loc2_ *= sixBatchSpeed105();
             if(rangedWind106()) _loc2_ *= 1.30;
          }
+         if(abilityState && abilityState.ftaWorldEnder) _loc2_ *= ftaWorldEnderFactor106("attack");
          return Tools.toInt(_loc5_ * _loc2_);
       }
 
@@ -27028,6 +27078,7 @@ package com.meng52.game.module.avatar
          kaisaTryCaptain104();
          getTeamHp();
          emitModEvent("turn_start",this,this);
+         ftaRenekPreControl106();
          if(!camilleWild) ftbPreControl106();
          var openingPassive:Array=skillB && skillB.skills ? sixStarPassive105() : null;
          var openingRow:Object=skillB && skillB.skillSetData ? GlobalData.$mConfig_skill[skillB.skillSetData.id] : null;

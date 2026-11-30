@@ -113,8 +113,6 @@
          var pulse:int;
          var old:Object;
          var bonus:int;
-         var priorStrong:Buff;
-         var priorSteel:Buff;
          switch(kind)
          {
             case "six_fta_trynd_n":
@@ -206,6 +204,10 @@
                if(!abilityDash(primary)) return false;
                var empowered:Boolean = int(abilityState.ftaRage) >= 50;
                if(empowered) abilityState.ftaRage -= 50;
+               var furyStacks:int = int(abilityState.ftaRenekFuryStacks);
+               delete abilityState.ftaRenekFuryStacks;
+               multiplier = Number(action[empowered ? 5 : 4]);
+               if(furyStacks) multiplier *= 1 + furyStacks * Number(ftPassive106("six_fta_renekton_p")[7]);
                fxPulse104("ft_renekton_aura",primary);
                for each(foe in ftGroup106(primary,250))
                {
@@ -216,7 +218,7 @@
                      fxPulse104("ft_renekton_shatter",foe);
                      foe.emitModEvent("shield_break",this,foe);
                   }
-                  if(!ftHit106(foe,Number(action[empowered ? 5 : 4]),1,empowered ? "FX_FT_RENEKTON_FURY" : "FX_FT_RENEKTON_SLICE")) continue;
+                  if(!ftHit106(foe,multiplier,1,empowered ? "FX_FT_RENEKTON_FURY" : "FX_FT_RENEKTON_SLICE")) continue;
                   if(empowered)
                   {
                      abilityControl(foe,"curse",1);
@@ -259,14 +261,12 @@
                if(attack) ftFixedHeal106(Math.max(0,Number(attack.damage) - before) * Number(action[6]));
                return true;
             case "six_fta_aatrox_c":
-               fxPulse104("ft_aatrox_wings");
-               priorStrong = buffs.strong as Buff;
-               priorSteel = buffs.steel as Buff;
-               addBuff("strong",2,Number(action[4]));
-               addBuff("steel",2,Number(action[5]));
+               var effectScale:Number = attack ? Number(attack.manualEffectMultiplier) : 1;
+               if(!isFinite(effectScale) || effectScale <= 0) effectScale = 1;
+               old = ftaWorldEnder106();
                abilityState.ftaWorldEnder = {until:manualOwnerActionSerial+2,amp:Number(action[6]),heal:Number(action[7]),extensions:0,
-                  strong:buffs.strong !== priorStrong ? buffs.strong : null,
-                  steel:buffs.steel !== priorSteel ? buffs.steel : null};
+                  attack:Number(action[4])*effectScale,defense:Number(action[5])*effectScale,openedAt:old ? old.openedAt : fxTime104};
+               heroFx106("t:aatrox_wings_cast",this,{soundKey:"t:aatrox_wings"});
                return true;
             case "six_fta_illaoi_n":
                ftaOpening106();
@@ -300,6 +300,17 @@
                return true;
          }
          return false;
+      }
+
+      private function ftaRenekPreControl106() : void
+      {
+         if(hp <= 0 || !buffs.stun) return;
+         var passive:Array = ftPassive106("six_fta_renekton_p");
+         if(!passive) return;
+         removeAllDebuff();
+         var stacks:int = Math.min(int(passive[8]),int(abilityState.ftaRenekFuryStacks) + 1);
+         abilityState.ftaRenekFuryStacks = stacks;
+         abilityFeedback("暴君狂击伤害+" + GameMapTools.toPercentage(stacks * Number(passive[7])));
       }
 
       private function ftaTurn106() : void
@@ -343,18 +354,17 @@
 
       private function ftaDeath106() : void
       {
+         delete abilityState.ftaWorldEnder;
          if(getType() != 1 || isManualSummonUnit) return;
          for each(var foe:Avatar in abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS + 1,-1))
          {
             if(foe.camilleWild) continue;
-            var state:Object = foe.abilityState.ftaWorldEnder;
-            if(!state || state.until < foe.manualOwnerActionSerial) continue;
+            var state:Object = foe.ftaWorldEnder106();
+            if(!state) continue;
             if(int(state.extensions) < 2)
             {
                ++state.extensions;
                ++state.until;
-               if(state.strong && state.strong === foe.buffs.strong) ++state.strong.round;
-               if(state.steel && state.steel === foe.buffs.steel) ++state.steel.round;
             }
             foe.fxPulse104("ft_aatrox_feed");
             foe.ftFixedHeal106(foe.hpMax * Number(state.heal));
@@ -454,9 +464,9 @@
          if(kind == 4 && !camilleWild)
          {
             var passive:Array = ftPassive106("six_fta_aatrox_p");
-            state = abilityState.ftaWorldEnder;
+            state = ftaWorldEnder106();
             var amp:Number = passive ? Number(passive[4]) : 0;
-            if(state && state.until >= manualOwnerActionSerial) amp += Number(state.amp);
+            if(state) amp += Number(state.amp);
             return Tools.toInt(amount * (1 + amp));
          }
          if(kind >= 1 && kind <= 3 && !dotKind && source && source.team != team && !source.camilleWild && buffs.curse)
@@ -481,6 +491,18 @@
       {
          var passive:Array = ftPassive106("six_fta_trynd_p");
          return passive && hpMax ? Tools.toInt(base * (1 + Math.min(Number(passive[5]), Math.max(0,1-Math.max(0,hp)/hpMax)*100*Number(passive[4])))) : base;
+      }
+
+      private function ftaWorldEnder106() : Object
+      {
+         var state:Object = abilityState ? abilityState.ftaWorldEnder : null;
+         return state && state.until >= manualOwnerActionSerial ? state : null;
+      }
+
+      private function ftaWorldEnderFactor106(stat:String) : Number
+      {
+         var state:Object = ftaWorldEnder106();
+         return state ? 1 + Number(state[stat]) : 1;
       }
 
       private function ftaCrit106() : int

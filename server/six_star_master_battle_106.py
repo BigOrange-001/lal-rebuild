@@ -311,7 +311,7 @@ class MasterRangedKits(MasterPromotedKits):
                     self.ranged_cd(caster, field, 1)
         elif kind == 'super_ezreal' and state.get('master_overdrive') and landed:
             with self.context(caster, 'response'):
-                self.ranged_hit(caster, target, .85, 3, sure=True)
+                self.ranged_hit(caster, target, caster['skillB']['skills'][0][4], 3, sure=True)
 
     def master_event(self, owner, event, source, target, amount, overheal):
         self.promoted_event(owner,event,source,target,amount,overheal)

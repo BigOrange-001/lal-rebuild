@@ -73,6 +73,10 @@
          count=0;if(manualTimedStacks)for each(state in manualTimedStacks)if(state.expiresAt>=manualOwnerActionSerial)++count;
          if(count)result.push({key:"timedGrowth",kind:"charge",target:this,count:count});
          if(abilityState.ftaTentacles || abilityState.ftaTemporary) ftaFieldRows106(result);
+         if(int(abilityState.ftaRenekFuryStacks) > 0)
+            result.push({key:"ftaRenekFury",kind:"rings",target:this,count:int(abilityState.ftaRenekFuryStacks)});
+         var worldEnder:Object = ftaWorldEnder106();
+         if(worldEnder) result.push({key:"ftaWorldEnder",kind:"ftaWorldEnder",target:this,openedAt:worldEnder.openedAt});
          if(isManualSummonUnit && statisticsOwner104 && statisticsOwner104.hp>0) result.push({key:"summon",kind:"summon",target:this});
          return result;
       }

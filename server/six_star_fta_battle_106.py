@@ -207,12 +207,16 @@ class SixStarFtaBattle:
             empowered = rage >= 50
             if empowered:
                 st['renek_rage'] = rage - 50
+            ratio = a[5] if empowered else a[4]
+            stacks = st.pop('renek_fury_stacks', 0)
+            if stacks:
+                ratio *= 1 + stacks * self.six_fta_passive(owner, 'renekton')[7]
             for foe in targets:
                 if owner['hp'] <= 0 or foe['hp'] <= 0:
                     continue
                 if empowered:
                     self.six_fta_break_shield(owner, foe)
-                self._native_damage(owner, foe, a[5] if empowered else a[4], 1)
+                self._native_damage(owner, foe, ratio, 1)
                 if self._ability_last_hit and foe['hp'] > 0:
                     if empowered:
                         for _ in range(2):
@@ -264,15 +268,11 @@ class SixStarFtaBattle:
             return True
 
         if kind == 'six_fta_aatrox_c':
-            buffs_before = (self._buff(owner, 'strong'), self._buff(owner, 'steel'))
-            self._add_buff(owner, 'strong', 2, a[4], source=owner)
-            self._add_buff(owner, 'steel', 2, a[5], source=owner)
+            effect = ctx['effect_factor'] if ctx else 1
             st['aatrox_world_ender'] = dict(
+                attack=a[4] * effect, defense=a[5] * effect,
                 end_serial=st['serial'] + 2, heal_amp=a[6],
                 reset_heal=a[7], extensions=0,
-                buffs=[entry for key in ('strong', 'steel')
-                       if (entry := self._buff(owner, key)) is not None
-                       and all(entry is not prior for prior in buffs_before)],
             )
             return True
 
@@ -366,14 +366,11 @@ class SixStarFtaBattle:
         return False
 
     def six_fta_incoming(self, target, amount, damage_type, source, dot_kind=None):
-        st = self.state(target)
         if damage_type == 4:
             if not self._buff(target, 'camille_wild'):
                 passive = self.six_fta_passive(target, 'aatrox')
-                we = st.get('aatrox_world_ender')
-                amp = (passive[4] if passive else 0.0) + (
-                    we['heal_amp'] if we and we['end_serial'] >= st['serial'] else 0.0
-                )
+                we = self._aatrox_world_ender(target)
+                amp = (passive[4] if passive else 0.0) + we.get('heal_amp', 0.0)
                 if amp > 0:
                     amount = _to_int(amount * (1.0 + amp))
             return amount
@@ -447,6 +444,7 @@ class SixStarFtaBattle:
         if st.get('fta_death_notified') or unit.get('hp', 0) > 0:
             return
         st['fta_death_notified'] = True
+        st.pop('aatrox_world_ender', None)
         if not self.hero(unit):
             return
         roster = self.b if self._team_number(unit) == 1 else self.a
@@ -454,15 +452,11 @@ class SixStarFtaBattle:
             if (observer.get('hp', 0) <= 0 or observer['line'] != unit['line']
                     or self._buff(observer, 'camille_wild')):
                 continue
-            obs_st = self.state(observer)
-            we = obs_st.get('aatrox_world_ender')
-            if we and we['end_serial'] >= obs_st['serial']:
+            we = self._aatrox_world_ender(observer)
+            if we:
                 if we['extensions'] < 2:
                     we['extensions'] += 1
                     we['end_serial'] += 1
-                    for buff in we['buffs']:
-                        if self._buff(observer, buff.type) is buff:
-                            buff.round += 1
                 self.six_fta_heal(observer, observer['hp_max'] * we['reset_heal'])
 
     def six_fta_event(self, owner, event, source, target, amount=0, overheal=0):
@@ -537,6 +531,14 @@ class SixStarFtaBattle:
     def six_star_owner_turn(self, owner):
         super().six_star_owner_turn(owner)
         self.six_fta_turn(owner, allow_actions=True)
+
+    def six_fta_pre_control(self, owner):
+        if owner['hp'] > 0 and self._buff(owner, 'stun'):
+            passive = self.six_fta_passive(owner, 'renekton')
+            if passive:
+                self._remove_all_debuff(owner)
+                state = self.state(owner)
+                state['renek_fury_stacks'] = min(int(passive[8]), state.get('renek_fury_stacks', 0) + 1)
 
     def turn_start(self, owner):
         wild = self._buff(owner, 'camille_wild') is not None

@@ -1744,9 +1744,9 @@ package com.meng52.game.module.avatar
       private function rangedHeal106(target:Avatar, amount:Number, fixed:Boolean = false) : Number
       {
          if(!target || target.hp <= 0 || amount <= 0) return 0;
-         var before:Number = Math.max(0,target.hpMax-target.hp);
-         target.injured(int(amount),1,null,4,this,false,this,null,"",false,fixed);
-         return Math.max(0,amount-before);
+         var receipt:Object = {overflow:0};
+         target.injured(int(amount),1,null,4,this,false,this,null,"",false,fixed,-1,receipt);
+         return receipt.overflow;
       }
 
       private function rangedShield106(target:Avatar, amount:Number) : void
@@ -2563,7 +2563,8 @@ package com.meng52.game.module.avatar
             {
                stacks = Math.min(6,rangedPoison106(target)+stacks);
                rangedDot106(target,"rangedPoison","poison",.35*stacks,3);
-               target.manualSkillDots[id+":rangedPoison"].rangedLayers = stacks;
+               var poison:Object = target.manualSkillDots[id+":rangedPoison"];
+               if(poison) poison.rangedLayers = stacks;
             }
          }
          else if(kind == "cassiopeia") rangedGround106(target);
@@ -2615,7 +2616,8 @@ package com.meng52.game.module.avatar
          if(stacks < 3)
          {
             rangedDot106(target,"rangedBrand","burn",.40*stacks,3);
-            target.manualSkillDots[key].rangedLayers = stacks;
+            dot = target.manualSkillDots[key];
+            if(dot) dot.rangedLayers = stacks;
             return;
          }
          if(dot)
@@ -2878,10 +2880,12 @@ package com.meng52.game.module.avatar
       private function masterPrey106(opening:Boolean = false) : Avatar
       {
          var prey:Avatar = abilityState.masterPrey as Avatar;
-         if(prey && prey.hp > 0 && prey.line == line) return prey;
-         var pool:Array = abilityCandidates(otherTeam,line,pos,3001,-1,true,"front");
-         prey = opening ? pool[0] as Avatar : rangedPick106(pool,"ratio",true);
-         abilityState.masterPrey = prey;
+         if(!prey || prey.hp <= 0 || prey.line != line)
+         {
+            var pool:Array = abilityCandidates(otherTeam,line,pos,3001,-1,true,"front");
+            prey = opening ? pool[0] as Avatar : rangedPick106(pool,"ratio",true);
+            abilityState.masterPrey = prey;
+         }
          for each(var wolf:Avatar in masterPets106("wolf")) wolf.manualFocusTarget = prey;
          return prey;
       }
@@ -28510,7 +28514,7 @@ package com.meng52.game.module.avatar
          return Tools.toInt(Math.max(0,Number(amount)-spent/factor));
       }
 
-      public function injured(param1:int, param2:Number = 1, param3:* = null, param4:int = -1, param5:Avatar = null, param6:Boolean = false, param7:Avatar = null, param8:Buff = null, dotKind:String = "", derivedDamage104:Boolean = false, fixedRecovery105:Boolean = false, originalFighterDamageType:int = -1) : int
+      public function injured(param1:int, param2:Number = 1, param3:* = null, param4:int = -1, param5:Avatar = null, param6:Boolean = false, param7:Avatar = null, param8:Buff = null, dotKind:String = "", derivedDamage104:Boolean = false, fixedRecovery105:Boolean = false, originalFighterDamageType:int = -1, healReceipt:Object = null) : int
       {
          if(param7 && !dotKind && param7.ftCastInterrupted106()) return 0;
          if(param7 && param7.team!=team && param4>=1 && param4!=4 && param4!=5 && buffs.curse &&
@@ -28897,6 +28901,7 @@ package com.meng52.game.module.avatar
             recordStatistics104(param7 || param5,this,abilityDamageTaken+statisticsShield104,0);
          var modActualHeal:Number = Math.min(Math.max(0,hpMax-abilityHpBefore),nurseHealAmount);
          var modOverheal:Number = Math.max(0,nurseHealAmount-modActualHeal);
+         if(healReceipt && param4 == 4) healReceipt.overflow = modOverheal;
          if(param4==6 && param7 && param7.s2Family()==1209 && modActualDamage>0) param7.skin2PoisonTick(this);
          var modKilled:Boolean = abilityHpBefore > 0 && hp <= 0;
          var modShieldBroke:Boolean = modShieldBefore > 0 && shieldValue104()<=0;

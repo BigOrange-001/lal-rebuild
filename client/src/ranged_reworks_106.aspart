@@ -115,9 +115,9 @@
       private function rangedHeal106(target:Avatar, amount:Number, fixed:Boolean = false) : Number
       {
          if(!target || target.hp <= 0 || amount <= 0) return 0;
-         var before:Number = Math.max(0,target.hpMax-target.hp);
-         target.injured(int(amount),1,null,4,this,false,this,null,"",false,fixed);
-         return Math.max(0,amount-before);
+         var receipt:Object = {overflow:0};
+         target.injured(int(amount),1,null,4,this,false,this,null,"",false,fixed,-1,receipt);
+         return receipt.overflow;
       }
 
       private function rangedShield106(target:Avatar, amount:Number) : void
@@ -934,7 +934,8 @@
             {
                stacks = Math.min(6,rangedPoison106(target)+stacks);
                rangedDot106(target,"rangedPoison","poison",.35*stacks,3);
-               target.manualSkillDots[id+":rangedPoison"].rangedLayers = stacks;
+               var poison:Object = target.manualSkillDots[id+":rangedPoison"];
+               if(poison) poison.rangedLayers = stacks;
             }
          }
          else if(kind == "cassiopeia") rangedGround106(target);
@@ -986,7 +987,8 @@
          if(stacks < 3)
          {
             rangedDot106(target,"rangedBrand","burn",.40*stacks,3);
-            target.manualSkillDots[key].rangedLayers = stacks;
+            dot = target.manualSkillDots[key];
+            if(dot) dot.rangedLayers = stacks;
             return;
          }
          if(dot)

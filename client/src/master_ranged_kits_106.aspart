@@ -52,10 +52,12 @@
       private function masterPrey106(opening:Boolean = false) : Avatar
       {
          var prey:Avatar = abilityState.masterPrey as Avatar;
-         if(prey && prey.hp > 0 && prey.line == line) return prey;
-         var pool:Array = abilityCandidates(otherTeam,line,pos,3001,-1,true,"front");
-         prey = opening ? pool[0] as Avatar : rangedPick106(pool,"ratio",true);
-         abilityState.masterPrey = prey;
+         if(!prey || prey.hp <= 0 || prey.line != line)
+         {
+            var pool:Array = abilityCandidates(otherTeam,line,pos,3001,-1,true,"front");
+            prey = opening ? pool[0] as Avatar : rangedPick106(pool,"ratio",true);
+            abilityState.masterPrey = prey;
+         }
          for each(var wolf:Avatar in masterPets106("wolf")) wolf.manualFocusTarget = prey;
          return prey;
       }

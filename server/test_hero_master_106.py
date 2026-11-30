@@ -70,6 +70,7 @@ class MasterHeroBalanceTests(TestCase):
         self.assertEqual(len(battle.master_pets(owner, 'wolf')), 1)
 
         replacement, = battle.master_pets(owner, 'wolf')
+        self.assertIs(replacement['_ability_focus'], battle.state(owner)['master_prey'])
         self.assertAlmostEqual(battle._get_damage(replacement), marked_attack, delta=2)
         battle.master_hunt(owner)
         self.assertGreater(battle._get_damage(replacement), marked_attack)

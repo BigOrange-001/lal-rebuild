@@ -42,11 +42,10 @@ class MasterRangedKits(MasterPromotedKits):
     def master_prey(self, owner, *, opening=False):
         state = self.state(owner)
         prey = state.get('master_prey')
-        if prey and prey['hp'] > 0 and prey['line'] == owner['line']:
-            return prey
-        foes = [u for u in self.six_star_lane(owner, front=True) if self.hero(u)]
-        prey = (foes[0] if foes else None) if opening else self.ranged_low(foes)
-        state['master_prey'] = prey
+        if not prey or prey['hp'] <= 0 or prey['line'] != owner['line']:
+            foes = [u for u in self.six_star_lane(owner, front=True) if self.hero(u)]
+            prey = (foes[0] if foes else None) if opening else self.ranged_low(foes)
+            state['master_prey'] = prey
         for wolf in self.master_pets(owner, 'wolf'):
             wolf['_ability_focus'] = prey
         return prey

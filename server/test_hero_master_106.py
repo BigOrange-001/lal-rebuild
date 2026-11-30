@@ -97,6 +97,34 @@ class MasterHeroBalanceTests(TestCase):
         targets = battle._skill_targets(owner, [summon, *heroes], [0,0,9999,0,3], skill=skill, index=0)
         self.assertEqual([target['hp'] for target in targets], [60, 70, 80])
 
+    def test_clone_pays_out_once_on_expiry_and_replacement(self):
+        for removal in ('expiry', 'replacement'):
+            with self.subTest(removal=removal):
+                battle = self.battle(1005)
+                owner = battle.a[0]
+                battle.summon(owner, owner['aid'], 1, .55, 1, 'wukong', clone=True)
+                clone, = battle.state(owner)['summons_wukong']
+                owner.update(hp=1000, _skill_cd=4)
+                if removal == 'expiry':
+                    battle._buff(clone, 'summon').round = 0
+                    battle._settle_turn_buffs(clone)
+                else:
+                    battle.summon(owner, owner['aid'], 1, .55, 1, 'wukong', clone=True)
+                self.assertEqual((clone['hp'], owner['hp'], owner['_skill_cd']), (0, 11000, 3))
+                battle.death(clone)
+                self.assertEqual((owner['hp'], owner['_skill_cd']), (11000, 3))
+
+    def test_egg_skips_action_until_rebirth(self):
+        battle = self.battle(1216)
+        owner = battle.a[0]
+        battle.state(owner)['master_egg'] = {'until': 2}
+        before = [(e['hp'], e['pos']) for e in battle.b]
+        battle._run_unit_turn_base(owner, [battle.a, battle.b], 0)
+        self.assertEqual(before, [(e['hp'], e['pos']) for e in battle.b])
+        self.assertEqual(battle.state(owner)['serial'], 1)
+        battle.turn_start(owner)
+        self.assertNotIn('master_egg', battle.state(owner))
+
     def test_azir_summons_and_refreshes_two_real_sand_soldiers(self):
         battle = self.battle(1124)
         owner = battle.a[0]

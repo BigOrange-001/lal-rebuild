@@ -9,6 +9,20 @@ from master_skin_battle_106 import MasterSkinKits
 
 
 class MasterPromotedKits(MasterSkinKits):
+    def promoted_clone_end(self, clone):
+        master = self.state(clone).pop('master_monkey_owner', None)
+        if master and master['hp'] > 0:
+            for enemy in self.ranged_foes(master, clone, 300):
+                self.promoted_hero_hit(master, enemy, 1.40, 1)
+            self.ranged_heal(master, master, .10*master['hp_max'])
+            self.ranged_cd(master, '_skill_cd', 1)
+
+    def _settle_turn_buffs(self, unit):
+        ended = super()._settle_turn_buffs(unit)
+        if unit['hp'] <= 0:
+            self.promoted_clone_end(unit)
+        return ended
+
     def promoted_slot(self, owner):
         ctx = self._context(owner)
         return ctx.get('six_slot') if ctx and ctx['kind'] == 'active' else None
@@ -165,12 +179,7 @@ class MasterPromotedKits(MasterSkinKits):
                     self.six_star_event(contributor, 'kill', owner)
                 else:
                     self.queue_santa_kill(contributor)
-            master = state.pop('master_monkey_owner', None)
-            if master and master['hp'] > 0:
-                for enemy in self.ranged_foes(master, owner, 300):
-                    self.promoted_hero_hit(master, enemy, 1.40, 1)
-                self.ranged_heal(master, master, .10*master['hp_max'])
-                self.ranged_cd(master, '_skill_cd', 1)
+            self.promoted_clone_end(owner)
         elif event == 'kill' and hero == 1010 and target and self.hero(target):
             self.ranged_cd(owner, '_skill_cd_leader', 1)
 

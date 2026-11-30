@@ -1231,6 +1231,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             for victim in targets:self.hit(owner,victim,bomb['coefficient'],2)
 
     def death(self, unit):
+        self.promoted_clone_end(unit)
         self.ranged_death(unit)
         self.six_ftc_event(unit, 'death')
         self.six_batch_notify_death(unit, None)
@@ -1310,7 +1311,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if net and net.pop('skip', False):
             net['until'] = self.state(attacker)['serial']
             return True
-        if self._buff(attacker,'stun'):return True
+        if self._buff(attacker,'stun') or self.state(attacker).get('master_egg'):return True
         if self.six_next_channel_turn(attacker):return True
         if self.state(attacker).get('next_storm'):
             if attacker.get('leader'):

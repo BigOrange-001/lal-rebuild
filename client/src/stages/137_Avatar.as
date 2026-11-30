@@ -4031,7 +4031,7 @@ package com.meng52.game.module.avatar
 
       private function ftaRenekPreControl106() : void
       {
-         if(hp <= 0 || !buffs.stun) return;
+         if(camilleWild || hp <= 0 || !buffs.stun) return;
          var passive:Array = ftPassive106("six_fta_renekton_p");
          if(!passive) return;
          removeAllDebuff();

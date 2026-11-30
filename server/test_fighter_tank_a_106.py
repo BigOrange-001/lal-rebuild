@@ -125,6 +125,16 @@ class FighterTankATests(TestCase):
             self.assertAlmostEqual(call.args[2], normal * 1.5)
         self.assertNotIn('renek_fury_stacks', battle.state(owner))
 
+    def test_renekton_stun_does_not_trigger_fury_during_camille_transformation(self):
+        battle, owner, _ = self.arena(1101)
+        battle._add_buff(owner, 'camille_wild', 2)
+        battle._add_buff(owner, 'stun', 2)
+        battle._add_buff(owner, 'weak', 2, .3)
+        battle.turn_start(owner)
+        for kind in ('camille_wild', 'stun', 'weak'):
+            self.assertTrue(battle._buff(owner, kind))
+        self.assertNotIn('renek_fury_stacks', battle.state(owner))
+
     def test_renekton_fury_caps_at_two_and_only_a_successful_normal_cast_spends_it(self):
         battle, owner, _ = self.arena(1101)
         state = battle.state(owner)

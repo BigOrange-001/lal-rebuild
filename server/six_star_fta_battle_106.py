@@ -533,7 +533,7 @@ class SixStarFtaBattle:
         self.six_fta_turn(owner, allow_actions=True)
 
     def six_fta_pre_control(self, owner):
-        if owner['hp'] > 0 and self._buff(owner, 'stun'):
+        if owner['hp'] > 0 and self._buff(owner, 'stun') and not self._buff(owner, 'camille_wild'):
             passive = self.six_fta_passive(owner, 'renekton')
             if passive:
                 self._remove_all_debuff(owner)

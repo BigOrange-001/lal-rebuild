@@ -185,6 +185,12 @@
             abilityState.rangedMushrooms[line] = 1;
          }
          else if(kind == "twistedfate") rangedDice106();
+         else if(kind == "kindred")
+         {
+            masterSpawn106("wolf");
+            masterPrey106(true);
+         }
+         else if(kind == "veigar") masterCage106();
          else if(kind == "orianna" || kind == "lulu" || kind == "taric")
             rangedLink106(kind);
       }
@@ -270,7 +276,7 @@
                for(i=0;i<5;i++)
                   for each(unit in targets) rangedHit106(unit,action[4]/5,2,effect);
                amount = rangedHeal106(this,action[5]*(Number(context.damage)-before),true);
-               rangedShield106(this,amount*.60);
+               rangedShield106(this,amount*.70);
                return true;
             case "six_ranged_anivia_n":
                target = front;
@@ -351,7 +357,7 @@
                for each(unit in targets)
                {
                   rangedHeal106(unit,getDamage()*action[4]+hpMax*action[5]);
-                  unit.addBuff("strong",2,.30);
+                  unit.addBuff("strong",2,.28);
                   unit.addBuff("critup",2,3500);
                }
                rangedReduce106(skill0);
@@ -367,7 +373,7 @@
                targets = rangedFoes106(this,450,4,true);
                hp = Math.max(1,hp-int(hp*.10));
                removeAllDebuff();
-               rangedState106(this,"rangedPool",1,{reduction:.60});
+               rangedState106(this,"rangedPool",1,{reduction:.65});
                for each(unit in targets)
                   rangedState106(unit,"rangedDelay_vladimir_"+abilityIndex,2,
                      {owner:this,ratio:action[4],hpRatio:action[5],effect:effect},true);
@@ -394,7 +400,7 @@
                   if(entry)
                   {
                      delete target.abilityState[key];
-                     rangedFirework106(target,entry,4,1.3);
+                     rangedFirework106(target,entry,4,1.25);
                   }
                }
                return true;
@@ -410,7 +416,7 @@
                }
                return true;
             case "six_ranged_twitch_c":
-               addBuff("strong",2,.40);
+               addBuff("strong",2,.50);
                addBuff("hitup",2,5000);
                rangedState106(this,"rangedSpray",2,{});
                for(i=0;i<3;i++)
@@ -425,6 +431,7 @@
                if(rangedHit106(target,0,2,effect,0,hpMax*action[5]))
                {
                   rangedStatus106(target,"silence",1);
+                  rangedState106(target,"rangedDisarm",1,{},true);
                   rangedState106(target,"rangedPolymorph",2,{attack:.35},true);
                   rangedStatus106(target,"sunder",2,.25);
                }
@@ -461,7 +468,7 @@
                         rangedShield106(unit,hpMax*action[4]);
                         unit.addBuff("purify",1,0,0,-1,this);
                      }
-                     rangedState106(unit,"rangedSanctuary_"+abilityIndex,2,{reduction:flag ? .70 : .35});
+                     rangedState106(unit,"rangedSanctuary_"+abilityIndex,2,{reduction:flag ? .75 : .375});
                      unit.addBuff("bless",2,0,0,-1,this);
                   }
                }
@@ -475,7 +482,11 @@
                      {
                         if(!rangedHit106(unit,0,2,effect,0,amount*action[4],amount)) continue;
                         rangedStatus106(unit,"stun",1);
-                        if(hits.indexOf(unit) >= 0) rangedStatus106(unit,"sunder",2,.30);
+                        if(hits.indexOf(unit) >= 0)
+                        {
+                           rangedStatus106(unit,"stun",2);
+                           rangedStatus106(unit,"sunder",2,.35);
+                        }
                         else hits.push(unit);
                      }
                      rangedHeal106(ally,hpMax*action[5]);
@@ -487,11 +498,21 @@
                for each(unit in rangedFoes106(target,300,3))
                {
                   if(!rangedHit106(unit,action[4],2,effect)) continue;
-                  rangedStatus106(unit,"stun",1);
+                  var existingStun:Buff = unit.buffs["stun"] as Buff;
+                  if(existingStun)
+                  {
+                     unit.removeBuff("purify",true);
+                     existingStun.round++;
+                  }
+                  else rangedStatus106(unit,"stun",1);
                   rangedStatus106(unit,"weak",2,.30);
                }
                ally = rangedPick106(rangedFriends106(true),"attack");
-               if(ally) rangedReduce106(ally.skill0,1);
+               if(ally)
+               {
+                  rangedReduce106(ally.skill0,1);
+                  rangedReduce106(ally.skill1,1);
+               }
                return true;
             case "six_ranged_zilean_c":
                ally = rangedPick106(rangedFriends106(),"ratio");
@@ -509,7 +530,7 @@
                   flag = unit.abilityState.rangedAdvance === rangedRound106() || unit.hasManualDotKind("poison");
                   if(!rangedHit106(unit,action[4],2,effect)) continue;
                   rangedStatus106(unit,"stun",flag ? 2 : 1);
-                  rangedStatus106(unit,"sunder",2,.30);
+                  rangedStatus106(unit,"sunder",2,.35);
                }
                return true;
             case "six_ranged_brand_n":
@@ -521,14 +542,12 @@
                }
                return true;
             case "six_ranged_brand_c":
-               var visit:Object = {};
-               for(i=0;i<5 && target;i++)
+               for(i=0;i<6 && target;i++)
                {
-                  visit[target.abilityIndex] = int(visit[target.abilityIndex])+1;
                   rangedHit106(target,action[4],2,effect);
                   unit = null;
                   for each(var candidate:Avatar in rangedFoes106(target,350))
-                     if(candidate !== target && int(visit[candidate.abilityIndex]) < 3) {unit = candidate; break;}
+                     if(candidate !== target) {unit = candidate; break;}
                   target = unit;
                }
                return true;
@@ -542,20 +561,15 @@
                if(kind.substr(-2) == "_c")
                {
                   addBuff("purify",1);
-                  addBuff("fleeup",2,5500);
-                  rangedHit106(target,action[flag ? 5 : 4],1,effect,0,-1,-1,false,flag);
-                  if(target.hp <= 0 || flag && target.hp < .30*target.hpMax)
+                  addBuff("fleeup",1,6000);
+                  if(rangedHit106(target,action[flag ? 5 : 4],1,effect,0,-1,-1,false,flag) && (target.hp <= 0 || flag && target.hp < .35*target.hpMax))
                   {
                      rangedReduce106(skill0);
-                     rangedHeal106(this,hpMax*.20);
+                     rangedReduce106(skill1,1);
+                     rangedHeal106(this,hpMax*.22);
                   }
                }
-               else rangedHit106(target,action[4]*(flag ? 2 : 1),1,effect,0,-1,-1,false,false,flag ? .40 : 0);
-               if(flag)
-               {
-                  abilityState.rangedIsolatedCasts = int(abilityState.rangedIsolatedCasts)+1;
-                  if(abilityState.rangedIsolatedCasts >= 2) abilityState.rangedEvolved = true;
-               }
+               else rangedHit106(target,action[flag ? 5 : 4],1,effect,0,-1,-1,false,false,flag ? .50 : 0);
                return true;
             case "six_ranged_teemo_n":
                target = rangedPick106(lane,"attack");
@@ -567,8 +581,8 @@
                return true;
             case "six_ranged_teemo_c":
                checkMove(false,200);
-               addBuff("fleeup",2,4500);
-               abilityState.rangedMushrooms[line] = 2;
+               addBuff("fleeup",1,5000);
+               abilityState.rangedMushrooms[line] = Math.min(6,int(abilityState.rangedMushrooms[line])+3)-1;
                if(front)
                   for each(unit in rangedFoes106(front,320))
                      if(rangedHit106(unit,action[4],2,effect)) rangedStatus106(unit,"weak",2,.35);
@@ -582,37 +596,39 @@
                flag = front && Math.abs(front.pos-pos) <= 400;
                if(rangedHit106(front,0,2,effect,0,hpMax*action[5]))
                {
-                  rangedPush106(front,220);
-                  if(rangedDispel106(front) || flag) rangedStatus106(front,"stun",1);
+                  rangedPush106(front,250);
+                  if(rangedDispel106(front,true,false) || flag) rangedStatus106(front,"stun",1);
                }
                return true;
             case "six_ranged_janna_c":
                count = 0;
-               for each(unit in rangedFoes106(this,500))
+               for each(unit in rangedFoes106(this,550))
                {
                   flag = Math.abs(unit.pos-pos) <= 400;
-                  if(rangedPush106(unit,500) && flag) count++;
+                  if(rangedPush106(unit,600) && flag) count++;
                }
                for each(unit in rangedFriends106())
                {
                   unit.removeAllDebuff();
-                  rangedHeal106(unit,(hpMax*action[4]+getDamage()*action[5])*(1+.35*count));
-                  rangedState106(unit,"rangedMonsoon_"+abilityIndex,2,{reduction:Math.min(.45,.15*count)});
+                  rangedHeal106(unit,(hpMax*action[4]+getDamage()*action[5])*(1+.40*count));
+                  rangedState106(unit,"rangedMonsoon_"+abilityIndex,2,{reduction:count > 0 ? .18 : 0});
                }
                return true;
          }
-         return false;
+         return masterExecute106(kind,effect,action);
       }
 
-      private function rangedDispel106(target:Avatar) : Boolean
+      private function rangedDispel106(target:Avatar, allBuffs:Boolean = false, shield:Boolean = true) : Boolean
       {
+         var removed:Boolean = false;
          for each(var key:String in ["strong","steel","armor","hitup","critup","fleeup","toughup","shield"])
          {
-            if(!target.buffs[key]) continue;
+            if(!target.buffs[key] || key == "shield" && !shield) continue;
             target.removeBuff(key);
-            return true;
+            removed = true;
+            if(!allBuffs) break;
          }
-         return false;
+         return removed;
       }
 
       private function rangedFangs106(target:Avatar, action:Array, effect:String) : Boolean
@@ -630,7 +646,7 @@
       private function rangedIsolated106(target:Avatar) : Boolean
       {
          return target.getType() == 1 && !target.isManualSummonUnit &&
-            abilityCandidates(target.team,target.line,target.pos,abilityState.rangedEvolved ? 240 : 320,
+            abilityCandidates(target.team,target.line,target.pos,abilityState.rangedEvolution ? 220 : 320,
                1,true,"nearest",[target]).length == 0;
       }
 
@@ -659,7 +675,7 @@
             else
             {
                rangedHit106(target,entry.ratio,2,entry.effect,hpMax*entry.hpRatio);
-               if(target.getType() == 1 && !target.isManualSummonUnit) rangedHeal106(this,hpMax*.12);
+               if(target.getType() == 1 && !target.isManualSummonUnit) rangedHeal106(this,hpMax*.14);
             }
          }
          finally {endAbilityAttack(context);}
@@ -699,7 +715,7 @@
             else
             {
                owner.rangedHeal106(this,entry.amount);
-               rangedReduce106(skill1,1);
+               rangedReduce106(skill1,2);
             }
          }
       }
@@ -709,12 +725,13 @@
          if(hp <= 0 || camilleWild) return;
          rangedOpening106();
          var kind:String = rangedKind106();
+         masterTurn106(kind);
          var round:int = rangedRound106();
-         if(round > 0 && round%2 == 0 && abilityState.rangedTick !== round)
+         if(round > 0 && abilityState.rangedTick !== round)
          {
             abilityState.rangedTick = round;
             if(kind == "teemo")
-               abilityState.rangedMushrooms[line] = Math.min(3,1+int(abilityState.rangedMushrooms[line]));
+               abilityState.rangedMushrooms[line] = Math.min(6,1+int(abilityState.rangedMushrooms[line]));
             else if(kind == "zilean")
             {
                var target:Avatar = rangedPick106(rangedFriends106(true),"attack") || this;
@@ -722,7 +739,6 @@
                if(target.skill1 && (!slot || target.skill1.m_cooldownNum > slot.m_cooldownNum)) slot = target.skill1;
                rangedReduce106(slot,1);
                target.addBuff("hitup",1,3000);
-               target.addBuff("strong",1,.25);
             }
          }
          if(kind == "lulu" || kind == "taric" || kind == "orianna") rangedLink106(kind);
@@ -733,9 +749,9 @@
          if(rangedKind106() == "anivia" && !abilityState.rangedEgg)
          {
             abilityState.rangedEgg = true;
-            hp = Math.max(1,int(hpMax*.55));
+            hp = Math.max(1,int(hpMax*.60));
             removeAllDebuff();
-            rangedShield106(this,hpMax*.25);
+            rangedShield106(this,hpMax*.30);
             rangedReduce106(skill0);
             rangedReduce106(skill1);
             return true;
@@ -743,9 +759,10 @@
          if(abilityState.rangedHourglass)
          {
             delete abilityState.rangedHourglass;
-            hp = Math.max(1,int(hpMax*.55));
+            hp = Math.max(1,int(hpMax*.60));
             addBuff("strong",2,.45);
             rangedReduce106(skill0);
+            rangedReduce106(skill1);
             return true;
          }
          return false;
@@ -753,6 +770,7 @@
 
       private function rangedDeath106() : void
       {
+         promotedMonkeyDeath106();
          for(var key:String in abilityState)
          {
             var entry:Object = abilityState[key];
@@ -799,8 +817,11 @@
          addBuff("critup",2,700*count);
       }
 
-      private function rangedEvent106(event:String, source:Avatar, target:Avatar, amount:Number) : void
+      private function rangedEvent106(event:String, source:Avatar, target:Avatar, amount:Number, overheal:Number) : void
       {
+         var kind:String = rangedKind106();
+         masterEvent106(kind,event,source,target);
+         if(!camilleWild) promotedEvent106(event,source,target,amount,overheal);
          if(event == "death")
          {
             if(getType() == 1 && !isManualSummonUnit)
@@ -811,15 +832,14 @@
             return;
          }
          if(hp <= 0 || camilleWild) return;
-         var kind:String = rangedKind106();
          var context:Object = currentAbilityAttack();
          if(event == "kill" && target && target.getType() == 1 && !target.isManualSummonUnit) rangedTakedown106();
          else if(event == "damage_dealt" && target && target.team != team && target.getType() == 1 &&
-                 !target.isManualSummonUnit && ["fizz","twistedfate","khazix","tristana"].indexOf(kind) >= 0)
+                 !target.isManualSummonUnit && ["fizz","twistedfate","khazix","tristana","veigar"].indexOf(kind) >= 0)
          {
             if(!target.abilityState.rangedContributors) target.abilityState.rangedContributors = {};
             target.abilityState.rangedContributors[abilityIndex] = this;
-            if(kind == "khazix" && abilityState.rangedEvolved && rangedIsolated106(target))
+            if(kind == "khazix" && abilityState.rangedEvolution && rangedIsolated106(target))
                rangedHeal106(this,.35*amount,true);
          }
          else if(event == "dodge" && kind == "fizz") rangedFizzRecovery106();
@@ -839,6 +859,8 @@
                if(!abilityState.rangedTeemoBasics && target && target.hp > 0 && abilityState.rangedBasicHit)
                   rangedState106(target,"rangedBlind",1,{},true);
             }
+            promotedBasic106(target,Boolean(abilityState.rangedBasicHit));
+            masterBasic106(target,Boolean(abilityState.rangedBasicHit),kind);
             rangedCooperate106(abilityState.rangedBasicHit ? target : null);
          }
       }
@@ -848,13 +870,21 @@
          var kind:String = rangedKind106();
          if(kind == "fizz") rangedFizzRecovery106();
          else if(kind == "twistedfate") rangedDice106(true);
-         else if(kind == "khazix") abilityState.rangedEvolved = true;
+         else if(kind == "khazix")
+         {
+            abilityState.rangedEvolution = Math.min(2,int(abilityState.rangedEvolution)+1);
+            if(abilityState.rangedEvolution == 2)
+            {
+               rangedReduce106(skill0);
+               rangedReduce106(skill1);
+            }
+         }
          else if(kind == "tristana") rangedReduce106(skill0,2);
+         else if(kind == "veigar") abilityState.masterEvil = int(abilityState.masterEvil)+3;
       }
 
       private function rangedFizzRecovery106() : void
       {
-         if(!rangedLimit106("rangedFizzRecovery",1)) return;
          rangedReduce106(skill0,1);
          rangedHeal106(this,hpMax*.10);
       }
@@ -887,7 +917,7 @@
             if(stacks > 0 && !target.s2AnnieImmune())
             {
                stacks = Math.min(6,rangedPoison106(target)+stacks);
-               rangedDot106(target,"rangedPoison","poison",.30*stacks,3);
+               rangedDot106(target,"rangedPoison","poison",.35*stacks,3);
                target.manualSkillDots[id+":rangedPoison"].rangedLayers = stacks;
             }
          }
@@ -899,7 +929,7 @@
             abilityState.rangedBravado--;
             var defense:Number = getDePh()+getDeMa();
             var response:Object = beginAbilityAttack(this,"response");
-            try {rangedHit106(target,0,2,"FX_A_1093_MAGIC",0,defense*.90,defense,true);}
+            try {rangedHit106(target,0,2,"FX_A_1093_MAGIC",0,defense*1.25,defense,true);}
             finally {endAbilityAttack(response);}
             rangedReduce106(skill0,1);
          }
@@ -912,7 +942,7 @@
             var kind:String = owner.rangedKind106();
             if(kind != "orianna" && kind != "lulu" || owner.camilleWild || owner.rangedLink106(kind) !== this) continue;
             var victim:Avatar = kind == "orianna" ? owner.rangedFoes106(this,300,1)[0] as Avatar : target;
-            if(!victim || victim.hp <= 0 || !owner.rangedLimit106("rangedAssist",2)) continue;
+            if(!victim || victim.hp <= 0) continue;
             var context:Object = beginAbilityAttack(owner,"response");
             try
             {
@@ -937,7 +967,7 @@
          var stacks:int = count+(dot ? int(dot.rangedLayers) : 0);
          if(stacks < 3)
          {
-            rangedDot106(target,"rangedBrand","burn",.35*stacks,3);
+            rangedDot106(target,"rangedBrand","burn",.40*stacks,3);
             target.manualSkillDots[key].rangedLayers = stacks;
             return;
          }
@@ -947,11 +977,12 @@
             dot.apTick = 0;
             dot.rangedLayers = 0;
          }
-         var amount:Number = Math.min(.13*target.hpMax,getDamage()*3.8);
+         var amount:Number = .16*target.hpMax;
+         if(target.isBoss) amount = Math.min(amount,getDamage()*3.8);
          var response:Object = beginAbilityAttack(this,"response");
          try
          {
-            for each(var unit:Avatar in rangedFoes106(target,300))
+            for each(var unit:Avatar in rangedFoes106(target,320))
                rangedHit106(unit,0,2,"FX_A_1068_MAGIC",0,amount,-1,true);
          }
          finally {endAbilityAttack(response);}
@@ -961,7 +992,7 @@
       {
          var key:String = "rangedGround_"+abilityIndex;
          var entry:Object = target.abilityState[key];
-         var removed:Number = entry ? Number(entry.removed) : Math.min(5000,target.getFlee());
+         var removed:Number = entry ? Number(entry.removed) : Math.min(6000,target.getFlee());
          rangedState106(target,key,2,{owner:this,removed:Math.max(0,removed)},true);
       }
 
@@ -972,7 +1003,7 @@
          {
             if(key.indexOf("rangedGround_") != 0) continue;
             var owner:Avatar = abilityState[key].owner as Avatar;
-            if(owner && owner.hp > 0 && !owner.camilleWild && owner.line == line && owner.rangedLimit106("rangedFangs",2))
+            if(owner && owner.hp > 0 && !owner.camilleWild && owner.line == line)
             {
                var context:Object = beginAbilityAttack(owner,"response");
                try {owner.rangedFangs106(this,owner.skill0.getNativeAction(),"FX_A_1063_FANG");}
@@ -989,13 +1020,13 @@
          {
             if(owner.rangedKind106() != "teemo" || owner.camilleWild) continue;
             var pool:Object = owner.abilityState.rangedMushrooms;
-            if(!pool || int(pool[line]) <= 0 || !owner.rangedLimit106("rangedTraps",2)) continue;
+            if(!pool || int(pool[line]) <= 0) continue;
             pool[line]--;
             var context:Object = beginAbilityAttack(owner,"response");
             try
             {
                for each(var unit:Avatar in owner.rangedFoes106(this,250))
-                  owner.rangedHit106(unit,1.70,2,"FX_A_1082_MAGIC",.08*hpMax);
+                  owner.rangedHit106(unit,1.75,2,"FX_A_1082_MAGIC",.08*hpMax);
             }
             finally {endAbilityAttack(context);}
          }
@@ -1005,14 +1036,8 @@
       {
          if(oldLine == line && oldPos == pos) return;
          if(oldLine != line && rangedKind106() == "twistedfate") rangedDice106();
-         if(!forced && forward)
-         {
-            if(isResolvingSkill())
-            {
-               abilityState.rangedAdvance = rangedRound106();
-               rangedMushroom106();
-            }
-         }
+         abilityState.rangedAdvance = rangedRound106();
+         if(!forced && forward && isResolvingSkill()) rangedMushroom106();
          if(getType() != 1 || isManualSummonUnit || hp <= 0) return;
          for each(var owner:Avatar in rangedFoes106())
          {
@@ -1021,9 +1046,9 @@
             {
                if(ally !== owner && !owner.rangedEye106(ally)) continue;
                if(Math.abs(pos-ally.pos) > 350 || oldLine == ally.line && Math.abs(oldPos-ally.pos) <= 350) continue;
-               if(owner.rangedLimit106("rangedTornado",2))
+               if(owner.rangedLimit106("rangedTornado_"+abilityIndex,1))
                {
-                  owner.rangedPush106(this,300);
+                  owner.rangedPush106(this,320);
                   owner.rangedStatus106(this,"weak",2,.30);
                }
                break;
@@ -1039,7 +1064,7 @@
 
       private function rangedAttack106(base:Number) : Number
       {
-         base = (base+int(abilityState.rangedAP))*(1-(abilityState.rangedPolymorph ? Number(abilityState.rangedPolymorph.attack) : 0));
+         base = (masterAttack106(base)+int(abilityState.rangedAP))*(1-(abilityState.rangedPolymorph ? Number(abilityState.rangedPolymorph.attack) : 0));
          var shield:Buff = buffs ? buffs["shield"] as Buff : null;
          if(shield && shield.value > 0)
             for(var key:String in abilityState)
@@ -1057,7 +1082,7 @@
                var kind:String = owner.rangedKind106();
                if(kind == "orianna" && owner.abilityState.rangedLink === this) factor += .45;
                else if(kind == "taric" && (owner === this || owner.abilityState.rangedLink === this))
-                  base += .35*owner.dePh;
+                  base += .45*owner.dePh;
             }
          if(physical && manualSkillDots)
          {
@@ -1082,7 +1107,7 @@
          var removed:Number = 0;
          for(var key:String in abilityState)
             if(key.indexOf("rangedGround_") == 0) removed = Math.max(removed,abilityState[key].removed);
-         return Math.max(0,value+(rangedWind106() ? 2500 : 0)-removed);
+         return Math.max(0,value+(rangedWind106() ? 3000 : 0)-removed);
       }
 
       private function rangedGrowth106() : int
@@ -1095,18 +1120,20 @@
          var kind:String = rangedKind106();
          if(kind == "nidalee") return abilityState.rangedCougar ? 350 : 650;
          if(kind == "tristana") return 750+50*rangedGrowth106();
+         if(kind == "kindred") return value+25*int(abilityState.masterMarks);
          return value+(abilityState.rangedSpray ? 250 : 0);
       }
 
       private function rangedIncoming106(amount:Number, source:Avatar, kind:int, dotKind:String) : Number
       {
+         amount = promotedIncoming106(amount,source,kind,dotKind);
          var key:String;
          var maximum:Number = 0;
          if(kind == 4)
          {
             for(key in abilityState)
                if(key.indexOf("rangedWound_") == 0) maximum = Math.max(maximum,abilityState[key].reduction);
-            if(rangedKind106() == "vladimir" && hp <= .60*hpMax) amount *= 1.30;
+            if(rangedKind106() == "vladimir" && hp <= .60*hpMax) amount *= 1.35;
             return amount*(1-maximum);
          }
          if(kind != 1 && kind != 2 && kind != 3 && kind != 6 && kind != 7 && kind != 8) return amount;
@@ -1118,7 +1145,7 @@
             if(hero == "vladimir" && source.hp > .60*source.hpMax &&
                (dotKind || context && context.owner === source && context.kind != "basic")) amount *= 1.20;
             var bound:Object = abilityState["rangedGround_"+source.abilityIndex];
-            if(bound) amount *= 1+.08*int(Number(bound.removed)/1000);
+            if(bound) amount *= 1+.10*int(Number(bound.removed)/1000);
          }
          for(key in abilityState)
             if(key.indexOf("rangedDelay_vladimir_") == 0) {amount *= 1.20; break;}
@@ -1135,6 +1162,10 @@
 
       private function rangedStunned106() : void
       {
+         var context:Object = currentAbilityAttack();
+         var source:Avatar = context ? context.owner as Avatar : null;
+         if(source && source.orangeNumber106() == 1020)
+            rangedState106(this,"masterSunlight_"+source.abilityIndex,3,{owner:source});
          for each(var owner:Avatar in rangedFoes106())
             if(owner.rangedKind106() == "anivia" && !owner.camilleWild)
             {

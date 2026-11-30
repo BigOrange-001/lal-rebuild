@@ -8,7 +8,7 @@ from gateway import load_game_config
 from manual_ability_sim import SkillCompleteBattle
 from native_skill_snapshot import _native_skill_snapshot
 from prepared_config import SOURCE
-from six_star_ranged_106 import DESCRIPTIONS, EQUIP_REBINDS, KITS
+from six_star_ranged_106 import DESCRIPTIONS, EQUIP_REBINDS, KITS, SECONDARY_KITS
 
 
 class RangedReworkTests(TestCase):
@@ -40,7 +40,7 @@ class RangedReworkTests(TestCase):
         return battle._use_skill_slot(hero, battle.opponents(hero), slot, field)
 
     def test_every_slot_executes_in_native_dispatch_for_both_sides(self):
-        for number, key, *_ in KITS:
+        for number, key, *_ in KITS+SECONDARY_KITS:
             for team in (1, 2):
                 with self.subTest(number=number, team=team):
                     battle, hero = self.battle(number, team)
@@ -50,7 +50,7 @@ class RangedReworkTests(TestCase):
                         self.assertTrue(self.cast(battle, hero, 'leader_skill'))
 
     def test_design_coefficients_and_timing_are_preserved_at_the_rank_endpoint(self):
-        for number, _, _, _, values_n, values_c in KITS:
+        for number, _, _, _, values_n, values_c in KITS+SECONDARY_KITS:
             avatar = self.cfg['avatar'][f'A_{number}_6']
             for slot, rank, values, data in zip(
                 (10, 11), (10, 1), (values_n, values_c), DESCRIPTIONS[number], strict=False,
@@ -124,7 +124,7 @@ class RangedReworkTests(TestCase):
         foe = battle.b[0]
         owner['_skill_cd'] = owner['_skill_cd_leader'] = 3
         battle._injured(owner, 2*owner['hp_max'], 2, source=foe)
-        self.assertEqual(owner['hp'], int(.55*owner['hp_max']))
+        self.assertEqual(owner['hp'], int(.60*owner['hp_max']))
         self.assertIn(owner, battle.opponents(foe))
         self.assertEqual((owner['_skill_cd'], owner['_skill_cd_leader']), (-1,-1))
         battle._injured(owner, 2*owner['hp_max'], 2, source=foe)
@@ -195,13 +195,13 @@ class RangedReworkTests(TestCase):
                 self.assertIn('ranged_hourglass', battle.state(ally))
                 if lethal:
                     battle._injured(ally, 2*ally['hp_max'], 2, source=foe)
-                    self.assertEqual(ally['hp'], int(.55*ally['hp_max']))
+                    self.assertEqual(ally['hp'], int(.60*ally['hp_max']))
                     self.assertEqual(ally['_skill_cd'], -1)
                 else:
                     for _ in range(3):
                         battle.turn_start(ally)
                     self.assertGreater(ally['hp'], healed)
-                    self.assertEqual(ally['_skill_cd_leader'], 3)
+                    self.assertEqual(ally['_skill_cd_leader'], 2)
                 self.assertNotIn('ranged_hourglass', battle.state(ally))
 
     def test_janna_knocks_back_only_when_foe_enters_the_protection_radius(self):
@@ -211,5 +211,5 @@ class RangedReworkTests(TestCase):
         battle._check_move(foe, True, 100)
         self.assertEqual(foe['pos'], owner['pos']-400)
         battle._check_move(foe, True, 100)
-        self.assertEqual(foe['pos'], owner['pos']-600)
+        self.assertEqual(foe['pos'], owner['pos']-620)
         self.assertIsNotNone(battle._buff(foe, 'weak'))

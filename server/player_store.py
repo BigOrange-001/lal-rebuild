@@ -8,6 +8,7 @@ from game_clock import GameClock
 from game_calendar import game_day, normalize_daily_counters
 from spending_budget import initial_spending,normalize_spending
 from material_stacks import roster_slots
+from equipment_growth_v2 import stamp_new_affixes
 
 class GameplayFault(Exception):
  def __init__(self,code,message):self.code,self.message=code,message
@@ -785,6 +786,7 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
       for _ in range(amount):
        while f'eq{next_index}' in owned:next_index+=1
        owned[f'eq{next_index}']={'eid':eid,'lv':1,'slv':0,'sexp':0,'new_4attrs':{'hit':0,'flee':0,'crit':0,'tough':0},'halo':{'lv':0,'exp':0},'haloLv':0,'haloExp':0,'alchemy':[0,0],'rune_lv':0,'magic_stage5':0}
+       stamp_new_affixes(owned[f'eq{next_index}'],available_equipment[eid])
        next_index+=1
     attrs=p.setdefault('attrs',{})
     for key,value in mail_gifts.items():

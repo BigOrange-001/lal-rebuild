@@ -62,8 +62,11 @@ console.log(JSON.stringify({passed:true}));'''
         constructor=translate(source[start+1:balanced(source,start)]).replace('super();','')
         script='''const int=Math.trunc;const data=JSON.parse(require('fs').readFileSync(0,'utf8'));
 const GlobalData={$mConfig_simple:{equip_alchemy:data.table}};
-const EquipManager={getOnlyExample:()=>({getData:id=>({id})})};
+function EquipData(row){this.dataObj=row;[this.newAttr1,this.newAttr2]=row.pl.slice(6,8);}
+const shared=new EquipData({pl:[0,0,0,0,0,0,'crit','hit'],legacy_affixes_106:['flee','tough']});
+const EquipManager={getOnlyExample:()=>({getData:id=>shared})};
 const unit={m_data:null,my_data:null,id:null,_Properties_rate:1,init:()=>{}};\n'''
+        script+='unit.instanceDefinition=function(definition,item){with(this){'+translate(method_body(source,'instanceDefinition'))+'}};\n'
         script+='unit.getEquipAlchemyRate=function(param1,param2){with(this){'+translate(method_body(source,'getEquipAlchemyRate'))+'}};\n'
         script+='unit.construct=function(param1,param2=null){with(this){'+constructor+'}};\n'
         script+='''const assert=require('assert');for(const row of data.rows){
@@ -72,6 +75,13 @@ const unit={m_data:null,my_data:null,id:null,_Properties_rate:1,init:()=>{}};\n'
 }
 unit.construct('eq0',{eid:'E_1011_6',alchemy:null});assert.equal(unit._Properties_rate,1);
 unit.construct('eq0',{eid:'E_1011_6'});assert.equal(unit._Properties_rate,1);
+unit.construct('eq0',{eid:'E_1004_5'});
+const legacy=unit.m_data;
+unit.construct('eq1',{eid:'E_1004_5',native_affixes:['crit','hit']});
+assert.strictEqual(unit.m_data,shared);
+unit.construct('E_1004_5');
+assert.deepEqual([unit.m_data.newAttr1,unit.m_data.newAttr2],['crit','hit']);
+assert.deepEqual([legacy.newAttr1,legacy.newAttr2],['flee','tough']);
 console.log(JSON.stringify({checked:data.rows.length}));'''
         table={'star_lv':7,'phase':{f'{s}_{p}':[1.12,1,1] for s in range(1,8) for p in range(3)}}
         roster=GameplayRosterEquipment.__new__(GameplayRosterEquipment)

@@ -51,11 +51,18 @@ function Skill(sid,lv=1,superSkill=false,book=false){
  isEquipUp:actions[0]?.[0]==='equipup',activeNativeSource:null},input.skillMethods);
 }
 function SkillSet(sid,owner,lv=1,superSkill=false){return Skill(sid,lv,superSkill);}
+function EquipData(d){
+ const p=d.pl;
+ Object.assign(this,{dataObj:d,id:d.id,hp0:p[0],ap0:p[1],d10:p[2],d20:p[3],speed:p[4],range:p[5],
+  newAttr1:p[6],newAttr2:p[7]});
+ this.hasAttr=k=>k===this.newAttr1||k===this.newAttr2;
+}
 function Equipment(id){
- let row=profile.my_equips[id],d=cfg.equip[row.eid],p=d.pl;
+ let row=profile.my_equips[id],d=cfg.equip[row.eid];
  let unit=attach({my_data:row,id,lv:row.lv||1,slv:row.slv||1,haloLv:row.halo?.lv||row.haloLv||0,
  magic:row.magic||[0,0,0,0],magicStage5:row.magic_stage5||0,symp:row.symp??-1,runeLv:row.rune_lv||0,
- _Properties_rate:1,equipData:{id:row.eid,hp0:p[0],ap0:p[1],d10:p[2],d20:p[3],speed:p[4],range:p[5],hasAttr:k=>p.slice(6,8).includes(k)}},input.equipMethods);
+ _Properties_rate:1},input.equipMethods);
+ unit.equipData=unit.instanceDefinition(new EquipData(d),row);
  for(let key of ['hit','flee','crit','tough'])unit[key]=(row.new_4attrs||row)[key]||0;
  for(let key of ['hit','flee','crit','tough'])unit['inherit'+key[0].toUpperCase()+key.slice(1)]=Math.max(0,int((row.inherit_4attrs||{})[key]));
  unit.inheritCount=Math.max(0,int(row.inherit_count));
@@ -126,6 +133,7 @@ class StatPower103Tests(unittest.TestCase):
             'applyOwnedGuildResearch':'param1,param2','getBookCombatBonus':'stat','ownGrowthValue':'effect',
             'teamTalentFlat':'effect','getPower':'param1=false,param2=-1,param3=false','getPowerBase104':'param1=false,param2=-1,param3=false','initFightAttr':''})
         cls.equip_methods = methods('084_Equip.as', {
+            'instanceDefinition':'definition,item',
             'getHpMax':'param1=-1,param2=false','getDamage':'param1=-1,param2=false',
             'getDePh':'param1=-1','getDeMa':'param1=-1','getSpeed':'','getRange':'',
             'getHit':'param1=-1,param2=false','getFlee':'param1=-1,param2=false',
@@ -253,6 +261,13 @@ class StatPower103Tests(unittest.TestCase):
             self.compare(profile)
 
     def test_inherited_affixes_match_native_panel_and_battle(self):
+        for pair in (None, ['crit', 'hit']):
+            profile = self.profile()
+            weapon = profile['my_equips']['weapon']
+            weapon.update(eid='E_1004_5', new_4attrs={'flee':12,'tough':9,'crit':8,'hit':7})
+            if pair:
+                weapon['native_affixes'] = pair
+            self.compare(profile)
         profile=self.profile()
         # E_1001 declares hit/crit; inherited flee/tough must still count.
         profile['my_equips']['weapon'].update(inherit_4attrs={'hit':40,'flee':130,'crit':0,'tough':77},inherit_count=2)

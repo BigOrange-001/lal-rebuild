@@ -34,7 +34,7 @@ TEMPLATE_SCHEMA = "npc-cultivation-template-v1"
 MAX_PROGRESS = 2.0
 EQUIP_FIELDS = ("eid", "lv", "slv", "new_4attrs", "halo", "haloLv", "alchemy", "rune_lv",
                 "magic", "magic_stage5", "symp", "stat_roll_ppm", "wash_schema_version",
-                "equipment_v2_version")
+                "equipment_v2_version", "native_affixes")
 
 
 def stable_seed(*parts) -> int:

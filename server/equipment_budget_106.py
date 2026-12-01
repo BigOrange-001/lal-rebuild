@@ -39,6 +39,11 @@ def apply_equipment_budget(document):
             units * share * native_budget / (100 * orange)
             for units, share in zip(design['orange_units'], shares, strict=True)
         ]
+        pair = allocation['affixes']
+        if len(pair) != 2 or len(set(pair)) != 2 or not set(pair) <= {'hit', 'crit', 'flee', 'tough'}:
+            raise ValueError(f'Invalid affixes for {eid}')
+        row.setdefault('legacy_affixes_106', row['pl'][6:8])
+        row['pl'][6:8] = pair
         row['equipment_balance_schema'] = 'equipment-budget-106'
         if row.get('equipment_classification') == 'shoes':
             hp, attack, armor, resist = shares

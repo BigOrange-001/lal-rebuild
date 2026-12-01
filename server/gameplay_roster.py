@@ -24,6 +24,7 @@ from equipment_magic import (
 from equipment_growth_v2 import (
     alchemy_upgrade_steps as equipment_alchemy_upgrade_steps,
     bounded_wash_values,
+    instance_affixes, stamp_new_affixes,
     effective_cap as equipment_effective_cap,
     main_stat as equipment_main_stat,
     migrate_item_wash,
@@ -264,8 +265,10 @@ class GameplayRosterEquipment:
                 changed = True
             definition = self.equipment.get(item.get("eid"), {})
             is_book = isinstance(definition, dict) and int(definition.get("type", 0) or 0) == 6
-            pl = definition.get("pl", []) if isinstance(definition, dict) else []
-            pair = tuple(v for v in pl[6:8] if v in ("hit", "tough", "crit", "flee")) if len(pl) >= 8 else ()
+            pair = instance_affixes(item, definition)
+            if pair and "legacy_affixes_106" in definition and "native_affixes" not in item:
+                item["native_affixes"] = list(pair)
+                changed = True
             pending_for_item = isinstance(pending, dict) and pending.get("eqid") == eqid
             if not is_book and not pending_for_item and len(pair) == 2 and migrate_item_wash(item, pair):
                 changed = True
@@ -335,9 +338,8 @@ class GameplayRosterEquipment:
         item = equips[key]
         self._normalize_equip_attrs(item)
         definition = self.equipment.get(item.get("eid"), {})
-        pl = definition.get("pl", []) if isinstance(definition, dict) else []
         is_book = int(definition.get("type", 0)) == 6 if isinstance(definition, dict) else False
-        pair = tuple(v for v in pl[6:8] if v in ("hit", "tough", "crit", "flee")) if len(pl) >= 8 else ()
+        pair = instance_affixes(item, definition)
         if not is_book:
             if len(pair) != 2 or pair[0] == pair[1]:
                 self._fail("InvalidConfig", f"Equipment {item.get('eid')} has no valid two-attribute wash pair")
@@ -909,8 +911,7 @@ class GameplayRosterEquipment:
             if isinstance(pending, dict) and pending.get("eqid") in p.get("my_equips", {}):
                 item = p["my_equips"][pending["eqid"]]
                 definition = self.equipment.get(item.get("eid"), {})
-                pl = definition.get("pl", []) if isinstance(definition, dict) else []
-                pair = tuple(v for v in pl[6:8] if v in ("hit", "tough", "crit", "flee")) if len(pl) >= 8 else ()
+                pair = instance_affixes(item, definition)
                 if len(pair) == 2:
                     migrate_item_wash(item, pair)
             # The client charges the roll when it is made; cancel discards the
@@ -922,8 +923,7 @@ class GameplayRosterEquipment:
             eqid, item = self._equip(p, pending["eqid"])
             item = p["my_equips"][eqid]
             definition = self.equipment.get(item.get("eid"), {})
-            pl = definition.get("pl", []) if isinstance(definition, dict) else []
-            pair = tuple(v for v in pl[6:8] if v in ("hit", "tough", "crit", "flee")) if len(pl) >= 8 else ()
+            pair = instance_affixes(item, definition)
             if len(pair) != 2:
                 self._fail("InvalidConfig", "Equipment wash pair is invalid")
             try:
@@ -2038,8 +2038,7 @@ class GameplayRosterEquipment:
             if remaining <= 0 and self._equip_wash_halo(item, 0, kind)["lv"] >= halo_cap:
                 self._fail("WashPotentialFull", "Equipment wash potential is already full")
             definition = self.equipment.get(item.get("eid"), {})
-            pl = definition.get("pl", []) if isinstance(definition, dict) else []
-            pair = tuple(v for v in pl[6:8] if v in ("hit", "tough", "crit", "flee")) if len(pl) >= 8 else ()
+            pair = instance_affixes(item, definition)
             if len(pair) != 2:
                 self._fail("InvalidConfig", "Equipment wash pair is invalid")
             rolled = equipment_wash_roll(old, pair, point_cap, n, self.rng, star=star, level=level)
@@ -2214,6 +2213,7 @@ class GameplayRosterEquipment:
             "equipment_v2_version": 1,
             "wash_schema_version": 1,
         }
+        stamp_new_affixes(eqs[key], definition)
         return key
 
     def _hero_level_cap(self, aid, hero=None):

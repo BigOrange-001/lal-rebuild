@@ -40,6 +40,20 @@ def to_int(value: float) -> int:
     return int(rounded)
 
 
+def instance_affixes(item: dict, definition: dict) -> tuple[str, ...]:
+    """Unstamped inventory predates the new allocation, including unwashed items."""
+    pair = item.get("native_affixes") or definition.get("legacy_affixes_106") or definition.get("pl", [])[6:8]
+    if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+        return ()
+    first, second = pair
+    return (first, second) if first in ATTRS and second in ATTRS and first != second else ()
+
+
+def stamp_new_affixes(item: dict, definition: dict) -> None:
+    if "legacy_affixes_106" in definition:
+        item["native_affixes"] = list(definition["pl"][6:8])
+
+
 def active_pair(equipment_id: str) -> tuple[str, str]:
     index = int(hashlib.sha256(equipment_id.encode("ascii")).hexdigest()[:8], 16) % len(AFFIX_PAIRS)
     return AFFIX_PAIRS[index]
@@ -105,6 +119,8 @@ def legacy_pair_values(old_values: dict, pair: tuple[str, str]) -> dict[str, int
             values[key] = max(0, int((old_values or {}).get(key, 0) or 0))
         except (TypeError, ValueError, OverflowError):
             values[key] = 0
+    if not any(value for key, value in values.items() if key not in pair):
+        return values
     total = sum(values.values())
     left = total // 2
     right = total - left
@@ -191,9 +207,8 @@ def wash_roll(old: dict[str, int], pair: tuple[str, str], cap: int, num: int, rn
 
 
 def declared_wash_contribution(item: dict, definition: dict, point_per_star_level: int = 1) -> dict[str, int]:
-    """Only the two attrs declared in template pl[6]/pl[7] enter native snapshot."""
-    pl = definition.get("pl", []) if isinstance(definition, dict) else []
-    pair = tuple(key for key in pl[6:8] if key in ATTRS) if len(pl) >= 8 else ()
+    """Only the instance's native pair enters the snapshot."""
+    pair = instance_affixes(item, definition)
     raw = item.get("new_4attrs", {}) if isinstance(item.get("new_4attrs"), dict) else item
     try:
         migrated = int(item.get("wash_schema_version", 0)) < MIGRATION_VERSION
@@ -247,9 +262,8 @@ def wash_stats(item: dict, definition: dict, simple: dict) -> dict[str, int]:
 
 
 def template_wash_stats(item: dict, definition: dict, simple: dict) -> dict[str, int]:
-    """Only pl[6:8] contributes, with getPoint; excludes inherited affixes."""
-    pl = definition.get("pl", []) if isinstance(definition, dict) else []
-    pair = tuple(key for key in pl[6:8] if key in ATTRS) if len(pl) >= 8 else ()
+    """Compute the instance's native pair with getPoint, excluding inheritance."""
+    pair = instance_affixes(item, definition)
     result = {key: 0 for key in ATTRS}
     if len(pair) != 2 or pair[0] == pair[1]:
         return result

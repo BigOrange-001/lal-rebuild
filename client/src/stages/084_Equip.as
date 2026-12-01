@@ -89,7 +89,7 @@ package com.meng52.game.module.equip
                param2 = getMyEquipData(param1);
             }
             id = param1;
-            m_data = EquipManager.getOnlyExample().getData(param2.eid);
+            m_data = instanceDefinition(EquipManager.getOnlyExample().getData(param2.eid),param2);
          }
          my_data = param2;
          if(my_data != null && my_data.hasOwnProperty("alchemy"))
@@ -105,6 +105,21 @@ package com.meng52.game.module.equip
          init(param2);
       }
       
+      private function instanceDefinition(definition:EquipData, item:Object) : EquipData
+      {
+         var pair:Array = item.native_affixes as Array;
+         if(!pair && definition.dataObj) pair = definition.dataObj.legacy_affixes_106 as Array;
+         if(pair && pair.length == 2 && (pair[0] != definition.newAttr1 || pair[1] != definition.newAttr2))
+         {
+            // EquipManager shares templates between instances and catalog previews.
+            var owned:EquipData = new EquipData(definition.dataObj);
+            owned.newAttr1 = pair[0];
+            owned.newAttr2 = pair[1];
+            return owned;
+         }
+         return definition;
+      }
+
       public function getEquipAlchemyRate(param1:Object, param2:int) : Number
       {
          if(!param1 || !(param1.alchemy is Array) || param1.alchemy.length<2) return 1;

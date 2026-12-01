@@ -118,7 +118,7 @@ def max_item(cfg,eid,level=170,defensive=False):
     base_star=int(eid.rsplit('_',1)[1])
     # Both defensive rune colors give the same stat value. Alternate by item
     # below for equal extra physical/magic resistance where possible.
-    return dict(eid=eid,lv=level,slv=0,new_4attrs=wash,halo={'lv':5,'exp':0},haloLv=5,
+    return dict(eid=eid,lv=level,slv=0,new_4attrs=wash,native_affixes=list(pair),halo={'lv':5,'exp':0},haloLv=5,
                 alchemy=[0,star-base_star],magic=[100]*4,magic_stage5=1,rune_lv=10,
                 symp=2 if defensive else 1,stat_roll_ppm=1200000 if exclusive else 1150000,
                 equipment_v2_version=1,wash_schema_version=1)

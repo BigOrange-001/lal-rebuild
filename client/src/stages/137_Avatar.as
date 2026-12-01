@@ -28496,7 +28496,7 @@ package com.meng52.game.module.avatar
             param1.emitModEvent("miss",param1,param2);
             param2.emitModEvent("dodge",param1,param2);
             param2.abyssOnDodge104();
-            GameMapTools.gameTrace(GameMap.currentAvatar.id,GameMap.currentAvatar.team,"        ",param2.id,param2.team + "閃避");
+            GameMapTools.gameTrace(param1.id,param1.team,"        ",param2.id,param2.team + "閃避");
             if(param3)
             {
                param3 = Tools.clone(param3);

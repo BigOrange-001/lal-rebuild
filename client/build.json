@@ -1,8 +1,8 @@
 {
   "schema": "lal-client-build-v2",
   "version": "1.0.6",
-  "stage_count": 183,
-  "unique_class_count": 156,
+  "stage_count": 184,
+  "unique_class_count": 157,
   "stages": [
     {
       "index": 1,
@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "69c42de556ea27756ae1bb9ed2e386215acdf358c7f38b486418c59c6836ed67"
+      "source_sha256": "9d8d3309edc43000b273cf289271cedc8c94bfd57011cfa33ee29a8ebaffc218"
     },
     {
       "index": 141,
@@ -1107,6 +1107,12 @@
       "class": "com.meng52.game.ui.panel.PanelEquipAlchemyStuffSelect",
       "source": "client/src/stages/183_PanelEquipAlchemyStuffSelect.as",
       "source_sha256": "7f595009338d35a8a83acfd5e5c3b01932a9c9aabfa1e576239689d531d6feab"
+    },
+    {
+      "index": 184,
+      "class": "com.meng52.game.module.map.Random",
+      "source": "client/src/stages/184_Random.as",
+      "source_sha256": "a4d94bf3b7466aa0f351e361ffffdfa2587893c60b9d92b5cf6cae061945168f"
     }
   ],
   "template_swf": {

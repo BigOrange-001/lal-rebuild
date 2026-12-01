@@ -4,8 +4,9 @@ import math
 import unittest
 
 from combat_math import (chance, crit_chance, critical_multiplier, defense_damage,
-                         damage_before_final, miss_chance, ratio_reduction, settle_damage)
+                         damage_before_final, miss_chance, ratio_reduction, roll_percent, settle_damage)
 from combat_rules import attack_parameters, candidate_config, apply_combat_rules
+from combat_rng import CombatRandom
 from battle_engine import ReferenceBattle
 from manual_ability_sim import SkillCompleteBattle
 
@@ -30,6 +31,22 @@ class NoRandom:
 
 
 class CombatRedesignTests(unittest.TestCase):
+    def test_seeded_battle_draws_stay_in_range_and_replay(self):
+        bounds = (1, 100, 10_000, 1_000_000, 1_073_741_825, 2_147_483_647)
+        for seed in (0, 300_000_000, 2_147_483_647):
+            first, replay = CombatRandom(seed), CombatRandom(seed)
+            for bound in bounds * 10:
+                value = first.get_random(bound)
+                self.assertTrue(0 <= value < bound)
+                self.assertEqual(value, replay.get_random(bound))
+            self.assertEqual(first.get_random2(), CombatRandom(seed).get_random2())
+
+    def test_impossible_and_guaranteed_combat_rolls(self):
+        rules = {'model': 'ratio'}
+        for seed in (0, 300_000_000, 2_147_483_647):
+            self.assertFalse(roll_percent(CombatRandom(seed), 0, rules))
+            self.assertTrue(roll_percent(CombatRandom(seed), 100, rules))
+
     def battle(self, cls=ReferenceBattle, cfg=None):
         b=cls([unit(1)],[unit(2)],config=cfg or candidate_config(config()))
         b.rng=NoRandom()

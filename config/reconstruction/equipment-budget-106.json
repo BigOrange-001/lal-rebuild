@@ -3,6 +3,7 @@
   "orange_units": [16000, 700, 1600, 1600],
   "native_attack_budget": [84, 133, 168, 210, 350, 700],
   "high_tier_step_rate": 1.12,
+  "origin_gap_percent": 13,
   "items": {
     "E_1001_1": {"name": "长剑", "shares": [0, 100, 0, 0], "affixes": ["crit", "hit"]},
     "E_1001_2": {"name": "贪婪之刃", "shares": [0, 100, 0, 0], "affixes": ["crit", "flee"]},

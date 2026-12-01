@@ -6,6 +6,17 @@ from pathlib import Path
 DESIGN = Path(__file__).resolve().parents[1] / 'config/reconstruction/equipment-budget-106.json'
 
 
+def alchemy_stages(budgets):
+    stages = {}
+    for star, budget in enumerate(budgets, 1):
+        stages[f'{star}_0'] = budget
+        if star < len(budgets):
+            next_budget = budgets[star]
+            for phase in (1, 2):
+                stages[f'{star}_{phase}'] = budget * (next_budget / budget)**(phase / 3)
+    return stages
+
+
 def apply_equipment_budget(document):
     cfg = document['cfg']
     design = json.loads(DESIGN.read_text('utf-8'))
@@ -18,17 +29,24 @@ def apply_equipment_budget(document):
     orange = native[-1]
     high_step = design['high_tier_step_rate']
     budgets = [*native, orange * high_step**3, orange * high_step**6]
-    stages = {}
-    for star, budget in enumerate(budgets, 1):
-        stages[f'{star}_0'] = budget
-        if star < len(budgets):
-            next_budget = budgets[star]
-            for phase in (1, 2):
-                stages[f'{star}_{phase}'] = budget * (next_budget / budget)**(phase / 3)
-    cfg['system_simple']['equip_alchemy']['regular_main_stat_budgets'] = stages
+    alchemy = cfg['system_simple']['equip_alchemy']
+    alchemy['regular_main_stat_budgets'] = alchemy_stages(budgets)
+    # Blue and lower origins share one curve. The penalty stops growing at orange.
+    curves = {}
+    for origin, first_gap in (('blue', 4), ('purple', 5)):
+        anchors = []
+        for star, budget in enumerate(budgets, 1):
+            gaps = max(0, min(star, 6) - first_gap)
+            anchors.append(budget * (100 - design['origin_gap_percent'] * gaps) / 100)
+        curves[origin] = alchemy_stages(anchors)
+    alchemy['ordinary_origin_budgets'] = curves
+    curve_by_item = {}
+    alchemy['ordinary_origin_by_item'] = curve_by_item
 
     for eid, allocation in items.items():
         row = equipment[eid]
+        if 'owners' not in allocation and row['quality'] < 6:
+            curve_by_item[eid] = 'purple' if row['quality'] == 5 else 'blue'
         shares = allocation['shares']
         if len(shares) != 4 or min(shares) < 0 or sum(shares) != 100:
             raise ValueError(f'Invalid main-stat allocation for {eid}')

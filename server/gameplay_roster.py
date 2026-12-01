@@ -395,6 +395,9 @@ class GameplayRosterEquipment:
         if column == 0 and budgets and not stardust_is_skill_book(item["eid"]):
             if base_star + extra >= 8:
                 end = "8_0"
+            origin = table.get("ordinary_origin_by_item", {}).get(item["eid"])
+            if origin:
+                budgets = table["ordinary_origin_budgets"][origin]
             return budgets[end] / budgets[start]
         rate = 1.0
         for key, row in phases.items():

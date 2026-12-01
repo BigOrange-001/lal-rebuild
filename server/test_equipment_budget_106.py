@@ -32,11 +32,17 @@ class EquipmentBudgetTests(unittest.TestCase):
             row = self.cfg['equip'][eid]
             base = row['quality']
             rolls = (1200000,) if 'owners' in allocation else (850000, 1000000, 1150000)
+            anchors = quality.copy()
+            if 'owners' not in allocation and base <= 5:
+                orange_share = 0.87 if base == 5 else 0.74
+                anchors[5:] = [budget * orange_share for budget in anchors[5:]]
+                if base <= 4:
+                    anchors[4] = 350 * 0.87
             for star in range(base, 9):
                 for phase in range(1 if star == 8 else 3):
-                    target = quality[star - 1]
+                    target = anchors[star - 1]
                     if phase:
-                        target *= (quality[star] / target)**(phase / 3)
+                        target *= (anchors[star] / target)**(phase / 3)
                     item = {'eid': eid, 'alchemy': [phase, star - base]}
                     rate = self.roster._equip_alchemy_rate(item, 0)
                     for ppm in rolls:

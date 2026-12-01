@@ -133,6 +133,8 @@ package com.meng52.game.module.equip
          if(param2 == 0 && budgets && String(param1.eid).indexOf("E_6") != 0)
          {
             if(int(_loc7_[_loc7_.length - 1]) + int(param1.alchemy[1]) >= 8) _loc8_ = "8_0";
+            var origins:Object = _loc10_.ordinary_origin_by_item;
+            if(origins && origins[param1.eid]) budgets = _loc10_.ordinary_origin_budgets[origins[param1.eid]];
             return Number(budgets[_loc8_]) / Number(budgets[_loc3_]);
          }
          var _loc6_:Object = _loc10_.phase;

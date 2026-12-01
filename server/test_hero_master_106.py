@@ -44,6 +44,26 @@ class MasterHeroBalanceTests(TestCase):
         for actual, base in zip(panel, PANELS['artillery'], strict=True):
             self.assertLessEqual(abs(actual/base-1), .106)
 
+    def test_kindred_wolf_uses_its_owner_position_on_each_team(self):
+        for team, direction in ((1, -1), (2, 1)):
+            with self.subTest(team=team):
+                owner = base_unit(self.cfg, 'A_1142_6', 60, 10, team=team, leader=True)
+                ally = base_unit(self.cfg, 'A_1001_6', 60, 10, team=team)
+                enemy = base_unit(self.cfg, 'A_1008_6', 60, 10, team=3-team, leader=True)
+                owner['pos'] = 1500
+                ally['pos'] = owner['pos'] + 450 * direction
+                enemy['pos'] = owner['pos'] + 1000 * direction
+                sides = ([owner, ally], [enemy]) if team == 1 else ([enemy], [owner, ally])
+                battle = SkillCompleteBattle(*sides, config=self.cfg)
+                owner = (battle.a if team == 1 else battle.b)[0]
+                enemy = (battle.b if team == 1 else battle.a)[0]
+                wolf, = battle.master_pets(owner, 'wolf')
+                self.assertEqual(wolf['pos'], owner['pos'] + 200 * direction)
+
+                enemy['pos'] = owner['pos'] + 300 * direction
+                replacement = battle.master_spawn(owner, 'wolf')
+                self.assertEqual(replacement['pos'], owner['pos'] + 100 * direction)
+
     def test_kindred_wolf_respite_and_two_global_round_respawn(self):
         battle = self.battle(1142)
         owner, wolf = battle.a

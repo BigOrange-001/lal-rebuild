@@ -6,10 +6,11 @@ from master_promoted_battle_106 import MasterPromotedKits
 class MasterRangedKits(MasterPromotedKits):
     def master_spawn(self, owner, kind):
         wolf = kind == 'wolf'
-        front = next(iter(self.six_star_lane(owner, front=True)), None)
+        anchor = owner if wolf else next(iter(self.six_star_lane(owner, front=True)), owner)
         unit = self._spawn_summon(owner, 'A_2021_6' if wolf else 'A_3002_2', .9 if wolf else 1,
-                                  9999 if wolf else 4, action_type=1, position_anchor=front or owner,
-                                  stat_ratios={'hp_max': 1.4, 'de_ph': 1.25, 'de_ma': 1.25} if wolf else None)
+                                  9999 if wolf else 4, action_type=1, position_anchor=anchor,
+                                  stat_ratios={'hp_max': 1.4, 'de_ph': 1.25, 'de_ma': 1.25} if wolf else None,
+                                  spawn_distance=200 if wolf else None)
         if not unit:
             return None
         unit.update(skill=None, skillB=None, leader_skill=None, book_skill=None)

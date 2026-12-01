@@ -554,6 +554,12 @@ package com.meng52.game.module.map
                   }
                }
                _loc2_.goFight(1,_loc8_[1],_loc8_[2],_loc3_);
+               if(!isLoad && _loc2_.hasMasterWolf106())
+               {
+                  _loc2_.pos = reserveMasterWolfSpace106(_loc2_.pos);
+                  _loc8_[2] = _loc2_.posPer;
+                  _loc2_.showMasterWolfPreview106();
+               }
                _loc2_.offset = team1Offset[_loc9_];
                if(!param1)
                {
@@ -738,12 +744,26 @@ package com.meng52.game.module.map
          return null;
       }
 
+      private function reserveMasterWolfSpace106(pos:int) : int
+      {
+         var front:int = Math.round((1 - GameMapConfig.MAX_POS_PER) * GameMapConfig.LINE_POS);
+         // The saved position is rounded to a hundredth of the lane.
+         var step:Number = GameMapConfig.LINE_POS / 100;
+         var reserved:int = Math.ceil((front + Avatar.MASTER_WOLF_DISTANCE106) / step) * step;
+         return Math.max(pos,reserved);
+      }
+
       public function addAvatar(param1:Avatar, param2:int, param3:int, param4:int, param5:Boolean = true, param6:int = -2147483648) : void
       {
          var _loc9_:* = undefined;
          param1.pos = getFinalPos(param2,param3,param4);
          if(param6 != -2147483648)
          {
+            if(!isFight && param2 == 1 && param1.hasMasterWolf106())
+            {
+               param1.pos = reserveMasterWolfSpace106(param1.pos);
+               param1.showMasterWolfPreview106();
+            }
             param1.offset = param6;
             myList[param1.actionNum] = [param1.id,param1.line,param1.posPer];
             GameMapTools.gameTrace(myList[param1.actionNum]);
@@ -2147,6 +2167,7 @@ package com.meng52.game.module.map
 
       public function startFight(param1:Boolean = true) : void
       {
+         for each(var fighter:Avatar in team1List) fighter.clearMasterWolfPreview106();
          var _loc3_:Array = null;
          if(param1)
          {

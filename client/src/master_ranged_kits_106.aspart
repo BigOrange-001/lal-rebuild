@@ -1,3 +1,30 @@
+      private static const MASTER_WOLF_AID106:String = "A_2021_6";
+      public static const MASTER_WOLF_DISTANCE106:int = 200;
+
+      public function hasMasterWolf106() : Boolean
+      {
+         return rangedKind106() == "kindred";
+      }
+
+      public function showMasterWolfPreview106() : void
+      {
+         if(fightRes.getChildByName("masterWolfPreview106")) return;
+         var icon:Image = GlobalFunction.getAvatarIcon(MASTER_WOLF_AID106);
+         icon.name = "masterWolfPreview106";
+         icon.touchable = false;
+         icon.pivotX = icon.width / 2;
+         icon.pivotY = icon.height / 2;
+         icon.scaleX = icon.scaleY = 0.58;
+         icon.y = (GameMapConfig.posToPixel(0) - GameMapConfig.posToPixel(MASTER_WOLF_DISTANCE106)) / getScale();
+         fightRes.addChildAt(icon,0);
+      }
+
+      public function clearMasterWolfPreview106() : void
+      {
+         var icon:DisplayObject = m_fightRes ? m_fightRes.getChildByName("masterWolfPreview106") : null;
+         if(icon) icon.removeFromParent(true);
+      }
+
       private function masterPets106(kind:String) : Array
       {
          var pets:Array = [];
@@ -9,7 +36,7 @@
       private function masterSpawn106(kind:String) : Avatar
       {
          var wolf:Boolean = kind == "wolf";
-         var aid:String = wolf ? "A_2021_6" : "A_3002_2";
+         var aid:String = wolf ? MASTER_WOLF_AID106 : "A_3002_2";
          var unit:Avatar = new Avatar(GlobalData.modDefinitionId(aid,"summoned"),{lv:lv,slv:1});
          unit.goFight(team,line,0,false);
          unit.manualActionTypeOverride = 1;
@@ -29,8 +56,8 @@
          unit.addBuff("summon",wolf ? 9999 : 4);
          unit.abilityState.masterPet = kind;
          unit.abilityState.masterOwner = this;
-         var front:Avatar = sixStarLane105(3000,true)[0] as Avatar;
-         var anchor:int = (front ? front.pos : pos)+(team == 1 ? -1 : 1)*125;
+         var front:Avatar = wolf ? this : sixStarLane105(3000,true)[0] as Avatar;
+         var anchor:int = (front ? front.pos : pos) + (team == 1 ? -1 : 1) * (wolf ? MASTER_WOLF_DISTANCE106 : 125);
          GameMap.currentMap.addAvatar(unit,team,line,GameMap.currentMap.getFinalPos(team,line,anchor),false);
          if(!abilityState.masterPets) abilityState.masterPets = [];
          heroFx106(wolf ? "b:vayne_hunt" : "t:master_sand",unit);

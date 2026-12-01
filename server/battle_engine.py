@@ -3203,7 +3203,7 @@ class ReferenceBattle:
     def _spawn_summon(self, owner, aid, scale, rounds, level=None, bounded=False,
                       bounded_skill_id=None, ap_factor=None, stat_ratios=None,
                       extra_multiplier=1, skill_level=None, position_anchor=None,
-                      action_type=None, sand_hp_ratio=8):
+                      action_type=None, sand_hp_ratio=8, spawn_distance=None):
         """Create a live-panel snapshot; never use template growth as inherited stats."""
         if owner.get('aid') in ('A_1014_5', 'A_1014_6') and aid == 'A_2001_4':
             count = sum(u.get('aid') == aid and u.get('hp',0)>0 and
@@ -3270,7 +3270,8 @@ class ReferenceBattle:
         unit["line"] = int(anchor.get("line", 0))
         # Match the client's authored summon offset, not minimum unit spacing.
         team = self._team_number(owner)
-        raw_pos = _to_int(anchor.get("pos", 0)) + (-self._SUMMON_POS if team == 1 else self._SUMMON_POS)
+        distance = self._SUMMON_POS if spawn_distance is None else spawn_distance
+        raw_pos = _to_int(anchor.get("pos", 0)) + (-distance if team == 1 else distance)
         unit["pos"] = self._get_final_pos(team, unit["line"], raw_pos)
         self._add_buff(unit, "summon", max(1, _to_int(rounds)), 0)
         roster = owner.get("_team")

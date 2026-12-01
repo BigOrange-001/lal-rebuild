@@ -3,11 +3,11 @@
 Integer rules shared by the server handlers and the ActionScript client:
 
 * Decomposing an item yields ``4 ** (star - 1) * (1 + phase)`` stardust, where
-  ``star`` already includes alchemy stars and ``phase`` is the in-star step.
-  One alchemy star consumes three same-star copies (x4 value), so an item's
-  yield equals the base copies that alchemy consumed to build it.
+  ``star`` includes alchemy stars and ``phase`` is the in-star step. The
+  +0, +1, and +2 stages are worth one, two, and three base copies.
 * One stardust alchemy step costs five times the yield of the same-name,
-  same-star copy that ordinary alchemy would consume (phase 0).
+  same-star copy that ordinary alchemy would consume (phase 0). Native
+  six-star equipment pays half while it is still six stars.
 * Inheritance adds the material's two displayed template affixes into the
   target's separate ``inherit_4attrs`` record, at most three times per target.
 """
@@ -61,7 +61,10 @@ def decompose_yield(item: dict) -> int:
 def alchemy_cost(target: dict) -> int:
     """Stardust replacing the same-name, same-star (phase 0) copy."""
     star, _phase = item_star_phase(target)
-    return STARDUST_ALCHEMY_MULTIPLIER * stardust_for_star(star, 0)
+    cost = STARDUST_ALCHEMY_MULTIPLIER * stardust_for_star(star, 0)
+    if star == 6 and str(target["eid"]).endswith("_6"):
+        return cost // 2
+    return cost
 
 
 def balance(profile: dict) -> int:

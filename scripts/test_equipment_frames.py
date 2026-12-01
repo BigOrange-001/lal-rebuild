@@ -50,6 +50,31 @@ function MovieClip(frames,fps){Object.assign(this,{movieClip:true,frames,fps,lis
 
 @unittest.skipUnless(shutil.which('node'), 'Node is required for the AS behavior harness')
 class EquipmentFrameTests(unittest.TestCase):
+    def test_detail_score_uses_the_displayed_roll_and_fixed_exclusive_policy(self):
+        source = (STAGES / '174_LOL_DetailEquip.as').read_text('utf8')
+        simple = json.loads((ROOT / 'config/reconstruction/roster-config.json').read_text('utf8'))['system_simple']
+        script = """
+const assert = require('node:assert/strict');
+const policy = JSON.parse(require('fs').readFileSync(0,'utf8'));
+const eid = 'E_1004_5';
+const owned = {eid, stat_roll_ppm:1075000};
+const GlobalData = {$mConfig_simple:{equipment_roll_policy:policy}, $userData:{my_equips:{eq0:owned}}};
+let _data = {id:'eq0'}, _equip = {equipData:{id:eid}, my_data:owned};
+"""
+        script += 'function score(){' + method_body(source, 'equipmentScore') + '}\n'
+        script += """
+for (const [roll,expected] of [[850000,0],[925000,25],[1000000,50],[1075000,75],[1150000,100]]) {
+    _equip.my_data = {eid,stat_roll_ppm:roll,lv:200,alchemy:[0,3]};
+    assert.equal(score(),expected);
+}
+_equip.my_data = {}; assert.equal(score(),75);
+_data = {id:eid}; assert.equal(score(),-1);
+_equip.equipData.id = policy.exclusive_ids[0]; assert.equal(score(),100);
+_data.isSoul = true; assert.equal(score(),-1);
+console.log(JSON.stringify(true));
+"""
+        self.assertTrue(harness.PlaytestClientTests.run_js(self, script, simple['equipment_roll_policy']))
+
     def test_high_star_phase_mapping_preserves_artwork_scale_and_badges(self):
         script=frame_script()
         script+='''let checked=0;

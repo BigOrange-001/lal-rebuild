@@ -6,10 +6,11 @@ from master_promoted_battle_106 import MasterPromotedKits
 class MasterRangedKits(MasterPromotedKits):
     def master_spawn(self, owner, kind):
         wolf = kind == 'wolf'
-        front = next(iter(self.six_star_lane(owner, front=True)), None)
-        unit = self._spawn_summon(owner, 'A_4001_3' if wolf else 'A_3002_2', .9 if wolf else 1,
-                                  9999 if wolf else 4, action_type=1, position_anchor=front or owner,
-                                  stat_ratios={'hp_max': 1.4, 'de_ph': 1.25, 'de_ma': 1.25} if wolf else None)
+        anchor = owner if wolf else next(iter(self.six_star_lane(owner, front=True)), owner)
+        unit = self._spawn_summon(owner, 'A_2021_6' if wolf else 'A_3002_2', .9 if wolf else 1,
+                                  9999 if wolf else 4, action_type=1, position_anchor=anchor,
+                                  stat_ratios={'hp_max': 1.4, 'de_ph': 1.25, 'de_ma': 1.25} if wolf else None,
+                                  spawn_distance=200 if wolf else None)
         if not unit:
             return None
         unit.update(skill=None, skillB=None, leader_skill=None, book_skill=None)
@@ -254,22 +255,22 @@ class MasterRangedKits(MasterPromotedKits):
 
     def master_turn(self, owner, kind):
         state = self.state(owner)
+        respite = state.get('master_respite')
+        if respite and respite['until'] <= state['serial']:
+            del state['master_respite']
+            a, h, hit = respite['values']
+            wolf = self.master_wolf(owner)
+            allies = self.ranged_allies(owner)
+            for unit in allies+([wolf] if wolf else []):
+                self._remove_all_debuff(unit)
+                self.ranged_heal(owner, unit, self._get_damage(owner)*a+unit['hp_max']*h)
+            if wolf:
+                with self.context(owner, 'response'):
+                    for target in self.ranged_foes(owner):
+                        self.ranged_hit(owner, target, hit)
         if kind == 'veigar' and state['serial']%2 == 0:
             self.master_cage(owner)
         elif kind == 'kindred':
-            respite = state.get('master_respite')
-            if respite and respite['until'] <= state['serial']:
-                del state['master_respite']
-                a, h, hit = respite['values']
-                wolf = next(iter(self.master_pets(owner, 'wolf')), None)
-                allies = self.ranged_allies(owner)
-                for unit in allies+([wolf] if wolf else []):
-                    self._remove_all_debuff(unit)
-                    self.ranged_heal(owner, unit, self._get_damage(owner)*a+unit['hp_max']*h)
-                if wolf:
-                    with self.context(owner, 'response'):
-                        for target in self.ranged_foes(owner):
-                            self.ranged_hit(owner, target, hit)
             if not self.master_wolf(owner) and self.round_index >= state.get('master_wolf_ready', 0):
                 self.master_spawn(owner, 'wolf')
             self.master_prey(owner)

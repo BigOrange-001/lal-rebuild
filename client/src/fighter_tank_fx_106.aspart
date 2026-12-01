@@ -1026,9 +1026,9 @@
          switch(kind)
          {
             case "malphite_basic":
-               hfxTFlash106(out,t-F,x,y,.36,HFX_T_DUST106,.3);
-               hfxTRing106(out,t-F,x,ty+26,.45,HFX_T_DUST106,.4);
-               hfxTBits106(out,t-F,x,y,4,140,100,.45,"rock",.36,HFX_T_STONE106,HFX_T_DUST106,seed,10);
+               hfxTFlash106(out,t-F,x,y,.42,HFX_T_MAGMA106,.3);
+               hfxTRing106(out,t-F,x,ty+26,.55,HFX_T_DUST106,.4);
+               hfxTBits106(out,t-F,x,y,5,150,110,.45,"rock",.5,HFX_T_STONE106,HFX_T_DUST106,seed,10);
                return;
             case "malphite_shard":
                // Seismic Shard: a boulder hurled in a low arc with a magma glow, bursting into stone.
@@ -1041,9 +1041,10 @@
                   return;
                }
                s=t-F;
-               hfxTFlash106(out,s,x,y,.48,HFX_T_MAGMA106,.32);
-               hfxTRing106(out,s,x,ty+26,.6,HFX_T_DUST106,.45);
-               hfxTBits106(out,s,x,y,6,200,120,.6,"rock",.42,HFX_T_STONE106,HFX_T_DUST106,seed,20);
+               hfxTFlash106(out,s,x,y,.62,HFX_T_MAGMA106,.34);
+               hfxTRing106(out,s,x,ty+26,.8,HFX_T_MAGMA106,.45);
+               hfxTRing106(out,s-.06,x,ty+26,.6,HFX_T_DUST106,.45);
+               hfxTBits106(out,s,x,y,8,240,140,.6,"rock",.55,HFX_T_STONE106,HFX_T_DUST106,seed,20);
                return;
             case "malphite_quake":
                // Unstoppable Force lands: the ground heaves, rocks fly up, magma glows in the cracks.
@@ -1146,20 +1147,23 @@
          switch(kind)
          {
             case "gragas_basic":
-               hfxTFlash106(out,t-F,x,y,.36,HFX_T_BEER106,.3);
-               hfxTRing106(out,t-F,x,y,.4,HFX_T_FOAM106,.35,1);
+               hfxTFlash106(out,t-F,x,y,.44,HFX_T_BEER106,.3);
+               hfxTRing106(out,t-F,x,y,.48,HFX_T_FOAM106,.35,1);
                hfxTBits106(out,t-F,x,y,3,110,80,.4,"dot",.26,HFX_T_FOAM106,HFX_T_BEER106,seed,10);
                return;
             case "gragas_brew":
                s=t-F;
-               hfxTFlash106(out,s,x,y,.52,HFX_T_BEER106,.34);
-               hfxTRing106(out,s,x,y,.55,HFX_T_BEER106,.4,1);
-               hfxTBits106(out,s,x,y,7,200,130,.5,"dot",.3,HFX_T_FOAM106,HFX_T_BEER106,seed,20);
+               hfxTArc106(out,t,.07,F+.3,x,y,hfxTHead106(sx,sy,x,y)+Math.PI/2,1,.55,HFX_T_BEER106,HFX_T_FOAM106);
+               hfxTFlash106(out,s,x,y,.62,HFX_T_BEER106,.34);
+               hfxTRing106(out,s,x,y,.65,HFX_T_BEER106,.4,1);
+               hfxTBits106(out,s,x,y,9,230,140,.5,"dot",.34,HFX_T_FOAM106,HFX_T_BEER106,seed,20);
                return;
             case "gragas_slam":
                s=t-F;
-               hfxTFlash106(out,s,x,y,.5,HFX_T_BEER106,.34);
-               hfxTRing106(out,s,x,ty+26,1,HFX_T_BEER106,.55);
+               if(t<F) hfxPut106(out,"ring",x,ty+26,.9-.5*t/F,.9-.5*t/F,0,.45*t/F,HFX_T_BEER106,true,.38);
+               hfxTFlash106(out,s,x,y,.62,HFX_T_BEER106,.34);
+               hfxTRing106(out,s,x,ty+26,1.15,HFX_T_BEER106,.55);
+               hfxTBits106(out,s,x,ty+14,4,200,120,.5,"rock",.4,HFX_T_DUST106,HFX_T_STONE106,seed,35);
                hfxTRing106(out,s-.06,x,ty+26,.7,HFX_T_FOAM106,.45);
                hfxTBits106(out,s,x,y+6,6,220,110,.5,"dot",.28,HFX_T_FOAM106,HFX_T_DUST106,seed,30);
                return;
@@ -1242,7 +1246,7 @@
                   else if(kind=="zac_reform") {k=hfxInOut106(hfxClamp106(t/.4));r=52*(1-k);a=t<.4 ? 1 : 1-(t-.4)/.1;}
                   else {k=hfxInOut106(hfxClamp106(t/.5));r=60*(1-k);a=t<.5 ? 1 : 1-(t-.5)/.1;}
                   var wob:Number=1+.12*Math.sin(t*14+i*2);
-                  if(a>0) hfxPut106(out,"blob",x+Math.cos(an)*r,ty+16+Math.sin(an)*r*.4,(n==3 ? .32 : .46)*wob,(n==3 ? .32 : .46)/wob,0,a,HFX_T_SLIME106,false);
+                  if(a>0) hfxPut106(out,"blob",x+Math.cos(an)*r,ty+16+Math.sin(an)*r*.4,(n==3 ? .4 : .62)*wob,(n==3 ? .4 : .62)/wob,0,a,HFX_T_SLIME106,false);
                }
                if(kind=="zac_clump") hfxPut106(out,"glow",x,ty+14,.7,.4,0,.22*Math.sin(Math.PI*hfxClamp106(t/1.4)),HFX_T_SLIME2106,true,.5);
                if(kind=="zac_reform")
@@ -1291,7 +1295,7 @@
                // Absolute Zero: a blizzard gathers round them, flakes wheeling in, the frost ring growing.
                a=t<.25 ? t/.25 : t<1.1 ? 1 : (1.4-t)/.3;
                for(i=0;i<2;i++)
-                  hfxPut106(out,"swirl",x,ty+16-i*24,.38+.1*t-i*.08,.38+.1*t-i*.08,(i ? 1 : -1)*t*6+i*2,.32*a,i ? HFX_T_SNOW106 : HFX_T_ICE106,true,.42);
+                  hfxPut106(out,"swirl",x,ty+16-i*24,.38+.1*t-i*.08,.38+.1*t-i*.08,(i ? 1 : -1)*t*6+i*2,.55*a,i ? HFX_T_SNOW106 : HFX_T_ICE106,true,.42);
                for(i=0;i<8;i++)
                {
                   var an:Number=t*3+i*.785;var r:Number=80-20*Math.sin(t*2+i);
@@ -1370,11 +1374,11 @@
                if(t<F)
                {
                   var f:Number=hfxOut106(t/F);
-                  hfxPut106(out,"spike",x0+(x-x0)*f,y0+(y-y0)*f,.8,.9,h+Math.PI/2,1,0xFFFFFF,false);
+                  hfxPut106(out,"spike",x0+(x-x0)*f,y0+(y-y0)*f,1.1,1.3,h+Math.PI/2,1,0xFFFFFF,false);
                   return;
                }
-               hfxTFlash106(out,t-F,x,y,.36,HFX_T_SHELL106,.3);
-               hfxTBits106(out,t-F,x,y,3,110,80,.4,"dot",.24,HFX_T_SHELL106,HFX_T_DUST106,seed,40);
+               hfxTFlash106(out,t-F,x,y,.46,HFX_T_TAUNT106,.3);
+               hfxTBits106(out,t-F,x,y,4,140,90,.4,"spike",.5,0xFFFFFF,0xFFFFFF,seed,40);
                return;
          }
       }
@@ -1413,8 +1417,9 @@
                return;
             case "poppy_wall":
                s=t-F;
-               hfxTFlash106(out,s,x,y,.5,HFX_T_BLUE106,.32);
-               hfxTRing106(out,s,x,ty+26,.7,HFX_T_DUST106,.45);
+               hfxTFlash106(out,s,x,y,.62,HFX_T_BLUE106,.32);
+               hfxTRing106(out,s,x,y,.6,HFX_T_GOLD106,.4,1);
+               hfxTRing106(out,s,x,ty+26,.8,HFX_T_DUST106,.45);
                hfxTPoppyStars106(out,s,x,y,seed);
                hfxTBits106(out,s,x,ty+12,4,170,110,.45,"rock",.34,HFX_T_STONE106,HFX_T_DUST106,seed,20);
                return;
@@ -1439,13 +1444,13 @@
                if(t<F)
                {
                   f=t/F;
-                  hfxPut106(out,"buckler",hfxTLobX106(sx,x,f),hfxTLobY106(sy-16,y,f,30),.55,.55,t*16,1,0xFFFFFF,false);
+                  hfxPut106(out,"buckler",hfxTLobX106(sx,x,f),hfxTLobY106(sy-16,y,f,30),.75,.75,t*16,1,0xFFFFFF,false);
                   return;
                }
                s=t-F;
                hfxTFlash106(out,s,x,y,.42,HFX_T_GOLD106,.3);
                k=hfxClamp106(s/.55);
-               if(k<1) hfxPut106(out,"buckler",hfxTLobX106(x,sx,hfxInOut106(k)),hfxTLobY106(y,sy-16,hfxInOut106(k),40),.55,.55,t*16,1-k*k,0xFFFFFF,false);
+               if(k<1) hfxPut106(out,"buckler",hfxTLobX106(x,sx,hfxInOut106(k)),hfxTLobY106(y,sy-16,hfxInOut106(k),40),.75,.75,t*16,1-k*k,0xFFFFFF,false);
                return;
             case "poppy_guard":
                a=t<.15 ? t/.15 : t<.6 ? 1 : (1-t)/.4;
@@ -1462,7 +1467,7 @@
          for(var i:int=0;i<4;i++)
          {
             var an:Number=s*9+i*Math.PI/2;
-            hfxPut106(out,"spark",x+Math.cos(an)*20,y-36+Math.sin(an)*6,.45,.45,s*4,.85*(1-s/.5),i%2 ? HFX_T_GOLD106 : HFX_T_WHITE106);
+            hfxPut106(out,"spark",x+Math.cos(an)*24,y-38+Math.sin(an)*7,.65,.65,s*4,.85*(1-s/.5),i%2 ? HFX_T_GOLD106 : HFX_T_WHITE106);
          }
       }
       // END HFX T PURE 106

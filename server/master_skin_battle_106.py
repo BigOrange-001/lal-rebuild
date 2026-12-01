@@ -11,7 +11,7 @@ class MasterSkinKits:
     def master_ball_return(self, owner, target, factor):
         state = self.state(owner)
         holder = state.pop('master_football_host', None)
-        if holder is None:
+        if holder is None or not owner.get('skillB'):
             return
         values = self.master_skin_values(owner['skillB'])
         self.promoted_hero_hit(owner, target, values.get('hit', 0)*factor)
@@ -74,7 +74,7 @@ class MasterSkinKits:
                     if self.marked(owner,enemy,'master_airborne'):
                         for _ in range(3):
                             self.ranged_hit(owner,enemy,values['hit'],1)
-                state['master_wind_return'] = True
+                state['master_wind_return'] = bool(passive)
             elif primary is None:
                 return False
             elif state.get('master_wind',0) >= 2:
@@ -84,8 +84,9 @@ class MasterSkinKits:
                         self.ranged_status(owner,enemy,'stun',1)
                         if self._buff(enemy,'stun'):
                             self.mark(owner,enemy,'master_airborne',1)
-                self.ranged_shield(owner,owner,self._get_damage(owner)*passive['shield'])
-                state['master_wind_shield'] = self._buff(owner,'shield')
+                if passive:
+                    self.ranged_shield(owner,owner,self._get_damage(owner)*passive['shield'])
+                    state['master_wind_shield'] = self._buff(owner,'shield')
             else:
                 self.ranged_hit(owner,primary,values['hit'],1)
                 state['master_wind'] = state.get('master_wind',0)+1
@@ -95,19 +96,19 @@ class MasterSkinKits:
         family = owner.get('aid')
         state = self.state(owner)
         if event == 'turn_end':
-            if family == 'A_1201_6':
+            if family in ('A_1201_5', 'A_1201_6') and owner.get('skillB'):
                 state['master_knight_guard'] = self.ranged_low(self.ranged_allies(owner,exclude=True))
-            elif family == 'A_1219_6' and state.pop('master_wind_return', False):
+            elif family in ('A_1219_5', 'A_1219_6') and state.pop('master_wind_return', False):
                 state['master_wind'] = 2
         elif event == 'hit' and target and owner['hp'] > 0:
             ctx = self._context(owner)
             if ctx and ctx['kind'] == 'active':
                 for ally in self.ranged_allies(owner,exclude=True):
-                    if ally['aid'] == 'A_1213_6' and self.state(ally).get('master_football_host') is owner:
+                    if ally['aid'] in ('A_1213_5', 'A_1213_6') and self.state(ally).get('master_football_host') is owner:
                         self.master_ball_return(ally,target,1)
 
     def master_skin_turn(self, owner):
-        if owner.get('aid') != 'A_1216_6':
+        if owner.get('aid') not in ('A_1216_5', 'A_1216_6'):
             return
         state = self.state(owner)
         egg = state.get('master_egg')
@@ -123,7 +124,7 @@ class MasterSkinKits:
         if kind not in (1,2,3) or dot_kind or source is None or self._team_number(source) == self._team_number(target):
             return amount
         state = self.state(target)
-        if state.get('master_egg'):
+        if target.get('aid') == 'A_1216_6' and state.get('master_egg'):
             amount *= .55
         ctx = self._context(source)
         if not ctx or ctx['kind'] != 'active':
@@ -131,8 +132,9 @@ class MasterSkinKits:
         guard = state.pop('master_wind_shield', None) if self._get_raw_attack_range(source) > 350 else None
         if guard and self._buff(target,'shield') is guard:
             self._remove_buff(target,'shield')
-            state['master_wind'] = min(2,state.get('master_wind',0)+1)
-            self.promoted_hero_hit(target,source,1.50,1)
+            if target.get('aid') == 'A_1219_6':
+                state['master_wind'] = min(2,state.get('master_wind',0)+1)
+                self.promoted_hero_hit(target,source,1.50,1)
             return 0
         for ally in self.ranged_allies(target,exclude=True):
             ally_state = self.state(ally)

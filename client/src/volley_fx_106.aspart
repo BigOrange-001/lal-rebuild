@@ -1,0 +1,273 @@
+      // All times are seconds on the battle presentation clock. A cast owns its
+      // origin and emissions; individual damage receipts only place impacts.
+      private static const VOLLEY_ACTION106:Object = {
+         six_ranged_super_ezreal_c:"prism",six_ranged_twitch_c:"venomArrow",
+         six_ranged_veigar_n:"lightning",six_ranged_lucian_n:"sunbeam",
+         six_batch_tf_n:"verdictCard",six_ranged_twistedfate_c:"aces",
+         six_ranged_twistedfate_n:"pickCard",six_talon_n:"knife",
+         six_ranged_kindred_n:"spiritArrow",polar_n:"frostArrow",
+         six_ranged_brand_c:"bounce",six_ranged_brand_n:"pillar",
+         six_batch_jinx_n:"rocket",six_batch_jinx_c:"deathRocket",
+         jinx_n:"rocket",jinx_c:"deathRocket",six_batch_ziggs_n:"bomb",six_batch_ziggs_c:"bomb",
+         six_ranged_twitch_n:"cask",six_ranged_orianna_c:"magnet",six_ranged_orianna_n:"pulse",
+         orianna_c:"magnet",six_ranged_lulu_c:"growth",six_ranged_taric_n:"gem",
+         six_ranged_fiddlesticks_c:"crows",six_ranged_zilean_n:"clocks",
+         six_ranged_teemo_c:"spores",six_ranged_fizz_c:"bait",six_ranged_azir_c:"wall"
+      };
+      // Table-driven skills have no manual action key. Match both the owner and
+      // the skill; adjacent tiers can share a name but run entirely different actions.
+      private static const VOLLEY_SKILL106:Object = {
+         "1222:动感光波":"prism","1021:精准弹幕":"goldWave","1021:真-精准弹幕":"goldWave","1131:怒涛之潮":"tide",
+         "1078:弹射刃雨":"ricochetBlade","1030:枪林弹雨":"ricochetShot",
+         "1068:烈焰风暴":"bounce","1023:真·暗影袭":"ricochetKnife","1131:潮汐涌泉":"tideRelay",
+         "1078:回旋刃":"glaive","1123:回力标":"boomerang","1022:生命宝珠":"orb",
+         "1096:万能牌":"card","1002:寒冰箭":"frostArrow","1014:海克斯弹幕":"hex",
+         "1014:真-海克斯弹幕":"hex","1125:科学地狱火炮":"bomb","1125:爆破弹":"bomb",
+         "1082:蘑菇阵":"sporesOne","1079:群鸦风暴":"crows","1023:飞叶联动":"knife"
+      };
+
+      private function volleyMode106(ctx:Object, basic:Boolean, target:Avatar, kind:int, effect:String) : String
+      {
+         if(!ctx || ctx.owner !== this || !target || kind < 0 || kind > 4) return null;
+         if(kind==4 || target.team==team)
+         {
+            var healingSlot:SkillSet=ctx.skill as SkillSet;
+            if(kind!=4 || target.team!=team || !healingSlot || ctx.kind!="active" ||
+               avatarData.id.substr(2,4)!="1131" || healingSlot.skillSetData.name!="潮汐涌泉") return null;
+         }
+         if(basic) return abilityState.rangedSpray ? "venomArrow" : null;
+         if(ctx.volleyOverride) return ctx.volleyOverride;
+         var slot:SkillSet = ctx.skill as SkillSet;
+         if(!slot || ctx.kind != "active") return null;
+         var action:Array = slot.getNativeAction();
+         if(!action) return null;
+         if(action[0]=="manual_ability")
+            return effect==action[3] ? VOLLEY_ACTION106[action[1]] : null;
+         var key:String=avatarData.id.substr(2,4)+":"+slot.skillSetData.name;
+         var mode:String=VOLLEY_SKILL106[key];
+         if((avatarData.id=="A_1003_6" || avatarData.id=="A_1003_5") && slot.skillSetData.name=="超负荷" && action[0]=="damage") return "runeBolt";
+         if(!mode) return null;
+         if(action[0]=="ricochet_bursts" || action[0]=="damage_chain" || (action[0]=="cure" && mode=="tideRelay")) return mode;
+         // Control, purge, and outgoing healing keep their own state feedback.
+         if(action[0]=="damage" || action[0]=="true_damage" || action[0]=="locked_combo_group" ||
+            action[0]=="locked_sequence_area" || (action[0]=="sunder_percent" && mode=="frostArrow")) return mode;
+         if(["stun","weak_percent","push","sunder_percent","curse"].indexOf(action[0])>=0) return "control";
+         return null;
+      }
+
+      private function volleyAt106(clock:Number, art:String, src:Avatar, dest:Avatar, flight:Number,
+            spread:Number=0, position:Number=-1, face:int=-1, spin:Number=0) : void
+      {
+         var opt:Object={from:src,delay:clock-GameMap.actionDelay,soundHandled:true,
+                         p:{flight:flight,spread:spread,face:face,spin:spin}};
+         opt.launchLane=src.line;opt.launchPos=src.pos;opt.launchOffset=src.offset;
+         opt.hitLane=dest.line;opt.hitPos=dest.pos;opt.hitOffset=dest.offset;
+         if(position>=0) {opt.lane=dest.line;opt.pos=position;}
+         heroFx106("v:"+art,dest,opt);
+      }
+
+      private function volleyAccent106(clock:Number, art:String, center:Avatar) : void
+      {
+         heroFx106(art,center,{from:center,delay:clock-GameMap.actionDelay,soundHandled:true});
+      }
+
+      private function volleyPlant106(center:Avatar) : void
+      {
+         for(var i:int=0;i<3;i++)
+         {
+            var landing:Number=Math.max(0,Math.min(GameMapConfig.LINE_POS,center.pos+(team==1 ? -1 : 1)*(120+i*110)));
+            volleyAt106(GameMap.actionDelay+i*.07,"mushroom",this,center,.32,(i-1)*24,landing);
+            volleyAt106(GameMap.actionDelay+i*.07+.32,i ? "planted" : "area_spores",center,center,i ? 1.3 : .45,0,landing);
+         }
+      }
+
+      // Fields are emitted at cast/detonation, even when a host has no nearby enemies.
+      private function volleyField106(ctx:Object, mode:String, center:Avatar) : void
+      {
+         if(!center) return;
+         if(!ctx.volleyClock) ctx.volleyClock={start:GameMap.actionDelay+.12,seen:{},emitted:{},index:0};
+         var clock:Object=ctx.volleyClock;
+         var key:String=mode+":0"+(mode=="gem" ? ":"+center.abilityIndex : "");
+         ctx.volleyCenter=center;
+         if(clock.emitted[key]) return;
+         clock.emitted[key]=true;
+         ctx.volleyPainted=true;
+         if(mode=="shark") volleyAccent106(clock.start,"t:master_shark",center);
+         volleyAt106(clock.start+.06,"area_"+mode,center,center,.5);
+      }
+
+      // checkAllAttack has already sorted, filtered and locked this group.
+      private function volleyTurn106(ctx:Object, selected:Vector.<Avatar>, aoe:int) : void
+      {
+         if(ctx.volleyTip!==undefined || !selected.length) return;
+         var count:int=aoe>=0 && aoe<GameMapConfig.MIN_SPACE_POS ? Math.min(selected.length,aoe+1) : 1;
+         var far:Number=selected[0].pos;
+         for(var i:int=1;i<count;i++)
+            if(Math.abs(selected[i].pos-pos)>Math.abs(far-pos)) far=selected[i].pos;
+         ctx.volleyTip=Math.max(0,Math.min(GameMapConfig.LINE_POS,far+(far>=pos ? 1 : -1)*65));
+      }
+
+      private function volleyFlight106(src:Avatar, dest:Avatar) : Number
+      {
+         return .20+Math.min(.55,(Math.abs(src.pos-dest.pos)+240*Math.abs(src.line-dest.line))/1900);
+      }
+
+      private function volleyImpact106(ctx:Object, mode:String, victim:Avatar, type:int, basic:Boolean, hopFrom:Avatar=null) : Number
+      {
+         if(mode=="control") return GameMap.actionDelay;
+         if(!ctx.volleyClock) ctx.volleyClock={start:GameMap.actionDelay+.12,seen:{},emitted:{},index:0};
+         var v:Object=ctx.volleyClock;
+         var id:String=String(victim.abilityIndex);
+         var visit:int=int(v.seen[id]);
+         v.seen[id]=visit+1;
+         var center:Avatar=ctx.volleyCenter as Avatar || victim;
+         var src:Avatar=this;
+         var t:Number=v.start;
+         var flight:Number=volleyFlight106(this,victim);
+         var round:int=int(ctx.volleyRound);
+         var k:String;
+         var art:String=mode;
+         var i:int;
+         var first:Boolean=!ctx.volleyPainted;
+         var relay:Boolean=mode=="bounce" || mode=="ricochetBlade" || mode=="ricochetShot" ||
+            mode=="ricochetKnife" || mode=="tideRelay" || mode=="runeBolt";
+         if(first) ctx.volleyPainted=true;
+         if(first && !relay)
+         {
+            if(!GameMapLayer.isFastest && fightRes && fightRes.parent)
+               GameMapLayer.gl.delayCall(attackTween,t,this,victim);
+         }
+         // Lane attacks use a single sweeping front. Both damage channels of
+         // Super Ezreal meet it at the same victim, including the off-lane echo.
+         if(mode=="frostArrow" || mode=="spiritArrow" || mode=="knife" || mode=="hex")
+         {
+            var reach:int=GameMapConfig.LINE_POS;
+            // Aim once down the lane. The fan count and angles do not depend on how many targets survived.
+            var endPos:Number=team==1 ? Math.max(0,pos-reach) : Math.min(GameMapConfig.LINE_POS,pos+reach);
+            if(v.fanEnd===undefined) v.fanEnd=endPos;
+            var path:Number=Math.max(1,Math.abs(Number(v.fanEnd)-pos));
+            var travel:Number=Math.max(.28,path/1650);
+            t+=visit*(mode=="hex" ? .15 : .30);
+            k="fan"+visit;
+            if(!v.emitted[k])
+            {
+               v.emitted[k]=true;
+               volleyAt106(t,mode+"Fan",this,this,travel,0,Number(v.fanEnd));
+            }
+            t+=travel*Math.min(1,Math.abs(victim.pos-pos)/path);
+         }
+         else if(["goldWave","prism","venomArrow","sunbeam","lightning","tide","wall",
+             "glaive","boomerang","orb"].indexOf(mode)>=0)
+         {
+            var returning:Boolean=mode=="glaive" || mode=="boomerang" || mode=="orb";
+            if(mode=="venomArrow") t+=round*.27;
+            var cross:Boolean=mode=="prism" && victim.line!=line;
+            k=mode+":"+round+":"+victim.line;
+            var edge:Number=victim.pos>=pos ? GameMapConfig.LINE_POS : 0;
+            if(returning) edge=Number(ctx.volleyTip);
+            var duration:Number=Math.max(.20,Math.abs(edge-pos)/1550);
+            var part:Number=Math.min(1,Math.abs(victim.pos-pos)/Math.max(1,Math.abs(edge-pos)));
+            if(cross)
+            {
+               src=v.lastLaneSource as Avatar || this;
+               t=Math.max(t,Number(v.lastLaneHit || t))+.08;
+               duration=volleyFlight106(src,victim);part=1;
+            }
+            if(!v.emitted[k])
+            {
+               v.emitted[k]=true;
+               volleyAt106(t,cross ? "echo" : art,src,victim,duration,0,cross ? NaN : edge);
+            }
+            t+=duration*(returning && visit>0 ? 2-part : part);
+            if(mode=="prism" && !cross && (v.lastLaneHit===undefined || t>=Number(v.lastLaneHit)))
+            {
+               v.lastLaneHit=t;v.lastLaneSource=victim;
+            }
+            if(mode=="prism" && type==3) t+=.065;
+         }
+         else if(relay)
+         {
+            src=hopFrom || ctx.volleySource as Avatar || v.previous as Avatar || this;
+            t=Math.max(t,GameMap.actionDelay,Number(v.next || 0));
+            if(ctx.volleyForkAt!==undefined) t=Number(ctx.volleyForkAt);
+            if(src===this && (first || hopFrom===this) && !GameMapLayer.isFastest && fightRes && fightRes.parent)
+               GameMapLayer.gl.delayCall(attackTween,t,this,victim);
+            flight=volleyFlight106(src,victim);
+            if(mode=="ricochetBlade")
+            {
+               var spin:Number=hopFrom===this ? 0 : Number(v.spin || 0);
+               volleyAt106(t,art,src,victim,flight,0,NaN,-1,spin);
+               v.spin=spin+flight*13;
+            }
+            else volleyAt106(t,art,src,victim,flight);
+            t+=flight;v.next=t+(mode=="ricochetBlade" ? 0 : .045);v.previous=victim;
+         }
+         else if(["card","verdictCard","pix"].indexOf(mode)>=0)
+         {
+            src=ctx.volleySource as Avatar || this;
+            flight=volleyFlight106(src,victim);
+            t+=visit*.25;
+            var tracer:int=int(v.index);
+            v.index=tracer+1;
+            if(mode=="pix")
+               for(i=-1;i<=1;i++) volleyAt106(t,"pix",src,victim,flight,i*23);
+            else
+            {
+               if(mode=="card") art=["goldCard","redCard","blueCard"][tracer%3];
+               volleyAt106(t,art,src,victim,flight,(tracer%4-1.5)*12,NaN,tracer%4);
+            }
+            t+=flight;
+         }
+         else
+         {
+            // The center is fixed by target selection, before any knockback,
+            // secondary victim or on-hit reaction can change it.
+            if(!v.primary) v.primary=center;
+            center=ctx.volleyCenter as Avatar || v.primary as Avatar;
+            if(mode=="crows") {round=visit;center=this;}
+
+            k=mode+":"+round+(mode=="gem" || mode=="poisonPop" ? ":"+center.abilityIndex : "");
+            t+=round*(mode=="crows" ? .20 : .34);
+            flight=volleyFlight106(this,center);
+            var local:Boolean=["pillar","pulse","magnet","growth","gem","crows","shark","firework","nova","poisonPop","sporePop"].indexOf(mode)>=0;
+            if(local) flight=.06;
+            if(mode=="poisonPop") t+=volleyFlight106(this,v.primary as Avatar)+.18;
+            if(!v.emitted[k])
+            {
+               v.emitted[k]=true;
+               switch(mode)
+               {
+                  case "aces":
+                     for(i=-1;i<=1;i++) volleyAt106(t,"card",this,center,flight,34*i);
+                     break;
+                  case "pickCard":
+                     volleyAt106(t,["goldCard","redCard","blueCard"][int(ctx.volleyColor)],this,center,flight);
+                     break;
+                  case "clocks":
+                     volleyAt106(t,"clock",this,center,flight,-16);
+                     volleyAt106(t+.14,"clock",this,center,flight,16);
+                     break;
+                  case "spores":
+                  case "sporesOne":
+                     var count:int=mode=="spores" ? 3 : 1;
+                     for(i=0;i<count;i++)
+                     {
+                        var spot:Number=i ? Math.max(0,Math.min(GameMapConfig.LINE_POS,center.pos+(i==1 ? 140 : -140))) : NaN;
+                        volleyAt106(t+i*.07,"mushroom",this,center,flight,(i-1)*24,spot);
+                        if(i) volleyAt106(t+i*.07+flight,"planted",center,center,1.3,0,spot);
+                     }
+                     break;
+                  case "shark": volleyAccent106(t,"t:master_shark",center);break;
+                  case "crows": if(!round) volleyAccent106(t,"d:fswarm",center);break;
+                  default: if(!local) volleyAt106(t,art,this,center,flight);
+               }
+               if(mode!="bait") volleyAt106(t+flight+(mode=="clocks" ? .14 : 0),"area_"+mode,center,center,.45);
+            }
+            t+=flight+(mode=="clocks" ? .14 : 0);
+         }
+         // Impact spark belongs to the contact, independent of projectile count.
+         // Suppress the duplicate spark on a second damage channel.
+         ctx.volleySpark=type!=4 && (type!=3 || !visit);
+         ctx.volleyLast=t;
+         return t;
+      }

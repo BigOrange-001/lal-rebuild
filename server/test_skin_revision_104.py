@@ -36,9 +36,11 @@ class SkinRevisionTests(unittest.TestCase):
   self.assertEqual(purple['name'],'艾克')
   self.assertEqual(purple['skin_revision_v2_104'],1140)
   self.assertEqual(purple['skill_diff'],orange['skill_diff'])
-  for slot in (10,11,13):
+  self.assertTrue(purple['pl'][13])
+  self.assertNotEqual(purple['pl'][13], orange['pl'][13])
+  for slot in (10,11):
    psid,osid=purple['pl'][slot],orange['pl'][slot]
-   self.assertNotEqual(psid,osid)
+   self.assertEqual(psid,osid)
    prow,orow=c['skill'][psid],c['skill'][osid]
    for field in ('name','pl','skin_v2_keys','info','rankInfoTemplate'):
     self.assertEqual(prow[field],orow[field],(slot,field))

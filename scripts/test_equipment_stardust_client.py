@@ -26,12 +26,15 @@ METHODS = {
     'getCrit': 'param1=-1,param2=false', 'getTough': 'param1=-1,param2=false',
     'getTemplateAffixes': '', 'getInheritAffixes': '', 'getInheritText': 'param1=null',
     'getStardustYield': '', 'getStardustAlchemyCost': '',
+    'getPoteMax': 'param1=-1', 'getPoteNow': 'param1=-1',
+    'getInheritedWashPotential': '', 'getInheritableWashPotential': '',
 }
 STATIC = {'getStardustForStar': 'param1,param2=0', 'getStardustBalance': ''}
 
 
 def harness(cases, simple):
     source = (ROOT / 'client/src/stages/084_Equip.as').read_text('utf8')
+    panel = (ROOT / 'client/src/stages/061_PanelEquipAlchemyStart.as').read_text('utf8')
     script = ['const int=Math.trunc;',
               'const GlobalData={$mConfig_simple:%s,$userData:{attrs:{stardust:77}}};' % json.dumps(simple),
               'const GlobalLanguageStr={getLanguageStr:n=>({30021:"命中",30022:"闪避",30023:"暴击",30024:"韧性"})[n]};',
@@ -46,12 +49,21 @@ def harness(cases, simple):
     for name, args in METHODS.items():
         script.append(f' u.{name}=function({args}){{with(this){{{method_body(source, name)}}}}};')
     script.append(' return u;}')
+    script.append('const Tools={clone:value=>structuredClone(value)};')
+    script.append('function inheritPreview(param1,param2,potentialGain=0){'
+                  + method_body(panel, 'inheritPreview') + '}')
     script.append('const cases=%s;' % json.dumps(cases))
-    script.append('console.log(JSON.stringify(cases.map(c=>{const u=makeUnit(c);return {'
+    script.append('console.log(JSON.stringify(cases.map(c=>{const u=makeUnit(c);const result={'
                   'template:u.getTemplateAffixes(),total:[u.getHit(-1,true),u.getFlee(-1,true),u.getCrit(-1,true),u.getTough(-1,true)],'
                   'display:[u.getHit(),u.getFlee(),u.getCrit(),u.getTough()],'
-                  'yield:u.getStardustYield(),cost:u.getStardustAlchemyCost(),text:u.getInheritText(),balance:Equip.getStardustBalance()};})));')
-    run = subprocess.run([shutil.which('node'), '-e', '\n'.join(script)], capture_output=True, text=True, encoding='utf-8')
+                  'yield:u.getStardustYield(),cost:u.getStardustAlchemyCost(),text:u.getInheritText(),balance:Equip.getStardustBalance(),'
+                  'remaining:u.getPoteNow(),transferable:u.getInheritableWashPotential()};'
+                  'if(c.material){const m=makeUnit(c.material);'
+                  'const item=inheritPreview(c.item,m.getTemplateAffixes(),m.getInheritableWashPotential());'
+                  'result.preview=makeUnit({...c,item}).getPoteNow();}'
+                  'return result;})));')
+    run = subprocess.run([shutil.which('node'), '-'], input='\n'.join(script),
+                         capture_output=True, text=True, encoding='utf-8')
     if run.returncode:
         raise AssertionError(run.stderr)
     return json.loads(run.stdout)
@@ -59,6 +71,49 @@ def harness(cases, simple):
 
 @unittest.skipUnless(shutil.which('node'), 'Node is required for the AS behavior harness')
 class StardustClientParityTest(unittest.TestCase):
+    def test_client_previews_only_the_materials_own_remaining_wash_potential(self):
+        simple = {'equip_config': [0, 0, 2, 10]}
+        affixes = dict.fromkeys(('hit', 'flee', 'crit', 'tough'), 0)
+        target = {'eid': 'E_1001_3', 'lv': 1, 'inherit_wash_potential': 2,
+                  'new_4attrs': {**affixes, 'hit': 30}}
+        material = {'eid': 'E_1001_3', 'lv': 2, 'alchemy': [0, 1], 'inherit_wash_potential': 50,
+                    'new_4attrs': {**affixes, 'hit': 73}}
+
+        def case(item):
+            return {'eid': item['eid'], 'pair': ['hit', 'crit'], 'item': item, 'inherit': affixes}
+
+        donor = case(material)
+        old_target = dict(target)
+        del old_target['inherit_wash_potential']
+        before, source, old = harness([
+            {**case(target), 'material': donor}, donor, {**case(old_target), 'material': donor},
+        ], simple)
+        self.assertEqual((source['remaining'], source['transferable']), (57, 7))
+        self.assertEqual((before['remaining'], before['transferable'], before['preview']), (2, 0, 9))
+        self.assertEqual((old['remaining'], old['transferable'], old['preview']), (0, 0, 7))
+
+    def test_client_displays_phase_based_decomposition_and_discounted_cost(self):
+        config = json.loads((ROOT / 'config/reconstruction/full-config.json').read_text(encoding='utf-8'))
+        cfg = config['cfg']
+        simple = {'equip_config': cfg['system_simple']['equip_config']}
+        cases = []
+        expected = []
+        for eid, alchemy, yield_, cost in (
+            ('E_1001_5', [2, 0], 768, 1280),
+            ('E_1001_6', [0, 0], 1024, 2560),
+            ('E_1001_6', [1, 0], 2048, 2560),
+            ('E_1001_6', [2, 0], 3072, 2560),
+            ('E_1001_5', [2, 1], 3072, 5120),
+            ('E_1001_6', [0, 1], 4096, 20480),
+            ('E_1001_5', [2, 2], 12288, 20480),
+        ):
+            pair = cfg['equip'][eid]['pl'][6:8]
+            affixes = dict.fromkeys(('hit', 'flee', 'crit', 'tough'), 0)
+            item = {'eid': eid, 'lv': 1, 'alchemy': alchemy, 'new_4attrs': affixes}
+            cases.append({'eid': eid, 'pair': pair, 'item': item, 'inherit': affixes})
+            expected.append((yield_, cost))
+        self.assertEqual([(row['yield'], row['cost']) for row in harness(cases, simple)], expected)
+
     def test_client_affixes_yield_and_cost_match_server(self):
         config = json.loads((ROOT / 'config/reconstruction/full-config.json').read_text(encoding='utf-8'))
         cfg = config['cfg']

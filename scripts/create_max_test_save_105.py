@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'server'))
 from gateway import Backend
 from gameplay_common import grant_reward,equipment_exclusive_ids
+from equipment_growth_v2 import instance_affixes
 from gameplay_roster import GameplayRosterEquipment
 from cultivation_rules import active,cap,used,WEIGHTS,SCHEMA
 from equipment_growth_v2 import effective_cap
@@ -156,7 +157,7 @@ def main():
                             haloLv=int(simple['equipwash'][5]),haloExp=0,lock=True,
                             stat_roll_ppm=1_000_000 if int(row['type'])==6 else 1_200_000 if eid in exclusive else 1_150_000,
                             equipment_v2_version=1,wash_schema_version=1)
-                pair = row['pl'][6:8]
+                pair = instance_affixes(item, row)
                 wash = dict.fromkeys(['hit','flee','crit','tough'],0)
                 if len(pair)==2 and pair[0] in wash and pair[1] in wash and pair[0]!=pair[1]:
                     budget = int(simple['equip_config'][3])*8*gear_cap

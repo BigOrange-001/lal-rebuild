@@ -1,0 +1,328 @@
+      // Bitmap silhouettes face right. The timeline rotates them onto the actual
+      // flight path; cards spin independently of their throwing direction.
+      private static const VOLLEY_COLORS106:Object={
+         ricochetBlade:0xFFE6A2,ricochetShot:0xFFC888,ricochetKnife:0xC4DCFF,
+         tideRelay:0x65E5DE,runeBolt:0xA89AFF,goldWave:0xFFCB57,prism:0xFFCB57,echo:0xFFCB57,venomArrow:0x9BDF45,
+         sunbeam:0xFFF1AB,lightning:0xA884FF,tide:0x56DFEA,wall:0xE9BF66,
+         glaive:0xE8B953,boomerang:0xE88746,orb:0x58D5F4,verdictCard:0xFFC957,
+         card:0xE99B4A,goldCard:0xFFCE3F,redCard:0xF5595D,blueCard:0x4AB1FF,
+         frostArrow:0x88EBFF,knife:0xA7BDDD,spiritArrow:0xA6EAFF,pix:0xEE97FF,
+         hex:0x75CEFF,bounce:0xFF702A,pillar:0xFF8336,rocket:0xFFB145,
+         deathRocket:0xFF7080,bomb:0xFFAD45,cask:0x94D449,clock:0xFFD460,
+         clocks:0xFFC353,mushroom:0xE774BE,spores:0xA7D956,sporesOne:0xA7D956,
+         bait:0x6CDCC8,shark:0x6CDCC8,firework:0xFF9771,nova:0xFF672E,
+         poisonPop:0xA2DD4F,pulse:0x8CE4FF,magnet:0xAB8EFF,growth:0xD991F3,
+         gem:0x88EDFF,crows:0xA168BA,aces:0xFFCB68,pickCard:0xFFBF52
+      };
+      // The normal, super and pursuit waves share the same gold, right-facing effectDB animation.
+      public static function volleyNativeArt106(kind:String) : String
+      {
+         if(kind=="prism" || kind=="echo" || kind=="goldWave") return "e516";
+         return null;
+      }
+      private static function volleyTexture106(kind:String) : String
+      {
+         switch(kind)
+         {
+            case "verdictCard": case "card": case "goldCard": case "redCard": case "blueCard":return "card";
+            case "ricochetBlade":return "crossblade";
+            case "ricochetShot":return "slug";
+            case "runeBolt":return "rune";
+            case "tideRelay":return "drop";
+            case "ricochetKnife":case "knife":return "knife";
+            case "goldWave":case "prism":case "echo":return "crescent";
+            case "glaive":return "glaive";
+            case "boomerang":return "boomerang";
+            case "tide":return "surf";
+            case "venomArrow":case "frostArrow":case "spiritArrow":return "arrow";
+            case "wall":return "shield";
+            case "lightning":return "arc";
+            case "rocket":case "deathRocket":case "hex":return "rocket";
+            case "clock":return "clock";
+            case "cask":return "cask";
+            case "mushroom":return "mushroom";
+            case "bait":return "fish";
+            case "bomb":return "bomb";
+            case "bounce":return "flame";
+            case "pix":return "wing";
+            case "sunbeam":return "ray";
+         }
+         return "pearl";
+      }
+
+      public static function heroFxPaintV106(id:String) : flash.display.BitmapData
+      {
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         var white:uint=0xFFFFFF;
+         var dark:uint=0x394358;
+         var i:int;
+         g.lineStyle(2,0xDDE7FF,.95);
+         var metal:flash.geom.Matrix=new flash.geom.Matrix();
+         metal.createGradientBox(72,56,1.12,12,20);
+         g.beginGradientFill("linear",[0x64758E,0xCFDCED,0xFFFFFF,0xA3B5CC,0x556479],
+                             [1,1,1,1,1],[0,74,117,167,255],metal);
+         switch(id)
+         {
+            case "face0": case "face1": case "face2": case "face3": case "card":
+               g.lineStyle(1.7,0xFFD984);g.drawRoundRect(29,19,38,54,6);g.endFill();
+               g.beginGradientFill("linear",[0xFEEDBC,0xFFFCED,0xCAB07D],[1,1,1],[0,132,255],metal);
+               g.drawRoundRect(32,22,32,48,4);g.endFill();
+               g.lineStyle(1.8,dark);g.drawRoundRect(34,23,28,45,4);
+               g.beginFill(id=="face1" || id=="face2" ? 0xAC3446 : dark);
+               if(id=="face1")
+               {
+                  g.moveTo(48,55);g.curveTo(32,42,40,37);g.curveTo(45,34,48,41);
+                  g.curveTo(55,31,58,40);g.curveTo(60,45,48,55);
+               }
+               else if(id=="face0")
+               {
+                  g.moveTo(48,33);g.curveTo(28,53,45,49);g.lineTo(42,55);g.lineTo(54,55);
+                  g.lineTo(51,49);g.curveTo(68,53,48,33);
+               }
+               else if(id=="face3")
+               {
+                  g.drawCircle(48,38,5);g.drawCircle(43,45,5);g.drawCircle(53,45,5);
+                  g.moveTo(48,45);g.lineTo(42,55);g.lineTo(54,55);g.lineTo(48,45);
+               }
+               else {g.moveTo(48,33);g.lineTo(56,45);g.lineTo(48,56);g.lineTo(40,45);g.lineTo(48,33);}
+               g.endFill();
+               g.drawCircle(38,28,1.4);g.drawCircle(58,63,1.4);g.lineStyle(1,0xFFF0C9);
+               if(id=="card" || id=="face2"){g.moveTo(46,39);g.lineTo(48,35);g.lineTo(51,42);}
+               g.lineStyle(1.4,0x6F4B2D);g.moveTo(36,33);g.lineTo(40,33);g.moveTo(56,59);g.lineTo(60,59);break;
+            case "arrow":
+               g.moveTo(11,45);g.lineTo(64,45);g.lineTo(58,37);g.lineTo(86,48);g.lineTo(58,59);g.lineTo(64,51);g.lineTo(11,51);g.lineTo(6,58);g.lineTo(13,48);g.lineTo(6,38);g.lineTo(18,45);g.endFill();
+               g.lineStyle(1.7,0xFFFFFF);g.moveTo(18,47);g.lineTo(79,47);g.lineTo(62,41);
+               g.lineStyle(2,0x78889B);g.moveTo(27,43);g.lineTo(16,34);g.lineTo(32,40);
+               g.moveTo(27,53);g.lineTo(16,62);g.lineTo(32,55);break;
+            case "crescent": case "surf":
+               g.moveTo(19,5);g.curveTo(95,48,19,91);g.curveTo(56,48,19,5);g.endFill();
+               g.lineStyle(3,white,.8);g.moveTo(26,12);g.curveTo(83,48,26,84);
+               g.lineStyle(1.6,0xF3FFFF);g.moveTo(26,9);g.curveTo(84,48,26,87);
+               g.lineStyle(1,0x7489AA);g.moveTo(36,24);g.curveTo(65,48,36,72);
+               if(id=="surf"){g.moveTo(45,34);g.curveTo(70,19,60,40);g.curveTo(53,30,53,43);}break;
+            case "crossblade":
+               for(i=0;i<4;i++)
+               {
+                  var radial:Number=i*Math.PI*.5;
+                  var cx:Number=Math.cos(radial);var cy:Number=Math.sin(radial);
+                  g.moveTo(48+6*cx-5*cy,48+6*cy+5*cx);
+                  g.curveTo(48+22*cx-15*cy,48+22*cy+15*cx,48+38*cx-9*cy,48+38*cy+9*cx);
+                  g.lineTo(48+25*cx+2*cy,48+25*cy-2*cx);
+                  g.lineTo(48+12*cx+6*cy,48+12*cy-6*cx);
+                  g.lineTo(48+6*cx-5*cy,48+6*cy+5*cx);
+               }
+               g.endFill();g.lineStyle(2,0xFFE6A0);g.beginFill(0x9D7130);g.drawCircle(48,48,10);
+               g.endFill();g.beginFill(0x3AA6B3);g.drawCircle(48,48,5);g.endFill();
+               g.lineStyle(1,white);g.moveTo(45,48);g.lineTo(48,44);g.lineTo(51,48);break;
+            case "slug":
+               g.moveTo(25,42);g.lineTo(58,42);g.curveTo(70,42,76,48);
+               g.curveTo(70,55,58,55);g.lineTo(25,55);g.lineTo(25,42);g.endFill();
+               g.lineStyle(2.5,0xFFD87A);g.moveTo(34,42);g.lineTo(34,55);break;
+            case "drop":
+               g.moveTo(17,47);g.curveTo(35,49,47,36);g.curveTo(71,29,74,47);
+               g.curveTo(73,71,48,59);g.curveTo(34,49,17,47);g.endFill();
+               g.lineStyle(2,white);g.moveTo(48,42);g.curveTo(61,33,66,42);break;
+            case "rune":
+               g.drawCircle(48,48,14);g.endFill();g.lineStyle(2,white,.88);
+               g.drawEllipse(23,39,49,18);g.moveTo(45,40);g.lineTo(53,45);g.lineTo(43,50);g.lineTo(51,55);break;
+            case "glaive":case "boomerang":
+               var arms:int=id=="glaive" ? 4 : 2;
+               for(i=0;i<arms;i++){var a:Number=i*(arms==4 ? Math.PI/2 : 1.95);var u:Number=Math.cos(a);var v:Number=Math.sin(a);
+                  g.moveTo(48,48);g.lineTo(48+34*u-12*v,48+34*v+12*u);g.lineTo(48+22*u+4*v,48+22*v-4*u);g.lineTo(48+8*v,48-8*u);}
+               g.endFill();g.beginFill(dark);g.drawCircle(48,48,5);break;
+            case "knife":g.moveTo(15,53);g.lineTo(37,43);g.lineTo(86,35);g.lineTo(51,56);g.lineTo(38,52);g.lineTo(21,59);break;
+            case "ray":case "arc":
+               g.moveTo(4,48);g.lineTo(39,43);g.lineTo(33,50);g.lineTo(91,43);g.lineTo(49,53);g.lineTo(54,47);g.lineTo(4,52);break;
+            case "shield":g.moveTo(32,25);g.lineTo(56,21);g.lineTo(68,38);g.lineTo(65,62);g.lineTo(46,74);g.lineTo(29,58);g.lineTo(32,25);g.endFill();g.lineStyle(3,dark);g.moveTo(48,26);g.lineTo(48,67);g.moveTo(33,35);g.lineTo(47,42);g.lineTo(64,31);
+               g.beginFill(white);g.drawCircle(48,45,5);g.endFill();break;
+            case "rocket":g.moveTo(16,40);g.lineTo(31,41);g.curveTo(56,29,78,47);g.curveTo(58,64,31,54);g.lineTo(16,58);g.lineTo(24,48);g.lineTo(16,40);g.endFill();g.beginFill(dark);g.drawCircle(56,46,3.5);g.endFill();g.lineStyle(2,0x8295AA);
+               g.moveTo(65,39);g.curveTo(57,48,65,56);g.moveTo(35,39);g.lineTo(28,30);g.lineTo(48,38);
+               g.moveTo(35,55);g.lineTo(28,65);g.lineTo(48,56);break;
+            case "cask":g.drawRoundRect(29,30,38,36,10);g.endFill();g.lineStyle(4,dark);g.moveTo(36,32);g.lineTo(36,64);g.moveTo(60,32);g.lineTo(60,64);break;
+            case "mushroom":g.drawRoundRect(42,47,12,21,7);g.endFill();g.beginFill(white);g.moveTo(23,48);g.curveTo(44,1,73,48);g.curveTo(48,59,23,48);g.endFill();g.beginFill(dark);g.drawCircle(41,39,3);g.drawCircle(55,36,3);break;
+            case "clock":case "bomb":
+               g.drawCircle(48,49,17);g.endFill();g.lineStyle(3,dark);
+               if(id=="clock"){g.moveTo(48,35);g.lineTo(48,49);g.lineTo(57,53);g.drawCircle(48,49,14);}
+               else {g.lineStyle(3,white);g.moveTo(51,32);g.curveTo(55,16,65,26);g.drawCircle(66,25,3);}break;
+            case "fish":g.drawEllipse(32,37,40,20);g.moveTo(37,47);g.lineTo(22,34);g.lineTo(22,61);g.lineTo(37,47);break;
+            case "flame":g.moveTo(10,42);g.curveTo(26,49,39,35);g.curveTo(73,26,79,48);g.curveTo(65,69,34,56);g.lineTo(17,60);g.lineTo(31,49);break;
+            case "wing":g.moveTo(67,48);g.curveTo(43,8,20,26);g.curveTo(23,50,62,49);g.curveTo(30,49,30,66);g.curveTo(50,73,67,48);break;
+            case "ring":g.endFill();g.lineStyle(3.5,white,.9);g.drawCircle(48,48,35);break;
+            case "spark":g.moveTo(48,13);g.lineTo(54,41);g.lineTo(77,48);g.lineTo(54,54);g.lineTo(48,82);g.lineTo(42,54);g.lineTo(17,48);g.lineTo(42,42);break;
+            case "pearl":g.drawCircle(48,48,15);g.endFill();g.lineStyle(2,white,.7);g.drawEllipse(24,39,48,18);break;
+            default:return null;
+         }
+         g.endFill();
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(96,96,true,0);
+         var holder:flash.display.Sprite=new flash.display.Sprite();holder.addChild(shape);
+         shape.filters=[new flash.filters.GlowFilter(0xFFFFFF,.52,4,4,1.25)];
+         bmp.draw(holder,null,null,null,null,true);return bmp;
+      }
+
+      public static function heroFxSpritesV106(kind:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,seed:int,out:Array,p:Object) : void
+      {
+         if(!p) return;
+         var duration:Number=Math.max(.01,p.flight);
+         var q:Number=t/duration;
+         var area:Boolean=kind.indexOf("area_")==0;
+         var style:String=area ? kind.substr(5) : kind;
+         var col:uint=VOLLEY_COLORS106.hasOwnProperty(style) ? uint(VOLLEY_COLORS106[style]) : 0xFFEDBB;
+         var i:int;
+         if(kind=="planted")
+         {
+            var opacity:Number=hfxClamp106((1-q)*5);
+            hfxPut106(out,"ring",tx,ty,.4,.4,0,.40*opacity,0xA6DE69,true,.34);
+            hfxPut106(out,"mushroom",tx,ty-10,.82,.82,0,opacity,0xEF89AD,false);
+            return;
+         }
+         if(kind=="charge")
+         {
+            hfxPut106(out,"bomb",tx+14,ty-26,.68,.68,Math.sin(q*10)*.18,1,0xFFAD66,false);
+            hfxPut106(out,"spark",tx+26,ty-43,.25,.25,t*11,1,0xFFE098);
+            return;
+         }
+         if(area || kind=="contact")
+         {
+            if(q>=1)return;
+            var radius:Number=kind=="contact" ? .32 : 1.55;
+            var inward:Boolean=style=="magnet";
+            var r:Number=radius*(inward ? 1-q : .16+hfxOut106(q));
+            hfxPut106(out,"ring",tx,ty,r,r,0,1-q,col,true,.46);
+            // Distinct silhouettes at the burst center remain readable behind the popups.
+            if(style=="growth")
+            {
+               for(i=0;i<5;i++)
+               {
+                  var petal:Number=i*Math.PI*.4+q*.6;
+                  hfxPut106(out,"wing",tx+Math.cos(petal)*28*r,ty+Math.sin(petal)*17*r-8,.72,.6,petal,1-q,col);
+               }
+            }
+            if(style=="pillar")
+               hfxPut106(out,"spark",tx,ty-45*q,.7*(1-q),1.7*(1-q),0,.92,0xFFF6A8);
+            if(style=="clocks")
+               hfxPut106(out,"clock",tx,ty-18,.95+q,.95+q,q*2,1-q,col,false);
+            if(style=="gem")
+               for(i=0;i<6;i++)
+               {
+                  var rayAngle:Number=i*Math.PI/3;
+                  hfxPut106(out,"ray",tx+Math.cos(rayAngle)*26*r,ty+Math.sin(rayAngle)*16*r,
+                            1.12*r,.6,rayAngle,1-q,col);
+               }
+            if(style=="pulse" || style=="magnet")
+            {
+               hfxPut106(out,"pearl",tx,ty-10,.7,.7,q*3,1-q,col,false);
+               hfxPut106(out,"ring",tx,ty-10,r*.72,r*.72,q*3,.85*(1-q),col,true,.62);
+            }
+            if(style=="firework" || style=="nova" || style=="rocket" || style=="deathRocket" || style=="bomb")
+               for(i=0;i<8;i++)
+               {
+                  var burstAngle:Number=i*Math.PI/4+seed*.24;
+                  var burstSize:Number=(style=="deathRocket" ? 1.4 : 1)*r;
+                  hfxPut106(out,"flame",tx+Math.cos(burstAngle)*23*burstSize,
+                           ty+Math.sin(burstAngle)*17*burstSize,.65*(1-q),.38,burstAngle,1-q,col);
+               }
+            if(style=="cask" || style=="poisonPop" || style=="spores" || style=="sporesOne" || style=="sporePop")
+               for(i=0;i<7;i++)
+                  hfxPut106(out,"pearl",tx+Math.sin(seed+i*4)*q*44,ty-q*(22+i*5),.16+.35*q,.22+.28*q,i,.7*(1-q),0xA9DC59);
+            if(style=="spores" || style=="sporesOne")
+               hfxPut106(out,"mushroom",tx,ty-4,.8*(1-q),.9*(1-q),q*.3,1-q,0xDD78C3,false);
+            if(style=="pillar")
+               for(i=-1;i<=1;i++)
+                  hfxPut106(out,"flame",tx+i*15,ty-14-30*Math.sin(Math.PI*q),1.6*(1-q),.9,-Math.PI/2,1-q,0xFFBD53);
+            for(i=0;i<(area?9:4);i++)
+            {
+               var a:Number=i*2.39996+seed;
+               var plume:Boolean=style=="pillar" || style=="spores" || style=="sporesOne" || style=="crows";
+               hfxPut106(out,style=="gem" ? "knife" : style=="pillar" ? "flame" : style=="crows" ? "wing" : "spark",
+                  tx+Math.cos(a)*r*33,ty+Math.sin(a)*r*15-(plume ? q*55 : 5),.13+.25*(1-q),plume ? .7 : .28,a,.95*(1-q),col);
+            }
+            return;
+         }
+         if(kind.substr(-3)=="Fan")
+         {
+            if(q>1) return;
+            var shaft:String=kind.substr(0,kind.length-3);
+            var heading:Number=Math.atan2(ty-sy,tx-sx);
+            var dist:Number=Math.sqrt((tx-sx)*(tx-sx)+(ty-sy)*(ty-sy));
+            var count:int=shaft=="hex" ? 5 : 7;
+            var tint:uint=VOLLEY_COLORS106[shaft];
+            // A fixed fan across the lane, widening from the same muzzle. Outer
+            // shafts stay within the board rather than flying into adjacent lanes.
+            var width:Number=Math.min(100,dist*.47)*q;
+            for(i=0;i<count;i++)
+            {
+               var side:Number=2*i/(count-1)-1;
+               var xx:Number=sx+(tx-sx)*q-Math.sin(heading)*side*width;
+               var yy:Number=sy+(ty-sy)*q+Math.cos(heading)*side*width-10;
+               var aim:Number=heading+Math.atan2(side*Math.min(100,dist*.47),Math.max(1,dist));
+               hfxPut106(out,"ray",xx-Math.cos(aim)*15,yy-Math.sin(aim)*15,.50,.35,aim,.62,tint);
+               hfxPut106(out,volleyTexture106(shaft),xx,yy,.69,.69,aim,1,tint,false);
+               hfxPut106(out,"spark",xx+Math.cos(aim)*18,yy+Math.sin(aim)*18,.13,.16,aim,.86,0xEEFFFF);
+               if(shaft=="spiritArrow" || shaft=="frostArrow")
+                  hfxPut106(out,"spark",xx-Math.cos(aim)*(24+8*Math.sin(t*18+i)),yy-Math.sin(aim)*26,
+                            .12,.10,i+t*3,.6*(1-q),tint);
+            }
+            return;
+         }
+         var back:Boolean=kind=="orb" || kind=="glaive" || kind=="boomerang";
+         if(q>(back ? 2 : 1))return;
+         var u:Number=q>1 ? 2-q : q;
+         var dx:Number=tx-sx;var dy:Number=ty-sy;
+         var len:Number=Math.max(1,Math.sqrt(dx*dx+dy*dy));
+         var bend:Number=Number(p.spread)*Math.sin(Math.PI*u);
+         var lob:Boolean=kind=="mushroom" || kind=="clock" || kind=="bomb" || kind=="cask" || kind=="bait";
+         var x:Number=sx+dx*u-dy/len*bend;
+         var y:Number=sy+dy*u+dx/len*bend-(lob ? 54*Math.sin(Math.PI*u) : 0)-10;
+         var angle:Number=Math.atan2(dy,dx)+(q>1 ? Math.PI : 0);
+         var tex:String=volleyTexture106(kind);
+         var scale:Number=tex=="crescent" || tex=="surf" ? 1.6 : kind=="deathRocket" ? 1.2 : .84;
+         if(tex=="crossblade") angle=Number(p.spin || 0)+t*13;
+         else if(tex=="card" || tex=="glaive" || tex=="boomerang") angle+=u*(tex=="card" ? 2 : 7);
+         if(tex=="wall" || tex=="shield")
+         {
+            for(i=-2;i<=2;i++) {
+               var wx:Number=x-dy/len*i*20;var wy:Number=y+dx/len*i*20;
+               hfxPut106(out,"knife",wx+dx/len*18,wy+dy/len*18,.92,.52,angle,.90,0xFFF1C0,false);
+               hfxPut106(out,"shield",wx,wy,.78,.92,angle+Math.PI*.5,.98,col,false);
+            }
+            return;
+         }
+         if(tex=="arc" || tex=="ray")
+         {
+            hfxPut106(out,tex,(sx+x)/2,(sy+y)/2,Math.max(.05,len*u/84),tex=="arc" ? 1.3 : .85,angle,.90,col);
+            hfxPut106(out,"spark",x,y,.52,.6,t*3,1,col);return;
+         }
+         var body:String=kind=="verdictCard" && p.face>=0 ? "face"+(int(p.face)%4) : tex;
+         for(i=3;i>0;i--)
+            hfxPut106(out,body,x-Math.cos(Math.atan2(dy,dx))*(q>1?-1:1)*i*6,y-Math.sin(Math.atan2(dy,dx))*(q>1?-1:1)*i*6,
+                     scale*(1-i*.1),scale*(1-i*.1),angle,.12*(4-i),col);
+         hfxPut106(out,body,x,y,scale,scale,angle,1,col,false);
+         if(tex=="crescent" || tex=="surf")
+         {
+            var normal:Number=Math.atan2(dy,dx);
+            var rim:uint=tex=="crescent" ? 0xFFF1AC : 0xC9FFFF;
+            hfxPut106(out,tex,x+dx/len*5,y+dy/len*5,scale*.74,scale*.92,normal,.70,rim);
+            for(i=0;i<7;i++)
+            {
+               var offset:Number=(i-3)*12;
+               var trail:Number=6+15*(.5+.5*Math.sin(t*19+i*2))+Math.abs(i-3)*3;
+               hfxPut106(out,"spark",x-dx/len*trail-dy/len*offset,y-dy/len*trail+dx/len*offset,
+                         .10+.06*Math.sin(i+t*8),.16,normal+t,.74,rim);
+            }
+         }
+         else if(tex=="crossblade")
+         {
+            hfxPut106(out,"ring",x,y,.60,.60,angle,.25,0xFFE29E);
+            hfxPut106(out,"spark",x+Math.cos(angle)*26,y+Math.sin(angle)*26,.18,.16,angle,.9,0xFFFADE);
+         }
+         else if(tex=="card")
+         {
+            hfxPut106(out,"spark",x+Math.cos(angle-.9)*15,y+Math.sin(angle-.9)*15,.16,.17,t*4,.82,0xFFF5C3);
+         }
+         else if(tex=="arrow" || tex=="rocket" || tex=="flame")
+         {
+            hfxPut106(out,"ray",x-dx/len*30,y-dy/len*30,.6,.30,angle,.65,col);
+            hfxPut106(out,"spark",x+dx/len*19,y+dy/len*19,.15,.13,angle,.88,0xFFF8D4);
+         }
+      }

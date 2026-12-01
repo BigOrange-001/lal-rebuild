@@ -127,6 +127,8 @@ def build_static_config(path):
  apply_halo_progression(document,in_place=True)
  from skill_books import apply_equipment_calibration
  apply_equipment_calibration(document)
+ from equipment_budget_106 import apply_equipment_budget
+ apply_equipment_budget(document)
  apply_hero_skills_103(document)
  apply_talent_stats_103(document)
  apply_hero_balance_103(document)
@@ -236,6 +238,8 @@ def build_static_config(path):
  # Last: mechanic names are matched against the final skill texts.
  from hero_mechanic_terms_105 import apply_hero_mechanic_terms
  apply_hero_mechanic_terms(document)
+ from hero_active_quality_106 import synchronize_five_star_kits
+ synchronize_five_star_kits(document)
  return document
 
 

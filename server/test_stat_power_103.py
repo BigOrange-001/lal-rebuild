@@ -51,11 +51,18 @@ function Skill(sid,lv=1,superSkill=false,book=false){
  isEquipUp:actions[0]?.[0]==='equipup',activeNativeSource:null},input.skillMethods);
 }
 function SkillSet(sid,owner,lv=1,superSkill=false){return Skill(sid,lv,superSkill);}
+function EquipData(d){
+ const p=d.pl;
+ Object.assign(this,{dataObj:d,id:d.id,hp0:p[0],ap0:p[1],d10:p[2],d20:p[3],speed:p[4],range:p[5],
+  newAttr1:p[6],newAttr2:p[7]});
+ this.hasAttr=k=>k===this.newAttr1||k===this.newAttr2;
+}
 function Equipment(id){
- let row=profile.my_equips[id],d=cfg.equip[row.eid],p=d.pl;
+ let row=profile.my_equips[id],d=cfg.equip[row.eid];
  let unit=attach({my_data:row,id,lv:row.lv||1,slv:row.slv||1,haloLv:row.halo?.lv||row.haloLv||0,
  magic:row.magic||[0,0,0,0],magicStage5:row.magic_stage5||0,symp:row.symp??-1,runeLv:row.rune_lv||0,
- _Properties_rate:1,equipData:{id:row.eid,hp0:p[0],ap0:p[1],d10:p[2],d20:p[3],speed:p[4],range:p[5],hasAttr:k=>p.slice(6,8).includes(k)}},input.equipMethods);
+ _Properties_rate:1},input.equipMethods);
+ unit.equipData=unit.instanceDefinition(new EquipData(d),row);
  for(let key of ['hit','flee','crit','tough'])unit[key]=(row.new_4attrs||row)[key]||0;
  for(let key of ['hit','flee','crit','tough'])unit['inherit'+key[0].toUpperCase()+key.slice(1)]=Math.max(0,int((row.inherit_4attrs||{})[key]));
  unit.inheritCount=Math.max(0,int(row.inherit_count));
@@ -66,7 +73,7 @@ function Avatar(id,data=null){
  let row=data||profile.avatars[id],aid=(row.aid||id).split('|')[0],d=cfg.avatar[aid],p=d.pl;
  let tid=typeof row.talent==='string'?row.talent:row.talent?.id,t=cfg.talent[tid];
  let unit=attach({id,mData:row,team:0,otherTeam:0,isOthers:false,demonFury105:-1,lv:row.lv||1,slv:row.slv||1,phase:row.phase||0,
- hp:0,hpMax:0,ap:0,dePh:0,deMa:0,hit:0,flee:0,crit:0,tough:0,speed:0,range:0,
+ hp:0,hpMax:0,ap:0,dePh:0,deMa:0,hit:0,flee:0,crit:0,tough:0,speed:0,range:0,camilleWild:false,abilitySerial:0,
  hpP:row.hp||0,apP:row.ap||0,dePhP:row.de_ph||0,deMaP:row.de_ma||0,cultureSchema:row.culture_schema||'',
  equips:[],abyssRelic104:null,bondLineup104:profile.team[0],mDestiny:null,mDNdata:null,buffs:{},skin2:{},abilityState:{},abilityEntryAttack:0,manualAttackRangeOverride:NaN,
  initializingFightAttributes:false,previewTeamTalentBonuses:null,yasuoCritBonus104:0,getManualBattleStack:()=>0,getManualTimedStack:()=>0,clear:()=>{},
@@ -111,6 +118,10 @@ class StatPower103Tests(unittest.TestCase):
         cls.document = copy.deepcopy(backend.config)
         backend.db.close()
         cls.avatar_methods = methods('137_Avatar.as', {
+            'ftPassive106':'kind',
+            'ftaAttack106':'base','ftaCrit106':'','ftbStatus106':'key','ftbHitStat106':'base',
+            'ftbFleeStat106':'base','ftbPhysicalDefense106':'base','ftcPassive106':'kind',
+            'ftcFlee106':'base','ftcAttack106':'base','ftcPhysicalDefense106':'base','ftcMagicDefense106':'base',
             'applyAbyssRelic104':'stat,value','abyssRelicPowerRate104':'',
             'skin2Initialize':'','s2Family':'','sixNextPassive105':'name','sixStarPassive105':'','demonAttack105':'value','demonPassive105':'','demonIs105':'','getBondRows104':'','bondPanel104':'stat,value','updateBondSkills104':'','getEquipmentBondRows104':'','equipmentSkillId104':'source','equipmentOutputRate104':'',
             'getHpMax':'param1=-1,param2=-1,param3=false','getDamage':'param1=-1,param2=-1,param3=false',
@@ -122,6 +133,7 @@ class StatPower103Tests(unittest.TestCase):
             'applyOwnedGuildResearch':'param1,param2','getBookCombatBonus':'stat','ownGrowthValue':'effect',
             'teamTalentFlat':'effect','getPower':'param1=false,param2=-1,param3=false','getPowerBase104':'param1=false,param2=-1,param3=false','initFightAttr':''})
         cls.equip_methods = methods('084_Equip.as', {
+            'instanceDefinition':'definition,item',
             'getHpMax':'param1=-1,param2=false','getDamage':'param1=-1,param2=false',
             'getDePh':'param1=-1','getDeMa':'param1=-1','getSpeed':'','getRange':'',
             'getHit':'param1=-1,param2=false','getFlee':'param1=-1,param2=false',
@@ -222,6 +234,7 @@ class StatPower103Tests(unittest.TestCase):
 
     def test_eight_star_gear_without_terminal_row_matches_battle_projection(self):
         legacy=copy.deepcopy(self.document)
+        legacy['cfg']['system_simple']['equip_alchemy'].pop('regular_main_stat_budgets', None)
         legacy['cfg']['system_simple']['equip_alchemy']['phase'].pop('8_0',None)
         for base in (3,5,6):
             profile=self.profile()
@@ -235,7 +248,26 @@ class StatPower103Tests(unittest.TestCase):
             profile['my_equips']['weapon'].update(eid=f'E_1001_{base}',alchemy=[0,8-base])
             self.compare(profile)
 
+    def test_signature_and_low_origin_budget_match_equipped_panel(self):
+        iid = 'A_1208_6|1'
+        for eid, roll in [('E_1031_6', 1200000), ('E_1002_2', 850000), ('E_1002_2', 1150000)]:
+            profile = self.profile()
+            hero = profile['avatars'].pop('A_1137_6|1')
+            hero['aid'] = 'A_1208_6'
+            profile['avatars'][iid] = hero
+            profile['team'][0][0] = iid
+            quality = int(eid.rsplit('_', 1)[1])
+            profile['my_equips']['weapon'].update(eid=eid, stat_roll_ppm=roll, alchemy=[0, 8-quality])
+            self.compare(profile)
+
     def test_inherited_affixes_match_native_panel_and_battle(self):
+        for pair in (None, ['crit', 'hit']):
+            profile = self.profile()
+            weapon = profile['my_equips']['weapon']
+            weapon.update(eid='E_1004_5', new_4attrs={'flee':12,'tough':9,'crit':8,'hit':7})
+            if pair:
+                weapon['native_affixes'] = pair
+            self.compare(profile)
         profile=self.profile()
         # E_1001 declares hit/crit; inherited flee/tough must still count.
         profile['my_equips']['weapon'].update(inherit_4attrs={'hit':40,'flee':130,'crit':0,'tough':77},inherit_count=2)

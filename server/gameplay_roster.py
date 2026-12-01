@@ -24,12 +24,15 @@ from equipment_magic import (
 from equipment_growth_v2 import (
     alchemy_upgrade_steps as equipment_alchemy_upgrade_steps,
     bounded_wash_values,
+    inherited_wash_potential,
+    instance_affixes, stamp_new_affixes,
     effective_cap as equipment_effective_cap,
     main_stat as equipment_main_stat,
     migrate_item_wash,
     migrate_pending_save,
     roll_for_new_item,
     upgrade_result as equipment_upgrade_result,
+    wash_point_cap,
     wash_roll as equipment_wash_roll,
     wash_stats as equipment_wash_stats,
     template_wash_stats as equipment_template_wash_stats,
@@ -264,16 +267,17 @@ class GameplayRosterEquipment:
                 changed = True
             definition = self.equipment.get(item.get("eid"), {})
             is_book = isinstance(definition, dict) and int(definition.get("type", 0) or 0) == 6
-            pl = definition.get("pl", []) if isinstance(definition, dict) else []
-            pair = tuple(v for v in pl[6:8] if v in ("hit", "tough", "crit", "flee")) if len(pl) >= 8 else ()
+            pair = instance_affixes(item, definition)
+            if pair and "legacy_affixes_106" in definition and "native_affixes" not in item:
+                item["native_affixes"] = list(pair)
+                changed = True
             pending_for_item = isinstance(pending, dict) and pending.get("eqid") == eqid
             if not is_book and not pending_for_item and len(pair) == 2 and migrate_item_wash(item, pair):
                 changed = True
             if not is_book and len(pair) == 2 and pair[0] != pair[1]:
                 try:
                     migrated = int(item.get("wash_schema_version", 0) or 0) >= 1
-                    cfg = self.simple.get("equip_config", [])
-                    cap = max(0, int(cfg[3]) * self._equip_star(item) * max(1, int(item.get("lv", 1))))
+                    cap = self._equip_wash_point_cap(item)
                 except (TypeError, ValueError, IndexError, GameplayFault):
                     migrated = False
                 if migrated:
@@ -335,9 +339,8 @@ class GameplayRosterEquipment:
         item = equips[key]
         self._normalize_equip_attrs(item)
         definition = self.equipment.get(item.get("eid"), {})
-        pl = definition.get("pl", []) if isinstance(definition, dict) else []
         is_book = int(definition.get("type", 0)) == 6 if isinstance(definition, dict) else False
-        pair = tuple(v for v in pl[6:8] if v in ("hit", "tough", "crit", "flee")) if len(pl) >= 8 else ()
+        pair = instance_affixes(item, definition)
         if not is_book:
             if len(pair) != 2 or pair[0] == pair[1]:
                 self._fail("InvalidConfig", f"Equipment {item.get('eid')} has no valid two-attribute wash pair")
@@ -379,6 +382,11 @@ class GameplayRosterEquipment:
         except (IndexError, TypeError, ValueError):
             self._fail("InvalidEquipment", "Equipment has an invalid star tier")
 
+    def _equip_wash_point_cap(self, item):
+        points_per_star_level = self.simple.get("equip_config", [])[3]
+        level = max(1, int(item.get("lv", 1)))
+        return wash_point_cap(item, points_per_star_level, self._equip_star(item), level)
+
     def _equip_alchemy_rate(self, item, column):
         table = self.simple.get("equip_alchemy", {})
         phases = table.get("phase", {}) if isinstance(table, dict) else {}
@@ -389,6 +397,14 @@ class GameplayRosterEquipment:
         extra = int(alchemy[1]) if isinstance(alchemy, list) and len(alchemy) > 1 else 0
         base_star = int(str(item.get("eid", "")).rsplit("_", 1)[1])
         start, end = f"{base_star}_0", f"{base_star + extra}_{phase}"
+        budgets = table.get("regular_main_stat_budgets")
+        if column == 0 and budgets and not stardust_is_skill_book(item["eid"]):
+            if base_star + extra >= 8:
+                end = "8_0"
+            origin = table.get("ordinary_origin_by_item", {}).get(item["eid"])
+            if origin:
+                budgets = table["ordinary_origin_budgets"][origin]
+            return budgets[end] / budgets[start]
         rate = 1.0
         for key, row in phases.items():
             if str(key) > start and str(key) <= end:
@@ -904,8 +920,7 @@ class GameplayRosterEquipment:
             if isinstance(pending, dict) and pending.get("eqid") in p.get("my_equips", {}):
                 item = p["my_equips"][pending["eqid"]]
                 definition = self.equipment.get(item.get("eid"), {})
-                pl = definition.get("pl", []) if isinstance(definition, dict) else []
-                pair = tuple(v for v in pl[6:8] if v in ("hit", "tough", "crit", "flee")) if len(pl) >= 8 else ()
+                pair = instance_affixes(item, definition)
                 if len(pair) == 2:
                     migrate_item_wash(item, pair)
             # The client charges the roll when it is made; cancel discards the
@@ -917,27 +932,23 @@ class GameplayRosterEquipment:
             eqid, item = self._equip(p, pending["eqid"])
             item = p["my_equips"][eqid]
             definition = self.equipment.get(item.get("eid"), {})
-            pl = definition.get("pl", []) if isinstance(definition, dict) else []
-            pair = tuple(v for v in pl[6:8] if v in ("hit", "tough", "crit", "flee")) if len(pl) >= 8 else ()
+            pair = instance_affixes(item, definition)
             if len(pair) != 2:
                 self._fail("InvalidConfig", "Equipment wash pair is invalid")
             try:
                 needs_wash_migration = int(item.get("wash_schema_version", 0) or 0) < 1
             except (TypeError, ValueError, OverflowError):
                 needs_wash_migration = True
+            cap = self._equip_wash_point_cap(item)
             if needs_wash_migration:
                 migrate_pending_save(item, pending, pair)
             else:
                 values = self._normalize_equip_attrs(item)
-                cfg = self.simple.get("equip_config", [])
-                cap = max(0, int(cfg[3]) * self._equip_star(item) * max(1, int(item.get("lv", 1))))
                 gain = bounded_wash_values(pending.get("rolled", {}), pair,
                                            max(0, cap - sum(values.values())))
                 for key in pair:
                     values[key] += gain[key]
                 item["new_4attrs"] = values
-            cfg = self.simple.get("equip_config", [])
-            cap = max(0, int(cfg[3]) * self._equip_star(item) * max(1, int(item.get("lv", 1))))
             bounded = bounded_wash_values(item["new_4attrs"], pair, cap)
             if bounded != item["new_4attrs"]:
                 item.setdefault("wash_repair_original_v1", copy.deepcopy(item["new_4attrs"]))
@@ -2020,21 +2031,14 @@ class GameplayRosterEquipment:
             spent = {kind: price}
             self._cost(p, spent)
             old = self._normalize_equip_attrs(item)
-            # Native Equip.getPoteNow() computes the remaining wash points as
-            # equip_config[3] * star * level minus existing new_4attrs. The
-            # previous independent 1..n*5 rolls could exceed that budget and
-            # show a negative remaining-potential preview.
-            if len(equip_cfg) <= 3:
-                self._fail("InvalidConfig", "Equipment wash potential configuration is incomplete")
             level = max(1, int(item.get("lv", 1)))
-            point_cap = max(0, int(equip_cfg[3]) * star * level)
+            point_cap = wash_point_cap(item, equip_cfg[3], star, level)
             remaining = max(0, point_cap - sum(old.values()))
             halo_cap = int(self.simple["equipwash"][5])
             if remaining <= 0 and self._equip_wash_halo(item, 0, kind)["lv"] >= halo_cap:
                 self._fail("WashPotentialFull", "Equipment wash potential is already full")
             definition = self.equipment.get(item.get("eid"), {})
-            pl = definition.get("pl", []) if isinstance(definition, dict) else []
-            pair = tuple(v for v in pl[6:8] if v in ("hit", "tough", "crit", "flee")) if len(pl) >= 8 else ()
+            pair = instance_affixes(item, definition)
             if len(pair) != 2:
                 self._fail("InvalidConfig", "Equipment wash pair is invalid")
             rolled = equipment_wash_roll(old, pair, point_cap, n, self.rng, star=star, level=level)
@@ -2105,15 +2109,23 @@ class GameplayRosterEquipment:
             if stardust_inherit_count(target) >= STARDUST_MAX_INHERIT:
                 self._fail("MaxGrowth", "Equipment has reached its inheritance limit")
             self._check_consumable_equipment(p, mat_id, mat, "inheritance")
-            material_affixes = equipment_template_wash_stats(
-                mat, self.equipment.get(mat.get("eid"), {}), self.simple)
+            material_definition = self.equipment.get(mat.get("eid"), {})
+            material_affixes = equipment_template_wash_stats(mat, material_definition, self.simple)
+            # Only the material's own unspent potential transfers. Committed
+            # wash points use its own potential before any inherited capacity.
+            material_cap = self._equip_wash_point_cap(mat) - inherited_wash_potential(mat)
+            material_pair = instance_affixes(mat, material_definition)
+            material_invested = bounded_wash_values(mat["new_4attrs"], material_pair, material_cap)
+            potential_gain = material_cap - sum(material_invested.values())
             gold_gain, mark_gain, dust_gain = self._equip_sell_rewards(mat)
             stardust_merge_inheritance(target, material_affixes)
+            if potential_gain:
+                target["inherit_wash_potential"] = inherited_wash_potential(target) + potential_gain
             del p["my_equips"][mat_id]
             self._grant_equipment_refund(p, gold_gain, mark_gain, dust_gain)
             return {"my_equips": p["my_equips"], "gold": p["gold"], "mark": p["mark"],
                     "attrs": p["attrs"], "inherit_4attrs": target["inherit_4attrs"],
-                    "inherit_count": target["inherit_count"]}
+                    "inherit_count": target["inherit_count"], "wash_potential_gain": potential_gain}
         if m == "user.equip_alchemy" and x.get("stardust"):
             ids = x.get("eqids")
             if not isinstance(ids, list) or len(ids) != 1: self._fail("InvalidSelection", "Select one equipment for stardust alchemy")
@@ -2209,6 +2221,7 @@ class GameplayRosterEquipment:
             "equipment_v2_version": 1,
             "wash_schema_version": 1,
         }
+        stamp_new_affixes(eqs[key], definition)
         return key
 
     def _hero_level_cap(self, aid, hero=None):

@@ -6,6 +6,8 @@ the underlying ReferenceBattle remains an offline model, not the AIR runtime.
 from __future__ import annotations
 
 import math
+from hero_active_quality_106 import active_kit_quality
+from master_promoted_battle_106 import active_number
 from contextlib import contextmanager
 
 from attack_range_105 import MIN_ATTACK_RANGE
@@ -240,7 +242,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             unit['pos']=self._get_final_pos(team,unit['line'],owner['pos']+(-1 if team==1 else 1)*(125+100*i))
             if clone:
                 self._add_buff(unit,'taunt',1,0)
-                if key == 'wukong' and owner.get('aid') == 'A_1005_6':
+                if key == 'wukong' and active_number(owner) == 1005:
                     self.state(unit)['master_monkey_owner'] = owner
             if focus:unit['_ability_focus']=focus
             self.state(unit);units.append(unit)
@@ -292,7 +294,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return self.six_next_execute(owner,'six_next_baron_n',skill)
         if row.get('sixStarNextBaronDrain105'):
             return self.six_next_execute(owner,'six_next_baron_c',skill)
-        if kind.startswith(('skin2_1201_', 'skin2_1213_', 'skin2_1216_', 'skin2_1219_')) and owner['aid'].endswith('_6'):
+        if kind.startswith(('skin2_1201_', 'skin2_1213_', 'skin2_1216_', 'skin2_1219_')) and active_kit_quality(owner['aid']) == '6':
             _, family, slot = kind.split('_')
             return self.master_skin_cast(owner,skill,int(family),int(slot))
         if kind in ('skin2_1206_0', 'skin2_1206_1') and self.six_star_row(skill).get('sixStarBatchRear105'):
@@ -309,7 +311,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         ctx=self._context(owner);damage=ctx['damage_factor'];effect=ctx['effect_factor']
         row=self._config['skill'].get(skill.get('skid'),{})
         defense=self._factor(skill.get('nativeSettings104',{}).get('manualDefenseBuffMultiplier',row.get('manualDefenseBuffMultiplier')))
-        orange=5 if str(owner['aid']).endswith('_6') else 1
+        orange=5 if active_kit_quality(owner['aid']) == '6' else 1
         en=lambda distance,center=None,maximum=1,hero=False,order='nearest',excluded=(),forward=False:self.enemies(owner,distance,center,maximum,hero,order,excluded,forward)
         hit=lambda target,coef,typ,shared=0:self.hit(owner,target,coef,typ,shared)
         ctl=lambda target,name,turns,value=0:self.control(owner,target,name,turns,value)
@@ -380,7 +382,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             case 'wukong_n':
                 enemies=en(175)
                 if not enemies:return False
-                if owner.get('aid') == 'A_1005_6':
+                if active_number(owner) == 1005:
                     rank = skill.get('nativeSettings104', {}).get('manualFixedScale104', 1)
                     landed = self.ranged_hit(owner,enemies[0],self.equipment_part(skill,'wukong_hit',1.80)*rank,1)
                 else:
@@ -400,7 +402,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             case 'gangplank_n':
                 marked=owner['hp']/owner['hp_max']<.5;enemies=en(600)
                 if not enemies:return False
-                if owner.get('aid') == 'A_1011_6':
+                if active_number(owner) == 1011:
                     rank = skill.get('nativeSettings104', {}).get('manualFixedScale104', 1)
                     self.ranged_hit(owner,enemies[0],1.90*rank,1)
                 else:
@@ -652,7 +654,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             state=self.state(owner);old=state.get('veigar_cast_hit',0);state['veigar_cast_hit']=old+10000*float(skill.get('nativeSettings104',{}).get('manualFixedScale104',1))
             try:
                 for target in targets:
-                    if (self.ranged_hit(owner,target,1.65,3) if owner.get('aid')=='A_1217_6' else self.hit(owner,target,.3,3)) and target['hp']>0:self.control(owner,target,'stun',1)
+                    if (self.ranged_hit(owner,target,1.65,3) if active_number(owner) == 1217 else self.hit(owner,target,.3,3)) and target['hp']>0:self.control(owner,target,'stun',1)
             finally:state['veigar_cast_hit']=old
         self.manual_casts[kind]=self.manual_casts.get(kind,0)+1
         return True
@@ -777,7 +779,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             try:
                 for _ in range(6):
                     for target in self.opponents(owner):
-                        if owner.get('aid') == 'A_1129_6':
+                        if active_number(owner) == 1129:
                             ctx['master_crit_bonus'] = 35 if target['hp'] < .35*target['hp_max'] else 0
                             self.ranged_hit(owner,target,.38,3)
                         else:
@@ -983,7 +985,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         rengar=self.six_followup_passive(attacker,'rengar')
         crit_rate = rengar[0] if rengar and ctx and ctx['kind']=='active' else 1
         force_crit = bool(not (no_crit or guaranteed) and ctx and (
-            ctx.get('six_force_crit') or attacker.get('aid') == 'A_1017_6' and self.promoted_slot(attacker)
+            ctx.get('six_force_crit') or attacker.get('skillB') and attacker.get('aid') == 'A_1017_6' and self.promoted_slot(attacker)
             and target['hp'] < .35*target['hp_max']))
         crit = 1 if guaranteed else self._roll_attack(
             attacker, target, crit_rate=crit_rate, force_crit=force_crit,
@@ -1101,7 +1103,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
     def _check_move(self, unit, forward, distance=0, forced=False):
         if unit.get("_six_star_turret") or forced and self.state(unit).get("channel"):return False
         cast = self._context()
-        if forced and cast and cast['owner'].get('aid') == 'A_1009_6' and cast.get('six_slot') == 'leader_skill':
+        if forced and cast and active_number(cast['owner']) == 1009 and cast.get('six_slot') == 'leader_skill':
             if self.state(unit).get(('master_duel', self.state(cast['owner'])['index'])):
                 return 0
         if (distance and not forced and not self._rooted(unit)

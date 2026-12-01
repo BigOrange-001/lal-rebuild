@@ -3208,6 +3208,7 @@ package com.meng52.game.module.skill
       {
          var totals:Object = {};
          for each(var planned:Object in plan) totals[planned.target.id] = Number(totals[planned.target.id] || 0)+Number(planned.coefficient);
+         var previous:Avatar=primary;
          for each(var hit:Object in plan)
          {
             if(hit.source === avatar && primary.hp<=0) break;
@@ -3215,8 +3216,9 @@ package com.meng52.game.module.skill
             if(!target || target.hp<=0) continue;
             var one:Vector.<Avatar> = new Vector.<Avatar>();one.push(target);
             var total:Number = Number(totals[target.id]);
-            avatar.attackAimList(one,int(action[4]),total,0,String(action[5]),false,null,getCastRange(),Number(hit.coefficient)/total,hit.source as Avatar);
-            GameMap.actionDelay += 0.15;
+            if(hit.source===avatar && hit.burst>0) GameMap.actionDelay+=.15;
+            avatar.attackAimList(one,int(action[4]),total,0,String(action[5]),false,null,getCastRange(),Number(hit.coefficient)/total,hit.source===avatar ? avatar : previous);
+            previous=target;
          }
       }
 
@@ -3640,7 +3642,7 @@ package com.meng52.game.module.skill
          }
          _loc1_ = new Vector.<Avatar>();
          _loc1_.push(pendingShieldFollowupTarget);
-         if(avatar.avatarData.id == "A_1008_6")
+         if(avatar.avatarData.id == "A_1008_6" || avatar.avatarData.id == "A_1008_5")
             for each(var closeEnemy:Avatar in GameMap.currentMap.getAliveList(avatar.otherTeam))
                if(closeEnemy.line == pendingShieldFollowupTarget.line && Math.abs(closeEnemy.pos-pendingShieldFollowupTarget.pos) <= 300)
                   closeEnemy.addBuff("stun",1);
@@ -4061,7 +4063,7 @@ package com.meng52.game.module.skill
          oldSkillId = String(avatar.skill0.skillSetData.id);
          var normalDefinition104:Object = GlobalData.$mConfig_skill[oldSkillId];
          var normalSource104:String = normalDefinition104 && normalDefinition104.builtin_native_source_104 ? String(normalDefinition104.builtin_native_source_104) : avatar.skill0.getMechanismId();
-         if(allowedNormalIds.indexOf(normalSource104) < 0 || normalSource104 != "S_621132_" + String(avatar.avatarData.id).substr(-1))
+         if(allowedNormalIds.indexOf(normalSource104) < 0 || normalSource104 != "S_621132_" + String(avatar.activeKitQuality106()))
          {
             GameMapTools.gameTrace("分身仅允许复制同星已核验普通技能",skillSetData.id,oldSkillId,avatar.id);
             return;

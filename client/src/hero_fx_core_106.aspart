@@ -49,7 +49,7 @@
       // Play a kind from this unit toward target.
       // extra: delay (s, added to GameMap.actionDelay), lane+pos (ground target point),
       //        follow (track the caster instead of the target), from (another visual source),
-      //        p (parameters handed to the timeline; only group K reads them).
+      //        p (parameters handed to the timeline, including flight and spread).
       private function heroFx106(kind:String, target:Avatar = null, extra:Object = null) : void
       {
          if(GameMapLayer.isFastest || !GameMapLayer.gl || !GameMap.currentMap || !heroFxLife106(kind,extra ? extra.p : null)) return;
@@ -70,6 +70,7 @@
       public static function heroFxLife106(kind:String, p:Object = null) : Number
       {
          var group:String=heroFxGroup106(kind);var local:String=kind ? kind.substr(2) : "";
+         if(group=="v") return p ? p.flight*(local=="glaive" || local=="boomerang" || local=="orb" ? 2 : 1)+.04 : 0;
          if(group=="k") return heroFxLifeK106(local,p);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
@@ -85,7 +86,8 @@
       public static function heroFxSprites106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array, p:Object = null) : void
       {
          var group:String=heroFxGroup106(kind);var local:String=kind.substr(2);var first:int=out.length;
-         if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
+         if(group=="v") heroFxSpritesV106(local,t,sx,sy,tx,ty,seed,out,p);
+         else if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="f") heroFxSpritesF106(local,t,sx,sy,tx,ty,seed,out);
@@ -101,6 +103,7 @@
       public static function heroFxPaint106(id:String) : flash.display.BitmapData
       {
          var group:String=heroFxGroup106(id);var local:String=id.substr(2);
+         if(group=="v") return heroFxPaintV106(local);
          if(group=="k") return heroFxPaintK106(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
@@ -179,10 +182,10 @@
          if(!unit || !unit.m_fightRes || !unit.m_fightRes.parent || !hfxLayer106) return null;
          return hfxLayer106.globalToLocal(unit.m_fightRes.localToGlobal(new Point(0,0)));
       }
-      private static function heroFxGround106(lane:int, position:Number) : Point
+      private static function heroFxGround106(lane:int, position:Number, offset:Number=0) : Point
       {
          if(!GameMapLayer.gl || !hfxLayer106 || lane<0) return null;
-         return hfxLayer106.globalToLocal(GameMapLayer.gl.getLineSpr(lane).localToGlobal(new Point(0,GameMapConfig.posToPixel(position))));
+         return hfxLayer106.globalToLocal(GameMapLayer.gl.getLineSpr(lane).localToGlobal(new Point(GameMapConfig.offsetToPixel(offset),GameMapConfig.posToPixel(position))));
       }
       private static function heroFxStart106(kind:String, source:Avatar, target:Avatar, extra:Object, battle:Object) : void
       {
@@ -196,10 +199,33 @@
          if(!extra || !extra.soundHandled) heroSound106(extra && extra.soundKey ? String(extra.soundKey) : kind);
          var ground:Point=extra && extra.lane!=undefined && extra.pos!=undefined ? heroFxGround106(int(extra.lane),Number(extra.pos)) : null;
          var from:Point=heroFxOrigin106(source);var to:Point=ground || heroFxOrigin106(target);
+         // A lethal hit can remove an actor before the queued next hop starts.
+         if(!from && extra && extra.launchPos!==undefined)
+            from=heroFxGround106(extra.launchLane,extra.launchPos,extra.launchOffset);
+         if(!to && extra && extra.hitPos!==undefined)
+            to=heroFxGround106(extra.hitLane,extra.hitPos,extra.hitOffset);
          if(!from) from=to;
          if(!from || !to) return;
          var holder:Sprite=new Sprite();holder.touchable=false;hfxLayer106.addChild(holder);
-         hfxLive106.push({kind:kind,age:0,source:source,target:target,sx:from.x,sy:from.y,tx:to.x,ty:to.y,ground:ground!=null,
+         var nativeWave:DisplayObject=null;
+         var nativeId:String=heroFxGroup106(kind)=="v" ? volleyNativeArt106(kind.substr(2)) : null;
+         if(nativeId)
+         {
+            nativeWave=DisplayTools.newDisplayObject({id:nativeId,loop:true,m:"add"}) as DisplayObject;
+            if(nativeWave)
+            {
+               holder.addChild(nativeWave);
+               nativeWave.touchable=false;
+               // e516 is 125 units high. The bright front sits 28 units ahead of its origin.
+               var laneWidth:Number=Math.abs(GameMapConfig.offsetToPixel(GameMapConfig.lineOffset*.92));
+               nativeWave.pivotX=28;
+               nativeWave.scaleY=(laneWidth/125)*(kind=="v:echo" ? .56 : 1);
+               nativeWave.scaleX=nativeWave.scaleY*.72;
+               nativeWave.x=from.x;nativeWave.y=from.y-10;
+               nativeWave.rotation=Math.atan2(to.y-from.y,to.x-from.x);
+            }
+         }
+         hfxLive106.push({nativeWave:nativeWave,kind:kind,age:0,source:source,target:target,sx:from.x,sy:from.y,tx:to.x,ty:to.y,ground:ground!=null,
             seed:++hfxSeed106,holder:holder,images:[],follow:looping || (extra && extra.follow),fade:1,stop:false,p:p});
          if(hfxLive106.length>HFX_MAX_LIVE106) heroFxDrop106(0);
       }
@@ -237,6 +263,16 @@
             {
                var to:Point=heroFxOrigin106(fx.target as Avatar);
                if(to) {fx.tx=to.x;fx.ty=to.y;}
+            }
+            if(fx.nativeWave)
+            {
+               var progress:Number=hfxClamp106(fx.age/fx.p.flight);
+               var wave:DisplayObject=fx.nativeWave as DisplayObject;
+               wave.x=fx.sx+(fx.tx-fx.sx)*progress;
+               wave.y=fx.sy+(fx.ty-fx.sy)*progress-10;
+               wave.rotation=Math.atan2(fx.ty-fx.sy,fx.tx-fx.sx);
+               wave.alpha=(fx.kind=="v:echo" ? .68 : 1)*hfxClamp106((life-fx.age)/.04);
+               continue;
             }
             hfxScratch106.length=0;
             heroFxSprites106(fx.kind,fx.age,fx.sx,fx.sy,fx.tx,fx.ty,fx.seed,hfxScratch106,fx.p);

@@ -89,7 +89,7 @@ package com.meng52.game.module.equip
                param2 = getMyEquipData(param1);
             }
             id = param1;
-            m_data = EquipManager.getOnlyExample().getData(param2.eid);
+            m_data = instanceDefinition(EquipManager.getOnlyExample().getData(param2.eid),param2);
          }
          my_data = param2;
          if(my_data != null && my_data.hasOwnProperty("alchemy"))
@@ -105,6 +105,21 @@ package com.meng52.game.module.equip
          init(param2);
       }
       
+      private function instanceDefinition(definition:EquipData, item:Object) : EquipData
+      {
+         var pair:Array = item.native_affixes as Array;
+         if(!pair && definition.dataObj) pair = definition.dataObj.legacy_affixes_106 as Array;
+         if(pair && pair.length == 2 && (pair[0] != definition.newAttr1 || pair[1] != definition.newAttr2))
+         {
+            // EquipManager shares templates between instances and catalog previews.
+            var owned:EquipData = new EquipData(definition.dataObj);
+            owned.newAttr1 = pair[0];
+            owned.newAttr2 = pair[1];
+            return owned;
+         }
+         return definition;
+      }
+
       public function getEquipAlchemyRate(param1:Object, param2:int) : Number
       {
          if(!param1 || !(param1.alchemy is Array) || param1.alchemy.length<2) return 1;
@@ -114,6 +129,14 @@ package com.meng52.game.module.equip
          var _loc10_:Object = GlobalData.$mConfig_simple.equip_alchemy;
          var _loc3_:String = _loc7_[_loc7_.length - 1] + "_0";
          var _loc8_:String = (int(_loc7_[_loc7_.length - 1]) + int(param1["alchemy"][1])).toString() + "_" + param1["alchemy"][0];
+         var budgets:Object = _loc10_.regular_main_stat_budgets;
+         if(param2 == 0 && budgets && String(param1.eid).indexOf("E_6") != 0)
+         {
+            if(int(_loc7_[_loc7_.length - 1]) + int(param1.alchemy[1]) >= 8) _loc8_ = "8_0";
+            var origins:Object = _loc10_.ordinary_origin_by_item;
+            if(origins && origins[param1.eid]) budgets = _loc10_.ordinary_origin_budgets[origins[param1.eid]];
+            return Number(budgets[_loc8_]) / Number(budgets[_loc3_]);
+         }
          var _loc6_:Object = _loc10_.phase;
          for(var _loc9_:String in _loc6_)
          {
@@ -616,7 +639,7 @@ package com.meng52.game.module.equip
          {
             param1 = lv;
          }
-         return int((GlobalData.$mConfig_simple.equip_config[2] * 4 + GlobalData.$mConfig_simple.equip_config[3]) * getStar() * param1);
+         return int((GlobalData.$mConfig_simple.equip_config[2] * 4 + GlobalData.$mConfig_simple.equip_config[3]) * getStar() * param1) + getInheritedWashPotential();
       }
       
       public function getPoteNow(param1:int = -1) : int
@@ -624,6 +647,16 @@ package com.meng52.game.module.equip
          return Math.max(0,int(getPoteMax(param1) - (getHit(param1) + getFlee(param1) + getCrit(param1) + getTough(param1))));
       }
       
+      public function getInheritedWashPotential() : int
+      {
+         return my_data != null && my_data.inherit_wash_potential != undefined ? Math.max(0,int(my_data.inherit_wash_potential)) : 0;
+      }
+
+      public function getInheritableWashPotential() : int
+      {
+         return Math.max(0,getPoteNow() - getInheritedWashPotential());
+      }
+
       // param2=true is the hero-stat path: template affixes plus inherited
       // ones. Display and wash-potential callers (param2=false) keep the
       // template value only; inherited affixes are listed separately.
@@ -748,7 +781,9 @@ package com.meng52.game.module.equip
 
       public function getStardustAlchemyCost() : int
       {
-         return STARDUST_ALCHEMY_MULTIPLIER * getStardustForStar(getStar(),0);
+         var star:int = getStar();
+         var cost:int = STARDUST_ALCHEMY_MULTIPLIER * getStardustForStar(star,0);
+         return star == 6 && getAddStar() == 0 ? int(cost / 2) : cost;
       }
       
       public function getfalseNum(param1:int = -1) : int

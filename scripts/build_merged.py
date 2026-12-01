@@ -41,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 import xml.etree.ElementTree as ElementTree
 import zipfile
 from pathlib import Path
@@ -390,8 +391,8 @@ def stamp_manifest_version(source: Path, version_code: str, version_name: str, w
     return stamped
 
 
-def stamp_client_runtime_id(source: Path, client_tree: str, work: Path) -> Path:
-    """Carry the newly packaged AIR content identity into the shipping manifest."""
+def stamp_client_runtime_id(source: Path, client_tree: str, client_apk: Path, work: Path) -> Path:
+    """Key AIR's extracted application cache to the packaged client assets."""
     match = re.search(r':name\([^)]*\)="uniqueappversionid"[^\n]*\n\s+A: [^\n]*:value\([^)]*\)="([^"]+)"', client_tree)
     if not match:
         return source  # A non-AIR client has no such runtime metadata.
@@ -399,14 +400,21 @@ def stamp_client_runtime_id(source: Path, client_tree: str, work: Path) -> Path:
     nodes = [node for node in tree.getroot().iter("meta-data") if node.get(f"{{{ANDROID_NS}}}name") == "uniqueappversionid"]
     if len(nodes) != 1:
         raise RuntimeError("The shipping manifest must preserve the client's AIR runtime content identity")
-    expected = match.group(1)
+    # Incremental builds can change the assets without regenerating the client manifest.
+    content = hashlib.sha256()
+    with zipfile.ZipFile(client_apk) as archive:
+        for asset in sorted(entry for entry in archive.namelist()
+                            if entry.startswith(ASSET_PREFIX) and not entry.endswith("/")):
+            content.update(asset.encode("utf-8") + b"\0")
+            content.update(hashlib.sha256(archive.read(asset)).digest())
+    expected = str(uuid.uuid5(uuid.NAMESPACE_URL, "air-assets-sha256:" + content.hexdigest()))
     if nodes[0].get(f"{{{ANDROID_NS}}}value") == expected:
         return source
     nodes[0].set(f"{{{ANDROID_NS}}}value", expected)
     ElementTree.register_namespace("android", ANDROID_NS)
     output = work / "AndroidManifest-runtime.xml"
     tree.write(output, encoding="utf-8", xml_declaration=True)
-    relay("stamp", f"AIR uniqueappversionid copied from client: {expected}")
+    relay("stamp", f"AIR uniqueappversionid derived from client assets: {expected}")
     return output
 
 
@@ -726,7 +734,7 @@ def main(argv: list[str]) -> int:
             manifest = stamp_manifest_version(manifest, manager.version_code, manager.version_name, work)
             relay("stamp", f"{manifest.name} versions set to {manager.version_code}/{manager.version_name}")
 
-        manifest = stamp_client_runtime_id(manifest, dump_xmltree(aapt2, client_apk), work)
+        manifest = stamp_client_runtime_id(manifest, dump_xmltree(aapt2, client_apk), client_apk, work)
         components = declared_components(manifest)
         referenced = referenced_resources(manifest)
         relay("read", f"{len(components)} components, {len(referenced)} resource references")

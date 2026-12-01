@@ -18,7 +18,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def full_item(cfg,eid):
     pair=cfg['equip'][eid]['pl'][6:8]
-    return {'eid':eid,'lv':200,'alchemy':[0,2],'halo':{'lv':20},
+    return {'eid':eid,'lv':200,'alchemy':[0,2],'halo':{'lv':20},'native_affixes':list(pair),
             'magic':[100]*4,'magic_stage5':1,'rune_lv':10,'symp':0,
             'stat_roll_ppm':1150000,'new_4attrs':{key:9600 for key in pair}}
 

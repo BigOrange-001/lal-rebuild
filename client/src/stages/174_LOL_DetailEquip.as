@@ -16,6 +16,7 @@ package com.meng52.game.ui.element
    import flash.geom.Rectangle;
    import starling.display.DisplayObject;
    import starling.display.Image;
+   import starling.display.Quad;
    import starling.display.Sprite;
    import starling.events.Event;
    import starling.events.Touch;
@@ -186,6 +187,7 @@ package com.meng52.game.ui.element
          else
          {
             equip();
+            addEquipmentScore();
          }
          if(!externalLock104 && createLockButton104(140,36))
          {
@@ -194,6 +196,59 @@ package com.meng52.game.ui.element
             mLockButton.x = int(_iconBg.x + _iconBg.width - mLockButton.width);
             mLockButton.y = int(_iconBg.y + _iconBg.height + 6);
             addChild(mLockButton);
+         }
+      }
+
+      private function equipmentScore() : int
+      {
+         if(_data.isSoul) return -1;
+         var eid:String = _equip.equipData.id;
+         var policy:Object = GlobalData.$mConfig_simple.equipment_roll_policy;
+         if(!policy) return -1;
+         if(policy.exclusive_ids.indexOf(eid) >= 0) return 100;
+
+         var row:Object = _equip.my_data;
+         if(!row || row.stat_roll_ppm == null)
+         {
+            // Some inventory views pass just the instance id. Catalog entries have no roll.
+            var inventory:Object = GlobalData.$userData ? GlobalData.$userData.my_equips : null;
+            row = inventory ? inventory[_data.id] : null;
+            if(!row || row.eid != eid || row.stat_roll_ppm == null) return -1;
+         }
+         var roll:Number = Number(row.stat_roll_ppm);
+         var bounds:Array = policy.ordinary_roll_ppm as Array;
+         if(!isFinite(roll) || !bounds || bounds.length != 2 || bounds[1] <= bounds[0]) return -1;
+         return Math.round(100 * Math.max(0,Math.min(1,(roll - bounds[0]) / (bounds[1] - bounds[0]))));
+      }
+
+      private function addEquipmentScore() : void
+      {
+         var score:int = equipmentScore();
+         if(score < 0) return;
+
+         var badge:Sprite = new Sprite();
+         badge.touchable = false;
+         badge.x = _bg.x - 100;
+         badge.y = _icon.y - 63;
+         addChild(badge);
+         badge.addChild(GlobalFunction.createScale9Image("UI_bg_9slice_5_0000",92,60,new Rectangle(25,25,10,10)));
+
+         var label:TextField = GlobalTextStyle.getTextField(MainConfig.$isEnglish ? "Gear score" : "装备评分",16,0xFFFFFF,"center",92,21,GlobalConfig.FONT_1);
+         label.y = 2;
+         badge.addChild(label);
+         var value:TextField = GlobalTextStyle.getTextField(String(score),24,0xFFDF87,"center",92,27,GlobalConfig.FONT_1);
+         value.y = 23;
+         badge.addChild(value);
+         var track:Quad = new Quad(64,3,0x483527);
+         track.x = 14;
+         track.y = 51;
+         badge.addChild(track);
+         if(score > 0)
+         {
+            var fill:Quad = new Quad(Math.max(1,Math.round(track.width * score / 100)),3,0xF2C461);
+            fill.x = track.x;
+            fill.y = track.y;
+            badge.addChild(fill);
          }
       }
 

@@ -89,6 +89,7 @@ CAMPAIGN_PANEL_INPUTS = {
 
 
 def apply_ranged(cfg, normal, captain, passive):
+    cfg['avatar']['A_2021_6']['name'] = '狼灵'
     for number, key, reach_n, reach_c, values_n, values_c in KITS+SECONDARY_KITS:
         values_p = (0.85 * SUPER_EZREAL_DAMAGE_SCALE,) if number == 1222 else ()
         hero = cfg['avatar'][f'A_{number}_6']

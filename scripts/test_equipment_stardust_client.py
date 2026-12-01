@@ -59,6 +59,28 @@ def harness(cases, simple):
 
 @unittest.skipUnless(shutil.which('node'), 'Node is required for the AS behavior harness')
 class StardustClientParityTest(unittest.TestCase):
+    def test_client_displays_phase_based_decomposition_and_discounted_cost(self):
+        config = json.loads((ROOT / 'config/reconstruction/full-config.json').read_text(encoding='utf-8'))
+        cfg = config['cfg']
+        simple = {'equip_config': cfg['system_simple']['equip_config']}
+        cases = []
+        expected = []
+        for eid, alchemy, yield_, cost in (
+            ('E_1001_5', [2, 0], 768, 1280),
+            ('E_1001_6', [0, 0], 1024, 2560),
+            ('E_1001_6', [1, 0], 2048, 2560),
+            ('E_1001_6', [2, 0], 3072, 2560),
+            ('E_1001_5', [2, 1], 3072, 5120),
+            ('E_1001_6', [0, 1], 4096, 20480),
+            ('E_1001_5', [2, 2], 12288, 20480),
+        ):
+            pair = cfg['equip'][eid]['pl'][6:8]
+            affixes = dict.fromkeys(('hit', 'flee', 'crit', 'tough'), 0)
+            item = {'eid': eid, 'lv': 1, 'alchemy': alchemy, 'new_4attrs': affixes}
+            cases.append({'eid': eid, 'pair': pair, 'item': item, 'inherit': affixes})
+            expected.append((yield_, cost))
+        self.assertEqual([(row['yield'], row['cost']) for row in harness(cases, simple)], expected)
+
     def test_client_affixes_yield_and_cost_match_server(self):
         config = json.loads((ROOT / 'config/reconstruction/full-config.json').read_text(encoding='utf-8'))
         cfg = config['cfg']

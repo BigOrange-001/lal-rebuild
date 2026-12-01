@@ -771,7 +771,9 @@ package com.meng52.game.module.equip
 
       public function getStardustAlchemyCost() : int
       {
-         return STARDUST_ALCHEMY_MULTIPLIER * getStardustForStar(getStar(),0);
+         var star:int = getStar();
+         var cost:int = STARDUST_ALCHEMY_MULTIPLIER * getStardustForStar(star,0);
+         return star == 6 && getAddStar() == 0 ? int(cost / 2) : cost;
       }
       
       public function getfalseNum(param1:int = -1) : int

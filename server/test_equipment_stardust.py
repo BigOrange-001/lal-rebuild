@@ -27,19 +27,33 @@ class FixedRandom:
 
 
 class StardustRulesTest(unittest.TestCase):
-    def test_yield_tracks_alchemy_copy_value(self):
+    def test_decomposition_yield_counts_same_star_copies_by_phase(self):
         self.assertEqual([stardust_for_star(s) for s in range(1, 9)],
                          [1, 4, 16, 64, 256, 1024, 4096, 16384])
-        self.assertEqual(decompose_yield({'eid': 'E_1001_6', 'alchemy': [2, 0]}), 3072)
-        # A 5-star base alchemized to 6 stars is worth a native 6-star item.
-        self.assertEqual(decompose_yield({'eid': 'E_1001_5', 'alchemy': [0, 1]}),
-                         decompose_yield({'eid': 'E_1002_6', 'alchemy': [0, 0]}))
+        for phase in range(3):
+            for base, extra, base_yield, base_refund_percent in (
+                (5, 0, 256, 20), (5, 1, 1024, 20), (6, 0, 1024, 40),
+                (5, 2, 4096, 20), (6, 1, 4096, 20),
+            ):
+                with self.subTest(base=base, extra=extra, phase=phase):
+                    item = {'eid': f'E_1001_{base}', 'alchemy': [phase, extra]}
+                    copies = phase + 1
+                    expected_yield = base_yield * copies
+                    self.assertEqual(decompose_yield(item), expected_yield)
+                    self.assertEqual(expected_yield * 100, alchemy_cost(item) * base_refund_percent * copies)
+        self.assertEqual(decompose_yield({'eid': 'E_1001_6', 'alchemy': [0, 2]}), 16384)
         self.assertEqual(decompose_yield({'eid': 'E_6001_2'}), 0)
 
-    def test_alchemy_cost_is_five_same_star_copies(self):
-        self.assertEqual(alchemy_cost({'eid': 'E_1001_6', 'alchemy': [0, 0]}), 5 * 1024)
-        # The in-star phase does not change which copy ordinary alchemy needs.
-        self.assertEqual(alchemy_cost({'eid': 'E_1001_6', 'alchemy': [2, 1]}), 5 * 4096)
+    def test_alchemy_cost_discounts_native_orange_only_while_orange(self):
+        self.assertEqual(alchemy_cost({'eid': 'E_1001_6'}), 2560)
+        for phase in range(3):
+            for base, extra, cost in (
+                (5, 0, 1280), (5, 1, 5120), (6, 0, 2560),
+                (5, 2, 20480), (6, 1, 20480),
+            ):
+                with self.subTest(base=base, extra=extra, phase=phase):
+                    item = {'eid': f'E_1001_{base}', 'alchemy': [phase, extra]}
+                    self.assertEqual(alchemy_cost(item), cost)
 
 
 class StardustFlowTest(unittest.TestCase):
@@ -90,20 +104,26 @@ class StardustFlowTest(unittest.TestCase):
         self.store.atomic_update(self.uid, change)
 
     def test_decompose_adds_stardust_to_sale_refund_and_replays(self):
-        item = self.store.profile_raw(self.uid)['my_equips']['eq1']
-        gold, mark, dust = self.roster._equip_sell_rewards(item)
+        def seed(profile):
+            profile['my_equips']['eq1']['alchemy'] = [1, 0]
+            profile['my_equips']['eq2']['alchemy'] = [2, 0]
+        self.patch(seed)
+
         before = self.store.profile_raw(self.uid)
+        first_gold, first_mark, first_dust = self.roster._equip_sell_rewards(before['my_equips']['eq1'])
+        second_gold, second_mark, second_dust = self.roster._equip_sell_rewards(before['my_equips']['eq2'])
         result = self.call('user.equip_decompose', 'dec-1', eqids=['eq1', 'eq2'])
-        self.assertEqual(result['stardust_gain'], 32)
+        self.assertEqual(result['stardust_gain'], 80)
         self.assertEqual(self.call('user.equip_decompose', 'dec-1', eqids=['eq1', 'eq2']), result)
         after = self.store.profile_raw(self.uid)
         self.assertNotIn('eq1', after['my_equips'])
         self.assertNotIn('eq2', after['my_equips'])
-        self.assertEqual(after['attrs']['stardust'], 32)
-        self.assertEqual(after['gold'], before['gold'] + 2 * gold)
-        self.assertEqual(after['mark'], before['mark'] + 2 * mark)
-        self.assertEqual(after['attrs']['dust'],
-                         [a + 2 * b for a, b in zip(before['attrs'].get('dust', [0, 0, 0, 0]), dust)])
+        self.assertEqual(after['attrs']['stardust'], 80)
+        self.assertEqual(after['gold'], before['gold'] + first_gold + second_gold)
+        self.assertEqual(after['mark'], before['mark'] + first_mark + second_mark)
+        starting_dust = before['attrs'].get('dust', [0, 0, 0, 0])
+        expected_dust = [a + b + c for a, b, c in zip(starting_dust, first_dust, second_dust)]
+        self.assertEqual(after['attrs']['dust'], expected_dust)
 
     def test_decompose_rejects_protected_items_atomically(self):
         self.patch(lambda p: p['as_equips'].__setitem__(0, ['eq0']))
@@ -130,6 +150,25 @@ class StardustFlowTest(unittest.TestCase):
         self.assertEqual((after['gold'], after['mark']), (before['gold'], before['mark']))
         self.fault('InvalidSelection', 'user.equip_alchemy', 'two', eqids=['eq0', 'eq1'], stardust=1)
         self.fault('IncompatibleEquipment', 'user.equip_alchemy', 'book-alc', eqids=['book'], stardust=1)
+
+    def test_native_orange_discount_ends_when_the_item_reaches_red(self):
+        def seed(profile):
+            profile['attrs']['stardust'] = 50000
+            profile['my_equips'].update({
+                'native': {'eid': 'E_1001_6', 'lv': 1, 'alchemy': [2, 0]},
+                'promoted': {'eid': 'E_1001_5', 'lv': 1, 'alchemy': [2, 1]},
+            })
+        self.patch(seed)
+
+        for eqid, orange_fee, red_alchemy in (
+            ('native', 2560, [0, 1]), ('promoted', 5120, [0, 2]),
+        ):
+            orange = self.call('user.equip_alchemy', f'{eqid}-orange', eqids=[eqid], stardust=1)
+            self.assertEqual(orange['stardust_cost'], orange_fee)
+            self.assertEqual(orange['my_equips'][eqid]['alchemy'], red_alchemy)
+            red = self.call('user.equip_alchemy', f'{eqid}-red', eqids=[eqid], stardust=1)
+            self.assertEqual(red['stardust_cost'], 20480)
+        self.assertEqual(self.store.profile_raw(self.uid)['attrs']['stardust'], 1360)
 
     def test_stardust_alchemy_keeps_vip_bonus_and_star_cap(self):
         self.patch(lambda p: (p.__setitem__('vip_lv', 15), p['attrs'].__setitem__('stardust', 10 ** 9)))

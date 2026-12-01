@@ -159,8 +159,10 @@ class SixStarRangedBattle(MasterRangedKits):
             self.master_opening(owner, self.ranged_kind(owner))
 
     def _use_skill_slot(self, attacker, enemies, slot, cd_key):
-        routed = slot in ('skill', 'leader_skill') and self.ranged_kind(attacker)
         skill = attacker.get(slot)
+        actions = (skill or {}).get('skills') or []
+        routed = slot in ('skill', 'leader_skill') and any(
+            action[0] == 'manual_ability' and action[1].startswith('six_ranged_') for action in actions)
         if not routed or not skill or not skill.get('pl'):
             return super()._use_skill_slot(attacker, enemies, slot, cd_key)
         state = self.state(attacker)
@@ -587,7 +589,7 @@ class SixStarRangedBattle(MasterRangedKits):
         if captain:
             self._check_move(owner, False, 200)
             self._add_buff(owner, 'fleeup', 1, 5000)
-            pool = self.state(owner)['ranged_mushrooms']
+            pool = self.state(owner).setdefault('ranged_mushrooms', {})
             pool[owner['line']] = min(6, pool.get(owner['line'], 0)+3)-1
             target = next(iter(self.six_star_lane(owner, front=True)), None)
             if target:
@@ -727,7 +729,7 @@ class SixStarRangedBattle(MasterRangedKits):
             self.ranged_shield(target, target, target['hp_max']*.30)
             self.ranged_cd(target, NORMAL_CD)
             self.ranged_cd(target, CAPTAIN_CD)
-        elif target.get('aid') == 'A_1216_6' and not state.get('master_reborn'):
+        elif target.get('aid') in ('A_1216_5', 'A_1216_6') and target.get('skillB') and not state.get('master_reborn'):
             state['master_reborn'] = True
             passive = self.master_skin_values(target.get('skillB'))
             target['hp'] = max(1,int(target['hp_max']*passive.get('eggHp',.3)))
@@ -952,7 +954,7 @@ class SixStarRangedBattle(MasterRangedKits):
 
     def ranged_mushroom(self, mover):
         for owner in self.opponents(mover):
-            if owner['line'] != mover['line'] or self.ranged_kind(owner) != 'teemo':
+            if owner['line'] != mover['line'] or not self.state(owner).get('ranged_mushrooms'):
                 continue
             pool = self.state(owner)['ranged_mushrooms']
             if pool.get(mover['line'], 0):
@@ -1110,7 +1112,7 @@ class SixStarRangedBattle(MasterRangedKits):
         return base+(250 if state.get('ranged_spray') else 0)
 
     def _is_ranged_skill_caster(self, unit):
-        if self.ranged_kind(unit) == 'nidalee' and self.state(unit).get('ranged_cougar'):
+        if self.state(unit).get('ranged_cougar'):
             return False
         return super()._is_ranged_skill_caster(unit)
 
@@ -1124,7 +1126,7 @@ class SixStarRangedBattle(MasterRangedKits):
     def ranged_stunned(self, target):
         context = self._context()
         source = context['owner'] if context else None
-        if source and source.get('aid') == 'A_1020_6':
+        if source and source.get('skillB') and source.get('aid') == 'A_1020_6':
             self.ranged_state(target, ('master_sunlight', self.state(source)['index']), 3, owner=source)
         for owner in self.opponents(target):
             if (owner['line'] == target['line'] and self.ranged_kind(owner) == 'anivia'

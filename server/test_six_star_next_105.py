@@ -53,7 +53,7 @@ class NextSixStarTests(TestCase):
                     self.assertEqual(cfg['skill'][boosted_id]['name'], cfg['skill'][base_id]['name'])
                     self.assertEqual(boosted['pl'], base['pl'])
                     self.assertEqual([a[0] for a in boosted['skills']], [a[0] for a in base['skills']])
-                    action, coefficient = (0, 5) if (quality, slot) == (6, 10) else (2, 1)
+                    action, coefficient = (0, 5) if slot == 10 else (2, 1)
                     self.assertAlmostEqual(boosted['skills'][action][coefficient],
                                            base['skills'][action][coefficient] * 1.44)
 

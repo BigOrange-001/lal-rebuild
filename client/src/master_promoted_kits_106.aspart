@@ -1,11 +1,23 @@
       public function masterTurretCount106(laneOnly:Boolean = false) : int
       {
-         if(orangeNumber106() != 1014 || !GameMap.currentMap) return 0;
+         if(activeNumber106() != 1014 || !GameMap.currentMap) return 0;
          var count:int = 0;
          for each(var unit:Avatar in GameMap.currentMap.getAliveList(team))
             if(unit.hp > 0 && unit.statisticsOwner104 === this && unit.abilityState.sixTurret105 &&
                (!laneOnly || unit.line == line)) count++;
          return count;
+      }
+
+      public function activeKitQuality106() : int
+      {
+         var row:Object = avatarData && GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[avatarData.id] : null;
+         return row && row.activeKitQuality106 ? int(row.activeKitQuality106) : getStar();
+      }
+
+      private function activeNumber106() : int
+      {
+         var aid:String = avatarData ? avatarData.id : "";
+         return aid.length == 8 && aid.indexOf("A_") == 0 && activeKitQuality106() == 6 ? int(aid.substr(2,4)) : 0;
       }
 
       private function orangeNumber106() : int
@@ -14,9 +26,10 @@
          return aid.length == 8 && aid.indexOf("A_") == 0 && aid.substr(-2) == "_6" ? int(aid.substr(2,4)) : 0;
       }
 
-      private function promotedResponse106(target:Avatar, ratio:Number, kind:int = 2, raw:Number = -1) : Boolean
+      private function promotedResponse106(target:Avatar, ratio:Number, kind:int = 2, raw:Number = -1, relay:Avatar=null, launch:Number=0) : Boolean
       {
          var attack:Object = beginAbilityAttack(this,"response");
+         if(relay) {attack.volleySource=relay;attack.volleyOverride="runeBolt";attack.volleyForkAt=launch;}
          try {return rangedHit106(target,ratio,kind,"FX60_MAGIC",0,raw,-1,raw >= 0);}
          finally {endAbilityAttack(attack);}
       }
@@ -25,12 +38,12 @@
       {
          if(sourceSkill !== skill0 && sourceSkill !== skill1) return;
          masterCastArt106(sourceSkill,attack);
-         var hero:int = orangeNumber106();
+         var hero:int = activeNumber106();
          var friend:Avatar;
          var target:Avatar;
          for each(var record:Object in attack.targets)
             if(record.target && record.target.hp > 0) {target = record.target as Avatar; break;}
-         if(hero == 1006) abilityState.masterStaccato = true;
+         if(hero == 1006 && skillB) abilityState.masterStaccato = true;
          else if(hero == 1007 && sourceSkill === skill1)
          {
             if(!target) target = sixStarLane105(3000,true)[0] as Avatar;
@@ -43,7 +56,7 @@
             }
          }
          else if((hero == 1008 || hero == 1015) && sourceSkill === skill0) addBuff("fleeup",1,5000);
-         else if(hero == 1009 && sourceSkill === skill1) rangedState106(this,"masterDuelGuard",2,{});
+         else if(hero == 1009 && sourceSkill === skill1) rangedState106(this,"masterDuelGuard",2,{reduction:.55*Number(sourceSkill.getNativeSetting("captainMagnitude106",1))});
          else if(hero == 1013 && sourceSkill === skill0)
          {
             target = attack.masterBlitzTarget as Avatar || target;
@@ -53,9 +66,9 @@
          {
             for each(friend in GameMap.currentMap.getAliveList(team))
                if(friend.line == line && friend.statisticsOwner104 === this && friend.abilityState.sixTurret105)
-                  {friend.heroFx106("c:tlaser",target);friend.promotedResponse106(target,.75);}
+                  {friend.heroFx106("c:tlaser",target);friend.promotedResponse106(target,.75*Number(sourceSkill.getNativeSetting("captainMagnitude106",1)));}
          }
-         else if(hero == 1018)
+         else if(hero == 1018 && skillB)
          {
             for each(friend in rangedFriends106())
                if(Math.abs(friend.pos-pos) <= 350)
@@ -68,8 +81,8 @@
 
       private function promotedBasic106(target:Avatar,landed:Boolean) : void
       {
-         var hero:int = orangeNumber106();
-         if(hero == 1012)
+         var hero:int = activeNumber106();
+         if(hero == 1012 && skillB)
          {
             rangedReduce106(skill0,1);
             abilityState.masterYiHalf = !abilityState.masterYiHalf;
@@ -93,7 +106,7 @@
 
       private function promotedEvent106(event:String,source:Avatar,target:Avatar,amount:Number,overheal:Number) : void
       {
-         var hero:int = orangeNumber106();
+         var hero:int = activeNumber106();
          var attack:Object = currentAbilityAttack();
          var active:Boolean = attack && attack.owner === this && attack.kind == "active";
          var basic:Boolean = attack && attack.owner === this && attack.kind == "basic";
@@ -123,11 +136,12 @@
                   else if(slot === skill0 && target.abilityState[key] && !attack.masterFluxHit)
                   {
                      attack.masterFluxHit = true;
+                     var forkAt:Number=GameMap.actionDelay+.06;
                      var count:int = 0;
                      for each(unit in rangedFoes106(target,300))
                         if(unit !== target)
                         {
-                           if(promotedResponse106(unit,Number(skill0.skills[0][1]))) rangedStatus106(unit,"stun",1);
+                           if(promotedResponse106(unit,Number(skill0.skills[0][1]),2,-1,target,forkAt)) rangedStatus106(unit,"stun",1);
                            if(++count == 2) break;
                         }
                   }
@@ -145,7 +159,7 @@
             if(hero == 1001 && slot && slot === skill1 && !attack.masterGarenExecute)
             {
                attack.masterGarenExecute = true;
-               if(target.hp <= 0 || target.buffs["silence"]) rangedShield106(this,.16*hpMax);
+               if(target.hp <= 0 || target.buffs["silence"]) rangedShield106(this,.16*Number(slot.getNativeSetting("captainMagnitude106",1))*hpMax);
             }
             if(hero == 1226 && slot && slot === skillB && !attack.masterErlang)
             {
@@ -192,7 +206,7 @@
                   unit.abilityState.sixShen105.charges++;
                }
          }
-         else if(event == "heal_done" && hero == 1004 && target && slot)
+         else if(event == "heal_done" && hero == 1004 && skillB && target && slot)
          {
             if(overheal > 0) {heroFx106("b:fb_shield",target);rangedShield106(target,.60*overheal);}
             if(slot === skill1 && target.hp-amount < .45*target.hpMax)
@@ -205,9 +219,9 @@
             abilityState.masterKarmaReady = abilitySerial+2;
             skillB.useSkill();
          }
-         else if(event == "kill" && hero == 1010 && target && target.getType() == 1 && !target.isManualSummonUnit)
+         else if(event == "kill" && hero == 1010 && skillB && target && target.getType() == 1 && !target.isManualSummonUnit)
             rangedReduce106(skill1,1);
-         else if(event == "damage_dealt" && (hero == 1010 || hero == 1217) && target && target.getType() == 1 && !target.isManualSummonUnit)
+         else if(event == "damage_dealt" && skillB && (hero == 1010 || hero == 1217) && target && target.getType() == 1 && !target.isManualSummonUnit)
          {
             if(!target.abilityState.masterAssists) target.abilityState.masterAssists = {};
             target.abilityState.masterAssists[abilityIndex] = this;
@@ -249,7 +263,7 @@
          if(!dotKind && kind <= 3 && abilityState.masterDuelGuard && Math.abs(pos-source.pos) > 450 && attack && attack.owner === source)
          {
             if(attack.kind == "basic" && source.getRange() > 350) return 0;
-            if(attack.kind == "active") amount *= .45;
+            if(attack.kind == "active") amount *= 1-Number(abilityState.masterDuelGuard.reduction);
          }
          return amount;
       }

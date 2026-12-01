@@ -16,6 +16,7 @@ from mod_policy import (runtime as mod_runtime, definition_id, base_aid,
                         ensure_available, effective_digest)
 
 
+from hero_active_quality_106 import active_kit_quality
 from native_skill_snapshot import _native_skill_snapshot
 
 
@@ -2325,7 +2326,7 @@ class ReferenceBattle:
         if abs(float(victim.get("pos", 0)) - float(attacker.get("pos", 0))) > 600:
             return
         self._native_damage(attacker, victim, coefficient, damage_type)
-        if attacker.get('aid') == 'A_1008_6' and self._buff(attacker, 'shield'):
+        if attacker.get('aid') in ('A_1008_5', 'A_1008_6') and self._buff(attacker, 'shield'):
             for unit in self._living_opponents(attacker):
                 if unit['line'] == victim['line'] and abs(unit['pos']-victim['pos']) <= 300:
                     self._add_buff(unit, 'stun', 1)
@@ -3204,7 +3205,7 @@ class ReferenceBattle:
                       extra_multiplier=1, skill_level=None, position_anchor=None,
                       action_type=None, sand_hp_ratio=8):
         """Create a live-panel snapshot; never use template growth as inherited stats."""
-        if owner.get('aid') == 'A_1014_6' and aid == 'A_2001_4':
+        if owner.get('aid') in ('A_1014_5', 'A_1014_6') and aid == 'A_2001_4':
             count = sum(u.get('aid') == aid and u.get('hp',0)>0 and
                         u.get('summon_owner_token') == owner.get('_owner_token') for u in owner['_team'])
             if count >= 4:
@@ -3340,14 +3341,14 @@ class ReferenceBattle:
         if skid not in ("S_631132_5", "S_631132_6"):
             return
         owner_aid = str(attacker.get("aid", ""))
-        if not owner_aid.endswith(skid.rsplit("_", 1)[-1]):
+        if active_kit_quality(owner_aid) != skid.rsplit("_", 1)[-1]:
             return
         policy = skill.get("manualClonePolicy")
         known_policy = isinstance(policy, dict) and policy.get("skillId") == skill.get("skid")
         normal=attacker.get('skill') or {}
         source=self._config.get('skill',{}).get(normal.get('skid'),{})
         normal_id=source.get('builtin_native_source_104') or normal.get('equipment_source_skill_104') or normal.get('skid')
-        if not known_policy or normal_id!='S_621132_'+owner_aid.rsplit('_',1)[1]:return
+        if not known_policy or normal_id!='S_621132_'+active_kit_quality(owner_aid):return
         ratio = policy.get("panelStatRatio", 1) if known_policy else 1
         ttl = policy.get("ttlOwnTurns", 1) if known_policy else 1
         from battle_mod_effects import configure_zed_shadow, zed_shadow_can_spawn, zed_shadow_policy

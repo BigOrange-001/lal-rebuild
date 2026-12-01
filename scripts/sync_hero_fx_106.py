@@ -10,14 +10,22 @@ import hashlib
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ['hero_sound_106.aspart', 'hero_fx_core_106.aspart', 'kaisa_rain_fx_106.aspart', 'champion_kaisa_fx_106.aspart',
+SOURCES = ['hero_sound_106.aspart', 'hero_fx_core_106.aspart', 'volley_art_106.aspart', 'volley_fx_106.aspart', 'kaisa_rain_fx_106.aspart', 'champion_kaisa_fx_106.aspart',
            'champion_camille_fx_106.aspart', 'big_fish_fx_106.aspart', 'fighter_tank_fx_106.aspart', 'hero_fx_a_106.aspart', 'hero_fx_b_106.aspart', 'hero_fx_c_106.aspart',
            'hero_fx_d_106.aspart', 'hero_fx_e_106.aspart']
 START = '      // BEGIN HERO CODE FX 106\n'
 END = '      // END HERO CODE FX 106\n'
-NATIVE_HOOK = ('         var heroFxClaimed106:Object={targets:param1,buff:param7};\n'
-               '         if(param5 && param1 && param1.length && heroFxClaim106("native",param5,param1[0],heroFxClaimed106))\n'
-               '            _loc41_ = {nativeContact104:_loc41_.nativeContact104,laneWave:_loc41_.laneWave,sp:heroFxClaimed106.sp};\n')
+NATIVE_HOOK = """         var volleyCtx:Object=currentAbilityAttack();
+         if(bookBasicAttack && abilityState.rangedSpray) volleyCtx={owner:this};
+         var volleyMode:String=volleyMode106(volleyCtx,bookBasicAttack,aimTarget,param2,param5);
+         if(volleyMode=="glaive" || volleyMode=="boomerang" || volleyMode=="orb")
+            volleyTurn106(volleyCtx,param1,param4);
+         var volleyEnd:Number=GameMap.actionDelay;
+         var heroFxClaimed106:Object={targets:param1,buff:param7};
+         if(volleyMode) _loc41_={};
+         else if(param5 && param1 && param1.length && heroFxClaim106("native",param5,param1[0],heroFxClaimed106))
+            _loc41_ = {nativeContact104:_loc41_.nativeContact104,laneWave:_loc41_.laneWave,sp:heroFxClaimed106.sp};
+"""
 
 
 def sync():
@@ -65,7 +73,10 @@ def sync():
     # the hit waits a known time for the projectile it draws. Upgrade the first form in place.
     legacy = ('         if(param5 && param1 && param1.length && heroFxClaim106("native",param5,param1[0],{targets:param1}))\n'
               '            _loc41_ = {nativeContact104:_loc41_.nativeContact104,laneWave:_loc41_.laneWave};\n')
-    s = s.replace(legacy, NATIVE_HOOK)
+    previous = ('         var heroFxClaimed106:Object={targets:param1,buff:param7};\n'
+                '         if(param5 && param1 && param1.length && heroFxClaim106("native",param5,param1[0],heroFxClaimed106))\n'
+                '            _loc41_ = {nativeContact104:_loc41_.nativeContact104,laneWave:_loc41_.laneWave,sp:heroFxClaimed106.sp};\n')
+    s = s.replace(legacy, NATIVE_HOOK).replace(previous, NATIVE_HOOK)
     once('         var _loc41_:* = DisplayTools.getAttrs(param5);\n'
          '         if(!_loc41_)\n         {\n            _loc41_ = {};\n         }\n',
          '         var _loc41_:* = DisplayTools.getAttrs(param5);\n'

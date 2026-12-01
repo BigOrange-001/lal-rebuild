@@ -47,7 +47,7 @@ class SixStarBalanceTests(TestCase):
     def cast(self, battle, owner, slot='skill'):
         return battle._apply_native_skill(owner, battle.opponents(owner), slot)
 
-    def test_exact_ids_timing_rank_endpoints_and_distinct_purple_rows(self):
+    def test_exact_ids_timing_rank_endpoints_and_distinct_passive_rows(self):
         self.assertEqual(set(self.cfg['six_star_balance_105']), IDS)
         for aid in IDS:
             slots = self.cfg['avatar'][aid]['pl']
@@ -55,7 +55,8 @@ class SixStarBalanceTests(TestCase):
             for index in (10,11,13):
                 sid = slots[index] if len(slots)>index else None
                 if sid and self.cfg['skill'][sid].get('sixStarBalance105'):
-                    self.assertNotIn(sid, lower[10:14])
+                    if index == 13:
+                        self.assertNotIn(sid, lower[10:14])
                     if index!=10:
                         self.assertEqual(_native_skill_snapshot(self.cfg,sid,10),_native_skill_snapshot(self.cfg,sid,1))
         endpoints = [
@@ -92,11 +93,11 @@ class SixStarBalanceTests(TestCase):
             with self.subTest(hero=key[0],slot=key[1]):
                 self.assertEqual(tuple(self.snapshot(*key)['pl'][:2]),value)
 
-    def test_scope_does_not_change_unlisted_or_purple_skills(self):
+    def test_scope_does_not_change_unlisted_families_or_lower_stars(self):
         with patch('six_star_balance_105.apply_six_star_balance', lambda d:d):
             previous=load_game_config(CONFIG)['cfg']
         for aid, row in previous['avatar'].items():
-            if aid in IDS:
+            if aid in IDS or (aid.endswith('_5') and aid[:-1]+'6' in IDS):
                 continue
             with self.subTest(aid=aid):
                 for slot in (10,11,13):

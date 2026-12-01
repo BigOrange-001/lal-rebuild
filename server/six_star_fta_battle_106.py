@@ -156,28 +156,28 @@ class SixStarFtaBattle:
                 return False
             primary = foes[0]
             passive = self.six_fta_passive(owner, 'jayce')
-            shield_ratio = passive[4] if passive else .16
-            steel_val = passive[5] if passive else .5
-            strong_val = passive[6] if passive else .25
-            hit_val = passive[7] if passive else 3000
             if not st.get('jayce_hammer'):
                 self.six_fta_jayce_cannon(owner, primary, a)
                 if owner['hp'] > 0:
                     st['jayce_hammer'] = True
+                    if not passive:
+                        return True
                     mult = 1 + st.pop('jayce_shield_bonus', 0)
-                    self._add_buff(owner, 'shield', 2, owner['hp_max'] * shield_ratio * mult, source=owner)
-                    self._add_buff(owner, 'steel', 2, steel_val, source=owner)
+                    self._add_buff(owner, 'shield', 2, owner['hp_max'] * passive[4] * mult, source=owner)
+                    self._add_buff(owner, 'steel', 2, passive[5], source=owner)
             else:
                 if not self.dash(owner, primary):
                     return False
                 self.six_fta_jayce_hammer(owner, primary, a)
                 if owner['hp'] > 0:
                     st['jayce_hammer'] = False
+                    if not passive:
+                        return True
                     self._check_move(owner, False, 250)
                     mult = 1 + st.pop('jayce_gate_bonus', 0)
                     for ally in self.six_fta_lane_allies(owner):
-                        self._add_buff(ally, 'strong', 2, strong_val * mult, source=owner)
-                        self._add_buff(ally, 'hitup', 2, int(round(hit_val * mult)), source=owner)
+                        self._add_buff(ally, 'strong', 2, passive[6] * mult, source=owner)
+                        self._add_buff(ally, 'hitup', 2, int(round(passive[7] * mult)), source=owner)
             return True
 
         if kind == 'six_fta_jayce_c':
@@ -558,7 +558,8 @@ class SixStarFtaBattle:
         return reach if reach is not None else super()._get_raw_attack_range(unit)
 
     def _is_ranged_skill_caster(self, unit):
-        if self.six_fta_passive(unit, 'jayce'):
+        actions = (unit.get('skill') or {}).get('skills') or []
+        if actions and actions[0][:2] == ['manual_ability', 'six_fta_jayce_n']:
             return not self.state(unit).get('jayce_hammer')
         return super()._is_ranged_skill_caster(unit)
 

@@ -239,6 +239,7 @@
             case "six_ranged_orianna_c":
                flag = kind.substr(-2) == "_c";
                ally = rangedLink106("orianna",!flag);
+               volleyField106(context,flag ? "magnet" : "pulse",ally);
                if(!flag) abilityState.rangedBallShield = [action[4],action[5]];
                var normal:Array = skill0 ? skill0.getNativeAction() : null;
                var shieldValues:Array = abilityState.rangedBallShield ||
@@ -266,6 +267,7 @@
                return true;
             case "six_ranged_fiddlesticks_c":
                if(!abilityDash(front)) return false;
+               context.volleyCenter=this;
                targets = rangedFoes106(this,400);
                for each(unit in targets)
                {
@@ -299,6 +301,8 @@
             case "six_ranged_twistedfate_n":
                i = int(abilityState.rangedCard);
                abilityState.rangedCard = (i+1)%3;
+               context.volleyCenter=target;
+               context.volleyColor=i;
                targets = i == 1 ? rangedFoes106(target,300) : [target];
                for each(unit in targets)
                {
@@ -383,6 +387,8 @@
                return true;
 
             case "six_ranged_tristana_n":
+               heroFx106("v:charge",target,{p:{flight:.55,spread:0},soundKey:"cast:1083_normal"});
+               context.volleyArmed=true;
                addBuff("strong",2,.35);
                addBuff("critup",2,3000);
                rangedState106(target,"rangedFirework_"+abilityIndex,2,
@@ -408,11 +414,14 @@
                }
                return true;
             case "six_ranged_twitch_n":
+               context.volleyCenter=target;
                context.rangedPoisonLayers106 = 2;
                for each(unit in rangedFoes106(target,300)) rangedHit106(unit,action[4],1,effect);
                context.rangedPoisonLayers106 = 0;
                for each(unit in lane)
                {
+                  context.volleyOverride="poisonPop";
+                  context.volleyCenter=unit;
                   count = rangedPoison106(unit);
                   if(count && rangedHit106(unit,action[5]*count,1,effect) && count == 6)
                      rangedHit106(unit,0,3,effect,0,unit.hpMax*action[6],-1,true);
@@ -423,7 +432,10 @@
                addBuff("hitup",2,5000);
                rangedState106(this,"rangedSpray",2,{});
                for(i=0;i<3;i++)
+               {
+                  context.volleyRound=i;
                   for each(unit in lane) rangedHit106(unit,action[4],1,effect);
+               }
                return true;
             case "six_ranged_lulu_n":
                ally = rangedLink106("lulu",true);
@@ -449,6 +461,7 @@
                ally.hpMax += amount-(entry ? Number(entry.bonus) : 0);
                ally.hp = Math.min(ally.hpMax,ally.hp+amount);
                ally.rangedHealthDisplay106();
+               volleyField106(context,"growth",ally);
                heroFx106("d:egrow",ally);
                rangedState106(ally,"rangedGiant",2,{bonus:amount});
                ally.addBuff("steel",2,.60);
@@ -483,6 +496,7 @@
                   var hits:Array = [];
                   for each(ally in pair)
                   {
+                     volleyField106(context,"gem",ally);
                      for each(unit in rangedFoes106(ally,320))
                      {
                         if(!rangedHit106(unit,0,2,effect,0,amount*action[4],amount)) continue;
@@ -500,6 +514,7 @@
                abilityState.rangedBravado = 2;
                return true;
             case "six_ranged_zilean_n":
+               context.volleyCenter=target;
                for each(unit in rangedFoes106(target,300,3))
                {
                   if(!rangedHit106(unit,action[4],2,effect)) continue;
@@ -540,6 +555,7 @@
                }
                return true;
             case "six_ranged_brand_n":
+               context.volleyCenter=target;
                for each(unit in rangedFoes106(target,280,3))
                {
                   flag = unit.hasManualDotKind("burn");
@@ -588,7 +604,10 @@
             case "six_ranged_teemo_c":
                checkMove(false,200);
                addBuff("fleeup",1,5000);
+               if(!abilityState.rangedMushrooms) abilityState.rangedMushrooms={};
                abilityState.rangedMushrooms[line] = Math.min(6,int(abilityState.rangedMushrooms[line])+3)-1;
+               context.volleyCenter=front || this;
+               if(!front) volleyPlant106(this);
                if(front)
                   for each(unit in rangedFoes106(front,320))
                      if(rangedHit106(unit,action[4],2,effect)) rangedStatus106(unit,"weak",2,.35);
@@ -672,7 +691,8 @@
          {
             if(kind == "fizz")
             {
-               heroFx106("t:master_shark",target);
+               context.volleyOverride="shark";
+               volleyField106(context,"shark",target);
                var bonus:Number = (target.hpMax-target.hp)*entry.hpRatio;
                for each(var unit:Avatar in rangedFoes106(target,300))
                {
@@ -696,11 +716,13 @@
          var context:Object = beginAbilityAttack(this,"response");
          try
          {
+            context.volleyOverride="firework";
+            volleyField106(context,"firework",target);
             for each(var unit:Avatar in rangedFoes106(target,300))
                rangedHit106(unit,(entry.base+layers*entry.layer)*factor,1,entry.effect);
          }
          finally {endAbilityAttack(context);}
-         heroFx106("d:epop",target);
+
          if(layers == 4) rangedReduce106(skill0,2);
       }
 
@@ -964,7 +986,8 @@
             var context:Object = beginAbilityAttack(owner,"response");
             try
             {
-               heroFx106(kind == "orianna" ? "c:ebolt" : "e:kbolt",victim);
+               if(kind=="lulu") {context.volleyOverride="pix";context.volleySource=this;}
+               else heroFx106("c:ebolt",victim);
                if(kind == "orianna") owner.rangedHit106(victim,.95,2,"FX_A_1071_MAGIC");
                else owner.rangedHit106(victim,0,2,"FX_A_1045_MAGIC",0,.55*getDamage()+.03*owner.hpMax);
             }
@@ -997,12 +1020,13 @@
             dot.apTick = 0;
             dot.rangedLayers = 0;
          }
-         heroFx106("b:ryze_hell",target);
+
          var amount:Number = .16*target.hpMax;
          if(target.isBoss) amount = Math.min(amount,getDamage()*3.8);
          var response:Object = beginAbilityAttack(this,"response");
          try
          {
+            response.volleyOverride="nova";response.volleyCenter=target;
             for each(var unit:Avatar in rangedFoes106(target,320))
                rangedHit106(unit,0,2,"FX_A_1068_MAGIC",0,amount,-1,true);
          }
@@ -1039,7 +1063,7 @@
       {
          for each(var owner:Avatar in rangedFoes106())
          {
-            if(owner.rangedKind106() != "teemo" || owner.camilleWild) continue;
+            if(owner.camilleWild) continue;
             var pool:Object = owner.abilityState.rangedMushrooms;
             if(!pool || int(pool[line]) <= 0) continue;
             owner.heroFx106("c:mpuff",this);
@@ -1047,6 +1071,7 @@
             var context:Object = beginAbilityAttack(owner,"response");
             try
             {
+               context.volleyOverride="sporePop";context.volleyCenter=this;
                for each(var unit:Avatar in owner.rangedFoes106(this,250))
                   owner.rangedHit106(unit,1.75,2,"FX_A_1082_MAGIC",.08*hpMax);
             }
@@ -1187,7 +1212,7 @@
       {
          var context:Object = currentAbilityAttack();
          var source:Avatar = context ? context.owner as Avatar : null;
-         if(source && source.orangeNumber106() == 1020)
+         if(source && source.skillB && source.orangeNumber106() == 1020)
             rangedState106(this,"masterSunlight_"+source.abilityIndex,3,{owner:source});
          for each(var owner:Avatar in rangedFoes106())
             if(owner.rangedKind106() == "anivia" && !owner.camilleWild)

@@ -49,7 +49,7 @@ assert.strictEqual(JSON.stringify([left,right]),open);
         sources = ROOT / 'client/src'
         hooks = '\n'.join((sources / name).read_text('utf-8') for name in (
             'master_skill_fx_106.aspart', 'master_ranged_kits_106.aspart',
-            'master_promoted_kits_106.aspart', 'ranged_reworks_106.aspart'))
+            'master_promoted_kits_106.aspart', 'ranged_reworks_106.aspart', 'volley_fx_106.aspart'))
         master = sorted(set(re.findall(r'"t:(master_\w+)"', hooks)))
         self.assertEqual(set(master), {'master_shark', 'master_sanctuary', 'master_wall',
                                       'master_sand', 'master_clock', 'master_cage', 'master_spear'})

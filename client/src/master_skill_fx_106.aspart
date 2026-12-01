@@ -51,7 +51,7 @@
 
       private function masterCastArt106(slot:SkillSet, attack:Object) : void
       {
-         var hero:int = orangeNumber106();
+         var hero:int = activeNumber106();
          var pair:Array = MASTER_CAST_ART106[String(hero)] as Array;
          if(!pair) return;
          var art:String = pair[slot === skill1 ? 1 : 0];
@@ -62,5 +62,11 @@
          if(hero == 1071 || hero == 1045 || hero == 1093)
             target = abilityState.rangedLink as Avatar;
          if(hero == 1142 && slot === skill1) target = this;
+         if(attack.volleyArmed) return;
+         if(attack.volleyPainted)
+         {
+            heroQueueSound106("cast:"+hero+(slot===skill1 ? "_captain" : "_normal"),Number(attack.volleyClock.start));
+            return;
+         }
          heroFx106(art,target || this,{soundKey:"cast:"+hero+(slot===skill1 ? "_captain" : "_normal")});
       }

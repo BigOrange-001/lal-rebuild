@@ -154,11 +154,12 @@
                   if(hp > 0)
                   {
                      abilityState.ftaJayceHammer = true;
+                     if(!passive) return true;
                      fxPulse104("ft_jayce_hammer");
                      multiplier = 1 + Number(abilityState.ftaShieldBonus || 0);
                      delete abilityState.ftaShieldBonus;
-                     sixNextGuard105(hpMax * (passive ? Number(passive[4]) : 0.16) * multiplier);
-                     addBuff("steel",2,passive ? Number(passive[5]) : 0.5);
+                     sixNextGuard105(hpMax * Number(passive[4]) * multiplier);
+                     addBuff("steel",2,Number(passive[5]));
                   }
                }
                else
@@ -168,6 +169,7 @@
                   if(hp > 0)
                   {
                      abilityState.ftaJayceHammer = false;
+                     if(!passive) return true;
                      checkMove(false,250);
                      fxPulse104("ft_jayce_gate");
                      multiplier = 1 + Number(abilityState.ftaGateBonus || 0);
@@ -175,8 +177,8 @@
                      for each(ally in abilityCandidates(team,line,pos,GameMapConfig.LINE_POS + 1,-1))
                      {
                         fxPulse104("ft_jayce_boost",ally);
-                        ally.addBuff("strong",2,(passive ? Number(passive[6]) : 0.25) * multiplier,0,-1,this);
-                        ally.addBuff("hitup",2,Math.round((passive ? Number(passive[7]) : 3000) * multiplier),0,-1,this);
+                        ally.addBuff("strong",2,Number(passive[6]) * multiplier,0,-1,this);
+                        ally.addBuff("hitup",2,Math.round(Number(passive[7]) * multiplier),0,-1,this);
                      }
                   }
                }

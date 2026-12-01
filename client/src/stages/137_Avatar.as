@@ -3189,33 +3189,33 @@ package com.meng52.game.module.avatar
 
       private function masterTurn106(kind:String) : void
       {
+         var respite:Object = abilityState.masterRespite;
+         if(respite && respite.until <= abilitySerial)
+         {
+            delete abilityState.masterRespite;
+            var wolf:Avatar = masterWolf106();
+            var allies:Array = rangedFriends106();
+            if(wolf) allies.push(wolf);
+            for each(var ally:Avatar in allies)
+            {
+               ally.removeAllDebuff();
+               rangedHeal106(ally,getDamage()*respite.action[4]+ally.hpMax*respite.action[5]);
+            }
+            if(wolf)
+            {
+               var attack:Object = beginAbilityAttack(this,"response");
+               try
+               {
+                  for each(var unit:Avatar in rangedFoes106())
+                     rangedHit106(unit,respite.action[6],2,"FX_A_1142_PHYSICAL");
+               }
+               finally {endAbilityAttack(attack);}
+            }
+         }
          if(kind == "veigar" && abilitySerial%2 == 0) masterCage106();
          else if(kind == "kindred")
          {
-            var respite:Object = abilityState.masterRespite;
-            var wolf:Avatar = masterWolf106();
-            if(respite && respite.until <= abilitySerial)
-            {
-               delete abilityState.masterRespite;
-               var allies:Array = rangedFriends106();
-               if(wolf) allies.push(wolf);
-               for each(var ally:Avatar in allies)
-               {
-                  ally.removeAllDebuff();
-                  rangedHeal106(ally,getDamage()*respite.action[4]+ally.hpMax*respite.action[5]);
-               }
-               if(wolf)
-               {
-                  var attack:Object = beginAbilityAttack(this,"response");
-                  try
-                  {
-                     for each(var unit:Avatar in rangedFoes106())
-                        rangedHit106(unit,respite.action[6],2,"FX_A_1142_PHYSICAL");
-                  }
-                  finally {endAbilityAttack(attack);}
-               }
-            }
-            if(!wolf && rangedRound106() >= int(abilityState.masterWolfReady)) masterSpawn106("wolf");
+            if(!masterWolf106() && rangedRound106() >= int(abilityState.masterWolfReady)) masterSpawn106("wolf");
             masterPrey106();
          }
       }

@@ -15,8 +15,8 @@ class MasterHeroBalanceTests(TestCase):
     def setUpClass(cls):
         cls.cfg = load_game_config(SOURCE)['cfg']
 
-    def battle(self, number, *, two_enemies=True):
-        a = base_unit(self.cfg, f'A_{number}_6', 60, 10, team=1, leader=True)
+    def battle(self, number, *, two_enemies=True, quality=6):
+        a = base_unit(self.cfg, f'A_{number}_{quality}', 60, 10, team=1, leader=True)
         b = base_unit(self.cfg, 'A_1008_6', 60, 10, team=2, leader=True)
         c = base_unit(self.cfg, 'A_1001_6', 60, 10, team=2)
         a.update(pos=1750, hp=100_000, hp_max=100_000)
@@ -96,6 +96,32 @@ class MasterHeroBalanceTests(TestCase):
         self.assertAlmostEqual(battle._get_damage(replacement), marked_attack, delta=2)
         battle.master_hunt(owner)
         self.assertGreater(battle._get_damage(replacement), marked_attack)
+
+    def test_five_star_kindred_respite_finishes_without_passive(self):
+        battle = self.battle(1142, quality=5)
+        owner, = battle.a
+        self.assertIsNone(owner.get('skillB'))
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        wolf, = battle.master_pets(owner, 'wolf')
+        owner['hp'], wolf['hp'] = 15_000, 21_000
+        battle._add_buff(owner, 'silence', 4, source=battle.b[0])
+
+        with patch.object(battle, 'ranged_hit', wraps=battle.ranged_hit) as finisher:
+            battle.turn_start(owner)
+            self.assertIn('master_respite', battle.state(owner))
+            self.assertEqual((owner['hp'], wolf['hp']), (15_000, 21_000))
+            finisher.assert_not_called()
+            battle.turn_start(owner)
+            self.assertNotIn('master_respite', battle.state(owner))
+            self.assertGreater(owner['hp'], 15_000)
+            self.assertGreater(wolf['hp'], 21_000)
+            self.assertFalse(battle._buff(owner, 'silence'))
+            self.assertEqual([call.args[1] for call in finisher.call_args_list], battle.b)
+
+        battle._injured(wolf, 300_000, 2, source=battle.b[0])
+        battle.round_index = 3
+        battle.turn_start(owner)
+        self.assertFalse(battle.master_pets(owner, 'wolf'))
 
     def test_lulu_dispel_restores_original_health_cap(self):
         battle = self.battle(1045)

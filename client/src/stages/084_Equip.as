@@ -114,6 +114,12 @@ package com.meng52.game.module.equip
          var _loc10_:Object = GlobalData.$mConfig_simple.equip_alchemy;
          var _loc3_:String = _loc7_[_loc7_.length - 1] + "_0";
          var _loc8_:String = (int(_loc7_[_loc7_.length - 1]) + int(param1["alchemy"][1])).toString() + "_" + param1["alchemy"][0];
+         var budgets:Object = _loc10_.regular_main_stat_budgets;
+         if(param2 == 0 && budgets && String(param1.eid).indexOf("E_6") != 0)
+         {
+            if(int(_loc7_[_loc7_.length - 1]) + int(param1.alchemy[1]) >= 8) _loc8_ = "8_0";
+            return Number(budgets[_loc8_]) / Number(budgets[_loc3_]);
+         }
          var _loc6_:Object = _loc10_.phase;
          for(var _loc9_:String in _loc6_)
          {

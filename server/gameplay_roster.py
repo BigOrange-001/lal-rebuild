@@ -389,6 +389,11 @@ class GameplayRosterEquipment:
         extra = int(alchemy[1]) if isinstance(alchemy, list) and len(alchemy) > 1 else 0
         base_star = int(str(item.get("eid", "")).rsplit("_", 1)[1])
         start, end = f"{base_star}_0", f"{base_star + extra}_{phase}"
+        budgets = table.get("regular_main_stat_budgets")
+        if column == 0 and budgets and not stardust_is_skill_book(item["eid"]):
+            if base_star + extra >= 8:
+                end = "8_0"
+            return budgets[end] / budgets[start]
         rate = 1.0
         for key, row in phases.items():
             if str(key) > start and str(key) <= end:

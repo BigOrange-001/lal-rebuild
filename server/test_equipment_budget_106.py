@@ -34,10 +34,10 @@ class EquipmentBudgetTests(unittest.TestCase):
             rolls = (1200000,) if 'owners' in allocation else (850000, 1000000, 1150000)
             anchors = quality.copy()
             if 'owners' not in allocation and base <= 5:
-                orange_share = 0.87 if base == 5 else 0.74
+                orange_share = 0.85 if base == 5 else 0.70
                 anchors[5:] = [budget * orange_share for budget in anchors[5:]]
                 if base <= 4:
-                    anchors[4] = 350 * 0.87
+                    anchors[4] = 350 * 0.85
             for star in range(base, 9):
                 for phase in range(1 if star == 8 else 3):
                     target = anchors[star - 1]

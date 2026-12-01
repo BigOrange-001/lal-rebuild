@@ -137,6 +137,14 @@ def _nonnegative_int(value) -> int:
         return 0
 
 
+def inherited_wash_potential(item: dict) -> int:
+    return _nonnegative_int(item.get("inherit_wash_potential"))
+
+
+def wash_point_cap(item: dict, points_per_star_level: int, star: int, level: int) -> int:
+    return max(0, int(points_per_star_level) * star * level) + inherited_wash_potential(item)
+
+
 def bounded_wash_values(values: dict, pair: tuple[str, str], cap: int) -> dict[str, int]:
     """Keep the two declared investments within their shared point budget."""
     limit = max(0, int(cap))
@@ -278,8 +286,8 @@ def template_wash_stats(item: dict, definition: dict, simple: dict) -> dict[str,
         point = int(cfg[2]) if isinstance(cfg, list) and len(cfg) > 2 else 0
     except (TypeError, ValueError, OverflowError, IndexError):
         return result
-    cap = (max(0, int(cfg[3])) * star * level
-           if isinstance(cfg, list) and len(cfg) > 3 else 0)
+    points_per_star_level = cfg[3] if isinstance(cfg, list) and len(cfg) > 3 else 0
+    cap = wash_point_cap(item, points_per_star_level, star, level)
     invested_values = bounded_wash_values(raw, pair, cap)
     for attr in pair:
         result[attr] = invested_values[attr] + point * star * level

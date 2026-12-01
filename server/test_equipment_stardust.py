@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from equipment_growth_v2 import template_wash_stats, wash_stats
+from equipment_growth_v2 import instance_affixes, template_wash_stats, wash_stats
 from equipment_magic import apply_equipment_magic_config
 from equipment_stardust import alchemy_cost, decompose_yield, stardust_for_star
 from gameplay_roster import GameplayRosterEquipment
@@ -194,7 +194,9 @@ class StardustFlowTest(unittest.TestCase):
         equipment = self.config['cfg']['equip']
         target_mark = self.roster._equip_sell_rewards(profile['my_equips']['eq0'])[1]
         expected = {key: 0 for key in ('hit', 'flee', 'crit', 'tough')}
-        for action, mat in (('inh-1', 'eq2'), ('inh-2', 'eq4'), ('inh-3', 'eq5')):
+        potential_per_material = int(self.simple['equip_config'][3]) * 3
+        for count, mat in enumerate(('eq2', 'eq4', 'eq5'), start=1):
+            action = f'inh-{count}'
             item = self.store.profile_raw(self.uid)['my_equips'][mat]
             gained = template_wash_stats(item, equipment[item['eid']], self.simple)
             refund = self.roster._equip_sell_rewards(item)
@@ -205,6 +207,9 @@ class StardustFlowTest(unittest.TestCase):
             for key in expected:
                 expected[key] += gained[key]
             self.assertEqual(after['my_equips']['eq0']['inherit_4attrs'], expected)
+            self.assertEqual(result['wash_potential_gain'], potential_per_material)
+            self.assertEqual(after['my_equips']['eq0']['inherit_wash_potential'],
+                             potential_per_material * count)
             self.assertNotIn(mat, after['my_equips'])
             self.assertEqual(after['gold'], before['gold'] + refund[0])
             self.assertEqual(after['mark'], before['mark'] + refund[1])
@@ -219,12 +224,59 @@ class StardustFlowTest(unittest.TestCase):
         self.assertEqual(wash_stats(target, equipment['E_1001_3'], self.simple),
                          {key: own[key] + expected[key] for key in expected})
 
+    def test_inherited_wash_potential_is_spent_only_when_wash_is_saved(self):
+        point_rate = int(self.simple['equip_config'][3])
+        target_cap = point_rate * 3
+        material_cap = point_rate * 4 * 2
+        definition = self.config['cfg']['equip']['E_1001_3']
+
+        def seed(profile):
+            profile['coin'] = 100000
+            target = profile['my_equips']['eq0']
+            material = profile['my_equips']['eq1']
+            target_point = instance_affixes(target, definition)[0]
+            material_point = instance_affixes(material, definition)[0]
+            target['new_4attrs'] = {target_point: target_cap}
+            material.update(lv=2, alchemy=[0, 1], new_4attrs={material_point: material_cap - 7})
+        self.patch(seed)
+
+        received = self.call('user.equip_inherit', 'with-potential', eqids=['eq0', 'eq1'])
+        self.assertEqual(received['wash_potential_gain'], 7)
+        target = received['my_equips']['eq0']
+        self.assertEqual(target['inherit_wash_potential'], 7)
+        self.assertEqual(sum(target['new_4attrs'].values()), target_cap)
+
+        _, proposed = self.call('user.equip_wash', 'potential-preview', eqid='eq0', ttype='coin')
+        self.assertEqual(sum(proposed.values()), 7)
+        self.call('user.equip_wash_cancel', 'potential-cancel')
+        after_cancel = self.store.profile_raw(self.uid)['my_equips']['eq0']
+        self.assertEqual(after_cancel['new_4attrs'], target['new_4attrs'])
+        self.assertEqual(after_cancel['inherit_wash_potential'], 7)
+
+        _, proposed = self.call('user.equip_wash', 'potential-reroll', eqid='eq0', ttype='coin')
+        self.assertEqual(sum(proposed.values()), 7)
+        self.store.login('stardust-test')
+        saved = self.call('user.equip_wash_save', 'potential-save')
+        self.assertEqual(sum(saved['new_4attrs'].values()), target_cap + 7)
+        self.assertEqual(saved['inherit_wash_potential'], 7)
+        self.store.login('stardust-test')
+        restored = self.store.profile_raw(self.uid)['my_equips']['eq0']
+        self.assertEqual(restored['new_4attrs'], saved['new_4attrs'])
+        before_stats = wash_stats(target, definition, self.simple)
+        after_stats = wash_stats(restored, definition, self.simple)
+        self.assertEqual(sum(after_stats.values()) - sum(before_stats.values()), 7)
+        _, exhausted = self.call('user.equip_wash', 'potential-exhausted', eqid='eq0', ttype='coin')
+        self.assertEqual(sum(exhausted.values()), 0)
+
     def test_inheritance_does_not_chain_material_inheritance(self):
         self.call('user.equip_inherit', 'chain-1', eqids=['eq1', 'eq2'])
         mat = self.store.profile_raw(self.uid)['my_equips']['eq1']
         own = template_wash_stats(mat, self.config['cfg']['equip']['E_1001_3'], self.simple)
-        self.call('user.equip_inherit', 'chain-2', eqids=['eq0', 'eq1'])
-        self.assertEqual(self.store.profile_raw(self.uid)['my_equips']['eq0']['inherit_4attrs'], own)
+        potential = int(self.simple['equip_config'][3]) * 3
+        self.assertEqual(mat['inherit_wash_potential'], potential)
+        target = self.call('user.equip_inherit', 'chain-2', eqids=['eq0', 'eq1'])['my_equips']['eq0']
+        self.assertEqual(target['inherit_4attrs'], own)
+        self.assertEqual(target['inherit_wash_potential'], potential)
 
     def test_inheritance_rejects_other_slots_and_protected_material(self):
         self.fault('IncompatibleEquipment', 'user.equip_inherit', 'slot', eqids=['eq0', 'eq3'])

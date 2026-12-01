@@ -86,7 +86,7 @@ package com.meng52.game.ui.panel
          super();
       }
 
-      public static function inheritPreview(param1:Object, param2:Array) : Object
+      public static function inheritPreview(param1:Object, param2:Array, potentialGain:int = 0) : Object
       {
          var _preview:Object = Tools.clone(param1);
          var _keys:Array = ["hit","flee","crit","tough"];
@@ -97,6 +97,8 @@ package com.meng52.game.ui.panel
             _merged[_keys[_i]] = Math.max(0,int(_old[_keys[_i]])) + (param2 == null ? 0 : Math.max(0,int(param2[_i])));
          }
          _preview.inherit_4attrs = _merged;
+         var oldPotential:int = param1.inherit_wash_potential == undefined ? 0 : Math.max(0,int(param1.inherit_wash_potential));
+         _preview.inherit_wash_potential = oldPotential + potentialGain;
          _preview.inherit_count = (param1.inherit_count == undefined ? 0 : int(param1.inherit_count)) + (param2 == null ? 0 : 1);
          return _preview;
       }
@@ -130,7 +132,7 @@ package com.meng52.game.ui.panel
          m_start_btn.text = m_inherit ? "确认传承" : GlobalLanguageStr.getStr(98201);
          if(m_inherit)
          {
-            createOtherUI(m_select_equip.getTemplateAffixes());
+            createOtherUI(m_select_equip.getTemplateAffixes(),m_select_equip.getInheritableWashPotential());
          }
          update_expend_info();
       }
@@ -147,7 +149,7 @@ package com.meng52.game.ui.panel
          var _loc2_:int = m_select_equip.getSellGold();
          var _loc1_:int = m_select_equip.getSellMark();
          var _loc4_:Array = m_select_equip.getSellDust();
-         m_return_gift_info.text = m_inherit ? "传承增加：" + m_select_equip.getInheritText(m_select_equip.getTemplateAffixes()) : GlobalLanguageStr.getStr(90698);
+         m_return_gift_info.text = m_inherit ? "传承增加：" + m_select_equip.getInheritText(m_select_equip.getTemplateAffixes()) + "  潜能 +" + m_select_equip.getInheritableWashPotential() : GlobalLanguageStr.getStr(90698);
          m_return_gold.text = GlobalLanguageStr.getLanguageStr(90699,GlobalLanguageStr.getStr(20162),_loc2_);
          m_return_gift_mark.text = GlobalLanguageStr.getLanguageStr(90699,GlobalLanguageStr.getStr(20272),_loc1_);
          var _loc9_:Array = GlobalLanguageStr.getStr(90197).split("$");
@@ -211,7 +213,7 @@ package com.meng52.game.ui.panel
          m_select_equip_spr = null;
       }
       
-      private function createOtherUI(param1:Array = null) : void
+      private function createOtherUI(param1:Array = null, potentialGain:int = 0) : void
       {
          if(m_box_1)
          {
@@ -238,7 +240,7 @@ package com.meng52.game.ui.panel
          m_arrow.x = m_box_1.x + m_box_1.width + 2;
          m_arrow.y = m_box_1.y + m_box_1.height * 0.5;
          this.addChild(m_arrow);
-         m_box_2 = m_inherit ? new infoBox(inheritPreview(m_data,param1),false) : new infoBox(m_data,true);
+         m_box_2 = m_inherit ? new infoBox(inheritPreview(m_data,param1,potentialGain),false) : new infoBox(m_data,true);
          m_box_2.x = m_box_1.x + m_box_1.width + 40;
          m_box_2.y = 85;
          this.addChild(m_box_2);
@@ -257,7 +259,7 @@ package com.meng52.game.ui.panel
          m_equip_add_img.y = m_bg.y + m_bg.height * 0.5;
          m_equip_add_img.addEventListener("touch",onTouch);
          this.addChild(m_equip_add_img);
-         m_empty_info = GlobalFunction.createTextField(MainConfig.$isEA ? 410 : 390,MainConfig.$isEA ? 70 : 60,m_inherit ? "请选择同部位闲置装备\n其两项副属性加到本装备，素材消耗\n已传承 " + inheritCountOf(m_data) + "/" + Equip.MAX_INHERIT_COUNT + " 次" : "请选择同名闲置装备，或消耗星辉\n每次炼金主属性×1.12\n强化等级保持不变","",20,4926491);
+         m_empty_info = GlobalFunction.createTextField(MainConfig.$isEA ? 410 : 390,MainConfig.$isEA ? 70 : 60,m_inherit ? "请选择同部位闲置装备\n传承两项副属性和素材自身剩余潜能\n已传承 " + inheritCountOf(m_data) + "/" + Equip.MAX_INHERIT_COUNT + " 次" : "请选择同名闲置装备，或消耗星辉\n每次炼金主属性×1.12\n强化等级保持不变","",20,4926491);
          m_empty_info.x = MainConfig.$isEA ? m_equip_add_img.x + m_equip_add_img.width + 5 : (MainConfig.$isEnglish ? m_equip_add_img.x + m_equip_add_img.width + 25 : m_equip_add_img.x + m_equip_add_img.width + 40);
          m_empty_info.y = m_equip_add_img.y - m_empty_info.height * 0.5;
          m_empty_info.hAlign = "left";
@@ -267,6 +269,7 @@ package com.meng52.game.ui.panel
          var _loc1_:int = int(MainConfig.$isEnglish ? 30 + 30 : 30);
          m_return_gift_info = GlobalFunction.createTextField(185 * 2,_loc1_,GlobalLanguageStr.getStr(90698),"",20,10027008);
          m_return_gift_info.hAlign = "left";
+         m_return_gift_info.autoScale = m_inherit;
          m_return_spr.addChild(m_return_gift_info);
          m_return_gold = GlobalFunction.createTextField(185,30,"","",20,4926491);
          m_return_gold.y = m_return_gift_info.y + m_return_gift_info.height + 10;
@@ -466,8 +469,9 @@ package com.meng52.game.ui.panel
                m_start_btn.enabled = checkContinueAlchemy(m_data);
                m_equip_add_img.visible = m_start_btn.enabled;
                m_empty_info.visible = true;
-               m_empty_info.text = "请选择同部位闲置装备\n其两项副属性加到本装备，素材消耗\n已传承 " + inheritCountOf(m_data) + "/" + Equip.MAX_INHERIT_COUNT + " 次";
-               LayoutUIAnimation.getOnlyExample().popWords("传承完成");
+               m_empty_info.text = "请选择同部位闲置装备\n传承两项副属性和素材自身剩余潜能\n已传承 " + inheritCountOf(m_data) + "/" + Equip.MAX_INHERIT_COUNT + " 次";
+               var gainedPotential:int = int(param1.data.wash_potential_gain);
+               LayoutUIAnimation.getOnlyExample().popWords(gainedPotential > 0 ? "传承完成，洗练潜能 +" + gainedPotential : "传承完成");
             }
             else if(checkContinueAlchemy(m_data))
             {

@@ -639,7 +639,7 @@ package com.meng52.game.module.equip
          {
             param1 = lv;
          }
-         return int((GlobalData.$mConfig_simple.equip_config[2] * 4 + GlobalData.$mConfig_simple.equip_config[3]) * getStar() * param1);
+         return int((GlobalData.$mConfig_simple.equip_config[2] * 4 + GlobalData.$mConfig_simple.equip_config[3]) * getStar() * param1) + getInheritedWashPotential();
       }
       
       public function getPoteNow(param1:int = -1) : int
@@ -647,6 +647,16 @@ package com.meng52.game.module.equip
          return Math.max(0,int(getPoteMax(param1) - (getHit(param1) + getFlee(param1) + getCrit(param1) + getTough(param1))));
       }
       
+      public function getInheritedWashPotential() : int
+      {
+         return my_data != null && my_data.inherit_wash_potential != undefined ? Math.max(0,int(my_data.inherit_wash_potential)) : 0;
+      }
+
+      public function getInheritableWashPotential() : int
+      {
+         return Math.max(0,getPoteNow() - getInheritedWashPotential());
+      }
+
       // param2=true is the hero-stat path: template affixes plus inherited
       // ones. Display and wash-potential callers (param2=false) keep the
       // template value only; inherited affixes are listed separately.

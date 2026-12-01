@@ -362,7 +362,7 @@
       "index": 60,
       "class": "com.meng52.game.module.equip.Equip",
       "source": "client/src/stages/084_Equip.as",
-      "source_sha256": "1a913cb834312eb8abc0df1efc6dbe022abb4d3e6f72200ca999632fffadd140"
+      "source_sha256": "0229e25ea0cb8d2688033202c35b72ee62a58c7082a162a70c456ce27c2e5834"
     },
     {
       "index": 61,
@@ -386,7 +386,7 @@
       "index": 64,
       "class": "com.meng52.game.ui.panel.PanelEquipAlchemyStart",
       "source": "client/src/stages/061_PanelEquipAlchemyStart.as",
-      "source_sha256": "8c87720f954fa61d52e9022705235104a59fd386174936fd0571b675d1e3a373"
+      "source_sha256": "733f3dda5549e892b51361e07041b56ee25fd2ea9e9ece1b2e545b6b02120d22"
     },
     {
       "index": 65,

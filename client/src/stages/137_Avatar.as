@@ -2837,7 +2837,7 @@ package com.meng52.game.module.avatar
       private function masterSpawn106(kind:String) : Avatar
       {
          var wolf:Boolean = kind == "wolf";
-         var aid:String = wolf ? "A_4001_3" : "A_3002_2";
+         var aid:String = wolf ? "A_2021_6" : "A_3002_2";
          var unit:Avatar = new Avatar(GlobalData.modDefinitionId(aid,"summoned"),{lv:lv,slv:1});
          unit.goFight(team,line,0,false);
          unit.manualActionTypeOverride = 1;

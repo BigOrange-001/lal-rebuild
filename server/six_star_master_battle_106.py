@@ -7,7 +7,7 @@ class MasterRangedKits(MasterPromotedKits):
     def master_spawn(self, owner, kind):
         wolf = kind == 'wolf'
         front = next(iter(self.six_star_lane(owner, front=True)), None)
-        unit = self._spawn_summon(owner, 'A_4001_3' if wolf else 'A_3002_2', .9 if wolf else 1,
+        unit = self._spawn_summon(owner, 'A_2021_6' if wolf else 'A_3002_2', .9 if wolf else 1,
                                   9999 if wolf else 4, action_type=1, position_anchor=front or owner,
                                   stat_ratios={'hp_max': 1.4, 'de_ph': 1.25, 'de_ma': 1.25} if wolf else None)
         if not unit:

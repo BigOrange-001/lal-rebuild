@@ -47,7 +47,8 @@ class MasterHeroBalanceTests(TestCase):
     def test_kindred_wolf_respite_and_two_global_round_respawn(self):
         battle = self.battle(1142)
         owner, wolf = battle.a
-        self.assertEqual(wolf['aid'], 'A_4001_3')
+        self.assertEqual(wolf['aid'], 'A_2021_6')
+        self.assertEqual(self.cfg['avatar'][wolf['aid']]['name'], '狼灵')
         self.assertEqual(wolf['hp_max'], 140000)
         battle.state(owner)['master_marks'] = 10
         marked_attack = battle._get_damage(wolf)
@@ -70,6 +71,7 @@ class MasterHeroBalanceTests(TestCase):
         self.assertEqual(len(battle.master_pets(owner, 'wolf')), 1)
 
         replacement, = battle.master_pets(owner, 'wolf')
+        self.assertEqual(replacement['aid'], wolf['aid'])
         self.assertIs(replacement['_ability_focus'], battle.state(owner)['master_prey'])
         self.assertAlmostEqual(battle._get_damage(replacement), marked_attack, delta=2)
         battle.master_hunt(owner)

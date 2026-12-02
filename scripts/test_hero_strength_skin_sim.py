@@ -90,7 +90,8 @@ class SkinStrengthTests(unittest.TestCase):
                                  [unit('A_1002_6', 2, 1600), unit('A_1003_6', 2, 1500)], config=cfg)
         owner, ally = battle.a
         snake = unit('A_3001_6', 1, 1700)
-        snake.update(summon_owner_token=owner['_owner_token'], hp=5000)
+        owner['skill'] = {'skid': 'green_snake'}
+        snake.update(summon_owner_token=owner['_owner_token'], _effect_summon_family='green_snake:0', hp=5000)
         battle.a.append(snake)
         battle._add_buff(battle.b[0], 'curse', 2)
         skill = {'skid': 'white', 'skills': [['manual_ability', 'skin2_1227_1', 1, 'FX', 4.2, 1.8, 2, 1.6]]}

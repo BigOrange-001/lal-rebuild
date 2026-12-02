@@ -309,7 +309,9 @@ class NextSixStarTests(TestCase):
                     battle._add_buff(foes[0], 'curse', 3, source=source)
                 battle._roll_attack = lambda *args, **kwargs: int(landed)
                 self.assertTrue(self.fixture.cast(battle,owner))
-                self.assertEqual(owner['hp'] > 50000, prior == 'own' and landed)
+                stolen = 5000 if landed else 0
+                self.assertEqual(owner['hp_max'],100000+stolen)
+                self.assertEqual(owner['hp'] > 50000+stolen, prior == 'own' and landed)
 
     def test_baron_only_grows_for_same_lane_and_maokai_and_caitlyn_endpoints(self):
         battle, owner, foes = self.arena(1203)
@@ -317,7 +319,8 @@ class NextSixStarTests(TestCase):
         self.assertTrue(all(battle._buff(foe,'curse') for foe in foes[:3]))
         self.assertIsNone(battle._buff(foes[-1],'curse'))
         battle._run_unit_turn(owner,{1:battle.a,2:battle.b},1)
-        self.assertEqual(owner['hp_max'],115000)
+        stolen = sum(100000-u['hp_max'] for u in foes)
+        self.assertEqual(owner['hp_max'],115000+stolen)
         self.assertEqual(owner['ap'],1150)
 
         battle, owner, foes = self.arena(1205)

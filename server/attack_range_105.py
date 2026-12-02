@@ -21,7 +21,9 @@ def apply_attack_ranges(document):
         elif aid.startswith('A_1'):
             family = aid.rsplit('_', 1)[0]
             ranged = row.get('ranged_skill', reach >= 500)
-            if not ranged or family in SPECIAL_RANGES:
+            if aid in ('A_1103_6', 'A_1206_6'):
+                panel[9] = 1000 if family == 'A_1103' else 3000
+            elif not ranged or family in SPECIAL_RANGES:
                 panel[9] = max(reach, MIN_ATTACK_RANGE)
             elif reach < 600:
                 panel[9] = 700

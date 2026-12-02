@@ -23,11 +23,16 @@
          if(skin2.penetrationEnd && skin2.penetrationEnd>=manualOwnerActionSerial)result.push({key:"penetration",kind:"phase",target:this});
          if(skin2.awake) result.push({key:"awake",kind:"awake",target:this});
          if(skin2.eggUntil) result.push({key:"rebirth",kind:"rebirth",target:this,body:true});
+         if(abilityState.fiddleDrain) result.push({key:"crows",kind:"crows",target:this,body:true});
+         if(abilityState.fiddleGhost) result.push({key:"fiddleGhost",kind:"phase",target:this});
          if(skin2.crows) result.push({key:"crows",kind:"crows",target:this,body:true});
          if(skin2.growth) result.push({key:"growth",kind:"growth",target:this,count:skin2.growth});
          if(skin2.bearGrowth) result.push({key:"bearGrowth",kind:"bear",target:this,count:skin2.bearGrowth});
          if(skin2.command) result.push({key:"command",kind:"command",target:this});
          if(s2Family()==1210) result.push({key:"dance",kind:"dance",target:this,count:int(skin2.dance||0)+1});
+         if(abilityState.zedMarks) result.push({key:"zedMarks",kind:"zedMarks",target:this,count:int(abilityState.zedMarks)});
+         if(abilityState.mordeClaim && manualOwnerActionSerial<=abilityState.mordeClaim.until)
+            result.push({key:"mordeClaim",kind:"mordeClaim",target:this});
          if(skin2.wind) result.push({key:"wind",kind:"windmark",target:this,count:skin2.wind});
          if(skin2.windGuard && buffs.shield) result.push({key:"windGuard",kind:"guard",target:this});
          if(skin2.trap) result.push({key:"trap",kind:"trap",lane:line,pos:pos,ground:true});
@@ -38,7 +43,7 @@
          if(skin2.frost && manualOwnerActionSerial<skin2.frost.end) result.push({key:"frost",kind:"cold",lane:skin2.frost.lane,pos:GameMapConfig.LINE_POS/2,span:GameMapConfig.LINE_POS,ground:true});
          state=skin2.previous || skin2.record;
          if(s2Family()==1140 && state) result.push({key:"record",kind:"time",lane:state.line,pos:state.pos,ground:true});
-         if(s2Family()==1228)
+         if(s2Family()==1228 && avatarData.id!="A_1228_6")
          {
             var weak:Boolean=false;for each(unit in s2Lane(true)) if(unit.hp/unit.hpMax<.6)weak=true;
             result.push({key:"aura",kind:weak ? "aura_heal" : "aura_guard",target:this,body:true});

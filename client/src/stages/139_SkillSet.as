@@ -64,9 +64,25 @@ package com.meng52.game.module.skill
          init();
       }
 
+      private var melodyData106:SkillSetData;
+      private var namingMelody106:Boolean=false;
+
       public function get skillSetData() : SkillSetData
       {
-         return m_data as SkillSetData;
+         var shared:SkillSetData=m_data as SkillSetData;
+         if(avatar && avatar.skill0===this && shared && shared.skills && shared.skills.length &&
+            shared.skills[0][1]=="dec_dj_n" && !namingMelody106 && ("winterMelodyName106" in avatar))
+         {
+            namingMelody106=true;
+            try
+            {
+               if(!melodyData106) melodyData106=new SkillSetData(GlobalData.$mConfig_skill[shared.id]);
+               melodyData106.name=Object(avatar).winterMelodyName106();
+               return melodyData106;
+            }
+            finally {namingMelody106=false;}
+         }
+         return shared;
       }
 
       public function getStar() : int
@@ -1353,7 +1369,7 @@ package com.meng52.game.module.skill
                   var abilityBeforePosition:int = avatar.pos;
                   var abilityBeforeLane:int = avatar.line;
                   var compoundCast105:Boolean=avatar.executeAbility(String(_loc20_[1]),Number(_loc20_[2]),String(_loc20_[3]),this);
-                  if(String(_loc20_[1]).indexOf("six_")==0) _loc4_ = _loc4_ || compoundCast105;
+                  if(String(_loc20_[1]).indexOf("six_")==0 || String(_loc20_[1]).indexOf("dec_")==0) _loc4_ = _loc4_ || compoundCast105;
                   _loc4_ = _loc4_ || avatar.pos != abilityBeforePosition || avatar.line != abilityBeforeLane;
                   break;
                case "damage":
@@ -1738,12 +1754,7 @@ package com.meng52.game.module.skill
                         {
                            break;
                         }
-                        if(focusAttacker && focusAttacker.hp > 0 && focusAttacker.line == focusTarget.line && Math.abs(focusAttacker.pos - focusTarget.pos) <= focusAttacker.getRange())
-                        {
-                           focusOneTarget = new Vector.<Avatar>();
-                           focusOneTarget.push(focusTarget);
-                           if(focusAttacker.attackAimList(focusOneTarget,-1,1,0,null,false,null,-1,1) > 0) focusAttackCount++;
-                        }
+                        if(focusAttacker && focusAttacker.respondFocus106(focusTarget)) focusAttackCount++;
                         focusIndex++;
                      }
                      actionTargets[_loc14_] = focusTarget;

@@ -419,6 +419,14 @@
       {
          switch(kind)
          {
+            case "zed_cut": return .72;
+            case "zed_burst": return .72;
+            case "zed_smoke": return .72;
+            case "morde_siphon": return .72;
+            case "morde_guard": return .72;
+            case "morde_claim": return .72;
+            case "morde_rise": return .72;
+            case "kass_orb": return .72;
             case "tahm_tongue": return 1;
             case "tahm_slam": return 1.4;
             case "tahm_gold": return 1.3;
@@ -535,13 +543,69 @@
       public static function heroFxSpritesB106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
       {
          var hero:String=kind.substr(0,kind.indexOf("_"));
-         if(hero=="lee") hfxBLee106(kind,t,sx,sy,tx,ty,seed,out);
+         if(hero=="zed" || hero=="morde" || hero=="kass") hfxBDecember106(kind,t,sx,sy,tx,ty,seed,out);
+         else if(hero=="lee") hfxBLee106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="ryze") hfxBRyze106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="cait") hfxBCait106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="vayne") hfxBVayne106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="tahm") hfxBTahm106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="malz" || hero=="void") hfxBVoid106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="fb") hfxBShared106(kind,t,sx,sy,tx,ty,seed,out);
+      }
+      // Shadow cuts close inwards; necromancy flows from the victim back to the caster.
+      private static function hfxBDecember106(kind:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,seed:int,out:Array) : void
+      {
+         var p:Number=hfxClamp106(t/.72);
+         var fade:Number=1-p;
+         var green:uint=0x65DFC3;
+         var red:uint=0xF05879;
+         var i:int;
+         if(kind=="zed_cut" || kind=="zed_burst")
+         {
+            var burst:Boolean=kind=="zed_burst";
+            var size:Number=burst ? 1 : .52;
+            for(i=0;i<(burst ? 3 : 1);i++)
+               hfxBPut106(out,"swoosh",tx,ty,size*(.4+fade),size*.65,.6+i*2.09+p,.8*fade,red);
+            if(burst) hfxBSparks106(out,seed,t,tx,ty,9,.08,.48,64,red);
+         }
+         else if(kind=="zed_smoke")
+         {
+            hfxBSmoke106(out,seed,t,tx,ty,7,0,.58,52,.55,.7,0x604C72);
+         }
+         else if(kind=="morde_siphon")
+         {
+            for(i=0;i<4;i++)
+            {
+               var u:Number=(p-i*.07)/.78;
+               if(u<0 || u>1) continue;
+               var curl:Number=Math.sin(u*Math.PI);
+               hfxBPut106(out,"flame",sx+(tx-sx)*u+Math.sin(u*7+i)*12*curl,
+                  sy+(ty-sy)*u-26*curl,.14,.26,0,.75*Math.sin(u*Math.PI),green);
+            }
+         }
+         else if(kind=="morde_guard")
+         {
+            hfxBPut106(out,"dome",tx,ty,.65+.12*p,.8,0,.65*fade,green);
+            hfxBRing106(out,t,tx,ty+28,0,.7,.25,.85,.7,green);
+         }
+         else if(kind=="morde_claim" || kind=="morde_rise")
+         {
+            var rise:Boolean=kind=="morde_rise";
+            hfxBPut106(out,"sigil",tx,ty+22,.48,.24,p*2,.7*fade,green);
+            hfxBPut106(out,rise ? "rift" : "brand",tx,ty+(rise ? 22-42*p : -8),.44,.52,0,.82*fade,green);
+         }
+         else if(kind=="kass_orb")
+         {
+            var flight:Number=Math.min(1,t/.36);
+            var x:Number=sx+(tx-sx)*flight;
+            var y:Number=sy+(ty-sy)*flight-20*Math.sin(flight*Math.PI);
+            if(t<=.36)
+            {
+               hfxBPut106(out,"vortex",x,y,.29,.29,t*10,.85,0xAF72FF);
+               hfxBPut106(out,"dot",x,y,.55,.55,0,.8,0xEDD7FF);
+            }
+            hfxBRing106(out,t,tx,ty,.36,.36,.15,.65,.8,0xBE88FF,.9);
+         }
       }
       // Lee Sin: golden sonic palm, resonating dash, the dragon kick and the golden bell.
       private static function hfxBLee106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
@@ -1231,6 +1295,7 @@
       public static function hfxBMarkKind106(row:Object) : String
       {
          if(!row) return null;
+         if(row.kind=="zedMarks" || row.kind=="mordeClaim") return row.kind;
          if(row.kind=="rings") return "rings";
          if(row.key=="contract" || row.key=="growth" && row.kind=="growth" || row.key=="wanted" || row.key=="trap" || row.key=="sonic" || row.key=="ward") return row.key;
          return null;
@@ -1243,6 +1308,8 @@
             var n:Number=Math.max(1,Math.min(3,Math.floor(count)));
             for(var i:int=0;i<n;i++) ids.push("heart");
          }
+         else if(kind=="zedMarks") ids=["shard","shard"];
+         else if(kind=="mordeClaim") ids=["sigil"];
          else if(kind=="contract") ids=["sigil","brand"];
          else if(kind=="growth") ids=["ring","dot","dot"];
          else if(kind=="wanted") ids=["reticle","reticle"];
@@ -1255,7 +1322,15 @@
       public static function hfxBMark106(kind:String, index:int, count:Number, t:Number, seed:int) : Object
       {
          var m:Object={x:0,y:0,sx:1,sy:1,r:0,a:.5,c:0xFFFFFF,add:true};var p:Number;var s:Number;
-         if(kind=="rings")
+         if(kind=="zedMarks")
+         {
+            m.y=30;m.r=index ? .8 : -.8;m.sx=.25;m.sy=.28+Math.min(15,count)*.012;m.c=0xFF6080;
+         }
+         else if(kind=="mordeClaim")
+         {
+            m.y=30;m.sx=.31;m.sy=.19;m.r=.15*Math.sin(t*2);m.c=0x68E1B4;
+         }
+         else if(kind=="rings")
          {
             // Vayne's marks: 1-3 small hearts along the bottom of the card; three beat faster.
             var n:Number=Math.max(1,Math.min(3,Math.floor(count)));var full:Boolean=n>=3;

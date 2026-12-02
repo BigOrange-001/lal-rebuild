@@ -252,9 +252,11 @@ class SixStarExtendedBattle:
         targets = self.six_star_lane(owner, front=True)[::-1]
         target = next((u for u in targets if self.state(u).get(key, {}).get('count')),
                       targets[0] if targets else None)
+        captain = kind == 'skin2_1206_1'
+        if not captain and targets:
+            target = targets[0]
         if target is None:
             return False
-        captain = kind == 'skin2_1206_1'
         action = skill['skills'][0]
         if captain:
             self._remove_all_debuff(owner)

@@ -30,6 +30,10 @@ KINDS = frozenset(f'{hero}_{slot}' for hero in (
     'tahm','caitlyn','kaelthas','karthus','aoxing') for slot in ('n','c'))
 
 
+import december_battle_106 as december
+import winter_skin_battle_106 as winter
+
+
 class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMixin, SixStarBattleMixin,
                           YasuoBattleMixin, KaisaBattleMixin, ReferenceBattle):
     def __init__(self, *args, trace_abilities=False, **kwargs):
@@ -54,6 +58,12 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 self.state(unit)
                 self.six_fta_init_unit(unit)
                 if self.yasuo_passive(unit):unit['_yasuo_crit_bonus']=self._get_crit(unit)
+        if any(u.get('aid') == 'A_1137_6' for u in self.a + self.b):
+            from copy import deepcopy
+            for unit in self.a + self.b:
+                unit['_dec_entry'] = self._summon_panel_snapshot(unit)
+                unit['_dec_entry'].update({k: deepcopy(unit[k]) for k in
+                    december.BUILD_FIELDS if k in unit})
         self.six_ftb_battle_start()
         self.ranged_opening()
 
@@ -75,6 +85,12 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
     def context(self, owner, kind='active', skill=None, damage=1, effect=1):
         ctx=dict(owner=owner,kind=kind,skill=skill,damage_factor=damage,effect_factor=effect,
                  targets={},guards={},kills=[])
+        parent = self._context(owner)
+        if parent and parent.get('dj_blessed'):
+            ctx['dj_blessed'] = ctx['six_force_crit'] = True
+        elif kind == 'basic' and self.state(owner).get('dj_crit', 0):
+            self.state(owner)['dj_crit'] -= 1
+            ctx['dj_blessed'] = ctx['six_force_crit'] = True
         self.ability_contexts.append(ctx)
         try:
             yield ctx
@@ -278,6 +294,10 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         return value*float(row.get('equipment_parts_104',{}).get(part,1))
 
     def execute(self, owner, kind, scale, skill):
+        if kind.startswith(('dec_dj_', 'dec_fiddle_', 'dec_idol_', 'dec_hunter_')) or kind == 'skin2_1221_1' and owner['aid'] == 'A_1221_6':
+            return winter.cast(self, owner, kind, skill)
+        if kind.startswith('dec_'):
+            return december.cast(self, owner, kind, skill)
         if kind.startswith('champion_camille_'):
             from champion_camille_battle import execute
             return execute(self, owner, kind.removeprefix('champion_camille_'), skill['skills'][0])
@@ -627,11 +647,11 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         state = self.state(owner)
         value = (super()._get_hit(owner) + int(state.get('polar_cast_hit', 0))
                  + int(state.get('veigar_cast_hit', 0)) + state.get('batch_kayle_hit', 0))
-        return self.six_ftb_hit(owner, value)
+        return self.six_ftb_hit(owner, value) + winter.aura(self, owner, 'hit')
 
     def _get_flee(self, unit):
         value = self.six_ftb_flee(unit, super()._get_flee(unit))
-        return self.six_ftc_flee(unit, value)
+        return self.six_ftc_flee(unit, value) + winter.aura(self, unit, 'flee')
 
     def _final_direct_damage(self, amount, target, critical=1, ignore_tough=False):
         dealt = super()._final_direct_damage(amount, target, critical, ignore_tough)
@@ -643,7 +663,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if not targets or owner.get('hp',0)<=0:return False
         if kind=='santa_n':
             state=self.state(owner)
-            count=1+int(state.get('santa_kills',0))//2
+            count=1+int(state.get('santa_kills',0))//(1 if owner['aid']=='A_1217_6' else 2)
             for _ in range(count):
                 targets=self.candidates(owner,3-self._team_number(owner),owner['line'],owner['pos'],self._LINE_POS,-1)
                 if not targets or owner.get('hp',0)<=0:break
@@ -798,7 +818,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if state.get('cat_busy'):return
         state['cat_busy']=True;policy=actions[0]
         try:
-            while state['cat_pending']>0 and state['cat_count']<int(policy[3]) and owner['hp']>0:
+            while state['cat_pending']>0 and (policy[3] < 0 or state['cat_count'] < policy[3]) and owner['hp']>0:
                 state['cat_pending']-=1;state['cat_count']+=1
                 with self.context(owner,'passive'):
                     for _ in range(int(policy[2])):
@@ -809,6 +829,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         finally:state.update(cat_busy=False,cat_pending=0)
 
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1):
+        if self.state(unit).get("fiddle_ghost") and kind in winter._DEBUFFS:return
         state=self.state(unit)
         if self.yasuo_immune(unit,kind) or kind=='weak' and state.get('highlander'):return
         if kind in IRELIA_IMMUNITIES and state.get('six_irelia_immune'):return
@@ -827,6 +848,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if kind in ('stun','silence') and self._buff(unit,kind):
             self.six_next_interrupt(unit)
         if kind=='stun' and self._buff(unit,'stun'):
+            winter.interrupt(self, unit)
             self.kaisa_stun(unit)
             self.six_star_stun_applied(unit)
             if self._buff(unit, 'stun') is not old_stun:
@@ -846,6 +868,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0):
         if owner is not None:
+            if owner.get('aid') in ('A_1218_6', 'A_1228_6'):
+                winter.event(self, owner, event, target, overheal)
             self.ranged_event(owner, event, source, target, amount, overheal)
             if event in ('shield_break', 'death'):
                 self.six_ftc_event(owner, event)
@@ -906,7 +930,9 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def _resolve_lethal(self, target):
         if target.get('hp', 0) <= 0:
-            self.ranged_lethal(target)
+            december.rescue(self, target)
+            if target['hp'] <= 0:
+                self.ranged_lethal(target)
         super()._resolve_lethal(target)
         if target.get('hp', 0) <= 0:
             self.six_ftc_lethal(target)
@@ -915,8 +941,10 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if source is not None and not dot_kind and self._skill_motion_interrupted(source):
             return 0
         if (source and self._team_number(source)!=self._team_number(target) and damage_type in (1,2,3,6,7,8)
-                and self._buff(target,'curse') and self.state(source).get('next_baron_drain',-1)>=self.state(source)['serial']):
+                and self._buff(target,'curse') and (self._context(source) or {}).get('baron_captain')):
             amount*=2
+        if damage_type in (1,2,3,6,7,8) and self.state(target).get('zed_marks'):
+            amount *= 1 + self.state(target)['zed_marks'] * (.08 if target['hp']*2 < target['hp_max'] else .05)
         amount = self.six_reaction_incoming(target, amount, damage_type, source)
         amount = self.six_batch_damage_received(target, amount, damage_type, source, dot_kind)
         ctx=self._context(source) if source else None
@@ -939,6 +967,15 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                               fixed_recovery=fixed_recovery,derived=derived)
         lost=max(0,before-max(0,target.get('hp',0)))
         taken=lost+max(0,shield_before-self._buff_value(target,'shield'))
+        if taken and source and damage_type in (1,2,3,6,7,8) and self._team_number(source)!=self._team_number(target):
+            scorer=source
+            while scorer.get('summon_owner_token'):
+                parent=next((u for u in scorer['_team'] if u.get('_owner_token')==scorer['summon_owner_token']), None)
+                if parent is None or parent is scorer:
+                    break
+                scorer=parent
+            scorer['_tour_output']=scorer.get('_tour_output',0)+taken
+        december.after_damage(self,source,target,lost,damage_type,ctx)
         if lost and damage_type in (1,2,3,6,7,8) and not self._buff(target,'camille_wild') and self.six_followup_passive(target,'tahm'):
             state['six_tahm_grey']=state.get('six_tahm_grey',0)+lost
         grey=state.get('grey')
@@ -961,7 +998,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if target.get('hp',0)<=0:self.death(target)
         if before>0 and target.get('hp',0)<=0 and source_can_trigger and self._team_number(source)!=self._team_number(target):
             self.queue_cat_skin_kill(source)
-            if self.hero(target):self.queue_santa_kill(source)
+            if source['aid']=='A_1217_6' or self.hero(target):self.queue_santa_kill(source)
         return dealt
 
     def _native_damage(self, attacker, target, multiplier, damage_type, share=1, *,
@@ -1037,7 +1074,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         return result
 
     def _basic_attack(self, attacker, target):
-        if self.state(attacker).get('ranged_disarm'):
+        if self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm'):
             return
         if self._buff(attacker, 'camille_wild'):
             with self.context(attacker, 'basic'):
@@ -1048,6 +1085,12 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         from champion_kaisa_battle import kit_action as kaisa_action
         if kit_action(attacker, 'skill', 'rain'):
             return
+        if attacker.get('aid') in ('A_1103_6','A_1206_6') and attacker.get('skillB'):
+            choices = self.six_star_lane(attacker, self._get_range(attacker), front=True)
+            if choices and attacker['aid'] == 'A_1206_6':
+                target = choices[-1]
+            elif attacker['aid'] == 'A_1103_6':
+                target = next((u for u in choices if not self._buff(u,'silence')),target)
         riven = self.six_next_passive(attacker, 'riven')
         riven_targets = self.six_next_radius(attacker, target, 600) if riven else ()
         with self.context(attacker,'basic') as ctx:
@@ -1074,7 +1117,10 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 for victim in targets:
                     before=victim['hp']
                     self._native_damage(attacker,victim,ratio,damage_type)
-                    if self._ability_last_hit:self._book_attack_effects(attacker,victim,max(0,before-victim['hp']))
+                    if self._ability_last_hit:
+                        self._book_attack_effects(attacker,victim,max(0,before-victim['hp']))
+                        if winter.has_passive(attacker, 'dec_hunter_p'):
+                            winter.hunter_knock(self, attacker, victim)
         self.ranged_basic_finished(attacker, target, id(target) in ctx['targets'])
         self.six_ftc_basic_attack(attacker)
         self.polar_basic_attack(attacker)
@@ -1106,6 +1152,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         return result
 
     def _check_move(self, unit, forward, distance=0, forced=False):
+        if unit.get("aid") == "A_1218_6" and not forced:return False
         if unit.get("_six_star_turret") or forced and self.state(unit).get("channel"):return False
         cast = self._context()
         if forced and cast and active_number(cast['owner']) == 1009 and cast.get('six_slot') == 'leader_skill':
@@ -1142,6 +1189,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         return result
 
     def _get_speed(self, unit):
+        if unit.get('aid') == 'A_1218_6':return 0
         value=super()._get_speed(unit)
         value *= 1 + self._aatrox_world_ender(unit).get('attack', 0)
         return _to_int(value*(1+self._buff_value(unit,'strong'))/(1+self._buff_value(unit,'weak'))*self.six_followup_speed(unit)*self.six_batch_speed(unit))
@@ -1161,7 +1209,13 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             base=value-self._buff_value(unit,'critup')
             growth=self.six_star_row(unit.get('skillB')).get('sixStarPolarGrowth105',0)
             value+=int(max(0,base)*turns*growth)
-        return value
+        return value + winter.aura(self, unit, 'crit')
+
+    def _get_tough(self, unit):
+        return super()._get_tough(unit) + winter.aura(self, unit, 'tough')
+
+    def _status_immune(self, target):
+        return self.state(target).get('fiddle_ghost') or super()._status_immune(target)
 
     @contextmanager
     def manual_skill_context(self, attacker, skill):
@@ -1182,11 +1236,20 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         skill=attacker.get(slot)
         if not isinstance(skill,dict) or not skill.get('skills'):return False
         with self.context(attacker,'active',skill) as ctx:
+            state = self.state(attacker)
+            charge = slot != 'skillB' and state.get('dj_crit', 0) > 0 and not ctx.get('dj_blessed')
+            if charge:
+                state['dj_crit'] -= 1
+                ctx['dj_blessed'] = ctx['six_force_crit'] = True
             self.six_star_begin(attacker,ctx,slot)
             result=super()._apply_native_skill(attacker,enemies,slot)
+            if charge and not result:
+                state['dj_crit'] = min(2, state.get('dj_crit', 0) + 1)
         if ctx.get('ftc_move_interrupted'):
             return True  # An interrupted attempt uses its cooldown without completing the cast.
         self.six_star_finished(attacker,slot,skill,ctx,result)
+        if result and slot == 'leader_skill' and attacker['aid'] == 'A_1134_6':
+            december.shift_right(self, attacker)
         if result and slot in ('skill', 'leader_skill'):
             self.promoted_finished(attacker,slot,skill,ctx)
             hits = [entry[0] for entry in ctx['targets'].values() if entry[0]['hp'] > 0]
@@ -1239,6 +1302,10 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             for victim in targets:self.hit(owner,victim,bomb['coefficient'],2)
 
     def death(self, unit):
+        if unit.get('aid') == 'A_1218_6':
+            winter.interrupt(self, unit)
+            self.state(unit).pop('fiddle_ghost', None)
+        december.raise_ghost(self, unit)
         self.promoted_clone_end(unit)
         self.ranged_death(unit)
         self.six_ftc_event(unit, 'death')
@@ -1321,6 +1388,10 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             net['until'] = self.state(attacker)['serial']
             return True
         if self._buff(attacker,'stun') or self.state(attacker).get('master_egg'):return True
+        if self.state(attacker).get('fiddle_drain'):
+            if attacker.get('leader') and not self._buff(attacker,'silence'):
+                self._use_skill_slot(attacker,enemies,'leader_skill','_skill_cd_leader')
+            return True
         if self.six_next_channel_turn(attacker):return True
         if self.state(attacker).get('next_storm'):
             if attacker.get('leader'):

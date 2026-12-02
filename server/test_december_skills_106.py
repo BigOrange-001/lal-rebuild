@@ -84,8 +84,11 @@ class DecemberSkillsTests(TestCase):
                     b._add_manual_skill_dot(owner,'brand','burn',80,0,3,target,7,False)
                 else:
                     owner['_relic_dots'] = [dict(kind='burn',amount=80,left=3,source=target)]
+                b._add_buff(target,'shield',2,500,source=target)
+                before=target['hp']
                 with b.context(owner,'basic'):
                     b._injured(target,100,1,source=owner)
+                self.assertEqual(target['hp'],before)
                 if route == 'native':
                     self.assertEqual(b._buff(target,'poison').round,3)
                 else:

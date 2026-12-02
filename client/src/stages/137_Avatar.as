@@ -30353,9 +30353,9 @@ package com.meng52.game.module.avatar
          if(param4==6 && param7 && param7.s2Family()==1209 && modActualDamage>0) param7.skin2PoisonTick(this);
          var modKilled:Boolean = abilityHpBefore > 0 && hp <= 0;
          if(modKilled && abilityState.mordeClaim) decemberGhost106();
-         if(modActualDamage>0 && param7 && param7.team!=team && param7.skillB)
+         if(param7 && param7.team!=team && param7.skillB)
          {
-            if(param7.avatarData.id=="A_1203_6" && buffs.curse)
+            if(modActualDamage>0 && param7.avatarData.id=="A_1203_6" && buffs.curse)
             {
                var stolen:int=Math.min(hpMax-1,int(hpMax*.05));
                if(stolen>0) decemberFx106("b:ryze_leech",param7);

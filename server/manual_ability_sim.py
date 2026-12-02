@@ -976,14 +976,15 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                               fixed_recovery=fixed_recovery,derived=derived)
         lost=max(0,before-max(0,target.get('hp',0)))
         taken=lost+max(0,shield_before-self._buff_value(target,'shield'))
-        if taken and source and damage_type in (1,2,3,6,7,8) and self._team_number(source)!=self._team_number(target):
+        tour_damage=min(max(0,before),max(0,dealt))+max(0,shield_before-self._buff_value(target,'shield'))
+        if tour_damage and source and damage_type in (1,2,3,6,7,8) and self._team_number(source)!=self._team_number(target):
             scorer=source
             while scorer.get('summon_owner_token'):
                 parent=next((u for u in scorer['_team'] if u.get('_owner_token')==scorer['summon_owner_token']), None)
                 if parent is None or parent is scorer:
                     break
                 scorer=parent
-            scorer['_tour_output']=scorer.get('_tour_output',0)+taken
+            scorer['_tour_output']=scorer.get('_tour_output',0)+tour_damage
         december.after_damage(self,source,target,lost,damage_type,ctx)
         if lost and damage_type in (1,2,3,6,7,8) and not self._buff(target,'camille_wild') and self.six_followup_passive(target,'tahm'):
             state['six_tahm_grey']=state.get('six_tahm_grey',0)+lost
@@ -1466,5 +1467,5 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                     if target is focus:
                         attacker.pop('_ability_focus',None)
             elif target and target.get('hp',0)>0 and abs(target['pos']-attacker['pos'])<=reach:
-                self._basic_attack(attacker,self._autonomous_target(attacker,target))
+                self._basic_attack(attacker,target if scoped_target is not None else self._autonomous_target(attacker,target))
         return True

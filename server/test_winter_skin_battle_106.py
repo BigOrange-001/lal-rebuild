@@ -141,7 +141,11 @@ class WinterSkinTests(unittest.TestCase):
         owner, ally, other=b.a
         pet=b._spawn_summon(owner,owner['aid'],.5,4)
         target=b.b[2]
-        b._injured(owner,100,3,source=target)
+        owner['hp']=100
+        b._add_buff(owner,'bless',1)
+        b._injured(owner,1000,3,source=target)
+        self.assertGreater(owner['hp'],100)
+        self.assertEqual(target['_tour_output'],100)
         with patch('winter_skin_battle_106.lane_focus') as focus:
             self.assertTrue(b._apply_native_skill(owner,b.b,'leader_skill'))
             self.assertIs(focus.call_args.args[2],target)

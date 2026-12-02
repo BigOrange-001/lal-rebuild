@@ -87,9 +87,9 @@ def rescue(battle, owner):
 
 
 def after_damage(battle, source, target, lost, kind, ctx):
-    if not source or not lost or battle._team_number(source) == battle._team_number(target):
+    if not source or battle._team_number(source) == battle._team_number(target):
         return
-    if source.get('skillB') and source['aid'] == 'A_1203_6' and battle._buff(target, 'curse'):
+    if lost and source.get('skillB') and source['aid'] == 'A_1203_6' and battle._buff(target, 'curse'):
         battle.state(source).setdefault('baron_entry_hp',source['hp_max'])
         steal = min(target['hp_max']-1, target['hp_max']//20)
         target['hp_max'] -= steal

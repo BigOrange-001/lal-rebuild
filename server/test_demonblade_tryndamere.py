@@ -96,18 +96,18 @@ class DemonbladeTryndamereTests(unittest.TestCase):
         b, o, _, en = self.battle(3)
         o['bonds_104'] = [r['id'] for r in active]
         o['equipment_bonds_104'] = ['E_1004_5', 'E_5001_5']
-        self.assertEqual(b.demon_basic_ratio(o), 2.35)
+        self.assertEqual(b.demon_basic_ratio(o), 2.56)
         stats = {'ap': 100, 'hp': 100}
         apply_equipment_stats(stats, equipped_bonds(self.cfg, AID, o['equipment_bonds_104']))
         self.assertEqual(stats, {'ap': 114, 'hp': 114})
         b._add_buff(en[1], 'summon', 4, source=en[0])
         self.assertTrue(self.cast(b, o))
-        self.assertEqual([100000-u['hp'] for u in en], [208, 416, 208])
+        self.assertEqual([100000-u['hp'] for u in en], [236, 615, 236])
         self.assertTrue(all(b._buff(u, 'curse') is not None for u in en))
-        self.assertEqual(b.demon_rage(o), 42.5)
+        self.assertEqual(b.demon_rage(o), 47)
         for _ in range(6):
             b.demon_hurt(o)
-        self.assertEqual(b.demon_rage(o), 54.5)
+        self.assertAlmostEqual(b.demon_rage(o), 61.4)
         b.demon_gain(o, 100)
         self.assertEqual(b.demon_rage(o), 100)
 

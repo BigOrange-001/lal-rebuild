@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "291a6046ef2890d3c25ca6c465ab440b6c7e3c567de4c3a299ebafaa4bd3d9e6"
+      "source_sha256": "aaca37b2372a808b2c7591005437251035b0bfdf1d74363956d7b9d60ca6865e"
     },
     {
       "index": 141,
@@ -855,7 +855,7 @@
       "index": 142,
       "class": "com.meng52.game.module.skill.SkillSet",
       "source": "client/src/stages/139_SkillSet.as",
-      "source_sha256": "7a6efe8d03aeab32e69b14a89633520a08e999702558b682a6bafe11a7926300"
+      "source_sha256": "d894b1397e6b0ad234106f0ef5c468b458ef03d71284d0f3b0fe6a92ad1da3d8"
     },
     {
       "index": 143,

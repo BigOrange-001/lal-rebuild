@@ -60,14 +60,19 @@ class DescriptionUI104Tests(unittest.TestCase):
         result=self.run_js(script)
         self.assertIn('生命不高于40%',result[0]);self.assertIn('256%魔法伤害',result[0]);self.assertIn('相当于88%攻击力的生命',result[0])
         for word in ('每回合最多','连锁','准备0','冷却1'):self.assertNotIn(word,result[0])
-        self.assertEqual(result[1],'《让子弹飞》：仅命中自身瞄准标记时的狙击伤害提高14.1%。')
+        self.assertEqual(result[1],'《让子弹飞》：命中自身瞄准标记时的狙击伤害提高14.1%。')
         self.assertNotIn('集中压制',result[2]);self.assertIn('相当于35%最大生命的护盾2回合',result[2])
 
     def test_detail_does_not_append_generic_target_rules(self):
-        script='''const unit={skillSetData:{warmup:0,cooldown:1,hpType:0,range:9999,aoe:1,banStand:0},getInfo:()=>"对前排造成256%伤害。"};
-const GlobalLanguageStr={getLanguageStr:(id,a,b)=>{if(id!==20468)throw Error('generic rule appended');return '准备'+a+'；冷却'+b;}};
-'''+attach('139_SkillSet.as','getInfoDetails','')+'''console.log(JSON.stringify(unit.getInfoDetails()));'''
-        self.assertEqual(self.run_js(script),'准备0；冷却1\n对前排造成256%伤害。\n')
+        from test_skill_tips_native import translate
+        script = """const methods={}, GlobalData={$mConfig_skill:{},$mConfig_avatar:{}};
+const uint=Number, int=Math.trunc;
+const unit=Object.create(methods);
+unit.avatar=null;
+unit.skillSetData={id:'bond',warmup:0,cooldown:1,hpType:0,range:9999,aoe:1,banStand:0};
+unit.getInfo=()=>"对前排造成256%伤害。";
+""" + translate() + 'console.log(JSON.stringify(unit.getInfoDetails()));'
+        self.assertEqual(self.run_js(script),'{准备:0  冷却:1}\n对前排造成256%伤害。')
 
     def test_popup_black_text_and_inset_viewport(self):
         body=method_body((ROOT/'client/src/stages/143_LOL_DetailAvatar.as').read_text('utf8'),'showBondInfo104')

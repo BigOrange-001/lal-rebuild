@@ -147,7 +147,9 @@ def apply_bonds_104(document):
     heroes = cfg['avatar']
     variants = {}
     sources = {}
+    from skill_bond_balance_106 import team_bonuses
     for bond in definitions:
+        team_bonuses(bond)
         skins=set(simple.get('skin_hero_ids',[]))
         categories={any(a.startswith(family+'_') for a in skins) for family in bond['families']}
         if len(categories)>1:

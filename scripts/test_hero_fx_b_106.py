@@ -24,7 +24,8 @@ KINDS = ['tahm_tongue', 'tahm_slam', 'tahm_gold', 'malz_flame', 'malz_cast', 'ma
          'lee_wave', 'lee_dash', 'lee_kick', 'lee_crash', 'lee_bell', 'ryze_brand', 'ryze_leech', 'ryze_domain',
          'ryze_hell', 'ryze_growth', 'cait_shot', 'cait_wanted', 'cait_snipe', 'cait_trap', 'vayne_bolt',
          'vayne_bolt_ult', 'vayne_hunt', 'vayne_burst', 'fb_heal', 'fb_shield', 'fb_cleanse',
-         'zed_cut', 'zed_burst', 'zed_smoke', 'morde_siphon', 'morde_guard', 'morde_claim', 'morde_rise', 'kass_orb']
+         'zed_cut', 'zed_burst', 'zed_smoke', 'morde_siphon', 'morde_guard', 'morde_claim', 'morde_rise', 'kass_orb',
+         'fiddle_break', 'dj_bless', 'dj_focus', 'hunter_wall', 'idol_echo', 'dj_unlock', 'dj_crit', 'dj_dodge', 'fiddle_hex', 'fiddle_silence', 'kayle_ascend']
 MARKS = [dict(kind='rings', count=c) for c in (1, 2, 3)] + [dict(kind=k, count=n) for k, n in (
     ('contract', 0), ('growth', 1), ('growth', 10), ('wanted', 0), ('trap', 0), ('sonic', 0), ('ward', 0), ('zedMarks', 1), ('zedMarks', 15), ('mordeClaim', 0))]
 

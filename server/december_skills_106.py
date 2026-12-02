@@ -17,20 +17,6 @@ def variants(cfg, family, slot, bonded_only=False):
     return [cfg['skill'][sid] for sid in sorted(ids)]
 
 
-def equipment_hit_factors(cfg, family):
-    """Carry the original on-hit gear bonus onto the replacement attack."""
-    result = {}
-    for sid, choices in cfg['system_simple']['equipment_skill_variants_104'][f'A_{family}_6'].items():
-        source = cfg['skill'][sid]['skill'][0]
-        if source[0] not in ('poison', 'sunder_percent') or not source[1]:
-            continue
-        for variant in choices.values():
-            hit = cfg['skill'][variant]['skill'][0]
-            if hit[0] == source[0]:
-                result[variant] = hit[1] / source[1]
-    return result
-
-
 def wording(row, edit):
     for key in ('info', 'rankInfoTemplate'):
         if row.get(key):
@@ -60,7 +46,7 @@ def manual(row, kind, name, description, prep, cooldown, coefficients=()):
         row['info'] = row['info'].replace(span, bounds)
         row['rankInfoTemplate'] = row['rankInfoTemplate'].replace(span, f'{{rank:0:{index}}}')
     row.update(links)
-    if extras:
+    if 'equipment_base_action_count_104' in row:
         row['equipment_base_action_count_104'] = 1
 
 
@@ -98,17 +84,14 @@ def apply_december_skills(cfg):
         wording(row, lambda t: re.sub(r'进入2回合吸血状态，技能获得70%吸血', '本技能具有70%吸血', t))
     for row in variants(cfg, 1203, 13):
         wording(row, lambda t: t + ' 对受诅咒敌人造成伤害时，夺取其当前生命上限的5%，等量增加自身生命上限与当前生命。')
-    zed_factors = equipment_hit_factors(cfg, 1132)
     for row in variants(cfg, 1132, 10):
-        factor = zed_factors.get(row['id'], 1)
-        manual(row, 'dec_zed_n', '影刃斩', '在原地召唤影分身，继承自身50%属性和被动，持续6回合。分身只普攻。\n自身后退400距离，与本路每个影分身各投掷1枚飞镖，攻击本路所有敌人。每枚飞镖以当前生命比例最低的敌人为主目标，造成发射者80%至160%攻击力的物理伤害，命中叠加1层永久灭魂劫印记，最多15层。其余目标受到半额伤害，不叠加印记。\n目标每层印记受到的伤害提高5%；生命低于50%时，每层提高8%。', 0, 1, (('80%至160%', .8 * factor),))
+        manual(row, 'dec_zed_n', '影刃斩', '在原地召唤影分身，继承自身50%属性和被动，持续6回合。分身只普攻。\n自身后退400距离，与本路每个影分身各投掷1枚飞镖，攻击本路所有敌人。每枚飞镖以当前生命比例最低的敌人为主目标，造成发射者80%至160%攻击力的物理伤害，命中叠加1层永久灭魂劫印记，最多15层。其余目标受到半额伤害，不叠加印记。\n目标每层印记受到的伤害提高5%；生命低于50%时，每层提高8%。', 0, 1, (('80%至160%', .8),))
     for row in variants(cfg, 1132, 11):
         manual(row, 'dec_zed_c', '影奥义·灭魂劫', '主动：引爆全场敌人的灭魂劫印记。每移除1层，对该目标造成相当于自身100%攻击力的真实伤害，不能暴击。\n队长被动：受到致命伤害时，与自身生命比例最低的存活影分身换位，清除自身负面效果，回复至50%最大生命。物防和法防提高100%，持续1回合。换位冷却1回合。', 3, 3)
     for row in variants(cfg, 1132, 13):
         manual(row, 'dec_zed_p', '影分身', '自身带有灼烧或中毒时，普通攻击与技能命中会将相同状态复制给目标。', 0, 0)
-    morde_factors = equipment_hit_factors(cfg, 1137)
     for row in variants(cfg, 1137, 10, bonded_only=True):
-        manual(row, 'dec_morde_n', '毁灭虹吸', '对本路所有敌人造成100%至200%攻击真实伤害，将实际造成的伤害等量转为持续2回合的自身护盾。', 0, 1, (('100%至200%', morde_factors.get(row['id'], 1)),))
+        manual(row, 'dec_morde_n', '毁灭虹吸', '对本路所有敌人造成100%至200%攻击真实伤害，将实际造成的伤害等量转为持续2回合的自身护盾。', 0, 1, (('100%至200%', 1),))
     for row in variants(cfg, 1137, 11, bonded_only=True):
         manual(row, 'dec_morde_c', '死亡之子', '选取全场生命比例最低的敌方英雄，施加冥界召唤印记，持续3回合，并造成相当于自身500%攻击力的真实伤害。\n目标在印记期间阵亡时，在该路己方前排召唤永久分身。分身继承目标开战时150%的战斗属性，以及目标的养成、小技能和被动。若目标是该路最后一名敌人，分身在目标原位出现。', 1, 4)
 
@@ -146,3 +129,6 @@ def apply_december_skills(cfg):
                 row.pop('tipNotes105', None)
     for row in variants(cfg, 1221, 11):
         wording(row, lambda t: t + ' 施放后，自身和存活的提伯斯各获得相当于各自最大生命35%的护盾，持续3回合。')
+
+    from december_bonds_106 import apply_december_bonds
+    apply_december_bonds(cfg)

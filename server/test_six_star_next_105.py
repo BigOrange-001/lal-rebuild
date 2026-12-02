@@ -55,7 +55,7 @@ class NextSixStarTests(TestCase):
                     self.assertEqual([a[0] for a in boosted['skills']], [a[0] for a in base['skills']])
                     action, coefficient = (0, 5) if slot == 10 else (2, 1)
                     self.assertAlmostEqual(boosted['skills'][action][coefficient],
-                                           base['skills'][action][coefficient] * 1.44)
+                                           base['skills'][action][coefficient] * 1.704)
 
     def test_graves_bounty_hunters_boosts_passive_in_battle_snapshot(self):
         from gameplay_roster import GameplayRosterEquipment
@@ -84,7 +84,7 @@ class NextSixStarTests(TestCase):
             foes[0]['pos'] = owner['pos'] - distance
             with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
                 battle._basic_attack(owner, foes[0])
-                self.assertAlmostEqual(hit.call_args.args[2], coefficient * 1.44)
+                self.assertAlmostEqual(hit.call_args.args[2], coefficient * 1.704)
 
     def test_shyvana_transforms_once_and_shields_from_cross_lane_burn(self):
         battle, owner, foes = self.arena(1054)

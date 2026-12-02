@@ -1,9 +1,11 @@
 """Combat rules for the latest six-star balance batch."""
 
+from battle_engine import _DEBUFFS
 from six_star_followup_battle_105 import percent_debuff
 
 STEALABLE = ('strong', 'steel', 'armor', 'hitup', 'fleeup', 'critup',
              'toughup', 'book_penetration', 'bless')
+KAYLE_COMMON_DEBUFFS = _DEBUFFS - {'camille_wild'}
 
 
 class SixStarExtendedBattle:
@@ -22,8 +24,24 @@ class SixStarExtendedBattle:
 
     def six_batch_kayle_stage(self, owner):
         if self.six_batch_passive(owner, 'kayle'):
-            return min(4, self.round_index // (7 if owner.get('leader') else 8))
+            return min(4, self.round_index // (4 if owner.get('leader') else 5))
         return 0
+
+    def six_batch_kayle_immune(self, owner, kind):
+        return kind in KAYLE_COMMON_DEBUFFS and self.six_batch_kayle_stage(owner) == 4
+
+    def _on_round_start(self):
+        super()._on_round_start()
+        for unit in self.a + self.b:
+            if unit['hp'] <= 0 or unit.get('_kayle_final') or self.six_batch_kayle_stage(unit) != 4:
+                continue
+            unit['_kayle_final'] = True
+            for kind in sorted(KAYLE_COMMON_DEBUFFS):
+                self._remove_buff(unit, kind)
+            dots = unit.get('_manual_dots', {})
+            for key in list(dots):
+                if dots[key]['kind'] in KAYLE_COMMON_DEBUFFS:
+                    del dots[key]
 
     def six_batch_near(self, owner, center, reach):
         return self.candidates(owner, 3-self._team_number(owner), center['line'],
@@ -252,9 +270,11 @@ class SixStarExtendedBattle:
         targets = self.six_star_lane(owner, front=True)[::-1]
         target = next((u for u in targets if self.state(u).get(key, {}).get('count')),
                       targets[0] if targets else None)
+        captain = kind == 'skin2_1206_1'
+        if not captain and targets:
+            target = targets[0]
         if target is None:
             return False
-        captain = kind == 'skin2_1206_1'
         action = skill['skills'][0]
         if captain:
             self._remove_all_debuff(owner)

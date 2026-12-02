@@ -200,6 +200,8 @@ def build_static_config(path):
  apply_campaign_tower_difficulty_104(document)
  from player_copy_104 import apply_player_copy_104
  apply_player_copy_104(document)
+ from december_skills_106 import apply_december_skills
+ apply_december_skills(document["cfg"])
  from hero_catalog_105 import apply_hero_catalog
  apply_hero_catalog(document)
  from roguelite_abyss import apply_abyss_config

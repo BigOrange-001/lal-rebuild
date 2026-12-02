@@ -567,7 +567,7 @@
             }
             finally {--skin2Depth;}
          }
-         if(event=="heal_done" && family==1207 && target && overheal>0 && skin2Depth==0)
+         if(event=="heal_done" && avatarData.id!="A_1207_6" && family==1207 && target && overheal>0 && skin2Depth==0)
          {target.addBuff("shield",2,overheal*s2Value(skillB,"overflow"),0,-1,this);}
          if(event=="death")
          {

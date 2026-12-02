@@ -1,6 +1,7 @@
 import copy
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from gateway import Backend
 from battle_engine import ReferenceBattle,base_unit,_native_skill_snapshot
@@ -13,7 +14,9 @@ class HeroPacks104Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         path=ROOT.parent/'full-config.json'
-        backend=Backend(':memory:',path);cls.cfg=copy.deepcopy(backend.config['cfg']);backend.db.close()
+        # Validate the imported pack independently of the later six-star kit replacement.
+        with patch('december_skills_106.apply_december_skills'):
+            backend=Backend(':memory:',path);cls.cfg=copy.deepcopy(backend.config['cfg']);backend.db.close()
 
     def battle(self,aid,leader=False):
         a=base_unit(self.cfg,aid,60,10,0,.5,leader,1)

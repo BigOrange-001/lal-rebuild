@@ -1086,9 +1086,10 @@
                hfxCBeam106(out,"streak",sx+dx*f,sy+dy*f,px,py,.4,.6,VOID);
                hfxCP106(out,"glow",px,py,.38,.38,0,.6,VOID);
                hfxCP106(out,"hole",px,py,.2,.2,0,.85,0xFFFFFF,false);
-               for(i=0;i<2;i++)
+               for(i=0;i<3;i++)
                {
-                  r=t*18+i*Math.PI;
+                  r=t*24+i*Math.PI*2/3;
+                  hfxCP106(out,"ring",px,py,.28+i*.05,.08,r,.7,MAG);
                   hfxCP106(out,"dot",px+Math.cos(r)*12,py+Math.sin(r)*6,.35,.35,0,.8,CYAN);
                }
             }
@@ -1678,7 +1679,7 @@
             return true;
          }
          // Second hit: the white snake's Covering Water on a cursed enemy.
-         for each(unit in GameMap.currentMap.getAliveList(team)) if(unit.statisticsOwner104===this && unit.isManualSummonUnit) {snake=unit;break;}
+         snake=winterSnake106();
          heroFx106("c:wsnakebite",target,snake ? {delay:.95,from:snake} : {delay:.95});
          return true;
       }
@@ -1735,7 +1736,8 @@
             case "kass":
             case "kshadow":
                if(name=="E_008") {heroFx106("c:kbolt",target);return true;}
-               if(name=="FX_S9110_SNARE") {heroFx106("c:khole",target);return true;}
+               if(name=="FX_S9110_SNARE" && avatarData.id=="A_1134_6") {decemberFx106("b:kass_orb",target);return true;}
+               if(name=="FX_S9110_SNARE") {heroFx106("c:kbolt",target);heroFx106("c:khole",target);return true;}
                if(name=="FX_S9140_PURIFY") {heroFx106("c:kking",this,{follow:true});return true;}
                break;
             case "ezreal":

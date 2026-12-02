@@ -2594,6 +2594,8 @@ package com.meng52.game.module.map
          if(team1Num >= team1List.length && team2Num >= team2List.length)
          {
             roundNum = roundNum + 1;
+            for each(var unit:Avatar in team1List.concat(team2List))
+               if(unit) unit.sixBatchKayleRoundStart105();
             team1Num = 0;
             team2Num = 0;
             roundTeam = firstTeam;

@@ -784,7 +784,7 @@ class ReferenceBattle:
         ctx = self._context(attacker) if hasattr(self, '_context') else None
         blind = ctx and ctx['kind'] == 'basic' and self.state(attacker).get('ranged_blind')
         sure_hit = attacker.get('_champ_kaisa_sure_hit') or ctx and ctx.get('ranged_sure')
-        if blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(self.rng, miss_chance(hit, flee, attack, rules), rules):
+        if blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(self.rng, min(100, miss_chance(hit, flee, attack, rules) + (15 if target.pop('_dj_dodge', False) else 0)), rules):
             self._emit_mod_event(attacker, 'miss', attacker, target)
             self._emit_mod_event(target, 'dodge', attacker, target)
             return 0
@@ -1300,11 +1300,11 @@ class ReferenceBattle:
             return False
         if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(float(value)) or float(value) <= 0:
             return False
-        if _to_int(cap) < 1:
+        if _to_int(cap) < 1 and cap != -1:
             return False
         stacks = unit.setdefault("_manual_battle_stacks", {})
-        stacks[stat] = min(float(_to_int(cap)) * float(value),
-                           float(self._get_manual_battle_stack(unit, stat)) + float(value))
+        total = float(self._get_manual_battle_stack(unit, stat)) + float(value)
+        stacks[stat] = total if cap == -1 else min(float(cap) * float(value), total)
         return True
 
     def _add_manual_timed_stack(self, unit, stat, value, max_stacks, expire_rounds):
@@ -3390,6 +3390,10 @@ class ReferenceBattle:
                 continue
             if int(ally.get("line", -1)) != int(target.get("line", -2)):
                 continue
+            if hasattr(self, 'state') and ally.get('skillB') and (ally['skillB'].get('skills') or [[]])[0][:2]==['manual_ability','dec_idol_p']:
+                from winter_skin_battle_106 import idol_response
+                idol_response(self, ally, target)
+                continue
             if abs(_to_int(ally.get("pos", 0)) - _to_int(target.get("pos", 0))) > self._get_range(ally):
                 continue
             before = int(target.get('hp', 0))
@@ -3717,6 +3721,7 @@ class ReferenceBattle:
         rounds = 0
         for rounds in range(1, self.max_rounds + 1):
             self.round_index=rounds-1
+            self._on_round_start()
             for side in (1, 2):
                 for attacker in (x for x in sides[side] if x["hp"] > 0):
                     if not self._run_unit_turn(attacker, sides, side):
@@ -3727,6 +3732,9 @@ class ReferenceBattle:
         sa, sb = sum(x["hp"] for x in self.a), sum(x["hp"] for x in self.b)
         winner = 1 if aa and (not bb or sa >= sb) else 2
         return {"winner": winner, "rounds": rounds, "team_a": self.a, "team_b": self.b, "rng_calls": self.rng.calls}
+
+    def _on_round_start(self):
+        pass
 
     def _run_unit_turn(self, attacker, sides, side):
         attacker['_team']=sides[side]

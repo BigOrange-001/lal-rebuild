@@ -73,7 +73,7 @@ class SkinStudyBattle(MeasuredBattle):
                       receipt=None, fixed_recovery=False, derived=False):
         friendly = self.a if self._team_number(target) == 1 else self.b
         auras = [u for u in friendly if u.get('hp', 0) > 0 and u['line'] == target['line']
-                 and self._skin_family(u) == 1228]
+                 and self._skin_family(u) == 1228 and ((u.get('skill') or {}).get('skills') or [[]])[0][1:2] != ['dec_dj_n']]
         if damage_type == 4 and auras and target['hp'] / max(1, target['hp_max']) < .6:
             amount = int(amount * 1.25)
         elif source and self._team_number(source) != self._team_number(target) and damage_type in (1, 2, 3):
@@ -226,7 +226,8 @@ class SkinStudyBattle(MeasuredBattle):
             for ally in allies:
                 self._skin_heal(owner, ally, self._skin_value(skill, 'heal'))
             snake = next((unit for unit in (self.a if team == 1 else self.b)
-                          if unit.get('hp', 0) > 0 and unit.get('summon_owner_token') == owner.get('_owner_token')), None)
+                          if unit.get('hp', 0) > 0 and unit.get('summon_owner_token') == owner.get('_owner_token')
+                          and (owner.get('aid') != 'A_1227_6' or unit.get('_effect_summon_family') == str((owner.get('skill') or {}).get('skid')) + ':0')), None)
             if snake:
                 for target in targets:
                     if self._buff(target, 'curse'):

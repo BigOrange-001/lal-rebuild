@@ -303,11 +303,11 @@ class SixStarBalanceTests(TestCase):
         self.assertIsNone(battle._buff(owner, 'shield'))
 
         battle, owner, enemies = self.arena(1120, [(0,1200,100000),(0,1100,100000),(0,1000,100000),(1,1200,100000)])
-        battle.round_index = 6
-        self.assertNotEqual(battle._get_range(owner), 3000)
-        battle.round_index = 7
+        battle.round_index = 3
+        self.assertEqual(battle._get_range(owner), 700)
+        battle.round_index = 4
         self.assertEqual(battle._get_range(owner), 3000)
-        battle.round_index = 21
+        battle.round_index = 12
         with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
             battle._basic_attack(owner, enemies[0])
         for foe in enemies[:3]:
@@ -316,7 +316,7 @@ class SixStarBalanceTests(TestCase):
         self.assertEqual(len({enemy['hp'] for enemy in enemies[:3]}), 1)
         self.assertLess(enemies[0]['hp'], 100000)
         self.assertEqual(enemies[3]['hp'], 100000)
-        battle.round_index = 28
+        battle.round_index = 16
         old_hit = battle._get_hit(owner)
         self.assertTrue(self.cast(battle, owner, 'leader_skill'))
         battle._remove_all_good(owner)
@@ -324,6 +324,44 @@ class SixStarBalanceTests(TestCase):
         self.assertEqual(battle.state(owner)['batch_kayle_guard'][0], battle.state(owner)['serial']+2)
         battle._injured(owner,1000,1,source=enemies[0])
         self.assertEqual(owner['hp'], owner['hp_max']-10)
+
+    def test_kayle_final_stage_clears_and_blocks_common_debuffs(self):
+        kinds = ('root', 'stun', 'silence', 'weak', 'sunder', 'poison', 'burn', 'evil', 'curse')
+        for leader, interval in ((True, 4), (False, 5)):
+            with self.subTest(leader=leader):
+                battle, owner, (enemy,) = self.arena(1120, [(0,1200,100000)], leader=leader)
+                for stage in range(1, 5):
+                    battle.round_index = interval * stage - 1
+                    self.assertEqual(battle.six_batch_kayle_stage(owner), stage - 1)
+                    battle.round_index += 1
+                    self.assertEqual(battle.six_batch_kayle_stage(owner), stage)
+                battle.round_index -= 1
+                for kind in kinds:
+                    battle._add_buff(owner, kind, 3, .2, source=enemy)
+                    self.assertIsNotNone(battle._buff(owner, kind), kind)
+                battle.control(enemy, owner, 'root', 3)
+                self.assertIn('root', battle.state(owner))
+                self.assertTrue(battle._add_manual_skill_dot(owner, 'poison', 'poison', 100, 0, 3, enemy, 6, False))
+                self.assertTrue(battle._add_manual_skill_dot(owner, 'bleed', 'bleed', 100, 0, 3, enemy, 6, False))
+                owner['_relic_dots'] = [{'kind': 'burn'}]
+                battle.round_index += 1
+                battle._on_round_start()
+                for kind in kinds:
+                    self.assertIsNone(battle._buff(owner, kind), kind)
+                self.assertNotIn('root', battle.state(owner))
+                self.assertEqual(set(owner['_manual_dots']), {'bleed'})
+                self.assertFalse(owner['_relic_dots'])
+
+                for kind in kinds:
+                    battle._add_buff(owner, kind, 3, .2, source=enemy)
+                    self.assertIsNone(battle._buff(owner, kind), kind)
+                battle.control(enemy, owner, 'root', 3)
+                self.assertNotIn('root', battle.state(owner))
+                self.assertFalse(battle._add_manual_skill_dot(owner, 'burn', 'burn', 100, 0, 3, enemy, 6, False))
+                battle._add_buff(owner, 'strong', 3, .2)
+                self.assertIsNotNone(battle._buff(owner, 'strong'))
+                battle._add_buff(owner, 'camille_wild', 3)
+                self.assertIsNotNone(battle._buff(owner, 'camille_wild'))
 
     def test_extended_sand_soldier_and_shaco_summons(self):
         battle, owner, enemies = self.arena(1124, [(0,1300,100000)], [(0,1850,100000),(1,1750,100000)])
@@ -400,7 +438,8 @@ class SixStarBalanceTests(TestCase):
         battle, owner, enemies = self.arena(1206, [(0,1300,100000), (0,400,100000), (1,300,100000)])
         battle._basic_attack(owner,enemies[0])
         self.assertTrue(self.cast(battle, owner))
-        self.assertEqual(enemies[1]['hp'], 100000)
+        self.assertLess(enemies[1]['hp'], 100000)
+        self.assertEqual(enemies[0]['hp'], 100000)
         with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
             self.assertTrue(self.cast(battle, owner, 'leader_skill'))
         self.assertTrue(any(call.args[1] is enemies[1] and call.args[2:4] == (battle._true_skill_coefficient(6), 3)
@@ -628,7 +667,7 @@ class SixStarBalanceTests(TestCase):
         expected = {
             (1008,10):(1,1), (1008,11):(2,0), (1024,10):(0,1), (1024,11):(2,2),
             (1026,10):(1,2), (1026,11):(2,2), (1130,10):(0,1), (1130,11):(2,3),
-            (1131,10):(1,2), (1131,11):(2,2), (1132,11):(2,2), (1133,10):(0,3),
+            (1131,10):(1,2), (1131,11):(2,2), (1132,11):(3,3), (1133,10):(0,3),
             (1133,11):(0,4), (1135,10):(2,1), (1135,11):(3,2), (1142,10):(0,1),
         }
         for key, value in expected.items():
@@ -639,7 +678,7 @@ class SixStarBalanceTests(TestCase):
             (1026,10,3,1,.5),(1026,10,4,1,.6),(1026,11,0,4,6.75),(1026,11,0,5,3.5),
             (1130,10,0,4,2.5),(1130,10,0,5,.12),(1130,11,0,4,1.75),
             (1131,10,0,4,4),(1131,10,0,5,1.25),(1131,10,0,6,.66),
-            (1132,10,0,4,2),(1133,10,0,4,2.75),(1133,11,0,5,6.66),
+            (1132,10,0,4,.8),(1133,10,0,4,2.75),(1133,11,0,5,6.66),
             (1138,10,0,1,2.5),(1138,11,4,1,15),(1138,11,1,1,1.2),(1138,11,2,1,3.5),
             (1142,10,0,4,1.6),(1202,10,0,4,0),
         ):
@@ -690,10 +729,12 @@ class SixStarBalanceTests(TestCase):
 
         b, owner, enemies = self.arena(1132, [(0,1550,100000),(0,1000,100000),(1,1550,100000),(0,1500,100000)])
         enemies[-1]['tpl'][1]=3
+        enemies[1]['hp'] = 50000
         b.rng.get_random=lambda bound: 1 if bound==2 else 99
         self.assertTrue(self.cast(b,owner))
         self.assertEqual([u['hp']<100000 for u in enemies],[False,True,False,False])
-        self.assertEqual(b._buff(enemies[1],'poison').round,2)
+        self.assertGreater(b.state(enemies[1])['zed_marks'],0)
+        self.assertIsNone(b._buff(enemies[1],'poison'))
 
     def test_fiora_crit_and_waltz(self):
         b, owner, enemies = self.arena(1130, [(0,1400,100000),(0,1300,100000),(0,680,100000)])

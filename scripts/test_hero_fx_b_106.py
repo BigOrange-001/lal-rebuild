@@ -23,9 +23,10 @@ PURE_END = '      // END HERO FX B PURE 106\n'
 KINDS = ['tahm_tongue', 'tahm_slam', 'tahm_gold', 'malz_flame', 'malz_cast', 'malz_summon', 'void_burn', 'void_venom',
          'lee_wave', 'lee_dash', 'lee_kick', 'lee_crash', 'lee_bell', 'ryze_brand', 'ryze_leech', 'ryze_domain',
          'ryze_hell', 'ryze_growth', 'cait_shot', 'cait_wanted', 'cait_snipe', 'cait_trap', 'vayne_bolt',
-         'vayne_bolt_ult', 'vayne_hunt', 'vayne_burst', 'fb_heal', 'fb_shield', 'fb_cleanse']
+         'vayne_bolt_ult', 'vayne_hunt', 'vayne_burst', 'fb_heal', 'fb_shield', 'fb_cleanse',
+         'zed_cut', 'zed_burst', 'zed_smoke', 'morde_siphon', 'morde_guard', 'morde_claim', 'morde_rise', 'kass_orb']
 MARKS = [dict(kind='rings', count=c) for c in (1, 2, 3)] + [dict(kind=k, count=n) for k, n in (
-    ('contract', 0), ('growth', 1), ('growth', 10), ('wanted', 0), ('trap', 0), ('sonic', 0), ('ward', 0))]
+    ('contract', 0), ('growth', 1), ('growth', 10), ('wanted', 0), ('trap', 0), ('sonic', 0), ('ward', 0), ('zedMarks', 1), ('zedMarks', 15), ('mordeClaim', 0))]
 
 
 def pure_block():

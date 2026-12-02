@@ -190,7 +190,7 @@ class SixStarNextBattle:
                     self.mark(mark_owner, target, 'next_mirror', 2)
         elif kind in ('six_next_baron_n', 'six_next_baron_c'):
             if kind.endswith('_c'):
-                state['next_baron_drain'] = state['serial']+1
+                self._context(owner)['baron_captain'] = True
                 for target in foes:
                     self._native_damage(owner, target, a[4], 2)
                     if target['hp'] > 0:
@@ -280,6 +280,8 @@ class SixStarNextBattle:
         if event == 'turn_start' and (passive := self.six_next_passive(owner, 'baron')):
             keys = ('hp_max', 'ap', 'de_ph', 'de_ma')
             base = state.setdefault('next_baron_base', {key: owner[key] for key in keys})
+            if 'baron_entry_hp' in state:
+                base['hp_max'] = state['baron_entry_hp']
             scale = sum(bool(self._buff(u, 'curse')) for u in self.six_star_lane(owner))*passive[4]
             for key in keys:
                 owner[key] += int(base[key]*scale)
@@ -415,7 +417,7 @@ class SixStarNextBattle:
                 if (passive := self.six_next_passive(source, 'sivir')) and (
                         ctx['kind'] == 'basic' or ctx.get('skill') is source.get('leader_skill')):
                     leech = max(leech, passive[4])
-                if direct and ctx['kind']=='active' and self.state(source).get('next_baron_drain', -1)>=self.state(source)['serial']:
+                if direct and ctx['kind']=='active' and ctx.get('baron_captain'):
                     leech = max(leech, .7)
                 self.six_next_heal(source, lost*leech)
                 # Diana's basic attack is magic: guard re-entry instead of filtering by channel.

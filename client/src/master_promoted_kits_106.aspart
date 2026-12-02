@@ -221,7 +221,7 @@
          }
          else if(event == "kill" && hero == 1010 && skillB && target && target.getType() == 1 && !target.isManualSummonUnit)
             rangedReduce106(skill1,1);
-         else if(event == "damage_dealt" && skillB && (hero == 1010 || hero == 1217) && target && target.getType() == 1 && !target.isManualSummonUnit)
+         else if(event == "damage_dealt" && skillB && (hero == 1010 || hero == 1217) && target && (avatarData.id=="A_1217_6" || target.getType() == 1 && !target.isManualSummonUnit))
          {
             if(!target.abilityState.masterAssists) target.abilityState.masterAssists = {};
             target.abilityState.masterAssists[abilityIndex] = this;
@@ -236,7 +236,7 @@
                   rangedReduce106(unit.skill1,1);
                   unit.sixStarCombatEvent105("kill",this,amount,0);
                }
-               else unit.queueSantaKill();
+               else if(source && source.team!=team) unit.queueSantaKill();
             }
             delete abilityState.masterAssists;
          }

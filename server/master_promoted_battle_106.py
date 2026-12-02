@@ -173,7 +173,7 @@ class MasterPromotedKits(MasterSkinKits):
                     and state['serial'] >= state.get('master_karma_ready', 0)):
                 state['master_karma_ready'] = state['serial']+2
                 self._apply_native_skill(owner, self.opponents(owner), 'skillB')
-        elif event == 'damage_dealt' and hero in (1010, 1217) and owner.get('skillB') and target and self.hero(target):
+        elif event == 'damage_dealt' and hero in (1010, 1217) and owner.get('skillB') and target and (owner['aid']=='A_1217_6' or self.hero(target)):
             self.state(target).setdefault('master_assists', {})[state['index']] = owner
         elif event == 'death':
             assists = state.pop('master_assists', {})
@@ -183,7 +183,7 @@ class MasterPromotedKits(MasterSkinKits):
                 if active_number(contributor) == 1010:
                     self.ranged_cd(contributor, '_skill_cd_leader', 1)
                     self.six_star_event(contributor, 'kill', owner)
-                else:
+                elif source and self._team_number(source)!=self._team_number(owner):
                     self.queue_santa_kill(contributor)
             self.promoted_clone_end(owner)
         elif event == 'kill' and hero == 1010 and owner.get('skillB') and target and self.hero(target):

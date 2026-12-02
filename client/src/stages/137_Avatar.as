@@ -239,6 +239,33 @@ package com.meng52.game.module.avatar
          if(captain && (!skill1 || skill1.skillSetData.id != captain)) skill1 = new SkillSet(captain,this,1,true);
       }
 
+      private function bondSkillRateCopy106(benefit:Object, quality:int) : String
+      {
+         var parts:String = quality == 6 && benefit.six_star_skill_parts_106 ? String(benefit.six_star_skill_parts_106) :
+                            (benefit.passive_skill_rate ? "小技能和大招数值" : "技能数值");
+         return parts+"提高"+(Math.round(Number(benefit.skill_rate)*10000)/100)+"%";
+      }
+
+      private function bondMechanismCopy106(bond:Object, hero:Object) : Array
+      {
+         var result:Array=[];
+         var all:Object=GlobalData.$mConfig_simple.bond_skill_variants_104;
+         var bindings:Object=hero && all && all[hero.id] ? all[hero.id][bond.id] : null;
+         for each(var slot:String in ["normal","captain"])
+         {
+            var fallback:Object=bond.mechanism[slot];
+            if(!fallback) continue;
+            var sid:String=bindings ? bindings[slot=="normal" ? "skill" : "leader_skill"] : null;
+            if(sid)
+            {
+               var skill:SkillSet=new SkillSet(sid,this,1,slot=="captain");
+               result.push(skill.skillSetData.name+"："+skill.getInfo());
+            }
+            else result.push(fallback.name+"："+SkillSet.conciseInfo104(fallback.info));
+         }
+         return result;
+      }
+
       public function getBondEntries104() : Array
       {
          var entries:Array = [];
@@ -265,21 +292,10 @@ package com.meng52.game.module.avatar
                if(benefit.stats) for(var stat:String in benefit.stats) effects.push(labels[stat]+"提高"+Math.round(Number(benefit.stats[stat])*10000)/100+"%");
                var flats:Object = benefit.flat_by_quality ? benefit.flat_by_quality[String(quality)] : null;
                if(flats) for(stat in flats) effects.push(labels[stat]+"增加"+flats[stat]);
-               if(benefit.skill_rate) effects.push((benefit.passive_skill_rate ? "小技能和大招数值提高" : "技能数值提高")+Math.round(Number(benefit.skill_rate)*100)+"%");
-               if(benefit.passive_skill_rate && hero && hero.pl.length>13 && hero.pl[13]) effects.push("被动数值提高"+Math.round(Number(benefit.passive_skill_rate)*100)+"%");
+               if(benefit.skill_rate) effects.push(bondSkillRateCopy106(benefit,quality));
+               if(benefit.passive_skill_rate && hero && hero.pl.length>13 && hero.pl[13]) effects.push("被动数值提高"+(Math.round(Number(benefit.passive_skill_rate)*10000)/100)+"%");
                if(benefit.info) effects.push(String(benefit.info));
-               if(bond.focus==member)
-               {
-                  var variantTable:Object = GlobalData.$mConfig_simple.bond_skill_variants_104;
-                  var memberVariants:Object = hero && variantTable ? variantTable[hero.id] : null;
-                  var binding:Object = memberVariants ? memberVariants[String(bond.id)] : null;
-                  var normalInfo:String = SkillSet.conciseInfo104(bond.mechanism.normal.info);
-                  var captainInfo:String = bond.mechanism.captain ? SkillSet.conciseInfo104(bond.mechanism.captain.info) : "";
-                  if(binding && binding.skill) normalInfo = new SkillSet(String(binding.skill),this,1).getInfo();
-                  if(binding && binding.leader_skill) captainInfo = new SkillSet(String(binding.leader_skill),this,1,true).getInfo();
-                  effects.push(bond.mechanism.normal.name+"："+normalInfo);
-                  if(bond.mechanism.captain) effects.push(bond.mechanism.captain.name+"："+captainInfo);
-               }
+               if(bond.focus==member) effects=effects.concat(bondMechanismCopy106(bond,hero));
                body += "\n\n"+effects.join("；\n");
             }
             var enabled:Boolean = active.indexOf(bond)>=0;
@@ -322,10 +338,9 @@ package com.meng52.game.module.avatar
             if(benefit.stats) for(var stat:String in benefit.stats) description += "\n"+labels[stat]+" +"+Math.round(Number(benefit.stats[stat])*10000)/100+"%（独立乘区）";
             var flats:Object = benefit.flat_by_quality ? benefit.flat_by_quality[String(getStar())] : null;
             if(flats) for(stat in flats) description += "\n"+labels[stat]+" +"+flats[stat];
-            if(benefit.skill_rate) description += "\n技能数值 +"+Math.round(Number(benefit.skill_rate)*100)+"%";
+            if(benefit.skill_rate) description += "\n"+bondSkillRateCopy106(benefit,getStar());
             if(benefit.info) description += "\n"+String(benefit.info);
-            if(bond.focus==family) description += "\n"+bond.mechanism.normal.name+"："+bond.mechanism.normal.info+(bond.mechanism.captain ? "\n"+bond.mechanism.captain.name+"："+bond.mechanism.captain.info : "");
-            if(bond.focus==family && GlobalData.$mConfig_simple.hero_skill_output_rate_104 != null) description += "\n伤害、护盾、治疗按上述技能基准的80%结算；增减益不变。";
+            if(bond.focus==family) description += "\n"+bondMechanismCopy106(bond,GlobalData.$mConfig_avatar[avatarData.id]).join("\n");
             text += "<br/>"+Tools.formatHtmlText(description.replace(/\n/g,"<br/>"),active.indexOf(bond)>=0 ? 0x00CCFF : 0x888888,false,15,"",0);
          }
          return text;
@@ -1329,6 +1344,7 @@ package com.meng52.game.module.avatar
       {
          if(hp<=0 || abilityState.sixBatchKayleFinal105 || sixBatchKayleStage105()!=4) return;
          abilityState.sixBatchKayleFinal105=true;
+         decemberFx106("b:kayle_ascend",this);
          for each(var kind:String in Buff.LIST_DEBUFF)
             if(sixBatchKayleCommonDebuff105(kind)) removeBuff(kind);
          for(var key:String in manualSkillDots)
@@ -8298,7 +8314,7 @@ package com.meng52.game.module.avatar
       private static const heroFinisherAudio106:Object = {
          "a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
          "b:cait_snipe":true,"b:lee_kick":true,"c:yult2":true,"c:wflood":true,"c:estar4":true,
-         "d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
+         "b:zed_burst":true,"b:morde_rise":true,"b:kayle_ascend":true,"d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
          "e:anova":true,"e:kjudge":true,"e:gshell":true,"m:fmvp":true,"f:crash":true,
          "w:apex":true,"demon:fury":true,"night:whirl":true,"t:nunu_zero":true,"t:poppy_verdict":true
       };
@@ -8403,6 +8419,7 @@ package com.meng52.game.module.avatar
             var key:String = String(row.key);
             name = ("|frost|zone|channel|trap|record|rebirth|crows|cold|windGuard|").indexOf("|"+key+"|")>=0 ? key : String(row.kind);
          }
+         if(row.key=="fiddleGhost") name="fiddleGhost";
          if(name) heroSound106("mark:"+name,true);
       }
       // BEGIN HERO FX CORE 106
@@ -15162,6 +15179,17 @@ package com.meng52.game.module.avatar
       {
          switch(kind)
          {
+            case "hunter_wall":
+            case "idol_echo":
+            case "dj_unlock":
+            case "dj_focus":
+            case "dj_bless":
+            case "fiddle_break":
+            case "dj_crit":
+            case "dj_dodge":
+            case "fiddle_hex":
+            case "fiddle_silence":
+            case "kayle_ascend":
             case "zed_cut": return .72;
             case "zed_burst": return .72;
             case "zed_smoke": return .72;
@@ -15286,7 +15314,8 @@ package com.meng52.game.module.avatar
       public static function heroFxSpritesB106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
       {
          var hero:String=kind.substr(0,kind.indexOf("_"));
-         if(hero=="zed" || hero=="morde" || hero=="kass") hfxBDecember106(kind,t,sx,sy,tx,ty,seed,out);
+         if(hero=="hunter" || hero=="idol" || hero=="dj" || hero=="fiddle" || hero=="kayle") hfxBWinter106(kind,t,tx,ty,seed,out);
+         else if(hero=="zed" || hero=="morde" || hero=="kass") hfxBDecember106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="lee") hfxBLee106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="ryze") hfxBRyze106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="cait") hfxBCait106(kind,t,sx,sy,tx,ty,seed,out);
@@ -15294,6 +15323,69 @@ package com.meng52.game.module.avatar
          else if(hero=="tahm") hfxBTahm106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="malz" || hero=="void") hfxBVoid106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="fb") hfxBShared106(kind,t,sx,sy,tx,ty,seed,out);
+      }
+      private static function hfxBWinter106(kind:String,t:Number,x:Number,y:Number,seed:int,out:Array) : void
+      {
+         var p:Number=hfxClamp106(t/.72);
+         var fade:Number=1-p;
+         var i:int;
+         if(kind=="hunter_wall")
+         {
+            hfxBPut106(out,"crack",x,y,.48+.14*p,.44,0,.8*fade,0xCBC1FF);
+            hfxBSparks106(out,seed,t,x,y,9,0,.42,48,0xC9D9FF);
+         }
+         else if(kind=="idol_echo")
+         {
+            hfxBRing106(out,t,x,y+28,0,.62,.22,.65,.65,0xFF97D6);
+            for(i=0;i<3;i++)
+               hfxBPut106(out,"heart",x+(i-1)*18,y+12-35*p-i*6,.19,.22,0,.62*fade,0xFFC4EA);
+         }
+         else if(kind=="dj_crit")
+         {
+            for(i=0;i<2;i++)
+               hfxBPut106(out,"spark",x+(i-.5)*18,y-16-8*p,.6,.75,-.9,.8*fade,0xFF925D);
+         }
+         else if(kind=="dj_dodge")
+         {
+            for(i=0;i<3;i++)
+               hfxBPut106(out,"swoosh",x+12*p-i*6,y-12+i*8,.32,.16,.25,.6*fade,0x91F2E6);
+         }
+         else if(kind=="dj_focus")
+         {
+            hfxBPut106(out,"reticle",x,y,.44-.12*p,.44-.12*p,p,.68*fade,0xEB8FFF);
+            hfxBRing106(out,t,x,y+25,0,.55,.22,.48,.55,0xF9C0FF);
+         }
+         else if(kind=="dj_bless")
+         {
+            hfxBPut106(out,"plus",x,y-16-20*p,.48,.48,0,.8*fade,0x9EFFE4);
+            hfxBRing106(out,t,x,y-24,0,.7,.32,.52,.75,0xFFE4A7);
+         }
+         else if(kind=="dj_unlock")
+         {
+            for(i=0;i<5;i++)
+               hfxBPut106(out,"spark",x+(i-2)*7,y-10,.28+.24*Math.abs(Math.sin(8*t+i)),.65,-1.57,.8*fade,0xE499FF);
+            hfxBRing106(out,t,x,y+24,0,.68,.18,.62,.65,0xEC9CFF);
+         }
+         else if(kind=="fiddle_hex" || kind=="fiddle_break")
+         {
+            if(kind=="fiddle_break")
+            {
+               hfxBPut106(out,"dome",x,y,.68+.25*p,.78+.16*p,0,.52*fade,0xA9B3CC);
+               hfxBPut106(out,"crack",x,y,.38,.38,0,.7*fade,0xAD79CB);
+            }
+            else hfxBPut106(out,"sigil",x,y+20,.32,.17,p,.7*Math.sin(Math.PI*p),0xBC80ED);
+         }
+         else if(kind=="fiddle_silence")
+         {
+            hfxBRing106(out,t,x,y-15,0,.65,.68,.18,.65,0x9C65CC);
+            hfxBPut106(out,"shard",x,y-14,.26,.55,.9,.78*fade,0xD3A0FA);
+         }
+         else if(kind=="kayle_ascend")
+         {
+            for(i=-1;i<=1;i+=2)
+               hfxBPut106(out,"arc",x+i*(16+18*p),y-30*p,.65,.65,i*.65,.8*fade,0xFFE89A);
+            hfxBRing106(out,t,x,y+24,0,.68,.22,.87,.72,0xFFEAB2);
+         }
       }
       // Shadow cuts close inwards; necromancy flows from the victim back to the caster.
       private static function hfxBDecember106(kind:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,seed:int,out:Array) : void
@@ -21749,7 +21841,7 @@ package com.meng52.game.module.avatar
          return DJ_NAMES106[djOrder106(stats)[0]];
       }
 
-      private function djCast106(captain:Boolean) : Boolean
+      private function djCast106(captain:Boolean, skill:SkillSet) : Boolean
       {
          var order:Array=djOrder106(djStats106());
          var target:Avatar;
@@ -21758,40 +21850,46 @@ package com.meng52.game.module.avatar
             if(order.length<4)
             {
                abilityState.djUnlock=order.length;
-               decemberFx106("a:sonaCast",this);
+               decemberFx106("b:dj_unlock",this);
             }
             else for each(target in abilityAllEnemies())
             {
                decemberFx106("a:sonaUlt",target);
-               sixNextRaw105(target,getDamage()*5.2,3,"FX60_MAGIC");
+               sixNextRaw105(target,getDamage()*decemberCoefficient106(skill,4,5.2),3,"FX60_MAGIC");
                if(target.hp>0) abilityControl(target,"stun",2);
             }
             return true;
          }
          var lane:Array=s2Lane(true);
          var allies:Vector.<Avatar> =GameMap.currentMap.getAliveList(team) as Vector.<Avatar>;
+         var melodyDelay:Number=0;
          for each(var key:int in order)
          {
             abilityFeedback(DJ_NAMES106[key]);
             if(key==0) for each(target in allies)
             {
-               var overflow:Number=rangedHeal106(target,getDamage()*1.2);
-               if(overflow>0) rangedShield106(target,overflow*.5);
-               decemberFx106("a:sonaHeal",target);
+               var overflow:Number=rangedHeal106(target,getDamage()*decemberCoefficient106(skill,4,1.2));
+               if(overflow>0)
+               {
+                  rangedShield106(target,overflow*.5);
+                  decemberFx106("a:sonaShield",target,melodyDelay+.12);
+               }
+               decemberFx106("a:sonaHeal",target,melodyDelay);
             }
             else if(key==1)
             {
                var best:Avatar=null;
                for each(target in lane) if(!best || target.getDamage()>best.getDamage()) best=target;
-               if(best) {best.abilityState.djCrit=2;decemberFx106("a:sonaCast",best);}
+               if(best) {best.abilityState.djCrit=2;decemberFx106("b:dj_crit",best,melodyDelay);}
             }
             else if(key==2)
             {
                var low:Avatar=null;
                for each(target in allies) if(target.hp>0 && (!low || target.hpRate<low.hpRate)) low=target;
-               if(low) {low.addPurifyCharges(3);low.addBuff("bless",-1);decemberFx106("a:sonaShield",low);}
+               if(low) {low.addPurifyCharges(3);low.addBuff("bless",-1);decemberFx106("b:dj_bless",low,melodyDelay);}
             }
-            else for each(target in lane) {target.abilityState.djDodge=true;decemberFx106("a:sonaEncore",target);}
+            else for each(target in lane) {target.abilityState.djDodge=true;decemberFx106("b:dj_dodge",target,melodyDelay);}
+            melodyDelay+=.15;
          }
          return true;
       }
@@ -21817,7 +21915,11 @@ package com.meng52.game.module.avatar
                sixNextRaw105(target,1.75*getDamage(),2,"");
             }} finally {endAbilityAttack(ctx);}
             var heal:Number=.66*Math.max(0,before-Math.max(0,target.hp));
-            for each(var ally:Avatar in s2Lane(true)) if(heal>0) rangedHeal106(ally,heal,true);
+            for each(var ally:Avatar in s2Lane(true)) if(heal>0)
+            {
+               rangedHeal106(ally,heal,true);
+               decemberFx106("d:aheal",ally,.32);
+            }
             return true;
          }
          if(Math.abs(pos-target.pos)>getRange()) return false;
@@ -21833,21 +21935,21 @@ package com.meng52.game.module.avatar
          finally {djFocus106=previous;}
       }
 
-      private function tourClone106(original:Avatar, lane:int, place:int, hunter:Boolean) : void
+      private function tourClone106(original:Avatar, lane:int, place:int, hunter:Boolean, ratio:Number) : void
       {
          var clone:Avatar=new Avatar(GlobalData.modDefinitionId(original.avatarData.id,"summoned"),{lv:original.lv,slv:original.slv});
          clone.goFight(original.team,lane,0,false);
-         clone.inheritSummonPanel(original,hunter ? 1.1 : .35);
+         clone.inheritSummonPanel(original,ratio);
          clone.statisticsOwner104=original;
          clone.skill1=clone.skill2=null;
          clone.skill0=hunter && original.skill0 ? new SkillSet(original.skill0.skillSetData.id,clone,original.skill0.lv) : null;
          clone.skillB=hunter && original.skillB ? new SkillSet(original.skillB.skillSetData.id,clone,original.skillB.lv) : null;
          clone.addBuff("summon",hunter ? 4 : 2);
          GameMap.currentMap.addAvatar(clone,original.team,lane,place,false);
-         decemberFx106(hunter ? "c:vsummon" : "d:asolo",clone);
+         decemberFx106(hunter ? "c:vsummon" : "b:idol_echo",clone);
       }
 
-      private function hunterKnock106(target:Avatar) : void
+      private function hunterKnock106(target:Avatar, impactDelay:Number=0) : void
       {
          if(!skillB || !target || target.hp<=0 || abilityState.hunterImpact) return;
          abilityState.hunterImpact=true;
@@ -21855,14 +21957,14 @@ package com.meng52.game.module.avatar
             target.checkMove(false,150,this,-1,true);
             if(target.pos==(target.team==1 ? GameMapConfig.LINE_POS : 0))
             {
-               decemberFx106("b:vayne_burst",target);
+               decemberFx106("b:hunter_wall",target,impactDelay);
                sixNextRaw105(target,1.8*getDamage(),1,"");
                if(target.hp>0) abilityControl(target,"stun",1);
             }
          } finally {delete abilityState.hunterImpact;}
       }
 
-      private function tourCast106(kind:String) : Boolean
+      private function tourCast106(kind:String, skill:SkillSet) : Boolean
       {
          var lane:Array=s2Lane();
          var target:Avatar;
@@ -21876,7 +21978,7 @@ package com.meng52.game.module.avatar
                var next:int=(line-step+map.winnerList.length)%map.winnerList.length;
                if(!map.isEnd(next)) {dst=next;break;}
             }
-            tourClone106(this,dst,map.getFinalPos(team,dst,pos+(dst==line ? (team==1 ? 125 : -125) : 0)),true);
+            tourClone106(this,dst,map.getFinalPos(team,dst,pos+(dst==line ? (team==1 ? 125 : -125) : 0)),true,decemberCoefficient106(skill,4,1.1));
             return true;
          }
          if(kind=="dec_idol_c")
@@ -21886,7 +21988,7 @@ package com.meng52.game.module.avatar
             var members:Array=s2Lane(true);
             for each(var unit:Avatar in members) if(!unit.isManualSummonUnit && unit.getType()!=2)
             {
-               tourClone106(unit,unit.line,unit.pos,false);
+               tourClone106(unit,unit.line,unit.pos,false,decemberCoefficient106(skill,4,.35));
                if(unit.line!=target.line) unit.reline(target.line,mapPosTour106(unit,target.line));
             }
          }
@@ -21899,12 +22001,13 @@ package com.meng52.game.module.avatar
                for(var i:int=0;i<3 && target.hp>0 && hp>0;i++)
                {
                   decemberFx106("c:vbolt",target,i*.14);
-                  if(sixFollowupHit105(target,trueSkillCoefficient104(.75),3,"")) hunterKnock106(target);
+                  var shot:Number=decemberCoefficient106(skill,4,.75)*(i==2 ? decemberCoefficient106(skill,5,1) : 1);
+                  if(sixFollowupHit105(target,trueSkillCoefficient104(shot),3,"")) hunterKnock106(target,i*.14+.22);
                }
                return true;
             }
             decemberFx106("d:anote",target);
-            sixNextRaw105(target,getDamage(),3,"");
+            sixNextRaw105(target,getDamage()*decemberCoefficient106(skill,4,1),3,"");
          }
          if(target.hp>0)
          {
@@ -21933,34 +22036,68 @@ package com.meng52.game.module.avatar
             if(event=="death") {interruptSiphon106();delete abilityState.fiddleGhost;}
             if(event=="turn_end" && hp>0 && abilityState.fiddleDrain)
             {
+               var drain:Object=abilityState.fiddleDrain;
                var total:Number=0;
                for each(unit in abilityAllEnemies())
                {
                   if(hp<=0 || !abilityState.fiddleDrain) break;
                   var before:int=unit.hp;
                   decemberFx106("d:fdrain",unit);
-                  sixNextRaw105(unit,getDamage()*1.75,2,"FX60_MAGIC");
+                  sixNextRaw105(unit,getDamage()*Number(drain.damage),2,"FX60_MAGIC");
                   total+=Math.max(0,before-Math.max(0,unit.hp));
                }
-               if(total>0 && hp>0) rangedHeal106(this,total*.5);
+               if(total>0 && hp>0) rangedHeal106(this,total*Number(drain.recovery));
             }
             if(event=="turn_start" && abilityState.fiddleGhost && hp>0)
             {
                delete abilityState.fiddleGhost;
                for each(unit in abilityAllEnemies())
-                  if(unit.hpRate>.5) {unit.removeBuff("shield");unit.addBuff("curse",1,0,0,-1,this);}
-                  else {sixNextRaw105(unit,getDamage()*1.2,3,"FX60_MAGIC");if(unit.hp>0) abilityControl(unit,"silence",2);}
+               {
+                  if(unit.hpRate>.5)
+                  {
+                     var hadShield:Boolean=unit.shieldValue104()>0;
+                     unit.removeBuff("shield");
+                     unit.addBuff("curse",1,0,0,-1,this);
+                     if(hadShield && unit.shieldValue104()<=0) decemberFx106("b:fiddle_break",unit);
+                     if(unit.buffs.curse) decemberFx106("b:fiddle_hex",unit,hadShield ? .10 : 0);
+                  }
+                  else
+                  {
+                     sixNextRaw105(unit,getDamage()*1.2,3,"FX60_MAGIC");
+                     if(unit.hp>0)
+                     {
+                        abilityControl(unit,"silence",2);
+                        if(unit.buffs.silence) decemberFx106("b:fiddle_silence",unit);
+                     }
+                  }
+               }
             }
             if(event=="healed" && overflow>0 && skillB && skillB.skills.length && skillB.skills[0][1]=="dec_fiddle_p" && !abilityState.fiddleSharing)
             {
                abilityState.fiddleSharing=true;
-               try {for each(unit in s2Lane(true)) if(unit!==this)
-                  {if(unit.hp>=unit.hpMax) unit.addPurifyCharges(1);else rangedHeal106(unit,overflow*.5,true);}}
+               try
+               {
+                  for each(unit in s2Lane(true))
+                  {
+                     if(unit===this) continue;
+                     if(unit.hp>=unit.hpMax)
+                     {
+                        unit.addPurifyCharges(1);
+                        decemberFx106("b:fb_cleanse",unit,0,"winter:soul_cleanse");
+                     }
+                     else
+                     {
+                        rangedHeal106(unit,overflow*.5,true);
+                        decemberFx106("d:fsoul",unit);
+                     }
+                  }
+               }
                finally {delete abilityState.fiddleSharing;}
             }
          }
          if(event=="basic_attack" && avatarData.id=="A_1228_6" && skillB && !djFocus106 && target && target.hp>0)
          {
+            decemberFx106("b:dj_focus",target);
             laneFocus106(target);
          }
       }
@@ -21995,10 +22132,16 @@ package com.meng52.game.module.avatar
          return result;
       }
 
-      private function decemberFx106(kind:String, target:Avatar, delay:Number=0) : void
+      private function decemberFx106(kind:String, target:Avatar, delay:Number=0, soundKey:String=null) : void
       {
-         heroFx106(kind,target,{soundHandled:true,delay:delay,launchLane:line,launchPos:pos,launchOffset:offset,
+         heroFx106(kind,target,{delay:delay,soundKey:soundKey,launchLane:line,launchPos:pos,launchOffset:offset,
             hitLane:target.line,hitPos:target.pos,hitOffset:target.offset});
+      }
+
+      private static function decemberCoefficient106(skill:SkillSet,index:int,fallback:Number) : Number
+      {
+         var action:Array=skill.skills[0];
+         return action.length>index ? Number(action[index]) : fallback;
       }
 
       private function decemberCast106(kind:String, skill:SkillSet) : Boolean
@@ -22007,12 +22150,13 @@ package com.meng52.game.module.avatar
          var unit:Avatar;
          var lane:Array=s2Lane();
          var effect:String="FX60_MAGIC";
-         if(kind.indexOf("dec_idol_")==0 || kind.indexOf("dec_hunter_")==0) return tourCast106(kind);
-         if(kind=="dec_dj_n" || kind=="dec_dj_c") return djCast106(kind=="dec_dj_c");
+         if(kind.indexOf("dec_idol_")==0 || kind.indexOf("dec_hunter_")==0) return tourCast106(kind,skill);
+         if(kind=="dec_dj_n" || kind=="dec_dj_c") return djCast106(kind=="dec_dj_c",skill);
          if(kind=="dec_fiddle_n")
          {
             if(abilityState.fiddleDrain) return false;
-            abilityState.fiddleDrain=true;
+            abilityState.fiddleDrain={damage:decemberCoefficient106(skill,4,1.75),recovery:decemberCoefficient106(skill,5,.5)};
+            heroQueueSound106("winter:siphon_open",GameMap.actionDelay);
             skill.m_cooldownNum=-1;
             return true;
          }
@@ -22020,7 +22164,7 @@ package com.meng52.game.module.avatar
          {
             removeAllDebuff();
             abilityState.fiddleGhost=true;
-            decemberFx106("d:fswarm",this);
+            decemberFx106("d:fguard",this);
             return true;
          }
          if(kind=="dec_zed_n")
@@ -22051,7 +22195,7 @@ package com.meng52.game.module.avatar
                      target.abilityState.zedMarks=Math.min(15,int(target.abilityState.zedMarks)+1);
                   }
                   for each(var secondary:Avatar in foes)
-                     if(secondary!==target && secondary.hp>0 && unit.sixFollowupHit105(secondary,Number(skill.skills[0][4])*.5,1,effect))
+                     if(secondary!==target && secondary.hp>0 && unit.sixFollowupHit105(secondary,Number(skill.skills[0][4])*decemberCoefficient106(skill,5,.5),1,effect))
                         unit.decemberFx106("b:zed_cut",secondary,.18);
                }
                finally {endAbilityAttack(context);}
@@ -22069,7 +22213,7 @@ package com.meng52.game.module.avatar
             for each(var mark:Object in marked)
             {
                decemberFx106("b:zed_burst",mark.target);
-               sixNextRaw105(mark.target,getDamage()*mark.count,3,effect,-1,true);
+               sixNextRaw105(mark.target,getDamage()*mark.count*decemberCoefficient106(skill,4,1),3,effect,-1,true);
             }
             return marked.length>0;
          }
@@ -22093,7 +22237,7 @@ package com.meng52.game.module.avatar
             if(!target) return false;
             decemberFx106("b:morde_claim",target);
             target.abilityState.mordeClaim={owner:this,until:target.manualOwnerActionSerial+3};
-            sixNextRaw105(target,5*getDamage(),3,effect);
+            sixNextRaw105(target,decemberCoefficient106(skill,4,5)*getDamage(),3,effect);
             return true;
          }
          return false;
@@ -22730,8 +22874,8 @@ package com.meng52.game.module.avatar
                   if(avatarData.id=="A_1221_6")
                   {
                      addBuff("shield",3,hpMax*.35,0,-1,this);
-                     decemberFx106("a:sonaShield",this);
-                     if(unit && unit.hp>0) {unit.addBuff("shield",3,unit.hpMax*.35,0,-1,this);decemberFx106("a:sonaShield",unit);}
+                     decemberFx106("d:eguard",this);
+                     if(unit && unit.hp>0) {unit.addBuff("shield",3,unit.hpMax*.35,0,-1,this);unit.decemberFx106("d:eguard",unit);}
                   }
                   s2BearStrike(skill);break;
                case 1228:
@@ -23406,7 +23550,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("skin2_")==0) return executeSkin2(kind,sourceSkill);
          if(kind == "cat_n" || kind == "cat_c") return executeCatSkin(kind,scale,effect,sourceSkill);
          if(kind == "polar_n" || kind == "polar_c") return executePolarSkin(kind,effect,sourceSkill);
-         if(kind == "santa_n" || kind == "santa_c") return executeSantaSkin(kind,effect,sourceSkill);
+         if(kind == "santa_n" || kind == "santa_echo" || kind == "santa_c") return executeSantaSkin(kind,effect,sourceSkill);
          if(kind == "nurse_n" || kind == "nurse_c") return executeNurseSkin(kind,sourceSkill);
          var orangeFourStatBuffMultiplier:Number = activeKitQuality106() == 6 ? 5 : 1;
          var enemies:Array;
@@ -23761,12 +23905,12 @@ package com.meng52.game.module.avatar
 
       private function executeSantaSkin(kind:String, effect:String, sourceSkill:*) : Boolean
       {
-         var targets:Array = kind == "santa_n" ? abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS,-1) : abilityAllEnemies();
+         var targets:Array = kind != "santa_c" ? abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS,-1) : abilityAllEnemies();
          if(targets.length == 0 || hp <= 0) return false;
-         if(kind == "santa_n")
+         if(kind != "santa_c")
          {
             // Lock this cast's repeat count before any of its hits can kill.
-            var count:int = 1+int(int(abilityState.santaKills)/(avatarData.id=="A_1217_6" ? 1 : 2));
+            var count:int = (kind == "santa_n" ? 1 : 0)+int(int(abilityState.santaKills)/(avatarData.id=="A_1217_6" ? 1 : 2));
             for(var i:int = 0;i < count;i++)
             {
                targets = abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS,-1);
@@ -23869,6 +24013,7 @@ package com.meng52.game.module.avatar
          if(camilleWild || hp <= 0 || !skillB || !skillB.skills || !skillB.skills.length || skillB.skills[0][0] != "santa_kill") return;
          abilityState.santaStacks = int(abilityState.santaStacks)+int(skillB.skills[0][1]);
          abilityState.santaKills = int(abilityState.santaKills)+int(skillB.skills[0][2]);
+         if(avatarData.id=="A_1217_6") decemberFx106("d:egrow",this,0,"winter:santa_stack");
       }
 
       private function executePolarSkin(kind:String, effect:String, sourceSkill:*) : Boolean
@@ -23936,7 +24081,11 @@ package com.meng52.game.module.avatar
          var ticket:int = Random.getRandom(targets.length);
          var target:Avatar = targets[((ticket % targets.length)+targets.length)%targets.length] as Avatar;
          var context:Object = beginAbilityAttack(this,"passive");
-         if(avatarData.id=="A_1202_6") volleyAt106(GameMap.actionDelay,"frostArrow",this,target,volleyFlight106(this,target));
+         if(avatarData.id=="A_1202_6")
+         {
+            volleyAt106(GameMap.actionDelay,"frostArrow",this,target,volleyFlight106(this,target));
+            heroQueueSound106("winter:frost_arrow",GameMap.actionDelay);
+         }
          try { abilityHit(target,Number(policy[1])*int(abilityState.polarCount),1,"FX_S9004_ARC"); }
          finally { endAbilityAttack(context); }
       }
@@ -24037,7 +24186,12 @@ package com.meng52.game.module.avatar
                      if(targets.length == 0) break;
                      var ticket:int = Random.getRandom(targets.length);
                      var victim:Avatar = targets[((ticket % targets.length)+targets.length)%targets.length] as Avatar;
-                     if(avatarData.id=="A_1129_6") volleyAt106(GameMap.actionDelay+strike*.06,"knife",this,victim,volleyFlight106(this,victim));
+                     if(avatarData.id=="A_1129_6")
+                     {
+                        var knifeTime:Number=GameMap.actionDelay+strike*.06;
+                        volleyAt106(knifeTime,"knife",this,victim,volleyFlight106(this,victim));
+                        heroQueueSound106("winter:dagger",knifeTime);
+                     }
                      abilityHit(victim,Number(policy[1]),3,"FX_S9130_COMBO");
                   }
                }
@@ -29270,7 +29424,7 @@ package com.meng52.game.module.avatar
          if(skillBasic && abilityState.fiddleDrain) return 0;
          if(skillBasic && skillB && param1 && param1.length)
          {
-            if(avatarData.id=="A_1103_6") decemberFx106("c:kbolt",param1[0]);
+            if(avatarData.id=="A_1103_6") decemberFx106("c:kbolt",param1[0],0,"winter:void_bolt");
             if(avatarData.id=="A_1206_6") decemberFx106("b:vayne_bolt",param1[0]);
          }
          var kayleStage:int=skillBasic && skillB ? sixBatchKayleStage105() : 0;

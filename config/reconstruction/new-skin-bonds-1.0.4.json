@@ -7,8 +7,8 @@
       "relation": "skin",
       "families": ["A_1801", "A_1802"],
       "benefits": {
-        "A_1801": {"mechanics": {"kaisa_q_sunder": 0.33}, "info": "艾卡西亚暴雨每发命中后，额外施加33%破甲，持续1回合。"},
-        "A_1802": {"mechanics": {"yasuo_crit_true": 0.5}, "info": "黑夜剑心的暴击附加伤害由35%提高至50%。"}
+        "A_1801": {"mechanics": {"kaisa_q_sunder": 0.528}, "info": "艾卡西亚暴雨每发命中后，额外施加52.8%破甲，持续1回合。"},
+        "A_1802": {"mechanics": {"yasuo_crit_true": 0.59}, "info": "黑夜剑心的暴击附加伤害由35%提高至59%。"}
       }
     },
     {
@@ -17,7 +17,7 @@
       "relation": "skin",
       "families": ["A_1802", "A_1219", "A_1210"],
       "benefits": {
-        "A_1802": {"mechanics": {"yasuo_c_silenced": 1, "yasuo_c_damage": 1.12}, "info": "狂风绝息斩伤害提升12%，并且可以在被沉默时释放；仍需队长身份、技能就绪及有效目标，不能绕过眩晕。"},
+        "A_1802": {"mechanics": {"yasuo_c_silenced": 1, "yasuo_c_damage": 1.192}, "info": "狂风绝息斩伤害提升19.2%，并且可以在被沉默时释放；仍需队长身份、技能就绪及有效目标，不能绕过眩晕。"},
         "A_1219": {"stats": {"ap": 0.2, "hp": 0.2}},
         "A_1210": {"stats": {"ap": 0.2, "hp": 0.2}}
       }
@@ -44,10 +44,10 @@
       "benefits": {
         "A_1803": {
           "mechanics": {
-            "demon_q_damage": 1.3,
-            "demon_q_summon": 2
+            "demon_q_damage": 1.48,
+            "demon_q_summon": 2.6
           },
-          "info": "恶魔旋斩伤害系数提高30%，对召唤物造成双倍伤害。"
+          "info": "恶魔旋斩伤害系数提高48%，对召唤物造成2.6倍伤害。"
         },
         "A_1009": {
           "stats": {
@@ -74,9 +74,9 @@
       "benefits": {
         "A_1803": {
           "mechanics": {
-            "demon_rage_gain": 1.5
+            "demon_rage_gain": 1.8
           },
-          "info": "怒气获取量及各来源的获取限额提高50%，怒气值总上限仍为100。"
+          "info": "怒气获取量及各来源的获取限额提高80%，怒气值总上限仍为100。"
         },
         "A_1202": {}
       }
@@ -139,9 +139,9 @@
         "kind": "mechanic",
         "name": "无尽怒刃",
         "mechanics": {
-          "demon_basic_ratio": 2.35
+          "demon_basic_ratio": 3.16
         },
-        "info": "本人穿戴无尽之刃时，战斗狂怒的普通攻击伤害系数提高至235%攻击力。"
+        "info": "本人穿戴无尽之刃时，战斗狂怒的普通攻击伤害系数提高至316%攻击力。"
       },
       {
         "equipment": "E_5001_5",
@@ -160,9 +160,9 @@
         "kind": "mechanic",
         "name": "无尽怒刃",
         "mechanics": {
-          "demon_basic_ratio": 2.35
+          "demon_basic_ratio": 2.56
         },
-        "info": "本人穿戴无尽之刃时，战斗狂怒的普通攻击伤害系数提高至235%攻击力。"
+        "info": "本人穿戴无尽之刃时，战斗狂怒的普通攻击伤害系数提高至256%攻击力。"
       },
       {
         "equipment": "E_5001_5",

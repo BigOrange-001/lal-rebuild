@@ -10,7 +10,7 @@
       private static const heroFinisherAudio106:Object = {
          "a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
          "b:cait_snipe":true,"b:lee_kick":true,"c:yult2":true,"c:wflood":true,"c:estar4":true,
-         "d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
+         "b:zed_burst":true,"b:morde_rise":true,"b:kayle_ascend":true,"d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
          "e:anova":true,"e:kjudge":true,"e:gshell":true,"m:fmvp":true,"f:crash":true,
          "w:apex":true,"demon:fury":true,"night:whirl":true,"t:nunu_zero":true,"t:poppy_verdict":true
       };
@@ -115,5 +115,6 @@
             var key:String = String(row.key);
             name = ("|frost|zone|channel|trap|record|rebirth|crows|cold|windGuard|").indexOf("|"+key+"|")>=0 ? key : String(row.kind);
          }
+         if(row.key=="fiddleGhost") name="fiddleGhost";
          if(name) heroSound106("mark:"+name,true);
       }

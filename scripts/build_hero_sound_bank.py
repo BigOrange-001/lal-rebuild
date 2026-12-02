@@ -16,6 +16,8 @@ from pathlib import Path
 
 import numpy as np
 
+import december_sound_106
+
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "config/reconstruction/hero-sound"
 DEST = ROOT / "client/resources/app/assets/audio/hero_fx106.bank"
@@ -110,19 +112,46 @@ def render(cue, layers, profiles):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lame", default=shutil.which("lame") or "lame")
+    parser.add_argument("--ffmpeg", help="Use ffmpeg with libmp3lame instead of the LAME CLI")
+    parser.add_argument("--december-only", action="store_true", help="Keep the shipped pre-December MP3s byte-for-byte")
     args = parser.parse_args()
     index, payload = {}, bytearray()
-    with np.load(DESIGN/"profiles.npz",allow_pickle=False) as profiles:
-        for key,layers in read_score().items():
-            samples = render(key,layers,profiles)
-            wav = io.BytesIO()
-            with wave.open(wav,"wb") as w:
-                w.setparams((1,2,RATE,0,"NONE",""))
-                w.writeframes(samples.tobytes())
-            encoded = subprocess.run([args.lame,"--silent","--noreplaygain","-b","64","-","-"],
-                                     input=wav.getvalue(),stdout=subprocess.PIPE,check=True).stdout
-            index[key] = [len(payload),len(encoded)]
-            payload.extend(encoded)
+    encoder = ([args.ffmpeg, "-loglevel", "error", "-i", "pipe:0", "-c:a", "libmp3lame",
+                "-b:a", "64k", "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3", "pipe:1"]
+               if args.ffmpeg else [args.lame, "--silent", "--noreplaygain", "-b", "64", "-", "-"])
+
+    def append(key, encoded):
+        index[key] = [len(payload), len(encoded)]
+        payload.extend(encoded)
+
+    def encode(key, samples):
+        wav = io.BytesIO()
+        with wave.open(wav, "wb") as w:
+            w.setparams((1, 2, RATE, 0, "NONE", ""))
+            w.writeframes(samples.tobytes())
+        encoded = subprocess.run(encoder, input=wav.getvalue(), stdout=subprocess.PIPE, check=True).stdout
+        append(key, encoded)
+
+    legacy = read_score()
+    if legacy.keys() & december_sound_106.SCORE.keys():
+        raise ValueError("duplicate cue across scores")
+    if args.december_only:
+        bank = DEST.read_bytes()
+        size = int.from_bytes(bank[:4], "big")
+        entries = json.loads(bank[4:4+size])
+        for key in legacy:
+            offset, length = entries[key]
+            start = 4 + size + offset
+            clip = bank[start:start+length]
+            if len(clip) != length or not clip.startswith(b"\xff\xfb"):
+                raise ValueError("invalid MP3 for " + key)
+            append(key, clip)
+    else:
+        with np.load(DESIGN/"profiles.npz", allow_pickle=False) as profiles:
+            for key, layers in legacy.items():
+                encode(key, render(key, layers, profiles))
+    for key in december_sound_106.SCORE:
+        encode(key, december_sound_106.render(key, RATE))
     header = json.dumps(index,separators=(",",":")).encode()
     DEST.write_bytes(struct.pack(">I",len(header))+header+payload)
     print(f"{len(index)} cues, {DEST.stat().st_size} bytes")

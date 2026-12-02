@@ -61,7 +61,7 @@ class EquipmentBonds104Tests(unittest.TestCase):
                 e=self.cfg['equip'][row['equipment']]
                 if not row.get('passive_extra_105'):
                     old=self.cfg['equip'][row['previous_equipment_105']]
-                    self.assertEqual(row['power_budget'],.12 if old['quality']==5 else .08)
+                    self.assertEqual(row['power_budget'],.192 if old['quality']==5 else .128)
                 counts[e['quality']]+=1
             found.update(r['equipment'] for r in rows if r['kind']=='exclusive')
             self.assertFalse(equipped_bonds(self.cfg,aid[:-1]+'5',[r['equipment'] for r in rows]))
@@ -89,8 +89,8 @@ class EquipmentBonds104Tests(unittest.TestCase):
         for level in (1,10):
             before=_native_skill_snapshot(self.cfg,base,level);after=_native_skill_snapshot(self.cfg,sid,level)
             self.assertEqual(before['pl'],after['pl'])
-            self.assertAlmostEqual(after['skills'][0][1],before['skills'][0][1]*(1+.12/.30))
-            self.assertAlmostEqual(after['skills'][1][1],before['skills'][1][1]*(1+.12/.55))
+            self.assertAlmostEqual(after['skills'][0][1],before['skills'][0][1]*(1+.192/.30))
+            self.assertAlmostEqual(after['skills'][1][1],before['skills'][1][1]*(1+.192/.55))
             self.assertEqual(after['skills'][0][3],before['skills'][0][3])
         self.assertAlmostEqual(self.cfg['skill'][sid]['hero_output_rate_104'],.8)
 
@@ -100,7 +100,7 @@ class EquipmentBonds104Tests(unittest.TestCase):
         self.assertEqual(skill_id(self.cfg,aid,normal,rows),normal)
         changed=self.cfg['skill'][skill_id(self.cfg,aid,captain,rows)]
         self.assertEqual(changed['skill'][0],self.cfg['skill'][captain]['skill'][0])
-        self.assertAlmostEqual(changed['skill'][1][1],self.cfg['skill'][captain]['skill'][1][1]*(1+.12/.55))
+        self.assertAlmostEqual(changed['skill'][1][1],self.cfg['skill'][captain]['skill'][1][1]*(1+.192/.55))
         self.assertEqual(changed['skill'][2:],self.cfg['skill'][captain]['skill'][2:])
         self.assertEqual(changed['pl'],self.cfg['skill'][captain]['pl'])
 
@@ -142,7 +142,7 @@ class EquipmentBonds104Tests(unittest.TestCase):
             after=self.cfg['skill'][skill_id(self.cfg,aid,source,rows)]
             before=self.cfg['skill'][source]
             total=lambda r:sum(a[1] for a in r['skill'] if a[0]=='damage')
-            self.assertAlmostEqual(total(after)/total(before),1.12,places=8)
+            self.assertAlmostEqual(total(after)/total(before),1.192,places=8)
             self.assertNotIn('整项技能目标提升',after['info'])
             self.assertEqual(len(after['skill']),len(before['skill']))
 

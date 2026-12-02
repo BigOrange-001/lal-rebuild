@@ -28,11 +28,82 @@ class HeroSoundBank(unittest.TestCase):
         self.assertEqual(offset, len(self.payload))
 
     def test_visual_timeline_coverage(self):
+        avatar = (ROOT / "client/src/stages/137_Avatar.as").read_text("utf8")
         for path in (ROOT / "client/src").glob("*.aspart"):
             for match in re.finditer(r'function heroFxLife([A-Z])106\(.*?\n      }', path.read_text("utf8"), re.S):
                 group = match[1].lower()
                 for kind in re.findall(r'"(\w+)"', match[0]):
-                    self.assertIn(group + ":" + kind, self.index)
+                    key = group + ":" + kind
+                    if key in self.index:
+                        continue
+                    # Some visual variants explicitly share their parent's recording.
+                    calls = re.findall(r'heroFx106\("' + re.escape(key) + r'",([^;]+?)\);', avatar)
+                    self.assertTrue(calls, key)
+                    for args in calls:
+                        alias = re.search(r'soundKey:\s*"([^"]+)"', args)
+                        self.assertIsNotNone(alias, key)
+                        self.assertIn(alias[1], self.index)
+
+    def test_december_sound_dispatch(self):
+        avatar = (ROOT / "client/src/stages/137_Avatar.as").read_text("utf8")
+        # Exercise the shipping wrapper and the mixer handoff for off-screen targets.
+        script = r'''const assert = require("node:assert/strict");
+const cues = new Set(CUES), GameMap = {currentMap:{}, actionDelay:.4};
+let scheduled = [], played = [];
+const GameMapLayer = {isFastest:false, gl:{delayCall(fn, at, ...args){scheduled.push({fn,at,args})}}};
+function heroFxLife106(){return .72}
+function heroFxReady106(){return true}
+function heroFxOrigin106(){return null}
+function heroFxGround106(){return null}
+function heroSound106(key){assert.ok(cues.has(key),key);played.push(key)}
+function heroFxStart106(kind,source,target,extra,battle){START}
+function heroFx106(kind,target,extra){QUEUE}
+function decemberFx106(kind,target,delay=0,soundKey=null){DECEMBER}
+const actor={line:0,pos:80,offset:0};
+decemberFx106.call(actor,"b:zed_cut",actor,.18);
+decemberFx106.call(actor,"c:kbolt",actor,0,"winter:void_bolt");
+assert.deepEqual(scheduled.map(x=>Math.round(x.at*100)), [58,40]);
+for(const {fn,args} of scheduled)fn(...args);
+assert.deepEqual(played,["b:zed_cut","winter:void_bolt"]);
+GameMap.currentMap={};
+scheduled[0].fn(...scheduled[0].args);
+assert.equal(played.length,2);
+GameMapLayer.isFastest=true;
+decemberFx106.call(actor,"b:zed_cut",actor);
+assert.equal(scheduled.length,2);
+'''
+        script = script.replace("CUES", json.dumps(list(self.index)))
+        script = script.replace("START", method(avatar, "heroFxStart106").split("var holder=")[0])
+        queue = method(avatar, "heroFx106").replace("extra.from is Avatar", "extra.from")
+        script = script.replace("QUEUE", queue)
+        script = script.replace("DECEMBER", "with(this){" + method(avatar, "decemberFx106") + "}")
+        subprocess.run(["node"], input=script, text=True, check=True)
+        for name in ("zedMarks", "mordeClaim", "fiddleGhost"):
+            self.assertIn("mark:" + name, self.index)
+
+    def test_ghost_feedback_matches_resolved_targets(self):
+        avatar = (ROOT / "client/src/stages/137_Avatar.as").read_text("utf8")
+        script = r'''const assert=require("node:assert/strict");
+const events=[];
+function foe(id,hpRate,shield,immune=false){
+    return {id,hpRate,shield,hp:10,buffs:{},immune,
+        shieldValue104(){return this.shield},removeBuff(){this.shield=0},
+        addBuff(kind){if(!this.immune)this.buffs[kind]=true}};
+}
+const foes=[foe("ward",.8,40),foe("bare",.7,0),foe("half",.5,20),foe("immune",.3,0,true)];
+const caster={avatarData:{id:"A_1218_6"},abilityState:{fiddleGhost:true},hp:100,
+    getDamage:()=>50,abilityAllEnemies:()=>foes,sixNextRaw105(){},
+    abilityControl(unit,kind){unit.addBuff(kind)},
+    decemberFx106(kind,unit){events.push([kind,unit.id])}};
+function winterEvent(event,target,overflow){with(this){BODY}}
+winterEvent.call(caster,"turn_start",null,0);
+assert.deepEqual(events,[["b:fiddle_break","ward"],["b:fiddle_hex","ward"],
+                         ["b:fiddle_hex","bare"],["b:fiddle_silence","half"]]);
+winterEvent.call(caster,"turn_start",null,0);
+assert.equal(events.length,4);
+'''
+        script = script.replace("BODY", method(avatar, "winterEvent106"))
+        subprocess.run(["node"], input=script, text=True, check=True)
 
     def test_specialized_state_marks(self):
         for path in (ROOT / "client/src").glob("*.aspart"):

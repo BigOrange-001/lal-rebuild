@@ -208,6 +208,9 @@ def apply_skill_rank_growth_104(document):
                 for key, value in SKIN_FIXED[action[1]].items():
                     if key not in keys:
                         keys.append(key)
+                        if key in ('bondShield', 'bondHeal') and row.get('skin_v2_bond'):
+                            from skill_bond_balance_106 import amplify
+                            value = amplify(value)
                         action.append(value)
             if action[0] == 'rally_soldiers' and len(action) == 5:
                 action.extend([.3, .5])  # heal/maxHP, attack buff; counts unchanged

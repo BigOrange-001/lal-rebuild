@@ -1,5 +1,6 @@
 """December spectral Fiddlesticks, DJ Sona and Annie battle rules."""
 from battle_engine import _DEBUFFS
+from december_battle_106 import coefficient
 
 
 def allies(battle, owner, lane=False):
@@ -34,11 +35,11 @@ def cast(battle, owner, kind, skill):
     state = battle.state(owner)
     foes = battle.opponents(owner)
     if kind.startswith(('dec_hunter_', 'dec_idol_')):
-        return tour_cast(battle,owner,kind)
+        return tour_cast(battle,owner,kind,skill)
     if kind == 'dec_fiddle_n':
         if state.get('fiddle_drain') or not foes:
             return False
-        state['fiddle_drain'] = True
+        state['fiddle_drain'] = (coefficient(skill,4,1.75),coefficient(skill,5,.5))
         owner['_ability_cd_override'] = -1
     elif kind == 'dec_fiddle_c':
         battle._remove_all_debuff(owner)
@@ -50,7 +51,7 @@ def cast(battle, owner, kind, skill):
             if key == 'hit':
                 for unit in team:
                     receipt = {}
-                    battle._injured(unit, int(battle._get_damage(owner)*1.2), 4, source=owner, receipt=receipt)
+                    battle._injured(unit, int(battle._get_damage(owner)*coefficient(skill,4,1.2)), 4, source=owner, receipt=receipt)
                     shield = receipt.get('healing_overflow', 0)//2
                     if shield:
                         battle._add_buff(unit, 'shield', 2, shield, source=owner)
@@ -68,7 +69,7 @@ def cast(battle, owner, kind, skill):
             state['dj_unlock'] = state.get('dj_unlock', 0) + 1
         else:
             for unit in foes:
-                battle._native_damage(owner, unit, battle._true_skill_coefficient(5.2), 3)
+                battle._native_damage(owner, unit, battle._true_skill_coefficient(coefficient(skill,4,5.2)), 3)
                 if unit['hp'] > 0:
                     battle._add_buff(unit, 'stun', 2, source=owner)
     elif kind == 'skin2_1221_1':
@@ -102,15 +103,16 @@ def event(battle, owner, name, target, overflow):
             interrupt(battle, owner)
             state.pop('fiddle_ghost', None)
         elif name == 'turn_end' and state.get('fiddle_drain') and owner['hp'] > 0:
+            damage, recovery = state['fiddle_drain']
             total = 0
             for unit in battle.opponents(owner):
                 if owner['hp'] <= 0 or not state.get('fiddle_drain'):
                     break
                 before = unit['hp']
-                battle._native_damage(owner, unit, 1.75, 2)
+                battle._native_damage(owner, unit, damage, 2)
                 total += max(0, before-max(0, unit['hp']))
             if total and owner['hp'] > 0:
-                battle._injured(owner, total//2, 4, source=owner)
+                battle._injured(owner, int(total*recovery), 4, source=owner)
         elif name == 'turn_start' and state.pop('fiddle_ghost', False) and owner['hp'] > 0:
             for unit in battle.opponents(owner):
                 if unit['hp']*2 > unit['hp_max']:
@@ -182,8 +184,8 @@ def hunter_knock(battle, owner, target):
             battle.control(owner,target,'stun',1)
 
 
-def tour_clone(battle, owner, lane, hunter):
-    unit = battle._spawn_summon(owner,owner['aid'],1.1 if hunter else .35,4 if hunter else 2,
+def tour_clone(battle, owner, lane, hunter, ratio):
+    unit = battle._spawn_summon(owner,owner['aid'],ratio,4 if hunter else 2,
                                position_anchor={'line':lane,'pos':owner['pos']},spawn_distance=0)
     if unit:
         unit['leader_skill'] = None
@@ -195,13 +197,13 @@ def tour_clone(battle, owner, lane, hunter):
     return unit
 
 
-def tour_cast(battle, owner, kind):
+def tour_cast(battle, owner, kind, skill):
     if kind.endswith('_p'):
         return False
     if kind=='dec_hunter_c':
         battle.add_purify_charges(owner,2)
         lanes=sorted(battle.kaisa_open_lanes() | {owner['line']})
-        return tour_clone(battle,owner,lanes[lanes.index(owner['line'])-1],True) is not None
+        return tour_clone(battle,owner,lanes[lanes.index(owner['line'])-1],True,coefficient(skill,4,1.1)) is not None
     if kind=='dec_idol_c':
         heroes=[u for u in battle.opponents(owner) if battle.hero(u)]
         if not heroes:
@@ -209,7 +211,7 @@ def tour_cast(battle, owner, kind):
         target=max(heroes,key=lambda u:u.get('_tour_output',0))
         for member in allies(battle,owner,True):
             if not member.get('summon_owner') and battle._get_type(member)!=2:
-                tour_clone(battle,member,member['line'],False)
+                tour_clone(battle,member,member['line'],False,coefficient(skill,4,.35))
                 if member['line']!=target['line']:
                     dst=target['line']
                     battle._reline(member,dst,battle._get_final_pos(battle._team_number(member),dst,member['pos']))
@@ -219,14 +221,15 @@ def tour_cast(battle, owner, kind):
             return False
         target=lane[0]
         if kind=='dec_hunter_n':
-            for _ in range(3):
+            for shot in range(3):
                 if target['hp']<=0 or owner['hp']<=0:
                     break
-                battle._native_damage(owner,target,battle._true_skill_coefficient(.75),3)
+                damage = coefficient(skill,4,.75) * (coefficient(skill,5,1) if shot==2 else 1)
+                battle._native_damage(owner,target,battle._true_skill_coefficient(damage),3)
                 if battle._ability_last_hit and has_passive(owner,'dec_hunter_p'):
                     hunter_knock(battle,owner,target)
             return True
-        battle._native_damage(owner,target,battle._true_skill_coefficient(1),3)
+        battle._native_damage(owner,target,battle._true_skill_coefficient(coefficient(skill,4,1)),3)
     if target['hp']>0:
         battle._check_move(target,True,500,forced=True)
         if kind=='dec_idol_n':

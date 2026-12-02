@@ -325,7 +325,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if kind.startswith('demon_trynd_'):return self.execute_demon(owner,kind,skill)
         if kind in ('cat_n','cat_c'):return self.execute_cat_skin(owner,kind,skill)
         if kind in ('polar_n','polar_c'):return self.execute_polar_skin(owner,kind,skill)
-        if kind in ('santa_n','santa_c'):return self.execute_santa_skin(owner,kind,skill)
+        if kind in ('santa_n','santa_echo','santa_c'):return self.execute_santa_skin(owner,kind,skill)
         if kind in ('nurse_n','nurse_c'):return self.execute_nurse_skin(owner,kind,skill)
         if kind not in KINDS:raise ValueError(f'Unsupported client manual ability: {kind}')
         state=self.state(owner);serial=state['serial']
@@ -660,11 +660,11 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def execute_santa_skin(self,owner,kind,skill):
         targets=(self.candidates(owner,3-self._team_number(owner),owner['line'],owner['pos'],self._LINE_POS,-1)
-                 if kind=='santa_n' else self.opponents(owner))
+                 if kind!='santa_c' else self.opponents(owner))
         if not targets or owner.get('hp',0)<=0:return False
-        if kind=='santa_n':
+        if kind!='santa_c':
             state=self.state(owner)
-            count=1+int(state.get('santa_kills',0))//(1 if owner['aid']=='A_1217_6' else 2)
+            count=int(kind=='santa_n')+int(state.get('santa_kills',0))//(1 if owner['aid']=='A_1217_6' else 2)
             for _ in range(count):
                 targets=self.candidates(owner,3-self._team_number(owner),owner['line'],owner['pos'],self._LINE_POS,-1)
                 if not targets or owner.get('hp',0)<=0:break

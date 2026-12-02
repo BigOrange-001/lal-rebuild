@@ -57,8 +57,9 @@ EXCLUSIVES=[
 ]
 
 
-def part_info(name,part,strength,share,budget):
-    return f'《{name}》：仅{part}提高{strength*100:.2f}%。该部分按技能等效收益的{share*100:.2f}%估值，整项技能目标提升{budget*100:g}%；其他部分不变。'
+def part_info(name,part,strength):
+    percent = f'{strength*100:.2f}'.rstrip('0').rstrip('.')
+    return f'《{name}》：{part}提高{percent}%。'
 
 
 def build():
@@ -101,7 +102,7 @@ def build():
             else:
                 assert source['skill'][0][0]=='manual_ability'
                 target['manual_kind']=source['skill'][0][1]
-            target['info']=part_info(source['name'],part,strength,share,budget)
+            target['info']=part_info(source['name'],part,strength)
             target['reworks']={}
             for (family,item,name),(ri,rp,rpart) in REWORKS.items():
                 if family!=int(aid.split('_')[1]) or item!=eid:continue
@@ -112,7 +113,7 @@ def build():
                 target['reworks'][name]=dict(index=ri,path=rp,part=rpart,strength=strength2,
                     benefit_share=share2,benefit_curve=1,skill_budget=budget,
                     signature=[a[0] for a in rewritten['skill']],operator=rewritten['skill'][ri][0],
-                    info=part_info(name,rpart,strength2,share2,budget))
+                    info=part_info(name,rpart,strength2))
             hero['affinities'].append(target)
     # Preserve the existing catalogue order; append the new ascensions.
     heroes=dict(sorted(heroes.items(),key=lambda item:1001 <= int(item[0].split('_')[1]) <= 1021))

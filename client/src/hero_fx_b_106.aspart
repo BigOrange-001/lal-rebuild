@@ -419,6 +419,17 @@
       {
          switch(kind)
          {
+            case "hunter_wall":
+            case "idol_echo":
+            case "dj_unlock":
+            case "dj_focus":
+            case "dj_bless":
+            case "fiddle_break":
+            case "dj_crit":
+            case "dj_dodge":
+            case "fiddle_hex":
+            case "fiddle_silence":
+            case "kayle_ascend":
             case "zed_cut": return .72;
             case "zed_burst": return .72;
             case "zed_smoke": return .72;
@@ -543,7 +554,8 @@
       public static function heroFxSpritesB106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
       {
          var hero:String=kind.substr(0,kind.indexOf("_"));
-         if(hero=="zed" || hero=="morde" || hero=="kass") hfxBDecember106(kind,t,sx,sy,tx,ty,seed,out);
+         if(hero=="hunter" || hero=="idol" || hero=="dj" || hero=="fiddle" || hero=="kayle") hfxBWinter106(kind,t,tx,ty,seed,out);
+         else if(hero=="zed" || hero=="morde" || hero=="kass") hfxBDecember106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="lee") hfxBLee106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="ryze") hfxBRyze106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="cait") hfxBCait106(kind,t,sx,sy,tx,ty,seed,out);
@@ -551,6 +563,69 @@
          else if(hero=="tahm") hfxBTahm106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="malz" || hero=="void") hfxBVoid106(kind,t,sx,sy,tx,ty,seed,out);
          else if(hero=="fb") hfxBShared106(kind,t,sx,sy,tx,ty,seed,out);
+      }
+      private static function hfxBWinter106(kind:String,t:Number,x:Number,y:Number,seed:int,out:Array) : void
+      {
+         var p:Number=hfxClamp106(t/.72);
+         var fade:Number=1-p;
+         var i:int;
+         if(kind=="hunter_wall")
+         {
+            hfxBPut106(out,"crack",x,y,.48+.14*p,.44,0,.8*fade,0xCBC1FF);
+            hfxBSparks106(out,seed,t,x,y,9,0,.42,48,0xC9D9FF);
+         }
+         else if(kind=="idol_echo")
+         {
+            hfxBRing106(out,t,x,y+28,0,.62,.22,.65,.65,0xFF97D6);
+            for(i=0;i<3;i++)
+               hfxBPut106(out,"heart",x+(i-1)*18,y+12-35*p-i*6,.19,.22,0,.62*fade,0xFFC4EA);
+         }
+         else if(kind=="dj_crit")
+         {
+            for(i=0;i<2;i++)
+               hfxBPut106(out,"spark",x+(i-.5)*18,y-16-8*p,.6,.75,-.9,.8*fade,0xFF925D);
+         }
+         else if(kind=="dj_dodge")
+         {
+            for(i=0;i<3;i++)
+               hfxBPut106(out,"swoosh",x+12*p-i*6,y-12+i*8,.32,.16,.25,.6*fade,0x91F2E6);
+         }
+         else if(kind=="dj_focus")
+         {
+            hfxBPut106(out,"reticle",x,y,.44-.12*p,.44-.12*p,p,.68*fade,0xEB8FFF);
+            hfxBRing106(out,t,x,y+25,0,.55,.22,.48,.55,0xF9C0FF);
+         }
+         else if(kind=="dj_bless")
+         {
+            hfxBPut106(out,"plus",x,y-16-20*p,.48,.48,0,.8*fade,0x9EFFE4);
+            hfxBRing106(out,t,x,y-24,0,.7,.32,.52,.75,0xFFE4A7);
+         }
+         else if(kind=="dj_unlock")
+         {
+            for(i=0;i<5;i++)
+               hfxBPut106(out,"spark",x+(i-2)*7,y-10,.28+.24*Math.abs(Math.sin(8*t+i)),.65,-1.57,.8*fade,0xE499FF);
+            hfxBRing106(out,t,x,y+24,0,.68,.18,.62,.65,0xEC9CFF);
+         }
+         else if(kind=="fiddle_hex" || kind=="fiddle_break")
+         {
+            if(kind=="fiddle_break")
+            {
+               hfxBPut106(out,"dome",x,y,.68+.25*p,.78+.16*p,0,.52*fade,0xA9B3CC);
+               hfxBPut106(out,"crack",x,y,.38,.38,0,.7*fade,0xAD79CB);
+            }
+            else hfxBPut106(out,"sigil",x,y+20,.32,.17,p,.7*Math.sin(Math.PI*p),0xBC80ED);
+         }
+         else if(kind=="fiddle_silence")
+         {
+            hfxBRing106(out,t,x,y-15,0,.65,.68,.18,.65,0x9C65CC);
+            hfxBPut106(out,"shard",x,y-14,.26,.55,.9,.78*fade,0xD3A0FA);
+         }
+         else if(kind=="kayle_ascend")
+         {
+            for(i=-1;i<=1;i+=2)
+               hfxBPut106(out,"arc",x+i*(16+18*p),y-30*p,.65,.65,i*.65,.8*fade,0xFFE89A);
+            hfxBRing106(out,t,x,y+24,0,.68,.22,.87,.72,0xFFEAB2);
+         }
       }
       // Shadow cuts close inwards; necromancy flows from the victim back to the caster.
       private static function hfxBDecember106(kind:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,seed:int,out:Array) : void

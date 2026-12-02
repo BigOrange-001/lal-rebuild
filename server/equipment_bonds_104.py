@@ -146,7 +146,10 @@ def apply_equipment_bonds_104(document):
         for aid in design['heroes']:
             if aid not in eligible:raise ValueError('Exclusive owner must be an eligible orange hero: '+aid)
             definitions[aid].append(dict(copy.deepcopy(design),kind='exclusive',rate=0))
+    from skill_bond_balance_106 import equipment_bonus
     for aid,rows in definitions.items():
+        for effect in rows:
+            equipment_bonus(effect)
         base=cfg['avatar'][aid]['pl']
         sources={base[i] for i in (10,11,13) if len(base)>i and base[i]}
         normal_sources={base[10]}

@@ -84,7 +84,7 @@ def rebind_six_star_components(cfg, plan):
             elif change:
                 part, index, position, signature = change
                 effect.update(part=part, index=index, path=[position], signature=signature,
-                              info=f'仅提高{part}{effect["strength"]:.2%}。')
+                              info=f'{part}提高{effect["strength"]:.2%}。')
                 # Existing explicit full-rework mappings still select their
                 # own components. They never inherit the replacement index.
                 if signature == ['manual_ability']:
@@ -96,6 +96,7 @@ def rebind_six_star_components(cfg, plan):
 # (hero, equipment, slot, component, action index, expected action, path, output share)
 # Shares below one keep a focused hit or secondary effect within the original budget.
 SIX_STAR_REDESIGNS = (
+    ('A_1311_6', 'E_1032_6', 'captain', '龟派气功冲击波伤害', 0, 'six_ranged_super_wukong_c', (4,), .8),
     ('A_1053_6', 'E_5001_5', 'normal', '快速拔枪的普攻增伤幅度', 0, 'six_next_graves_n', (5,), 1),
     ('A_1119_6', 'E_1001_6', 'normal', '疾风斩第二段伤害', 2, 'damage', (1,), .56),
     ('A_1119_6', 'E_3007_6', 'passive', '浪客之道的生命值护盾', 0, 'six_batch_yasuo_p', (5,), 1),
@@ -144,7 +145,7 @@ def apply_six_star_redesigns(cfg, plan):
             effect.pop(key, None)
         effect.update(slot=slot, part=part, skill_name=source['name'], strength=strength,
                       power_budget=budget, benefit_share=share, benefit_curve=1,
-                      info=f'仅提高{part}{strength:.2%}。')
+                      info=f'{part}提高{strength:.2%}。')
         if isinstance(targets, str):
             effect.update(index=targets, path=[], manual_kind=expected)
         else:
@@ -153,7 +154,7 @@ def apply_six_star_redesigns(cfg, plan):
         if (aid, eid) == ('A_1007_6', 'E_3001_5'):
             effect['reworks']['光盾壁垒'] = {
                 'index': 1, 'path': [1], 'signature': ['damage', 'caster_hp_shield'],
-                'part': '光盾壁垒的生命值护盾', 'info': f'仅提高光盾壁垒的生命值护盾{strength:.2%}。',
+                'part': '光盾壁垒的生命值护盾', 'info': f'光盾壁垒的生命值护盾提高{strength:.2%}。',
             }
 
 

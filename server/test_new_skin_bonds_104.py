@@ -52,7 +52,7 @@ class NewSkinBondsTests(unittest.TestCase):
         p['team'][0][1]=ids[1]
         raw=GameplayRosterEquipment(None,self.doc).battle_attributes(p,ids[0])
         self.assertEqual(raw['bonds_104'],['dragon_night_104'])
-        self.assertEqual(mechanic_value(self.cfg,raw,'yasuo_crit_true',.35),.5)
+        self.assertEqual(mechanic_value(self.cfg,raw,'yasuo_crit_true',.35),.59)
         self.assertEqual(mechanic_value(self.cfg,dict(raw,bonds_104=[]),'yasuo_crit_true',.35),.35)
         self.assertFalse(profile_bonds(self.cfg,p,ids[0],hero_only=True))
 
@@ -103,15 +103,15 @@ class NewSkinBondsTests(unittest.TestCase):
         b=SkillCompleteBattle([o],[e],config=cfg,trace_abilities=True)
         return b,b.a[0],b.b[0]
 
-    def test_kaisa_q_sunder_is_33_percent_and_clone_uses_root_snapshot(self):
+    def test_kaisa_q_sunder_is_52_8_percent_and_clone_uses_root_snapshot(self):
         for enabled in (False,True):
             b,o,e=self.battle(KAISA,['dragon_night_104'] if enabled else [])
             e['de_ph']=e['de_ma']=100
             b.execute_kaisa(o,'dragon_kaisa_n',o['skill'])
             self.assertEqual(bool(b._buff(e,'sunder')),enabled)
             if enabled:
-                self.assertEqual(b._get_de_ph(e),67)
-                self.assertEqual(b._get_de_ma(e),67)
+                self.assertEqual(b._get_de_ph(e),47)
+                self.assertEqual(b._get_de_ma(e),47)
                 self.assertEqual(b._buff(e,'sunder').round,1)
                 clone=base_unit(b._config,KAISA,1,1)
                 clone.update(_kaisa_root=o,leader=False,hp=100000,pos=2400)
@@ -121,7 +121,7 @@ class NewSkinBondsTests(unittest.TestCase):
                 self.assertIsNotNone(b._buff(e,'sunder'))
 
     def test_yasuo_derived_damage_and_silence_exception_require_own_bond(self):
-        for enabled,expected in ((False,35),(True,50)):
+        for enabled,expected in ((False,35),(True,59)):
             b,o,e=self.battle(YASUO,['dragon_night_104'] if enabled else [])
             b.yasuo_critical(o,e,100)
             self.assertEqual(100000-e['hp'],expected)
@@ -135,20 +135,20 @@ class NewSkinBondsTests(unittest.TestCase):
             else:
                 self.assertIsNotNone(b._buff(o,'silence'))
 
-    def test_captain_bonus_is_112_percent_only_for_captain_and_displays_12_percent(self):
+    def test_captain_bonus_is_limited_to_captain_and_displays_its_rate(self):
         b,o,e=self.battle(YASUO,['otherworld_swords_104'])
         coefficients=[]
         with patch.object(b,'yasuo_hit',side_effect=lambda owner,target,coefficient,skill: coefficients.append(coefficient)):
             b.execute_yasuo(o,'night_yasuo_c',o['leader_skill'])
         for actual,base in zip(coefficients,[1.75,1.75,4.44]):
-            self.assertAlmostEqual(actual,base*1.12)
+            self.assertAlmostEqual(actual,base*1.192)
         self.assertEqual(len(coefficients),3)
         b,o,e=self.battle(YASUO,['otherworld_swords_104'])
         b.execute_yasuo(o,'night_yasuo_n',o['skill'])
         self.assertEqual(100000-e['hp'],225)
         bond=next(r for r in self.cfg['system_simple']['bonds_104'] if r['id']=='otherworld_swords_104')
-        self.assertIn('伤害提升12%',bond['benefits']['A_1802']['info'])
-        self.assertIn('伤害提升12%',self.cfg['skill']['S_98618021_6']['info'])
+        self.assertIn('伤害提升19.2%',bond['benefits']['A_1802']['info'])
+        self.assertIn('伤害提升19.2%',self.cfg['skill']['S_98618021_6']['info'])
 
 
 class NewSkinNativeStatsTests(unittest.TestCase):
@@ -193,10 +193,10 @@ class NewSkinNativeStatsTests(unittest.TestCase):
         script+='''
 const owner={avatarData:{id:'A_1802_6'},getBondRows104:()=>[],effect};
 assert.equal(owner.effect('yasuo_crit_true',.35),.35);
-owner.getBondRows104=()=>rows;assert.equal(owner.effect('yasuo_crit_true',.35),.5);
+owner.getBondRows104=()=>rows;assert.equal(owner.effect('yasuo_crit_true',.35),.59);
 assert.equal(owner.effect('yasuo_c_silenced'),1);assert.equal(owner.effect('kaisa_q_sunder'),0);
-assert.equal(owner.effect('yasuo_c_damage',1),1.12);
-owner.avatarData.id='A_1801_6';assert.equal(owner.effect('kaisa_q_sunder'),.33);
+assert.equal(owner.effect('yasuo_c_damage',1),1.192);
+owner.avatarData.id='A_1801_6';assert.equal(owner.effect('kaisa_q_sunder'),.528);
 assert.equal(owner.effect('yasuo_crit_true',.35),.35);
 owner.getBondRows104=()=>[];assert.equal(owner.effect('kaisa_q_sunder'),0);
 '''

@@ -8,6 +8,12 @@ BUILD_FIELDS = ('skill', 'skillB', 'talent', 'slv', 'range', 'speed', 'phase',
                 'equipment_bonds_104', 'equip_passives', 'relic_contribution')
 
 
+def coefficient(skill, index, fallback):
+    """Older serialized skills may predate the bond operands."""
+    action = skill['skills'][0]
+    return action[index] if len(action)>index else fallback
+
+
 def cast(battle, owner, kind, skill):
     foes = battle.opponents(owner)
     lane = [u for u in foes if u['line'] == owner['line']]
@@ -26,20 +32,20 @@ def cast(battle, owner, kind, skill):
                 continue
             target = min(targets, key=ratio)
             with battle.context(shooter, 'active'):
-                coefficient = skill['skills'][0][4]
-                battle._native_damage(shooter, target, coefficient, 1)
+                damage = skill['skills'][0][4]
+                battle._native_damage(shooter, target, damage, 1)
                 if battle._ability_last_hit:
                     state = battle.state(target)
                     state['zed_marks'] = min(15, state.get('zed_marks', 0) + 1)
                 for secondary in targets:
                     if secondary is not target and secondary['hp'] > 0:
-                        battle._native_damage(shooter, secondary, coefficient / 2, 1)
+                        battle._native_damage(shooter, secondary, damage * coefficient(skill,5,.5), 1)
         return True
     if kind == 'dec_zed_c':
         hits = [(u, battle.state(u).pop('zed_marks', 0)) for u in foes]
         for target, stacks in hits:
             if stacks:
-                battle._native_damage(owner, target, battle._true_skill_coefficient(stacks), 3, no_crit=True)
+                battle._native_damage(owner, target, battle._true_skill_coefficient(stacks * coefficient(skill,4,1)), 3, no_crit=True)
         return any(n for _, n in hits)
     if kind == 'dec_morde_n':
         absorbed = 0
@@ -56,7 +62,7 @@ def cast(battle, owner, kind, skill):
             return False
         target = min(heroes, key=ratio)
         battle.state(target)['morde_claim'] = (owner, battle.state(target)['serial'] + 3)
-        battle._native_damage(owner, target, battle._true_skill_coefficient(5), 3)
+        battle._native_damage(owner, target, battle._true_skill_coefficient(coefficient(skill,4,5)), 3)
         return True
     return False
 

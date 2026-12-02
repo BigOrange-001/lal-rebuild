@@ -446,6 +446,12 @@
                      abilitySummon(String(row.skin_v2_summon_id),1,s2Value(skill,"petPanel"),9999,"skin2bear");skin2.pets=abilityState.summons_skin2bear;
                      unit=s2Pet();if(unit) {unit.skin2.bearOwner=this;unit.skin2.initialHp=unit.hpMax;unit.skin2.initialAttack=unit.getDamage();}
                   }
+                  if(avatarData.id=="A_1221_6")
+                  {
+                     addBuff("shield",3,hpMax*.35,0,-1,this);
+                     decemberFx106("d:eguard",this);
+                     if(unit && unit.hp>0) {unit.addBuff("shield",3,unit.hpMax*.35,0,-1,this);unit.decemberFx106("d:eguard",unit);}
+                  }
                   s2BearStrike(skill);break;
                case 1228:
                   for each(unit in targets) {abilityControl(unit,"stun",1);s2Hit(unit,s2Value(skill,"hit"));}

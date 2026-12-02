@@ -322,7 +322,8 @@ class SixStarNextBattle:
 
     def six_next_stun(self, target):
         for ally in self.opponents(target):
-            if ally['line'] != target['line'] or not (passive := self.six_next_passive(ally, 'lux')):
+            if (ally['line'] != target['line'] or self._buff(ally, 'camille_wild')
+                    or not (passive := self.six_next_passive(ally, 'lux'))):
                 continue
             state = self.state(ally)
             if state.get('next_lux_round') != self.round_index:
@@ -342,7 +343,7 @@ class SixStarNextBattle:
 
     def six_next_channel_turn(self, owner):
         state = self.state(owner)
-        if self._buff(owner, 'stun') or self._buff(owner, 'silence'):
+        if self._buff(owner, 'stun') or self._buff(owner, 'silence') or self._buff(owner, 'camille_wild'):
             self.six_next_interrupt(owner)
             return False
         requiem = state.pop('next_requiem', None)

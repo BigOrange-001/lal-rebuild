@@ -998,7 +998,6 @@ package com.meng52.game.module.map
          if(_loc3_.length == 0)
          {
             signLineWin(3 - param1,param2);
-            relineList[param2] = 3 - param1;
             return true;
          }
          return false;
@@ -1016,13 +1015,9 @@ package com.meng52.game.module.map
          var transferCount:int = 0;
          for each(unit in survivors)
          {
-            if(unit.avatarData.actionType != 3)
+            if(unit.getEffectiveActionType() != 3)
             {
                transferCount++;
-            }
-            else if(!unit.isManualSummonUnit)
-            {
-               unit.removeAllBuff();
             }
          }
          if(transferCount > 0)
@@ -1033,20 +1028,37 @@ package com.meng52.game.module.map
          var moved:Boolean = false;
          for each(unit in survivors)
          {
-            if(unit.avatarData.actionType != 3)
+            if(unit.getEffectiveActionType() != 3)
             {
-               unit.reline(destination,-2147483648,(transferIndex - (transferCount - 1) / 2) / (transferCount + 1) * GameMapConfig.lineOffset,2,transferIndex * 0.1);
+               unit.reline(destination,-2147483648,(transferIndex - (transferCount - 1) / 2) / (transferCount + 1) * GameMapConfig.lineOffset,2,transferIndex * 0.1,true);
                transferIndex++;
                moved = moved || unit.line == destination;
             }
-            if(unit.line == param2 && unit.isManualSummonUnit)
+         }
+         return moved ? destination : -1;
+      }
+
+      private function retireClosedLineSummons() : void
+      {
+         for each(var unit:Avatar in getLineAliveList(1).concat(getLineAliveList(2)))
+         {
+            if(winnerList[unit.line] != 0 && (unit.isManualSummonUnit || unit.getEffectiveActionType() == 3))
             {
-               // A summon left on a closed lane will never tick its lifetime.
+               // Closed lanes never advance a summon's lifetime.
                unit.hp = 0;
                GameMapLayer.gl.delayCall(unit.deadFast,actionDelay);
             }
          }
-         return moved ? destination : -1;
+      }
+
+      private function hasFightingUnits(team:int) : Boolean
+      {
+         for each(var unit:Avatar in getLineAliveList(team))
+         {
+            if(winnerList[unit.line] == 0 ||
+               (relineList[unit.line] == team && unit.getEffectiveActionType() != 3)) return true;
+         }
+         return false;
       }
 
       public function checkWin() : int
@@ -1088,11 +1100,11 @@ package com.meng52.game.module.map
          }
          else if(_loc2_.win[0] == -2 || _loc2_.win[0] == -3)
          {
-            if(getLineAliveList(1).length == 0)
+            if(!hasFightingUnits(1))
             {
                winner = 2;
             }
-            else if(getLineAliveList(2).length == 0)
+            else if(!hasFightingUnits(2))
             {
                winner = 1;
             }
@@ -1174,12 +1186,15 @@ package com.meng52.game.module.map
             return;
          }
          winnerList[param2] = param1;
-         checkWin();
+         relineList[param2] = param1;
          var winRule:int = int(gameMapData.win[0]);
          if(winner == 0 && (winRule == -2 || winRule == -3) && winnerList.indexOf(0) < 0)
          {
-            // With no lane left to fight on, the last lane decides the battle.
             winner = param1;
+         }
+         else
+         {
+            checkWin();
          }
       }
 
@@ -2518,6 +2533,7 @@ package com.meng52.game.module.map
          }
          if(winner)
          {
+            retireClosedLineSummons();
             endFight();
             return;
          }
@@ -2546,13 +2562,14 @@ package com.meng52.game.module.map
             }
             _loc3_++;
          }
+         retireClosedLineSummons();
+         if(checkWin() != 0)
+         {
+            endFight();
+            return;
+         }
          if(laneClosed)
          {
-            if(checkWin() != 0)
-            {
-               endFight();
-               return;
-            }
             actionDelay += 2.8;
             if(_loc2_ >= 0)
             {

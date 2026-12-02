@@ -61,6 +61,7 @@ def execute(battle, owner, ability, action):
         battle._add_buff(target, WILD, turns)
         if battle._buff(target, WILD) is not None:
             battle.state(target).pop('channel', None)
+            battle.six_next_interrupt(target)
             target['_camille_wild_card'] = forms.get(target['aid'].rsplit('_', 1)[-1])
         battle.dash(owner, target)
         battle._fixed_true_damage(owner, target, target['hp_max'] * ratio)

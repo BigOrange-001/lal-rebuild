@@ -80,8 +80,10 @@ const unit = {
   hp: options.dead ? 0 : 1000, line: 0, team: 1, otherTeam: 2,
   id: 'A_1226_6', manualFocusTarget: null, abilityState: {},
   avatarData: {skill_diff: 18}, buffs: options.guarded ? {stun: {}} : {},
+  get camilleWild() { return !!this.buffs.camille_wild; },
   skill0: null, skill1: null, skill2: null, skillB: passive,
   fightRes: {parent: null},
+  camilleAction: noop, champKaisaAction: noop, ftaRenekPreControl106: noop, ftbPreControl106: noop,
   advanceManualOwnerAction: noop, kaisaTryCaptain104: noop, getScale() { return 1; },
   emitModEvent: noop, sixFollowupTurn105: noop,
   refreshIcon: noop, getTeamHp: noop, abilityTurnStart() { return false; },
@@ -91,6 +93,7 @@ const unit = {
   checkMove() { calls.moves++; return false; },
   checkDangerous() { return false; }, getSortOnFun() { return null; }
 };
+if (options.wild) unit.buffs.camille_wild = {round: 2};
 for (const [name, body] of Object.entries(input.methods)) {
   unit[name] = vm.runInContext('(function() { with (this) {' + body + '\n} })', context);
 }
@@ -156,6 +159,12 @@ class AvatarPassivePathTests(unittest.TestCase):
     def test_finished_battle_cannot_cast_an_event_passive(self):
         result = self.run_path(battleEnded=True, directPassive=True)
         self.assertEqual(result['casts'], 0)
+
+    def test_wild_form_cannot_trigger_a_global_passive(self):
+        result = self.run_path(wild=True)
+        self.assertTrue(result['admitted'])
+        self.assertEqual(result['casts'], 0)
+        self.assertEqual(result['ends'], 1)
 
 
 if __name__ == '__main__':

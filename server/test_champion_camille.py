@@ -139,6 +139,24 @@ class ChampionCamilleTests(unittest.TestCase):
         self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
         self.assertFalse(battle._buff(target, 'camille_wild'))
 
+    def test_smite_pauses_pending_strikes_and_interrupts_channels(self):
+        battle = self.battle(enemies=[self.unit('A_1028_6', 2, 0, .20)])
+        owner, target = battle.a[0], battle.b[0]
+        state = battle.state(target)
+        state.update(channel={'pos': target['pos'], 'line': 0}, next_requiem=3)
+        strike = {'target': owner, 'rounds': 2}
+        target['_pending_strike'] = strike
+
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertTrue(battle._buff(target, 'camille_wild'))
+        self.assertNotIn('channel', state)
+        self.assertNotIn('next_requiem', state)
+        battle._resolve_pending_strike(target)
+        self.assertEqual(strike['rounds'], 2)
+        battle.add_purify_charges(target, 1)
+        battle._resolve_pending_strike(target)
+        self.assertEqual(strike['rounds'], 1)
+
     def test_smite_stays_in_lane_when_camille_is_solo(self):
         same_lane = self.unit('A_1001_5', 2, 0, .20)
         other_lane = self.unit('A_1028_6', 2, 1, .20)
@@ -178,8 +196,9 @@ class ChampionCamilleTests(unittest.TestCase):
 
         hero = self.unit('A_1001_5', 2, 0, .25)
         monster = self.unit('A_4014_5', 2, 0, .20)
-        hero.update(hp=10000, hp_max=10000, ap=100)
-        monster.update(hp=90000, hp_max=90000, ap=9000)
+        # Keep both targets alive until Smite so this also covers hero preference.
+        hero.update(hp=100000, hp_max=100000, ap=100)
+        monster.update(hp=900000, hp_max=900000, ap=9000)
         battle = self.battle(enemies=[monster, hero])
         owner = battle.a[0]
         foe_monster, foe_hero = battle.b

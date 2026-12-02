@@ -1460,9 +1460,10 @@ package com.meng52.game.module.avatar
       {
          if(hp>0 || abilityState.sixBatchDeath105 || !GameMap.currentMap) return;
          abilityState.sixBatchDeath105=true;
-         if(skillB) sixReactionZyraDeath105();
+         if(skillB && !camilleWild) sixReactionZyraDeath105();
          for each(var observer:Avatar in abilityAllEnemies())
          {
+            if(observer.camilleWild) continue;
             var sameLane:Boolean=observer.line==line;
             var context:Object=source===observer ? currentAbilityAttack() : null;
             if(observer.skillB && observer.sixBatchPassive105("jinx") &&
@@ -1490,7 +1491,7 @@ package com.meng52.game.module.avatar
       {
          for each(var observer:Avatar in abilityAllEnemies())
          {
-            var passive:Array=observer.skillB ? observer.sixBatchPassive105("shaco") : null;
+            var passive:Array=!observer.camilleWild && observer.skillB ? observer.sixBatchPassive105("shaco") : null;
             if(!passive || hp<=0 || observer.hp<=0) continue;
             var response:Object=beginAbilityAttack(observer,"passive");
             try
@@ -5542,7 +5543,7 @@ package com.meng52.game.module.avatar
 
       private function sixNextTurn105() : Boolean
       {
-         if(buffs.stun || buffs.silence || hp<=0) return false;
+         if(camilleWild || buffs.stun || buffs.silence || hp<=0) return false;
          var requiem:Object=abilityState.nextRequiem;
          var storm:Array=abilityState.nextStorm as Array;
          if(!requiem && !storm) return false;
@@ -5586,7 +5587,7 @@ package com.meng52.game.module.avatar
       {
          for each(var ally:Avatar in GameMap.currentMap.getAliveList(otherTeam))
          {
-            if(ally.hp<=0 || ally.line!=line) continue;
+            if(ally.hp<=0 || ally.line!=line || ally.camilleWild) continue;
             var passive:Array=ally.sixNextPassive105("lux");
             if(!passive) continue;
             var state:Object=ally.abilityState;
@@ -6505,7 +6506,7 @@ package com.meng52.game.module.avatar
          }
          if(!camilleWild && hp>0) ftbTurn106();
          state = abilityState.zone;
-         if(state && hp > 0)
+         if(state && hp > 0 && !camilleWild)
          {
             var zoneContext:Object = beginAbilityAttack(this,"active");
          abyssRestoreContext104(zoneContext,state.abyssRelicContext104);
@@ -6522,7 +6523,7 @@ package com.meng52.game.module.avatar
          if(state)
          {
             delete abilityState.channel;
-            if(hp > 0 && !buffs.stun && !buffs.silence && pos == state.pos && line == state.line)
+            if(hp > 0 && !camilleWild && !buffs.stun && !buffs.silence && pos == state.pos && line == state.line)
             {
                var channelContext:Object = beginAbilityAttack(this,"active");
          abyssRestoreContext104(channelContext,state.abyssRelicContext104);
@@ -26547,6 +26548,7 @@ package com.meng52.game.module.avatar
 
       private function applyBookAttackEffects(target:Avatar, dealt:int) : void
       {
+         if(camilleWild) return;
          if(!target || target.hp <= 0 || dealt <= 0 || target.team == team) return;
          var burn:Number = getBookCombatBonus("attack_burn");
          if(burn > 0) target.addBookBurn(Tools.toInt(dealt * burn),3,this);
@@ -27746,7 +27748,7 @@ package com.meng52.game.module.avatar
          }
          // A finished lane may still supply a global turn-start passive.
          // The lane-end guard below stops normal attacks, skills and movement.
-         var camilleGlobal:Boolean=Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker"));
+         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker"));
          if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.nextRequiem &&
             !abilityState.nextStorm && (!skillB || skillB.getCastRange() <= GameMapConfig.LINE_POS)))
          {
@@ -28341,7 +28343,7 @@ package com.meng52.game.module.avatar
       public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false) : void
       {
          if(abilityState && abilityState.sixTurret105) return;
-         if(forced && abilityState.channel) return;
+         if(forced && abilityState.channel && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(!forced && s2LiveMark(this,"cold") && param2!=-2147483648) param2=pos+Math.round((param2-pos)*s2ColdMoveFactor());
          if(abilityState.root && !forced) return;
          var fighterMove:Boolean = !forced && isResolvingSkill();
@@ -28627,11 +28629,12 @@ package com.meng52.game.module.avatar
       {
          if(ftCastInterrupted106() || abilityState.sixBatchSand105 && (param2<0 || param2>=1 && param2<=3)) return 0;
          if(param2 == -1 && abilityState.rangedDisarm) return 0;
-         var kayleStage:int=param2==-1 && skillB ? sixBatchKayleStage105() : 0;
+         var skillBasic:Boolean=param2 == -1 && !camilleWild;
+         var kayleStage:int=skillBasic && skillB ? sixBatchKayleStage105() : 0;
          if(kayleStage>=2 && param1 && param1.length) return sixBatchKayleAttack105(param1[0],kayleStage);
-         var basicPassive105:Array = param2 == -1 && skillB ? sixStarPassive105() : null;
+         var basicPassive105:Array = skillBasic && skillB ? sixStarPassive105() : null;
          if(basicPassive105 && basicPassive105[1]=="six_caitlyn_p") param3 *= Number(basicPassive105[4]);
-         if(param2 == -1 && demonPassive105()) param3 *= demonBasicRatio105(demonPassive105());
+         if(skillBasic && demonPassive105()) param3 *= demonBasicRatio105(demonPassive105());
          if(basicPassive105 && param1 && param1.length)
          {
             if(basicPassive105[1]=="six_next_graves_p")
@@ -28653,7 +28656,7 @@ package com.meng52.game.module.avatar
          var aimTarget:Avatar = param1 && param1.length ? param1[0] : null;
          var rivenTargets105:Array=basicPassive105 && basicPassive105[1]=="six_next_riven_p" && aimTarget ?
             abilityCandidates(otherTeam,aimTarget.line,aimTarget.pos,600,-1) : null;
-         if(param2 == -1 && aimTarget && abilityState.rangedSpray)
+         if(skillBasic && aimTarget && abilityState.rangedSpray)
          {
             var rangedTargets:Vector.<Avatar> = new Vector.<Avatar>();
             rangedTargets.push(aimTarget);
@@ -28668,7 +28671,7 @@ package com.meng52.game.module.avatar
          if(!currentAbilityAttack() && (param2 < 0 || param2 >= 1 && param2 <= 3))
          {
             basicContext = beginAbilityAttack(this,"basic");
-            if(param2==-1)
+            if(skillBasic)
             {
                if(demonTakeForceCrit105()) basicContext.sixForceCrit105=true;
                if(abilityState.sixFire105) sixStarSkillBegin105(basicContext,null);
@@ -28679,14 +28682,14 @@ package com.meng52.game.module.avatar
                   --shenCharge105.charges;
                }
             }
-            markedBasic = aimTarget && aimTarget.abilityHasMark(this,"aim");
+            markedBasic = !camilleWild && aimTarget && aimTarget.abilityHasMark(this,"aim");
             if(markedBasic) param3 *= 1+0.8*Number(aimTarget.abilityState["mark_aim_"+abilityIndex].scale);
          }
          var sixAttack105:Object=currentAbilityAttack();
          var sixCritical105:Boolean=sixAttack105 && sixAttack105.owner===this && sixAttack105.sixCritTrue105;
          var sixDirect105:Boolean=sixAttack105 && sixAttack105.owner===this && (
             sixCritical105 || sixAttack105.sixLeech105 || sixAttack105.sixShenStrike105 || sixAttack105.sixFioraTrue105 ||
-            abilityState.highlander && abilityState.highlander.extra);
+            !camilleWild && abilityState.highlander && abilityState.highlander.extra);
          try
          {
 
@@ -28783,7 +28786,7 @@ package com.meng52.game.module.avatar
             _loc41_ = {};
          }
          var volleyCtx:Object=currentAbilityAttack();
-         if(bookBasicAttack && abilityState.rangedSpray) volleyCtx={owner:this};
+         if(skillBasic && abilityState.rangedSpray) volleyCtx={owner:this};
          var volleyMode:String=volleyMode106(volleyCtx,bookBasicAttack,aimTarget,param2,param5);
          if(volleyMode=="glaive" || volleyMode=="boomerang" || volleyMode=="orb")
             volleyTurn106(volleyCtx,param1,param4);
@@ -29196,7 +29199,7 @@ package com.meng52.game.module.avatar
                    emitModEvent("basic_attack",this,aimTarget);
                    delete abilityState.rangedBasicHit;
                 }
-               if(bookBasicAttack && this.skillB && this.skillB.skills && this.skillB.skills.length && this.skillB.skills[0][0] == "polar_basic") polarBasicAttack();
+               if(skillBasic && this.skillB && this.skillB.skills && this.skillB.skills.length && this.skillB.skills[0][0] == "polar_basic") polarBasicAttack();
             }
          }
       }

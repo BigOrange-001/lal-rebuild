@@ -303,11 +303,11 @@ class SixStarBalanceTests(TestCase):
         self.assertIsNone(battle._buff(owner, 'shield'))
 
         battle, owner, enemies = self.arena(1120, [(0,1200,100000),(0,1100,100000),(0,1000,100000),(1,1200,100000)])
-        battle.round_index = 6
-        self.assertNotEqual(battle._get_range(owner), 3000)
-        battle.round_index = 7
+        battle.round_index = 3
+        self.assertEqual(battle._get_range(owner), 700)
+        battle.round_index = 4
         self.assertEqual(battle._get_range(owner), 3000)
-        battle.round_index = 21
+        battle.round_index = 12
         with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
             battle._basic_attack(owner, enemies[0])
         for foe in enemies[:3]:
@@ -316,7 +316,7 @@ class SixStarBalanceTests(TestCase):
         self.assertEqual(len({enemy['hp'] for enemy in enemies[:3]}), 1)
         self.assertLess(enemies[0]['hp'], 100000)
         self.assertEqual(enemies[3]['hp'], 100000)
-        battle.round_index = 28
+        battle.round_index = 16
         old_hit = battle._get_hit(owner)
         self.assertTrue(self.cast(battle, owner, 'leader_skill'))
         battle._remove_all_good(owner)
@@ -324,6 +324,44 @@ class SixStarBalanceTests(TestCase):
         self.assertEqual(battle.state(owner)['batch_kayle_guard'][0], battle.state(owner)['serial']+2)
         battle._injured(owner,1000,1,source=enemies[0])
         self.assertEqual(owner['hp'], owner['hp_max']-10)
+
+    def test_kayle_final_stage_clears_and_blocks_common_debuffs(self):
+        kinds = ('root', 'stun', 'silence', 'weak', 'sunder', 'poison', 'burn', 'evil', 'curse')
+        for leader, interval in ((True, 4), (False, 5)):
+            with self.subTest(leader=leader):
+                battle, owner, (enemy,) = self.arena(1120, [(0,1200,100000)], leader=leader)
+                for stage in range(1, 5):
+                    battle.round_index = interval * stage - 1
+                    self.assertEqual(battle.six_batch_kayle_stage(owner), stage - 1)
+                    battle.round_index += 1
+                    self.assertEqual(battle.six_batch_kayle_stage(owner), stage)
+                battle.round_index -= 1
+                for kind in kinds:
+                    battle._add_buff(owner, kind, 3, .2, source=enemy)
+                    self.assertIsNotNone(battle._buff(owner, kind), kind)
+                battle.control(enemy, owner, 'root', 3)
+                self.assertIn('root', battle.state(owner))
+                self.assertTrue(battle._add_manual_skill_dot(owner, 'poison', 'poison', 100, 0, 3, enemy, 6, False))
+                self.assertTrue(battle._add_manual_skill_dot(owner, 'bleed', 'bleed', 100, 0, 3, enemy, 6, False))
+                owner['_relic_dots'] = [{'kind': 'burn'}]
+                battle.round_index += 1
+                battle._on_round_start()
+                for kind in kinds:
+                    self.assertIsNone(battle._buff(owner, kind), kind)
+                self.assertNotIn('root', battle.state(owner))
+                self.assertEqual(set(owner['_manual_dots']), {'bleed'})
+                self.assertFalse(owner['_relic_dots'])
+
+                for kind in kinds:
+                    battle._add_buff(owner, kind, 3, .2, source=enemy)
+                    self.assertIsNone(battle._buff(owner, kind), kind)
+                battle.control(enemy, owner, 'root', 3)
+                self.assertNotIn('root', battle.state(owner))
+                self.assertFalse(battle._add_manual_skill_dot(owner, 'burn', 'burn', 100, 0, 3, enemy, 6, False))
+                battle._add_buff(owner, 'strong', 3, .2)
+                self.assertIsNotNone(battle._buff(owner, 'strong'))
+                battle._add_buff(owner, 'camille_wild', 3)
+                self.assertIsNotNone(battle._buff(owner, 'camille_wild'))
 
     def test_extended_sand_soldier_and_shaco_summons(self):
         battle, owner, enemies = self.arena(1124, [(0,1300,100000)], [(0,1850,100000),(1,1750,100000)])

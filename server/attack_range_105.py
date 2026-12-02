@@ -3,7 +3,7 @@ MIN_ATTACK_RANGE = 350
 # Form-changing heroes have their own positioning. Graves has short shotgun
 # reach, and the two newer skins already have individually tuned ranges.
 SPECIAL_RANGES = frozenset({
-    'A_1036', 'A_1041', 'A_1053', 'A_1105', 'A_1120', 'A_1123', 'A_1801', 'A_1802', 'A_1804', 'A_1806',
+    'A_1036', 'A_1041', 'A_1053', 'A_1105', 'A_1123', 'A_1801', 'A_1802', 'A_1804', 'A_1806',
 })
 
 
@@ -23,6 +23,8 @@ def apply_attack_ranges(document):
             ranged = row.get('ranged_skill', reach >= 500)
             if aid in ('A_1103_6', 'A_1206_6'):
                 panel[9] = 1000 if family == 'A_1103' else 3000
+            elif family == 'A_1120':
+                panel[9] = 700
             elif not ranged or family in SPECIAL_RANGES:
                 panel[9] = max(reach, MIN_ATTACK_RANGE)
             elif reach < 600:

@@ -3721,6 +3721,7 @@ class ReferenceBattle:
         rounds = 0
         for rounds in range(1, self.max_rounds + 1):
             self.round_index=rounds-1
+            self._on_round_start()
             for side in (1, 2):
                 for attacker in (x for x in sides[side] if x["hp"] > 0):
                     if not self._run_unit_turn(attacker, sides, side):
@@ -3731,6 +3732,9 @@ class ReferenceBattle:
         sa, sb = sum(x["hp"] for x in self.a), sum(x["hp"] for x in self.b)
         winner = 1 if aa and (not bb or sa >= sb) else 2
         return {"winner": winner, "rounds": rounds, "team_a": self.a, "team_b": self.b, "rng_calls": self.rng.calls}
+
+    def _on_round_start(self):
+        pass
 
     def _run_unit_turn(self, attacker, sides, side):
         attacker['_team']=sides[side]

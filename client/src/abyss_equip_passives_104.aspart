@@ -276,7 +276,7 @@
          {
             var dotName:String = kind == 10 ? "burn" : "poison";
             var dotAmount:int = int(source.abyssApWithTalent104() * Number(normal.value));
-            if(yasuoImmune104(dotName)) return;
+            if(sixBatchKayleImmune105(dotName) || yasuoImmune104(dotName)) return;
             if(s2AnnieImmune()) return;
             if(buffs["purify"])
             {

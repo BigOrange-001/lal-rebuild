@@ -1312,7 +1312,34 @@ package com.meng52.game.module.avatar
       private function sixBatchKayleStage105() : int
       {
          return GameMap.currentMap && sixBatchPassive105("kayle") ?
-            Math.min(4,int(GameMap.currentMap.roundNum/(isLeader ? 7 : 8))) : 0;
+            Math.min(4,int(GameMap.currentMap.roundNum/(isLeader ? 4 : 5))) : 0;
+      }
+
+      private static function sixBatchKayleCommonDebuff105(kind:String) : Boolean
+      {
+         return kind!="camille_wild" && Buff.LIST_DEBUFF.indexOf(kind)>=0;
+      }
+
+      private function sixBatchKayleImmune105(kind:String) : Boolean
+      {
+         return sixBatchKayleCommonDebuff105(kind) && sixBatchKayleStage105()==4;
+      }
+
+      public function sixBatchKayleRoundStart105() : void
+      {
+         if(hp<=0 || abilityState.sixBatchKayleFinal105 || sixBatchKayleStage105()!=4) return;
+         abilityState.sixBatchKayleFinal105=true;
+         for each(var kind:String in Buff.LIST_DEBUFF)
+            if(sixBatchKayleCommonDebuff105(kind)) removeBuff(kind);
+         for(var key:String in manualSkillDots)
+         {
+            var dot:Object=manualSkillDots[key];
+            if(!dot || !sixBatchKayleCommonDebuff105(dot.kind)) continue;
+            var visual:Buff=dot.visual as Buff;
+            if(visual && visual.displayObject && m_buff && visual.displayObject.parent==m_buff)
+               m_buff.removeChild(visual.displayObject);
+            delete manualSkillDots[key];
+         }
       }
 
       private function sixBatchNear105(center:Avatar, radius:int) : Array
@@ -6308,6 +6335,7 @@ package com.meng52.game.module.avatar
       private function abilityControl(target:Avatar, kind:String, duration:int, value:Number = 0) : void
       {
          if(!target || target.hp <= 0) return;
+         if(target.sixBatchKayleImmune105(kind)) return;
          if(target.s2AnnieImmune()) return;
          if(target.abilityState.channel && ["stun","silence","root","pull","push"].indexOf(kind)>=0) return;
          if(kind == "root")
@@ -25969,6 +25997,7 @@ package com.meng52.game.module.avatar
       {
          var _loc1_:Object = null;
          var _loc2_:Buff = null;
+         if(sixBatchKayleImmune105(param2)) return;
          if(yasuoImmune104(param2)) return;
          if(s2AnnieImmune()) return;
          if(!param1 || (param2 != "poison" && param2 != "burn" && param2 != "bleed") || !isFinite(param3) || param3 < 0 || !isFinite(param4) || param4 < 0 || param5 < 1) return;
@@ -26082,6 +26111,7 @@ package com.meng52.game.module.avatar
 
       public function addBuff(param1:String, param2:int, param3:Number = 0, param4:Number = 0, param5:int = -1, param6:Avatar = null) : void
       {
+         if(sixBatchKayleImmune105(param1)) return;
          if(yasuoImmune104(param1)) return;
          if(demonImmune105(param1)) return;
          if(param1=="weak" && ftbWeakImmune106()) return;
@@ -31460,7 +31490,7 @@ package com.meng52.game.module.avatar
          {
             var dotName:String = kind == 10 ? "burn" : "poison";
             var dotAmount:int = int(source.abyssApWithTalent104() * Number(normal.value));
-            if(yasuoImmune104(dotName)) return;
+            if(sixBatchKayleImmune105(dotName) || yasuoImmune104(dotName)) return;
             if(s2AnnieImmune()) return;
             if(buffs["purify"])
             {

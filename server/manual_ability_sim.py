@@ -224,6 +224,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def control(self, owner, target, kind, duration, value=0):
         if not target or target.get('hp',0)<=0:return
+        if self.six_batch_kayle_immune(target, kind):return
         if self.state(target).get('channel') and kind in ('stun','silence','root','pull','push'):return
         if kind=='root':
             if self._buff(target,'purify'):
@@ -830,6 +831,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1):
         if self.state(unit).get("fiddle_ghost") and kind in winter._DEBUFFS:return
+        if self.six_batch_kayle_immune(unit, kind):return
         state=self.state(unit)
         if self.yasuo_immune(unit,kind) or kind=='weak' and state.get('highlander'):return
         if kind in IRELIA_IMMUNITIES and state.get('six_irelia_immune'):return
@@ -912,6 +914,13 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
     def _curse_applied(self, unit):
         super()._curse_applied(unit)
         self.six_batch_curse(unit)
+
+    def _add_manual_skill_dot(self, target, key, kind, ap_tick, hp_max_fraction,
+                              rounds, source, damage_type, stack):
+        if self.six_batch_kayle_immune(target, kind):
+            return False
+        return super()._add_manual_skill_dot(target, key, kind, ap_tick, hp_max_fraction,
+                                            rounds, source, damage_type, stack)
 
     def _clear_other_debuffs(self, unit):
         super()._clear_other_debuffs(unit)

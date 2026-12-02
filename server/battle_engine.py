@@ -1657,6 +1657,8 @@ class ReferenceBattle:
                 and action[0] in _ACTION_HANDLERS)
 
     def _apply_native_skill(self, attacker, enemies, slot="skill"):
+        if self._buff(attacker, 'camille_wild'):
+            return False
         from abyss_equip_passives import casting
         with casting(self,attacker,slot):
             result=self._apply_native_skill_steps(attacker,enemies,slot)
@@ -3557,6 +3559,8 @@ class ReferenceBattle:
 
     def _resolve_pending_strike(self, owner):
         """139_SkillSet.as:2990 resolvePendingAreaStrike."""
+        if self._buff(owner, 'camille_wild'):
+            return
         strike = owner.get("_pending_strike")
         if not isinstance(strike, dict):
             return
@@ -3884,7 +3888,7 @@ class ReferenceBattle:
         self._emit_mod_event(attacker,'basic_attack',attacker,target)
 
     def _book_attack_effects(self, attacker, target, dealt):
-        if dealt <= 0 or int(target.get('hp', 0)) <= 0:
+        if self._buff(attacker, 'camille_wild') or dealt <= 0 or int(target.get('hp', 0)) <= 0:
             return
         burn = self._book_bonus(attacker, 'attack_burn')
         if burn > 0:

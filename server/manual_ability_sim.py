@@ -1039,6 +1039,11 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
     def _basic_attack(self, attacker, target):
         if self.state(attacker).get('ranged_disarm'):
             return
+        if self._buff(attacker, 'camille_wild'):
+            with self.context(attacker, 'basic'):
+                self._native_damage(attacker, target, 1, (attacker.get('tpl') or [0, 1, 1])[2])
+            self._emit_mod_event(attacker, 'basic_attack', attacker, target)
+            return
         from champion_camille_battle import kit_action
         from champion_kaisa_battle import kit_action as kaisa_action
         if kit_action(attacker, 'skill', 'rain'):
@@ -1277,7 +1282,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             self.six_ftb_owner_turn(owner)
             self.six_reaction_turn(owner)
         zone=state.get('zone')
-        if zone and owner['hp']>0:
+        if zone and owner['hp']>0 and not self._buff(owner, 'camille_wild'):
             from abyss_equip_passives import delayed_cast
             with self.context(owner,'active',damage=zone['damage'],effect=zone['effect']), delayed_cast(self,owner,zone):
                 for target in self.candidates(owner,3-self._team_number(owner),zone['line'],zone['pos'],350,3):
@@ -1285,7 +1290,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             zone['left']-=1
             if zone['left']<=0:state.pop('zone',None)
         channel=state.pop('channel',None)
-        if channel and owner['hp']>0 and not self._buff(owner,'stun') and not self._buff(owner,'silence') and owner['pos']==channel['pos'] and owner['line']==channel['line']:
+        if channel and owner['hp']>0 and not self._buff(owner, 'camille_wild') and not self._buff(owner,'stun') and not self._buff(owner,'silence') and owner['pos']==channel['pos'] and owner['line']==channel['line']:
             from abyss_equip_passives import delayed_cast
             with self.context(owner,'active',damage=channel['damage'],effect=channel['effect']), delayed_cast(self,owner,channel):
                 for target in self.enemies(owner,400,maximum=3):

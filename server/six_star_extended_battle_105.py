@@ -134,13 +134,14 @@ class SixStarExtendedBattle:
         if state.get('batch_death_notified') or unit['hp'] > 0:
             return
         state['batch_death_notified'] = True
-        self.six_reaction_death(unit)
+        if not self._buff(unit, 'camille_wild'):
+            self.six_reaction_death(unit)
         self.six_batch_death(unit, source)
 
     def six_batch_death(self, unit, source):
         roster = self.b if self._team_number(unit)==1 else self.a
         for observer in list(roster):
-            if observer['hp'] <= 0:
+            if observer['hp'] <= 0 or self._buff(observer, 'camille_wild'):
                 continue
             same_lane = observer['line'] == unit['line']
             ctx = self._context(observer) if source is observer else None
@@ -159,7 +160,7 @@ class SixStarExtendedBattle:
         roster = self.b if self._team_number(target)==1 else self.a
         for observer in list(roster):
             shaco = self.six_batch_passive(observer, 'shaco')
-            if shaco and observer['hp'] > 0 and target['hp'] > 0:
+            if shaco and observer['hp'] > 0 and target['hp'] > 0 and not self._buff(observer, 'camille_wild'):
                 with self.context(observer, 'passive'):
                     if self.six_followup_hit(observer, target, shaco[4], 2) and target['hp'] > 0:
                         self._add_buff(target, 'poison', 2, self._get_damage(observer)*shaco[5], source=observer)

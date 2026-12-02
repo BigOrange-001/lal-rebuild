@@ -3628,6 +3628,7 @@ package com.meng52.game.module.skill
       public function onOwnerTurnStart() : void
       {
          var _loc1_:Vector.<Avatar> = null;
+         if(!avatar || avatar.camilleWild) return;
          resolvePendingAreaStrike();
          if(!pendingShieldFollowupTarget) return;
          if(GameMap.currentMap == null || avatar == null || avatar.hp <= 0 || GameMap.currentMap.isEnd(avatar.line) || avatar.buffs["shield"] !== pendingShieldFollowupBuff || !pendingShieldFollowupBuff || pendingShieldFollowupBuff.value <= 0 || pendingShieldFollowupTarget.hp <= 0 || pendingShieldFollowupTarget.line != avatar.line || Math.abs(pendingShieldFollowupTarget.pos-avatar.pos) > 600 || GameMap.currentMap.getAliveList(avatar.otherTeam).indexOf(pendingShieldFollowupTarget) < 0)

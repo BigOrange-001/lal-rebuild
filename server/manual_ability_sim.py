@@ -58,7 +58,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 self.state(unit)
                 self.six_fta_init_unit(unit)
                 if self.yasuo_passive(unit):unit['_yasuo_crit_bonus']=self._get_crit(unit)
-        if any(u.get('aid') == 'A_1137_6' for u in self.a + self.b):
+        if any(u.get('aid') in ('A_1137_5','A_1137_6') or winter.has_skill(u,'leader_skill','dec_morde_c') for u in self.a + self.b):
             from copy import deepcopy
             for unit in self.a + self.b:
                 unit['_dec_entry'] = self._summon_panel_snapshot(unit)
@@ -870,7 +870,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0):
         if owner is not None:
-            if owner.get('aid') in ('A_1218_6', 'A_1228_6'):
+            if owner.get('aid') in ('A_1218_6', 'A_1228_6') or self.state(owner).get('fiddle_drain') or self.state(owner).get('fiddle_ghost'):
                 winter.event(self, owner, event, target, overheal)
             self.ranged_event(owner, event, source, target, amount, overheal)
             if event in ('shield_break', 'death'):
@@ -1082,6 +1082,15 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             self.yasuo_critical(attacker,target,receipt.get('settled',0))
         return result
 
+    def _autonomous_target(self, attacker, target):
+        if attacker.get('aid') in ('A_1103_6','A_1206_6') and attacker.get('skillB'):
+            choices = self.six_star_lane(attacker, self._get_range(attacker), front=True)
+            if choices and attacker['aid'] == 'A_1206_6':
+                target = choices[-1]
+            elif attacker['aid'] == 'A_1103_6':
+                target = next((u for u in choices if not self._buff(u,'silence')),target)
+        return target
+
     def _basic_attack(self, attacker, target):
         if self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm'):
             return
@@ -1094,12 +1103,6 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         from champion_kaisa_battle import kit_action as kaisa_action
         if kit_action(attacker, 'skill', 'rain'):
             return
-        if attacker.get('aid') in ('A_1103_6','A_1206_6') and attacker.get('skillB'):
-            choices = self.six_star_lane(attacker, self._get_range(attacker), front=True)
-            if choices and attacker['aid'] == 'A_1206_6':
-                target = choices[-1]
-            elif attacker['aid'] == 'A_1103_6':
-                target = next((u for u in choices if not self._buff(u,'silence')),target)
         riven = self.six_next_passive(attacker, 'riven')
         riven_targets = self.six_next_radius(attacker, target, 600) if riven else ()
         with self.context(attacker,'basic') as ctx:
@@ -1463,5 +1466,5 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                     if target is focus:
                         attacker.pop('_ability_focus',None)
             elif target and target.get('hp',0)>0 and abs(target['pos']-attacker['pos'])<=reach:
-                self._basic_attack(attacker,target)
+                self._basic_attack(attacker,self._autonomous_target(attacker,target))
         return True

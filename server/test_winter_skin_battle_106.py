@@ -223,3 +223,39 @@ class WinterSkinTests(unittest.TestCase):
         self.assertEqual(sum(bool(b._buff(target,k)) for k in ('strong','armor','hitup')),1)
         self.assertEqual((b._buff(target,'sunder').value,b._buff(target,'sunder').round),(1,1))
         self.assertEqual(b._get_de_ph(target),int(b._get_de_ph(target,ignore_sunder=True)*.5))
+
+    def test_five_star_inherited_active_skills_resolve(self):
+        for family in (1218,1137):
+            owner=base_unit(self.cfg,f'A_{family}_5',50,10,0,.5,True,1)
+            if family==1137:
+                from native_skill_snapshot import _native_skill_snapshot
+                variant=self.cfg['system_simple']['bond_skill_variants_104']['A_1137_5']['b055']
+                owner['leader_skill']=_native_skill_snapshot(self.cfg,variant['leader_skill'],1)
+            enemy=base_unit(self.cfg,'A_1001_6',50,10,0,.5,True,2)
+            b=SkillCompleteBattle([owner],[enemy],config=self.cfg)
+            owner,enemy=b.a[0],b.b[0]
+            owner['new_4attrs']['hit']=100000
+            if family==1218:
+                self.assertTrue(b._apply_native_skill(owner,b.b))
+                before=enemy['hp']
+                b._emit_mod_event(owner,'turn_end',owner,owner)
+                self.assertLess(enemy['hp'],before)
+                self.assertTrue(b._apply_native_skill(owner,b.b,'leader_skill'))
+                b._emit_mod_event(owner,'turn_start',owner,owner)
+                self.assertFalse(b.state(owner).get('fiddle_ghost'))
+            else:
+                enemy['hp']=1
+                self.assertTrue(b._apply_native_skill(owner,b.b,'leader_skill'))
+                self.assertEqual(len(b.a),2)
+                self.assertEqual(b.a[-1]['hp_max'],int(enemy['_dec_entry']['hp_max']*1.5))
+
+    def test_focus_command_preserves_front_target(self):
+        from winter_skin_battle_106 import lane_focus
+        b=self.battle(1206)
+        owner=b.a[0]
+        front,rear=b.b[:2]
+        front['pos'],rear['pos']=1600,800
+        self.assertIs(b._autonomous_target(owner,front),rear)
+        with patch.object(b,'_native_damage',wraps=b._native_damage) as hit:
+            lane_focus(b,owner,front)
+        self.assertIs(next(call.args[1] for call in hit.call_args_list if call.args[0] is owner),front)

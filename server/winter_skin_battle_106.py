@@ -97,7 +97,7 @@ def cast(battle, owner, kind, skill):
 
 def event(battle, owner, name, target, overflow):
     state = battle.state(owner)
-    if owner['aid'] == 'A_1218_6':
+    if owner['aid'] == 'A_1218_6' or state.get('fiddle_drain') or state.get('fiddle_ghost'):
         if name == 'death':
             interrupt(battle, owner)
             state.pop('fiddle_ghost', None)
@@ -120,7 +120,7 @@ def event(battle, owner, name, target, overflow):
                     battle._native_damage(owner, unit, battle._true_skill_coefficient(1.2), 3)
                     if unit['hp'] > 0:
                         battle._add_buff(unit, 'silence', 2, source=owner)
-        elif name == 'healed' and overflow and owner.get('skillB') and not state.get('fiddle_sharing'):
+        elif name == 'healed' and overflow and has_passive(owner,'dec_fiddle_p') and not state.get('fiddle_sharing'):
             state['fiddle_sharing'] = True
             try:
                 for unit in allies(battle, owner, True):
@@ -137,7 +137,11 @@ def event(battle, owner, name, target, overflow):
 
 
 def has_passive(unit, kind):
-    actions = (unit.get('skillB') or {}).get('skills') or []
+    return has_skill(unit, 'skillB', kind)
+
+
+def has_skill(unit, slot, kind):
+    actions = (unit.get(slot) or {}).get('skills') or []
     return bool(actions and actions[0][:2] == ['manual_ability',kind])
 
 

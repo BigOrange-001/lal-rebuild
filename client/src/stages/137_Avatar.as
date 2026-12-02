@@ -21928,7 +21928,7 @@ package com.meng52.game.module.avatar
       private function winterEvent106(event:String, target:Avatar, overflow:Number) : void
       {
          var unit:Avatar;
-         if(avatarData.id=="A_1218_6")
+         if(abilityState.fiddleGhost || abilityState.fiddleDrain || avatarData.id=="A_1218_6")
          {
             if(event=="death") {interruptSiphon106();delete abilityState.fiddleGhost;}
             if(event=="turn_end" && hp>0 && abilityState.fiddleDrain)
@@ -21951,7 +21951,7 @@ package com.meng52.game.module.avatar
                   if(unit.hpRate>.5) {unit.removeBuff("shield");unit.addBuff("curse",1,0,0,-1,this);}
                   else {sixNextRaw105(unit,getDamage()*1.2,3,"FX60_MAGIC");if(unit.hp>0) abilityControl(unit,"silence",2);}
             }
-            if(event=="healed" && overflow>0 && skillB && !abilityState.fiddleSharing)
+            if(event=="healed" && overflow>0 && skillB && skillB.skills.length && skillB.skills[0][1]=="dec_fiddle_p" && !abilityState.fiddleSharing)
             {
                abilityState.fiddleSharing=true;
                try {for each(unit in s2Lane(true)) if(unit!==this)
@@ -22101,7 +22101,7 @@ package com.meng52.game.module.avatar
 
       private function decemberRescue106() : void
       {
-         if(avatarData.id!="A_1132_6" || !isLeader || !skill1 || abilityState.shadowRound===GameMap.currentMap.roundNum) return;
+         if(!isLeader || !skill1 || !skill1.skills.length || skill1.skills[0][1]!="dec_zed_c" || abilityState.shadowRound===GameMap.currentMap.roundNum) return;
          var chosen:Avatar;
          for each(var unit:Avatar in decemberShadows106())
             if(!chosen || unit.hp/unit.hpMax<chosen.hp/chosen.hpMax) chosen=unit;
@@ -22117,7 +22117,7 @@ package com.meng52.game.module.avatar
          pos=shadowPos;chosen.pos=oldPos;
          removeAllDebuff();
          hp=Math.max(1,int(hpMax*.5));
-         addBuff("armor",1,1,0,-1,this);
+         addBuff("steel",1,1,0,-1,this);
       }
 
       private function decemberGhost106() : void
@@ -24332,7 +24332,7 @@ package com.meng52.game.module.avatar
 
       public function emitModEvent(event:String,source:Avatar = null,target:Avatar = null,amount:Number = 0,overheal:Number = 0) : Boolean
       {
-         if(GameMap.currentMap && (avatarData.id=="A_1218_6" || avatarData.id=="A_1228_6")) winterEvent106(event,target,overheal);
+         if(GameMap.currentMap && (abilityState.fiddleGhost || abilityState.fiddleDrain || avatarData.id=="A_1218_6" || avatarData.id=="A_1228_6")) winterEvent106(event,target,overheal);
          if(event=="hit" && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="dec_hunter_p")
          {
             var hunterContext:Object=currentAbilityAttack();
@@ -29066,6 +29066,18 @@ package com.meng52.game.module.avatar
       {
          var _loc11_:* = undefined;
          _loc11_ = findAimList(param1,param2,param3,param4);
+         if(param5<0 && skillB && !manualFocusTarget && _loc11_.length>1 &&
+            (avatarData.id=="A_1103_6" || avatarData.id=="A_1206_6"))
+         {
+            var best:Avatar=_loc11_[0];
+            for each(var candidate:Avatar in _loc11_)
+            {
+               if(avatarData.id=="A_1206_6" && (team==1 ? candidate.pos<best.pos : candidate.pos>best.pos)) best=candidate;
+               else if(avatarData.id=="A_1103_6" && !candidate.hasModBuff("silence")) {best=candidate;break;}
+            }
+            _loc11_.splice(_loc11_.indexOf(best),1);
+            _loc11_.unshift(best);
+         }
          if(param5<0 || param7==0 && param5>=1 && param5<=3 && isResolvingSkill())
          {
             var fighterTaunt:Avatar = ftcTauntTarget106();
@@ -29256,12 +29268,6 @@ package com.meng52.game.module.avatar
          if(param2 == -1 && abilityState.rangedDisarm) return 0;
          var skillBasic:Boolean=param2 == -1 && !camilleWild;
          if(skillBasic && abilityState.fiddleDrain) return 0;
-         if(skillBasic && skillB && param1 && param1.length && (avatarData.id=="A_1103_6" || avatarData.id=="A_1206_6"))
-         {
-            var choices:Array=sixStarLane105(getRange(),true);
-            if(choices.length && avatarData.id=="A_1206_6") param1[0]=choices[choices.length-1];
-            else for each(var candidate:Avatar in choices) if(!candidate.hasModBuff("silence")) {param1[0]=candidate;break;}
-         }
          if(skillBasic && skillB && param1 && param1.length)
          {
             if(avatarData.id=="A_1103_6") decemberFx106("c:kbolt",param1[0]);

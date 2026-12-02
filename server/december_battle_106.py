@@ -66,7 +66,7 @@ def shadows(battle, owner):
 
 
 def rescue(battle, owner):
-    if owner.get('aid') != 'A_1132_6' or not owner.get('leader') or not owner.get('leader_skill'):
+    if not owner.get('leader') or not any(a[:2] == ['manual_ability','dec_zed_c'] for a in (owner.get('leader_skill') or {}).get('skills', [])):
         return
     state = battle.state(owner)
     if state.get('shadow_rescue_round') == battle.round_index:
@@ -83,7 +83,7 @@ def rescue(battle, owner):
     owner['pos'], shadow['pos'] = shadow_pos, pos
     battle._remove_all_debuff(owner)
     owner['hp'] = max(1, owner['hp_max']//2)
-    battle._add_buff(owner, 'armor', 1, 1, source=owner)
+    battle._add_buff(owner, 'steel', 1, 1, source=owner)
 
 
 def after_damage(battle, source, target, lost, kind, ctx):

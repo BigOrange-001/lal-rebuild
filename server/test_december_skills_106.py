@@ -47,8 +47,10 @@ class DecemberSkillsTests(TestCase):
         self.assertEqual(b._buff(shadow,'summon').round, 6)
         self.assertIn(b.state(target)['zed_marks'], (1,2))
         before = owner['pos'], shadow['pos']
+        defenses = b._get_de_ph(owner), b._get_de_ma(owner)
         owner['hp'] = 0
         b._resolve_lethal(owner)
+        self.assertEqual((b._get_de_ph(owner),b._get_de_ma(owner)),tuple(2*x for x in defenses))
         self.assertEqual((shadow['pos'],owner['pos']),before)
         self.assertEqual(owner['hp'],owner['hp_max']//2)
         self.assertTrue(b._apply_native_skill(owner,b.b,'leader_skill'))
@@ -101,7 +103,7 @@ class DecemberSkillsTests(TestCase):
             front.update(pos=800,hp=100000,hp_max=100000)
             b._add_buff(front,'silence',2,source=owner)
             b._roll_attack=lambda *a,**k: 1
-            b._basic_attack(owner,front)
+            b._basic_attack(owner,b._autonomous_target(owner,front))
             self.assertLess(rear['hp'],100000)
             self.assertEqual(front['hp'],100000)
 

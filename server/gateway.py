@@ -242,6 +242,9 @@ def build_static_config(path):
  apply_hero_mechanic_terms(document)
  from hero_active_quality_106 import synchronize_five_star_kits
  synchronize_five_star_kits(document)
+ # Use Twitch's final panel and keep the pending kit in the dedicated recruit pools.
+ from empyrean_varus import apply_empyrean_varus
+ apply_empyrean_varus(document)
  return document
 
 

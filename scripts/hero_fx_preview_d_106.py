@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT.parent / 'toolchain'
 HELPERS = ('      // BEGIN HERO FX HELPERS 106\n', '      // END HERO FX HELPERS 106\n')
 PURE = ('      // BEGIN HFX D PURE 106\n', '      // END HFX D PURE 106\n')
-WHITE, GREEN, GOLD, CYAN = 0xFFFFFF, 0x66FF66, 0xFFD040, 0x7FF6FF
+WHITE, GREEN, GOLD, CYAN, VIOLET = 0xFFFFFF, 0x66FF66, 0xFFD040, 0x7FF6FF, 0xBC9CFF
 OFF = (-400, -400)
 
 
@@ -141,21 +141,20 @@ SCENES = [
                 mark('n_cold', ['flake', 'shard'], 0, until=2.6, unit=2)],
          values=dict(hp=[dict(unit=0, at=2.0, value=.4)]),
          texts=[hit(1, 2.6, '-1310'), hit(2, 2.66, '-1310')]),
-    dict(id='fiddle', title='费德提克 · 夺魂虹吸', dur=2.0,
-         note='夺魂虹吸：两条摇曳的紫色魂索连到前排及其后方敌人，绿色魂光沿索流回，目标身上冒出淡淡黑烟和飘落的鸦羽；随后两缕魂光从被吸取的敌人处弧线飞回费德提克（回复）。',
-         units=[unit('A_1218_6', 1, (240, 580), label='费德提克')] + enemies((240, 300), (196, 214)),
-         fx=[dict(kind='fdrain', src=0, tgt=1, at=.1, seed=101), dict(kind='fdrain', src=0, tgt=2, at=.18, seed=102),
-             dict(kind='fsoul', src=1, tgt=0, at=.4, seed=103), dict(kind='fsoul', src=2, tgt=0, at=.46, seed=104)],
-         texts=[hit(1, .35, '-1520'), hit(2, .43, '-1520'), hit(0, .9, '+1060', GREEN)]),
-    dict(id='fiddle_ult', title='费德提克 · 群鸦夜宴（潜伏惊惧）', dur=3.8,
-         note='群鸦夜宴：费德提克脚下黑烟翻涌、身前一双黄绿色的眼睛睁开，鸦群从他身上涌出沿路飞去；每个敌人面前也睁开一双眼睛，乌鸦四散，头顶星星旋转（恐惧）。潜伏惊惧触发时眼睛更大、乌鸦更多并多一圈黄绿光环。鸦群期间三只小乌鸦绕着他盘旋；之后每次行动开始，三只乌鸦俯冲啄击每个敌人。鸦群中击杀英雄时鸦羽回旋成一圈暗色护盾。',
-         units=[unit('A_1218_6', 1, (240, 600), label='费德提克')] + enemies(*E3),
-         fx=[dict(kind='fswarm', src=0, tgt=1, at=.1, seed=111)]
-         + [dict(kind='ffear2', src=0, tgt=i, at=.25 + (i - 1) * .07, seed=111 + i) for i in (1, 2, 3)]
-         + [dict(kind='fpeck', src=0, tgt=i, at=2.3 + (i - 1) * .08, seed=115 + i) for i in (1, 2)]
-         + [dict(kind='fguard', src=0, tgt=0, at=2.9, seed=119)],
-         marks=[mark('f_crows', ['crow'] * 3, 1.6)],
-         texts=[hit(1, .55, '-2600'), hit(2, .62, '-2600'), hit(3, .69, '-2600'), hit(1, 2.75, '-1730'), hit(2, 2.83, '-1730')]),
+    dict(id='fiddle', title='幽魂稻草人 · 夺魂虹吸', dur=1.7,
+         note='回合结束时全场敌人同时受击。每名实际损失生命的敌人与稻草人之间同时亮起一道吸血线，粗亮的光沿线从敌人闪回稻草人，汇入时亮起绿色治疗标记。',
+         units=[unit('A_1218_6', 1, (240, 575), hp=.45)] + enemies((120, 260), (240, 210), (360, 315)),
+         fx=[dict(kind='fdrain',src=0,tgt=i,at=.2,seed=i,variant=dict(drained=True,flight=.48)) for i in (1,2,3)]
+         + [dict(kind='fsoul',src=0,tgt=0,at=.68,seed=7,variant=dict(heal=True))],
+         hp=[dict(unit=i,at=.2,value=.76) for i in (1,2,3)] + [dict(unit=0,at=.68,value=.81)],
+         texts=[hit(i,.2,'-1200',VIOLET) for i in (1,2,3)] + [hit(0,.68,'+1800',GREEN)]),
+    dict(id='fiddle_ult', title='幽魂稻草人 · 幽魂降临', dur=1.7,
+         note='幽魂形态结束时，每名敌人各迎来一只乌鸦。落点同时显示各自适用的效果。',
+         units=[unit('A_1218_6',1,(240,575))] + [unit('A_1001_5',2,(120,260),hp=.85),
+              unit('A_1002_5',2,(240,210),hp=.5),unit('A_1005_5',2,(360,315),hp=.35)],
+         fx=[dict(kind='fswarm',src=0,tgt=i,at=.2,seed=i,variant=dict(flight=.4)) for i in (1,2,3)],
+         hp=[dict(unit=2,at=.6,value=.26),dict(unit=3,at=.6,value=.11)],
+         texts=[hit(1,.6,'破盾 · 诅咒',VIOLET),hit(2,.6,'-1200',WHITE),hit(3,.6,'-1200',WHITE)]),
     dict(id='annie', title='安妮·新春 · 迎春爆竹 / 瑞兽迎春（召唤）', dur=3.6,
          note='迎春爆竹：一枚点着引线的红爆竹翻滚着抛向前排，接连三声噼啪炸响，红纸屑和金火花四溅，相邻敌人也挨一小响。瑞兽迎春：提伯斯以舞狮狮头的样子在红金彩屑中登场，金环和烟花火星散开；随后提伯斯一跺脚，红金冲击波扩散，本路每个敌人身上金币火花迸溅（眩晕前排）。提伯斯脚下常驻一圈淡金色光环。',
          units=[unit('A_1221_6', 1, (200, 590), label='安妮·新春'), unit('A_2020_6', 1, OFF)] + enemies((240, 300), (196, 214)),
@@ -282,6 +281,7 @@ def harness_source():
     swap('textures[id]=demonFxPaint105(id);', 'textures[id]=heroFxPaintD106(id);')
     swap('demonFxLife105(fx.kind)', 'heroFxLifeD106(fx.kind)')
     swap('demonFxSprites105(fx.kind,', 'heroFxSpritesD106(fx.kind,')
+    swap('int(fx.seed || 1),sprites);', 'int(fx.seed || 1),sprites,fx.variant);')
     # Ground kinds (Chronobreak) aim at a lane point instead of a unit.
     swap('var dst:Array=unitAt(scene,fx.tgt!=undefined ? fx.tgt : fx.src,t);',
          'var dst:Array=fx.gx!=undefined ? [Number(fx.gx),Number(fx.gy)] : unitAt(scene,fx.tgt!=undefined ? fx.tgt : fx.src,t);')

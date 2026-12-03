@@ -436,13 +436,13 @@
       }
 
       // Sprites of one kind at time t: (sx,sy) is the caster, (tx,ty) the target.
-      public static function heroFxSpritesE106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      public static function heroFxSpritesE106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array, variant:Object = null) : void
       {
          switch(kind.charAt(0))
          {
             case "a": hfxEAoxing106(kind,t,sx,sy,tx,ty,seed,out);break;
             case "s": hfxEShaco106(kind,t,sx,sy,tx,ty,seed,out);break;
-            case "k": hfxEKayle106(kind,t,sx,sy,tx,ty,seed,out);break;
+            case "k": hfxEKayle106(kind,t,sx,sy,tx,ty,seed,out,variant);break;
             case "g": hfxEGraves106(kind,t,sx,sy,tx,ty,seed,out);break;
          }
       }
@@ -645,7 +645,7 @@
                break;
          }
       }
-      private static function hfxEKayle106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      private static function hfxEKayle106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array, variant:Object = null) : void
       {
          var GOLD:uint=0xFFD36B;var WHITE:uint=0xFFF4D6;var FLAME:uint=0xFF9A40;
          var S:Number=HFX_E_HIT106;var p:Number;var fade:Number;var x:Number;var y:Number;var a:Number;var top:Number;
@@ -668,18 +668,28 @@
                hfxESparks106(out,seed,t,tx,ty-10,6,S,.25,40,WHITE);
                break;
             case "kwave":
-               // Ascended basics: a flaming sword falls on each enemy of the lane.
-               if(t>=.24 && t<S+.06)
+               if(variant && variant.swords)
                {
-                  p=hfxInOut106((t-.24)/(S-.24));fade=t<S ? 1 : Math.max(0,1-(t-S)/.06);
-                  y=ty-150+130*p;
-                  hfxEP106(out,"streak",tx,y-70,.4,.9,Math.PI/2,.5*fade,FLAME);
-                  hfxEP106(out,"blade",tx,y-64,.5,.5,0,.85*fade,GOLD);
+                  // Three converging blades land together; leave the number above the impact clear.
+                  p=hfxInOut106(Math.min(1,t/S));fade=Math.min(1,t/.08)*Math.max(0,1-Math.max(0,t-S)/.08);
+                  hfxERing106(out,t,tx,ty-105,0,S,.25,.52,.50,GOLD);
+                  for(var blade:int=-1;blade<=1;blade++)
+                  {
+                     x=tx+blade*(30-16*p);y=ty-145+112*p-Math.abs(blade)*6;
+                     hfxEP106(out,"blade",x,y,blade==0 ? .44 : .31,blade==0 ? .40 : .29,blade*.19,.85*fade,blade==0 ? WHITE : GOLD);
+                  }
+                  hfxERing106(out,t,tx,ty+6,S,.30,.18,.70,.65,GOLD);
+                  hfxESparks106(out,seed,t,tx,ty-12,5,S,.28,32,FLAME);
                }
-               hfxEFlash106(out,"flame",t,tx,ty-24,S,.3,.35,.75,.8,FLAME);
-               hfxEFlash106(out,"glow",t,tx,ty-10,S,.28,.5,1.2,.8,GOLD);
-               hfxERing106(out,t,tx,ty+10,S,.32,.4,1.1,.6,GOLD);
-               hfxESparks106(out,seed,t,tx,ty-10,7,S,.3,46,WHITE);
+               else
+               {
+                  p=Math.min(1,t/S);a=Math.atan2(ty-sy,tx-sx);
+                  x=sx+(tx-sx)*p;y=sy-14+(ty-sy)*p;
+                  fade=Math.min(1,t/.06)*Math.max(0,1-Math.max(0,t-S)/.12);
+                  hfxEP106(out,"crescent",x,y,.36,.86,a,.82*fade,WHITE);
+                  hfxEFlash106(out,"glow",t,tx,ty-14,S,.16,.24,.52,.48,GOLD);
+                  hfxEP106(out,"crescent",x-Math.cos(a)*12,y-Math.sin(a)*12,.42,.96,a,.54*fade,GOLD);
+               }
                break;
             case "kjudge":
                // Divine judgement: the sky opens above the enemy and a great flaming sword plunges down.

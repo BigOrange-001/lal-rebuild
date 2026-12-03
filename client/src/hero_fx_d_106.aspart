@@ -27,6 +27,7 @@
             case "crescent": return [256,128];
             case "star": return [64,64];
             case "heart": return [96,96];
+            case "healCross": return [64,64];
             case "note": return [48,64];
             case "feather": return [48,128];
             case "shard": return [32,96];
@@ -114,6 +115,13 @@
                g.beginFill(W,1);
                g.moveTo(32,1);g.curveTo(35,29,63,32);g.curveTo(35,35,32,63);g.curveTo(29,35,1,32);g.curveTo(29,29,32,1);g.endFill();
                hfxDDraw106(bmp,shape,.4,W,6);
+               break;
+            case "healCross":
+               g.beginFill(W,1);
+               g.drawRoundRect(24,7,16,50,4,4);g.endFill();
+               g.beginFill(W,1);
+               g.drawRoundRect(7,24,50,16,4,4);g.endFill();
+               hfxDDraw106(bmp,shape,.3,W,4);
                break;
             case "heart":
                m.createGradientBox(80,76,Math.PI/2,8,8);
@@ -555,7 +563,7 @@
       }
 
       // Sprites of one kind at time t: (sx,sy) is the caster, (tx,ty) the target (or ground point).
-      public static function heroFxSpritesD106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      public static function heroFxSpritesD106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array, variant:Object = null) : void
       {
          switch(kind.charAt(0))
          {
@@ -563,7 +571,7 @@
             case "a": hfxDAhri106(kind,t,sx,sy,tx,ty,seed,out);break;
             case "r": hfxDRiven106(kind,t,sx,sy,tx,ty,seed,out);break;
             case "n": hfxDAnivia106(kind,t,sx,sy,tx,ty,seed,out);break;
-            case "f": hfxDFiddle106(kind,t,sx,sy,tx,ty,seed,out);break;
+            case "f": hfxDFiddle106(kind,t,sx,sy,tx,ty,seed,out,variant);break;
             case "e": hfxDAnnie106(kind,t,sx,sy,tx,ty,seed,out);break;
             case "k": hfxDEkko106(kind,t,sx,sy,tx,ty,seed,out);break;
          }
@@ -1097,12 +1105,52 @@
             hfxDMotes106(out,"dot",seed,t,sx,sy+20,8,.2,1,90,80,.35,WHITE);
          }
       }
-      private static function hfxDFiddle106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      private static function hfxDFiddle106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array, variant:Object = null) : void
       {
          var ang:Number=Math.atan2(ty-sy,tx-sx);if(tx==sx && ty==sy) ang=-Math.PI/2;
          var dx:Number=tx-sx;var dy:Number=ty-sy;var nx:Number=-Math.sin(ang);var ny:Number=Math.cos(ang);
          var i:int;var n:int;var p:Number;var u:Number;var s:Number;var f:Number;var e:Number;var px:Number;var py:Number;var r:Number;var w:Number;var big:Boolean;
          var DARK:uint=0x1A0E24;var VIOLET:uint=0x8A4CE0;var EERIE:uint=0xC8F050;var SOUL:uint=0x9CFFB4;
+         if(variant && kind=="fdrain")
+         {
+            hfxDRing106(out,t,tx,ty-10,0,.18,.16,.48,.65,VIOLET);
+            if(variant.drained && t<=variant.flight)
+            {
+               // A thin tether with its broad end at the victim. Its brighter crest runs home.
+               p=t/variant.flight;
+               e=hfxDEnv106(t,0,variant.flight+.04,.02,.10);
+               hfxDBeam106(out,"streak",sx,sy-16,tx,ty-16,.23,.72*e,SOUL);
+               f=hfxInOut106(p);
+               var tail:Number=Math.max(0,f-.30);
+               var pulse:Number=.74+.26*Math.cos(p*Math.PI*6);
+               hfxDBeam106(out,"streak",tx-dx*tail,ty-16-dy*tail,tx-dx*f,ty-16-dy*f,
+                  .57,.85*pulse,0xBCFFDB);
+            }
+            return;
+         }
+         if(variant && kind=="fsoul")
+         {
+            // One pulse at the collector, regardless of the number of souls returned.
+            e=hfxDEnv106(t,0,.48,.05,.25);
+            hfxDRing106(out,t,sx,sy+6,0,.42,.18,.63,.66,SOUL);
+            py=sy-22-26*Math.min(1,t/.48);
+            hfxDP106(out,"healCross",sx,py,.52,.52,0,.85*e,0x77FF9C,false);
+            return;
+         }
+         if(variant && kind=="fswarm")
+         {
+            p=Math.min(1,t/variant.flight);
+            if(t<variant.flight)
+            {
+               px=sx+dx*p;py=sy+dy*p-16-28*Math.sin(p*Math.PI);
+               r=Math.atan2(dy-28*Math.PI*Math.cos(p*Math.PI),dx);
+               hfxDP106(out,"glow",px,py,.54,.40,r,.52,VIOLET);
+               hfxDCrow106(out,px,py,r,.6,t*3,.85);
+            }
+            hfxDFlash106(out,"glow",t,tx,ty-16,variant.flight,.22,.24,.58,.65,VIOLET);
+            hfxDMotes106(out,"feather",seed,t,tx,ty-16,4,variant.flight,.32,42,-28,.17,DARK,false);
+            return;
+         }
          if(kind=="fdrain")
          {
             // Soul Siphon: a wavering tether, the target's soul drawn out along it.

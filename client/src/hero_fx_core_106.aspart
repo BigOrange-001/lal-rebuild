@@ -95,8 +95,8 @@
          else if(group=="a") heroFxSpritesA106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="b") heroFxSpritesB106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="c") heroFxSpritesC106(local,t,sx,sy,tx,ty,seed,out);
-         else if(group=="d") heroFxSpritesD106(local,t,sx,sy,tx,ty,seed,out);
-         else if(group=="e") heroFxSpritesE106(local,t,sx,sy,tx,ty,seed,out);
+         else if(group=="d") heroFxSpritesD106(local,t,sx,sy,tx,ty,seed,out,p);
+         else if(group=="e") heroFxSpritesE106(local,t,sx,sy,tx,ty,seed,out,p);
          if(out.length>first+HFX_MAX_SPRITES106) out.length=first+HFX_MAX_SPRITES106;
          for(var i:int=first;i<out.length;i++) out[i].k=group+":"+out[i].k;
       }

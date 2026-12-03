@@ -1649,14 +1649,28 @@ package com.meng52.game.module.avatar
          var main:Number=stage>=3 ? trueSkillCoefficient104(Number(passive[5])) : Number(passive[4]);
          var splash:Number=trueSkillCoefficient104(Number(passive[6]));
          for each(target in targets) positions.push(target.pos);
+         if(!targets.length) return 0;
+         if(stage>=3)
+         {
+            for each(target in targets) decemberFx106("e:kwave",target,0,null,{swords:true});
+         }
+         else
+         {
+            // sixStarLane105 orders targets by distance from the attacker.
+            decemberFx106("e:kwave",targets[targets.length-1]);
+         }
+         if(!GameMapLayer.isFastest && GameMapLayer.gl)
+            GameMapLayer.gl.delayCall(attackTween,GameMap.actionDelay,this,aim);
          var attack:Object=beginAbilityAttack(this,"basic");
+         var batch:Object=beginParallelVisualBatch();
          try
          {
+            setParallelVisualWave(batch,1,HFX_E_HIT106);
             for each(target in targets)
             {
                var before:int=target.hp;
                if(sixFollowupHit105(target,main,
-                  stage>=3 ? 3 : avatarData.damageType,String(passive[3])))
+                  stage>=3 ? 3 : avatarData.damageType,TIMED_HIT_FX106))
                {
                   var lost:int=Math.max(0,before-target.hp);
                   total+=lost;
@@ -1671,13 +1685,14 @@ package com.meng52.game.module.avatar
                      if(i!=j && Math.abs(positions[i]-positions[j])<=200)
                      {
                         before=target.hp;
-                        sixStarHit105(target,splash,3,String(passive[3]));
+                        sixStarHit105(target,splash,3,TIMED_HIT_FX106);
                         total+=Math.max(0,before-target.hp);
                      }
                }
          }
          finally
          {
+            endParallelVisualBatch(batch);
             endAbilityAttack(attack);
             emitModEvent("basic_attack",this,aim);
          }
@@ -8519,8 +8534,8 @@ package com.meng52.game.module.avatar
          else if(group=="a") heroFxSpritesA106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="b") heroFxSpritesB106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="c") heroFxSpritesC106(local,t,sx,sy,tx,ty,seed,out);
-         else if(group=="d") heroFxSpritesD106(local,t,sx,sy,tx,ty,seed,out);
-         else if(group=="e") heroFxSpritesE106(local,t,sx,sy,tx,ty,seed,out);
+         else if(group=="d") heroFxSpritesD106(local,t,sx,sy,tx,ty,seed,out,p);
+         else if(group=="e") heroFxSpritesE106(local,t,sx,sy,tx,ty,seed,out,p);
          if(out.length>first+HFX_MAX_SPRITES106) out.length=first+HFX_MAX_SPRITES106;
          for(var i:int=first;i<out.length;i++) out[i].k=group+":"+out[i].k;
       }
@@ -9129,6 +9144,8 @@ package com.meng52.game.module.avatar
 
       private function volleyMode106(ctx:Object, basic:Boolean, target:Avatar, kind:int, effect:String) : String
       {
+         // The caller has already scheduled the artwork and positioned the clock at contact.
+         if(effect==TIMED_HIT_FX106) return "control";
          if(!ctx || ctx.owner !== this || !target || kind < 0 || kind > 4) return null;
          if(kind==4 || target.team==team)
          {
@@ -18250,6 +18267,7 @@ package com.meng52.game.module.avatar
             case "crescent": return [256,128];
             case "star": return [64,64];
             case "heart": return [96,96];
+            case "healCross": return [64,64];
             case "note": return [48,64];
             case "feather": return [48,128];
             case "shard": return [32,96];
@@ -18337,6 +18355,13 @@ package com.meng52.game.module.avatar
                g.beginFill(W,1);
                g.moveTo(32,1);g.curveTo(35,29,63,32);g.curveTo(35,35,32,63);g.curveTo(29,35,1,32);g.curveTo(29,29,32,1);g.endFill();
                hfxDDraw106(bmp,shape,.4,W,6);
+               break;
+            case "healCross":
+               g.beginFill(W,1);
+               g.drawRoundRect(24,7,16,50,4,4);g.endFill();
+               g.beginFill(W,1);
+               g.drawRoundRect(7,24,50,16,4,4);g.endFill();
+               hfxDDraw106(bmp,shape,.3,W,4);
                break;
             case "heart":
                m.createGradientBox(80,76,Math.PI/2,8,8);
@@ -18778,7 +18803,7 @@ package com.meng52.game.module.avatar
       }
 
       // Sprites of one kind at time t: (sx,sy) is the caster, (tx,ty) the target (or ground point).
-      public static function heroFxSpritesD106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      public static function heroFxSpritesD106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array, variant:Object = null) : void
       {
          switch(kind.charAt(0))
          {
@@ -18786,7 +18811,7 @@ package com.meng52.game.module.avatar
             case "a": hfxDAhri106(kind,t,sx,sy,tx,ty,seed,out);break;
             case "r": hfxDRiven106(kind,t,sx,sy,tx,ty,seed,out);break;
             case "n": hfxDAnivia106(kind,t,sx,sy,tx,ty,seed,out);break;
-            case "f": hfxDFiddle106(kind,t,sx,sy,tx,ty,seed,out);break;
+            case "f": hfxDFiddle106(kind,t,sx,sy,tx,ty,seed,out,variant);break;
             case "e": hfxDAnnie106(kind,t,sx,sy,tx,ty,seed,out);break;
             case "k": hfxDEkko106(kind,t,sx,sy,tx,ty,seed,out);break;
          }
@@ -19320,12 +19345,52 @@ package com.meng52.game.module.avatar
             hfxDMotes106(out,"dot",seed,t,sx,sy+20,8,.2,1,90,80,.35,WHITE);
          }
       }
-      private static function hfxDFiddle106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      private static function hfxDFiddle106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array, variant:Object = null) : void
       {
          var ang:Number=Math.atan2(ty-sy,tx-sx);if(tx==sx && ty==sy) ang=-Math.PI/2;
          var dx:Number=tx-sx;var dy:Number=ty-sy;var nx:Number=-Math.sin(ang);var ny:Number=Math.cos(ang);
          var i:int;var n:int;var p:Number;var u:Number;var s:Number;var f:Number;var e:Number;var px:Number;var py:Number;var r:Number;var w:Number;var big:Boolean;
          var DARK:uint=0x1A0E24;var VIOLET:uint=0x8A4CE0;var EERIE:uint=0xC8F050;var SOUL:uint=0x9CFFB4;
+         if(variant && kind=="fdrain")
+         {
+            hfxDRing106(out,t,tx,ty-10,0,.18,.16,.48,.65,VIOLET);
+            if(variant.drained && t<=variant.flight)
+            {
+               // A thin tether with its broad end at the victim. Its brighter crest runs home.
+               p=t/variant.flight;
+               e=hfxDEnv106(t,0,variant.flight+.04,.02,.10);
+               hfxDBeam106(out,"streak",sx,sy-16,tx,ty-16,.23,.72*e,SOUL);
+               f=hfxInOut106(p);
+               var tail:Number=Math.max(0,f-.30);
+               var pulse:Number=.74+.26*Math.cos(p*Math.PI*6);
+               hfxDBeam106(out,"streak",tx-dx*tail,ty-16-dy*tail,tx-dx*f,ty-16-dy*f,
+                  .57,.85*pulse,0xBCFFDB);
+            }
+            return;
+         }
+         if(variant && kind=="fsoul")
+         {
+            // One pulse at the collector, regardless of the number of souls returned.
+            e=hfxDEnv106(t,0,.48,.05,.25);
+            hfxDRing106(out,t,sx,sy+6,0,.42,.18,.63,.66,SOUL);
+            py=sy-22-26*Math.min(1,t/.48);
+            hfxDP106(out,"healCross",sx,py,.52,.52,0,.85*e,0x77FF9C,false);
+            return;
+         }
+         if(variant && kind=="fswarm")
+         {
+            p=Math.min(1,t/variant.flight);
+            if(t<variant.flight)
+            {
+               px=sx+dx*p;py=sy+dy*p-16-28*Math.sin(p*Math.PI);
+               r=Math.atan2(dy-28*Math.PI*Math.cos(p*Math.PI),dx);
+               hfxDP106(out,"glow",px,py,.54,.40,r,.52,VIOLET);
+               hfxDCrow106(out,px,py,r,.6,t*3,.85);
+            }
+            hfxDFlash106(out,"glow",t,tx,ty-16,variant.flight,.22,.24,.58,.65,VIOLET);
+            hfxDMotes106(out,"feather",seed,t,tx,ty-16,4,variant.flight,.32,42,-28,.17,DARK,false);
+            return;
+         }
          if(kind=="fdrain")
          {
             // Soul Siphon: a wavering tether, the target's soul drawn out along it.
@@ -20513,13 +20578,13 @@ package com.meng52.game.module.avatar
       }
 
       // Sprites of one kind at time t: (sx,sy) is the caster, (tx,ty) the target.
-      public static function heroFxSpritesE106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      public static function heroFxSpritesE106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array, variant:Object = null) : void
       {
          switch(kind.charAt(0))
          {
             case "a": hfxEAoxing106(kind,t,sx,sy,tx,ty,seed,out);break;
             case "s": hfxEShaco106(kind,t,sx,sy,tx,ty,seed,out);break;
-            case "k": hfxEKayle106(kind,t,sx,sy,tx,ty,seed,out);break;
+            case "k": hfxEKayle106(kind,t,sx,sy,tx,ty,seed,out,variant);break;
             case "g": hfxEGraves106(kind,t,sx,sy,tx,ty,seed,out);break;
          }
       }
@@ -20722,7 +20787,7 @@ package com.meng52.game.module.avatar
                break;
          }
       }
-      private static function hfxEKayle106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array) : void
+      private static function hfxEKayle106(kind:String, t:Number, sx:Number, sy:Number, tx:Number, ty:Number, seed:int, out:Array, variant:Object = null) : void
       {
          var GOLD:uint=0xFFD36B;var WHITE:uint=0xFFF4D6;var FLAME:uint=0xFF9A40;
          var S:Number=HFX_E_HIT106;var p:Number;var fade:Number;var x:Number;var y:Number;var a:Number;var top:Number;
@@ -20745,18 +20810,28 @@ package com.meng52.game.module.avatar
                hfxESparks106(out,seed,t,tx,ty-10,6,S,.25,40,WHITE);
                break;
             case "kwave":
-               // Ascended basics: a flaming sword falls on each enemy of the lane.
-               if(t>=.24 && t<S+.06)
+               if(variant && variant.swords)
                {
-                  p=hfxInOut106((t-.24)/(S-.24));fade=t<S ? 1 : Math.max(0,1-(t-S)/.06);
-                  y=ty-150+130*p;
-                  hfxEP106(out,"streak",tx,y-70,.4,.9,Math.PI/2,.5*fade,FLAME);
-                  hfxEP106(out,"blade",tx,y-64,.5,.5,0,.85*fade,GOLD);
+                  // Three converging blades land together; leave the number above the impact clear.
+                  p=hfxInOut106(Math.min(1,t/S));fade=Math.min(1,t/.08)*Math.max(0,1-Math.max(0,t-S)/.08);
+                  hfxERing106(out,t,tx,ty-105,0,S,.25,.52,.50,GOLD);
+                  for(var blade:int=-1;blade<=1;blade++)
+                  {
+                     x=tx+blade*(30-16*p);y=ty-145+112*p-Math.abs(blade)*6;
+                     hfxEP106(out,"blade",x,y,blade==0 ? .44 : .31,blade==0 ? .40 : .29,blade*.19,.85*fade,blade==0 ? WHITE : GOLD);
+                  }
+                  hfxERing106(out,t,tx,ty+6,S,.30,.18,.70,.65,GOLD);
+                  hfxESparks106(out,seed,t,tx,ty-12,5,S,.28,32,FLAME);
                }
-               hfxEFlash106(out,"flame",t,tx,ty-24,S,.3,.35,.75,.8,FLAME);
-               hfxEFlash106(out,"glow",t,tx,ty-10,S,.28,.5,1.2,.8,GOLD);
-               hfxERing106(out,t,tx,ty+10,S,.32,.4,1.1,.6,GOLD);
-               hfxESparks106(out,seed,t,tx,ty-10,7,S,.3,46,WHITE);
+               else
+               {
+                  p=Math.min(1,t/S);a=Math.atan2(ty-sy,tx-sx);
+                  x=sx+(tx-sx)*p;y=sy-14+(ty-sy)*p;
+                  fade=Math.min(1,t/.06)*Math.max(0,1-Math.max(0,t-S)/.12);
+                  hfxEP106(out,"crescent",x,y,.36,.86,a,.82*fade,WHITE);
+                  hfxEFlash106(out,"glow",t,tx,ty-14,S,.16,.24,.52,.48,GOLD);
+                  hfxEP106(out,"crescent",x-Math.cos(a)*12,y-Math.sin(a)*12,.42,.96,a,.54*fade,GOLD);
+               }
                break;
             case "kjudge":
                // Divine judgement: the sky opens above the enemy and a great flaming sword plunges down.
@@ -22028,6 +22103,74 @@ package com.meng52.game.module.avatar
          return GameMap.currentMap.getFinalPos(unit.team,dst,unit.pos);
       }
 
+      private static const TIMED_HIT_FX106:String = "timed_hit106";
+      private static const SOUL_RETURN106:Number = .48;
+      private static const CROW_FLIGHT106:Number = .40;
+
+      private function winterSiphonPulse106() : void
+      {
+         var drain:Object=abilityState.fiddleDrain;
+         var total:Number=0;
+         var batch:Object=beginParallelVisualBatch();
+         try
+         {
+            for each(var unit:Avatar in abilityAllEnemies())
+            {
+               if(hp<=0 || !abilityState.fiddleDrain) break;
+               setParallelVisualWave(batch,0);
+               var before:int=unit.hp;
+               sixNextRaw105(unit,getDamage()*Number(drain.damage),2,TIMED_HIT_FX106);
+               var lost:int=Math.max(0,before-Math.max(0,unit.hp));
+               total+=lost;
+               setParallelVisualWave(batch,0);
+               decemberFx106("d:fdrain",unit,0,null,{drained:lost>0,flight:SOUL_RETURN106});
+            }
+            if(total>0 && hp>0)
+            {
+               setParallelVisualWave(batch,1,SOUL_RETURN106);
+               var healAt:Number=GameMap.actionDelay;
+               var hpBeforeHeal:int=hp;
+               rangedHeal106(this,total*Number(drain.recovery));
+               if(hp>hpBeforeHeal) decemberFx106("d:fsoul",this,healAt-GameMap.actionDelay,null,{heal:true});
+            }
+         }
+         finally {endParallelVisualBatch(batch);}
+      }
+
+      private function winterReleaseCrows106() : void
+      {
+         var targets:Array=abilityAllEnemies();
+         var unit:Avatar;
+         for each(unit in targets) decemberFx106("d:fswarm",unit,0,null,{flight:CROW_FLIGHT106});
+         var batch:Object=beginParallelVisualBatch();
+         try
+         {
+            for each(unit in targets)
+            {
+               setParallelVisualWave(batch,1,CROW_FLIGHT106);
+               var impact:Number=GameMap.actionDelay;
+               if(unit.hpRate>.5)
+               {
+                  var hadShield:Boolean=unit.shieldValue104()>0;
+                  unit.removeBuff("shield");
+                  unit.addBuff("curse",1,0,0,-1,this);
+                  if(hadShield && unit.shieldValue104()<=0) decemberFx106("b:fiddle_break",unit,impact-GameMap.actionDelay);
+                  if(unit.buffs.curse) decemberFx106("b:fiddle_hex",unit,impact-GameMap.actionDelay);
+               }
+               else
+               {
+                  sixNextRaw105(unit,getDamage()*1.2,3,TIMED_HIT_FX106);
+                  if(unit.hp>0)
+                  {
+                     abilityControl(unit,"silence",2);
+                     if(unit.buffs.silence) decemberFx106("b:fiddle_silence",unit,impact-GameMap.actionDelay);
+                  }
+               }
+            }
+         }
+         finally {endParallelVisualBatch(batch);}
+      }
+
       private function winterEvent106(event:String, target:Avatar, overflow:Number) : void
       {
          var unit:Avatar;
@@ -22036,41 +22179,12 @@ package com.meng52.game.module.avatar
             if(event=="death") {interruptSiphon106();delete abilityState.fiddleGhost;}
             if(event=="turn_end" && hp>0 && abilityState.fiddleDrain)
             {
-               var drain:Object=abilityState.fiddleDrain;
-               var total:Number=0;
-               for each(unit in abilityAllEnemies())
-               {
-                  if(hp<=0 || !abilityState.fiddleDrain) break;
-                  var before:int=unit.hp;
-                  decemberFx106("d:fdrain",unit);
-                  sixNextRaw105(unit,getDamage()*Number(drain.damage),2,"FX60_MAGIC");
-                  total+=Math.max(0,before-Math.max(0,unit.hp));
-               }
-               if(total>0 && hp>0) rangedHeal106(this,total*Number(drain.recovery));
+               winterSiphonPulse106();
             }
             if(event=="turn_start" && abilityState.fiddleGhost && hp>0)
             {
                delete abilityState.fiddleGhost;
-               for each(unit in abilityAllEnemies())
-               {
-                  if(unit.hpRate>.5)
-                  {
-                     var hadShield:Boolean=unit.shieldValue104()>0;
-                     unit.removeBuff("shield");
-                     unit.addBuff("curse",1,0,0,-1,this);
-                     if(hadShield && unit.shieldValue104()<=0) decemberFx106("b:fiddle_break",unit);
-                     if(unit.buffs.curse) decemberFx106("b:fiddle_hex",unit,hadShield ? .10 : 0);
-                  }
-                  else
-                  {
-                     sixNextRaw105(unit,getDamage()*1.2,3,"FX60_MAGIC");
-                     if(unit.hp>0)
-                     {
-                        abilityControl(unit,"silence",2);
-                        if(unit.buffs.silence) decemberFx106("b:fiddle_silence",unit);
-                     }
-                  }
-               }
+               winterReleaseCrows106();
             }
             if(event=="healed" && overflow>0 && skillB && skillB.skills.length && skillB.skills[0][1]=="dec_fiddle_p" && !abilityState.fiddleSharing)
             {
@@ -22132,9 +22246,9 @@ package com.meng52.game.module.avatar
          return result;
       }
 
-      private function decemberFx106(kind:String, target:Avatar, delay:Number=0, soundKey:String=null) : void
+      private function decemberFx106(kind:String, target:Avatar, delay:Number=0, soundKey:String=null, variant:Object=null) : void
       {
-         heroFx106(kind,target,{delay:delay,soundKey:soundKey,launchLane:line,launchPos:pos,launchOffset:offset,
+         heroFx106(kind,target,{delay:delay,soundKey:soundKey,p:variant,launchLane:line,launchPos:pos,launchOffset:offset,
             hitLane:target.line,hitPos:target.pos,hitOffset:target.offset});
       }
 

@@ -127,12 +127,14 @@ SCENES = [
          marks=[mark('k_guard', ['wing', 'wing'], 2.3)],
          texts=[hit(2, .1 + HIT, '-980'), hit(2, .6 + HIT, '-980'), hit(2, 1.2 + HIT, '-3420', GOLD, 26), hit(1, 1.75 + .5, '+1460', GREEN)]),
     dict(id='kayle_ascend', title='凯尔 · 登神长阶（第二、三阶段普攻）', dur=2.4,
-         note='登神长阶：头顶一圈淡金光环，身后每进一阶多亮一根羽毛（最多 4 根）。第二阶段起普攻改为本路所有敌人：每名敌人头上各落下一柄燃烧的金剑，火焰炸开、金环扩散。',
-         units=[unit('A_1120_6', 1, (240, 620), label='凯尔')] + enemies((240, 330), (240, 250), (240, 170)),
-         fx=[dict(kind='kwave', src=0, tgt=i, at=.2, seed=90 + i) for i in (1, 2, 3)]
-         + [dict(kind='kwave', src=0, tgt=i, at=1.2, seed=94 + i) for i in (1, 2, 3)],
-         marks=[mark('k_ascend', ['ring', 'feather', 'feather', 'feather'], 0, count=3)],
-         texts=[hit(i, .2 + HIT, '-1840', GOLD) for i in (1, 2, 3)] + [hit(i, 1.2 + HIT, '-1840', GOLD) for i in (1, 2, 3)]),
+         note='第二阶段发出一道金色波，同路敌人同时受击。第三阶段每名敌人头顶同时落下三柄剑；靠近其他敌人的单位还承受溅射。',
+         units=[unit('A_1120_6', 1, (240, 620), label='凯尔')] + enemies((240, 400), (240, 290), (240, 150)),
+         fx=[dict(kind='kwave', src=0, tgt=3, at=.15, seed=90)]
+         + [dict(kind='kwave', src=0, tgt=i, at=1.3, seed=94+i, variant=dict(swords=True)) for i in (1,2,3)],
+         hp=[dict(unit=i,at=.15+HIT,value=.82) for i in (1,2,3)]
+         + [dict(unit=i,at=1.3+HIT,value=.56 if i<3 else .62) for i in (1,2,3)],
+         texts=[hit(i, .15+HIT, '-1840', GOLD) for i in (1,2,3)]
+         + [hit(i, 1.3+HIT, '-2000  -650' if i<3 else '-2000', WHITE) for i in (1,2,3)]),
     dict(id='graves', title='男枪 · 霰弹普攻 / 霰弹轰击', dur=2.8,
          note='普攻：枪口炸出尖刺状火光、喷出一小团硝烟，弹壳翻着跟头抛出；七颗弹丸扇形散开打在目标身上，各自冒出火星和小烟。霰弹轰击：一圈硝烟烟圈从他身上升起、橙色火星飘起（永久攻防加成），随后同样的一枪覆盖目标和附近敌人。之后他肩头一直冒着一缕青烟，腰间一枚弹壳不时反光（硬汉状态）。',
          units=[unit('A_1053_6', 1, (240, 600), label='男枪')] + enemies((240, 330), (140, 250), (340, 250)),
@@ -233,6 +235,7 @@ def harness_source():
     swap('textures[id]=demonFxPaint105(id);', 'textures[id]=heroFxPaintE106(id);')
     swap('demonFxLife105(fx.kind)', 'heroFxLifeE106(fx.kind)')
     swap('demonFxSprites105(fx.kind,', 'heroFxSpritesE106(fx.kind,')
+    swap('int(fx.seed || 1),sprites);', 'int(fx.seed || 1),sprites,fx.variant);')
     start = code.index('         var sheet:BitmapData=new BitmapData(1500,300')
     end = code.index('         save(sheet,outDir.resolvePath("textures.png"));')
     code = code[:start] + SHEET % json.dumps(textures()) + code[end:]

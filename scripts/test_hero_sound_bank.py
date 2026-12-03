@@ -58,7 +58,7 @@ function heroFxGround106(){return null}
 function heroSound106(key){assert.ok(cues.has(key),key);played.push(key)}
 function heroFxStart106(kind,source,target,extra,battle){START}
 function heroFx106(kind,target,extra){QUEUE}
-function decemberFx106(kind,target,delay=0,soundKey=null){DECEMBER}
+function decemberFx106(kind,target,delay=0,soundKey=null,variant=null){DECEMBER}
 const actor={line:0,pos:80,offset:0};
 decemberFx106.call(actor,"b:zed_cut",actor,.18);
 decemberFx106.call(actor,"c:kbolt",actor,0,"winter:void_bolt");
@@ -84,25 +84,48 @@ assert.equal(scheduled.length,2);
     def test_ghost_feedback_matches_resolved_targets(self):
         avatar = (ROOT / "client/src/stages/137_Avatar.as").read_text("utf8")
         script = r'''const assert=require("node:assert/strict");
+const int=Math.trunc, GameMap={actionDelay:0}, parallelVisualBatches=[], currentAbilityAttack=()=>null;
+const TIMED_HIT_FX106="timed_hit106", CROW_FLIGHT106=.40, SOUL_RETURN106=.48;
 const events=[];
+function beginParallelVisualBatch(){BEGIN}
+function setParallelVisualWave(batch,wave,step=.15){WAVE}
+function endParallelVisualBatch(batch){END}
+function record(kind,id,delay=0){events.push([kind,id,Math.round((GameMap.actionDelay+delay)*100)])}
 function foe(id,hpRate,shield,immune=false){
     return {id,hpRate,shield,hp:10,buffs:{},immune,
         shieldValue104(){return this.shield},removeBuff(){this.shield=0},
         addBuff(kind){if(!this.immune)this.buffs[kind]=true}};
 }
 const foes=[foe("ward",.8,40),foe("bare",.7,0),foe("half",.5,20),foe("immune",.3,0,true)];
-const caster={avatarData:{id:"A_1218_6"},abilityState:{fiddleGhost:true},hp:100,
-    getDamage:()=>50,abilityAllEnemies:()=>foes,sixNextRaw105(){},
+const caster={id:"caster",avatarData:{id:"A_1218_6"},abilityState:{fiddleGhost:true},hp:100,
+    getDamage:()=>50,abilityAllEnemies:()=>foes,
+    sixNextRaw105(unit,amount,type,effect){
+        assert.equal(effect,TIMED_HIT_FX106);record("hit",unit.id);
+        if(!unit.immune)unit.hp-=4;GameMap.actionDelay+=.17;
+    },
+    rangedHeal106(unit,amount){unit.hp+=amount;record("heal",amount)},
     abilityControl(unit,kind){unit.addBuff(kind)},
-    decemberFx106(kind,unit){events.push([kind,unit.id])}};
+    decemberFx106(kind,unit,delay=0,key=null,p=null){record(kind,unit.id,delay);
+        if(kind=="d:fdrain")assert.equal(p.drained,!unit.immune)},
+    winterReleaseCrows106(){with(this){CROWS}},
+    winterSiphonPulse106(){with(this){DRAIN}}};
 function winterEvent(event,target,overflow){with(this){BODY}}
 winterEvent.call(caster,"turn_start",null,0);
-assert.deepEqual(events,[["b:fiddle_break","ward"],["b:fiddle_hex","ward"],
-                         ["b:fiddle_hex","bare"],["b:fiddle_silence","half"]]);
+assert.deepEqual(events,[...foes.map(u=>["d:fswarm",u.id,0]),["b:fiddle_break","ward",40],
+    ["b:fiddle_hex","ward",40],["b:fiddle_hex","bare",40],["hit","half",40],
+    ["b:fiddle_silence","half",40],["hit","immune",40]]);
 winterEvent.call(caster,"turn_start",null,0);
-assert.equal(events.length,4);
+assert.equal(events.length,10);
+events.length=0;GameMap.actionDelay=0;caster.abilityState.fiddleDrain={damage:1.75,recovery:.5};
+winterEvent.call(caster,"turn_end",null,0);
+assert.deepEqual(events,[...foes.flatMap(u=>[["hit",u.id,0],["d:fdrain",u.id,0]]),
+    ["heal",6,48],["d:fsoul","caster",48]]);
+assert.equal(parallelVisualBatches.length,0);
 '''
-        script = script.replace("BODY", method(avatar, "winterEvent106"))
+        for marker, name in {"BODY":"winterEvent106", "CROWS":"winterReleaseCrows106",
+                              "DRAIN":"winterSiphonPulse106", "BEGIN":"beginParallelVisualBatch",
+                              "WAVE":"setParallelVisualWave", "END":"endParallelVisualBatch"}.items():
+            script = script.replace(marker, method(avatar, name))
         subprocess.run(["node"], input=script, text=True, check=True)
 
     def test_specialized_state_marks(self):

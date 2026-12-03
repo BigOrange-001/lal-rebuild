@@ -28,6 +28,8 @@
 
       private function volleyMode106(ctx:Object, basic:Boolean, target:Avatar, kind:int, effect:String) : String
       {
+         // The caller has already scheduled the artwork and positioned the clock at contact.
+         if(effect==TIMED_HIT_FX106) return "control";
          if(!ctx || ctx.owner !== this || !target || kind < 0 || kind > 4) return null;
          if(kind==4 || target.team==team)
          {

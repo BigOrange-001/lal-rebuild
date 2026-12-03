@@ -143,6 +143,30 @@ for(const state of states)
    assert.ok(pose[5]>0&&pose[5]<=.55,state+' alpha '+pose[5]);
    assert.ok(Math.abs(pose[0])<=60&&Math.abs(pose[1])<=48,state+' strays from its unit');
   }
+// Spectral skin variants share the normal audio but have distinct travel and contact frames.
+function spectral(kind,t,p){
+ const out=[];heroFxSpritesD106(kind,t,240,560,120,250,7,out,p);return out;
+}
+const siphon=t=>spectral('fdrain',t,{drained:true,flight:.48});
+const beams=t=>siphon(t).filter(s=>s.k==='streak');
+const tip=s=>[s.x+128*s.sx*Math.cos(s.r),s.y+128*s.sx*Math.sin(s.r)];
+const close=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.01;
+const enemy=[120,234], caster=[240,544];
+let previous=-1;
+for(const t of [.09,.24,.40,.48]){
+ const [tether,crest]=beams(t);
+ assert.ok(close(tip(tether),enemy));
+ const head=tip(crest),progress=(head[1]-enemy[1])/(caster[1]-enemy[1]);
+ assert.ok(progress>previous && Math.abs(head[0]-(enemy[0]+120*progress))<.01);
+ assert.ok(crest.sy>tether.sy && !siphon(t).some(s=>s.k==='heart'));
+ previous=progress;
+}
+assert.ok(close(tip(beams(.48)[1]),caster));
+assert.equal(beams(.50).length,0);
+assert.ok(!spectral('fdrain',.25,{drained:false,flight:.48}).some(s=>s.k==='streak'));
+assert.equal(spectral('fsoul',.16,{heal:true}).filter(s=>s.k==='healCross').length,1);
+assert.equal(spectral('fswarm',.20,{flight:.4}).filter(s=>s.k==='crow').length,1);
+assert.ok(!spectral('fswarm',.41,{flight:.4}).some(s=>s.k==='crow'));
 assert.ok(!bad.length,bad.join(' | '));
 assert.equal(hfxDPose106('unknown',0,0,0,0),null);
 const one=[],two=[];heroFxSpritesD106('gverdict',.6,240,560,240,250,3,one);heroFxSpritesD106('gverdict',.6,240,560,240,250,3,two);

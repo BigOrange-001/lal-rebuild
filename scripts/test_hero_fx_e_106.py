@@ -135,6 +135,14 @@ for(const kind of kinds){
  assert.ok(seen>0,kind+' draws nothing');
  check(peak<=72,kind+' peak '+peak);
 }
+function kayleArt(t,variant){
+ const out=[];heroFxSpritesE106('kwave',t,240,560,240,250,7,out,variant);return out;
+}
+const blades=t=>kayleArt(t,{swords:true}).filter(s=>s.k==='blade');
+assert.equal(blades(.15).length,3);
+assert.ok(blades(.44).every((s,i)=>s.y>blades(.15)[i].y));
+assert.ok(!kayleArt(.22,null).some(s=>s.k==='blade'));
+assert.ok(kayleArt(.22,null).some(s=>s.k==='crescent' && s.y<560 && s.y>250));
 // Claimed native hits land HFX_E_HIT106 after the claim: every hit kind is brightest about then.
 for(const kind of ['achain','astorm','sstab','sdagger','kbolt','kwave','kjudge','gblast','gspray','gshell','gquick']){
  const at=t=>{const out=[];heroFxSpritesE106(kind,t,240,560,240,250,7,out);return out.filter(p=>p.k==='glow'&&Math.abs(p.y-240)<30).reduce((s,p)=>s+p.a*p.sx,0);};
@@ -270,6 +278,49 @@ class HeroFxGroupETests(unittest.TestCase):
         run = subprocess.run(['node'], input=source, text=True, encoding='utf-8', capture_output=True, cwd=ROOT)
         self.assertEqual(run.returncode, 0, run.stdout + '\n' + run.stderr)
         print(run.stdout.strip())
+
+    def test_ascended_attacks_share_impact_time(self):
+        from test_nightbringer_yasuo_effects import method
+        avatar = (ROOT / AVATAR).read_text('utf8')
+        script = r"""const assert=require("node:assert/strict"), int=Math.trunc;
+const HFX_E_HIT106=.47,TIMED_HIT_FX106="timed_hit106",GameMap={actionDelay:0},GameMapLayer={isFastest:true};
+const parallelVisualBatches=[],attack={}, currentAbilityAttack=()=>attack;
+function beginParallelVisualBatch(){BEGIN}
+function setParallelVisualWave(batch,wave,step=.15){WAVE}
+function prepareParallelVisualTarget(target,hit){TARGET}
+function endParallelVisualBatch(batch){END}
+const targets=[{pos:100},{pos:200},{pos:650}], fx=[], hits=[];
+function sixStarLane105(){return targets}
+function sixBatchPassive105(){return [0,0,0,"FX_A_1120_MAGIC",1,2,.5]}
+function trueSkillCoefficient104(n){return n}
+function beginAbilityAttack(){return attack}
+function endAbilityAttack(){}
+function emitModEvent(){}
+function applyBookAttackEffects(){}
+function decemberFx106(kind,target,delay,key,p){fx.push([kind,target.pos,!!p?.swords,GameMap.actionDelay])}
+function sixStarHit105(target,ratio,kind,effect){
+    prepareParallelVisualTarget(target,true);
+    assert.equal(effect,TIMED_HIT_FX106);hits.push([target.pos,ratio,GameMap.actionDelay]);
+    target.hp-=10;GameMap.actionDelay+=.21;
+}
+function sixFollowupHit105(...args){sixStarHit105(...args);return true}
+const avatarData={damageType:2};
+function basic(aim,stage){BODY}
+for(const stage of [2,3,4]){
+    GameMap.actionDelay=0;fx.length=hits.length=0;targets.forEach(u=>u.hp=100);
+    assert.equal(basic(targets[0],stage),stage==2?30:50);
+    assert.deepEqual(fx,(stage==2?[650]:[100,200,650]).map(pos=>["e:kwave",pos,stage>=3,0]));
+    const main=stage==2?1:2;
+    const expected=[[100,main,.47],[200,main,.47],[650,main,.47]];
+    if(stage>=3)expected.push([100,.5,.47],[200,.5,.47]);
+    assert.deepEqual(hits,expected);assert.equal(parallelVisualBatches.length,0);
+}
+"""
+        for marker, name in {"BODY":"sixBatchKayleAttack105", "BEGIN":"beginParallelVisualBatch",
+                             "WAVE":"setParallelVisualWave", "TARGET":"prepareParallelVisualTarget",
+                             "END":"endParallelVisualBatch"}.items():
+            script = script.replace(marker, method(avatar, name))
+        subprocess.run(["node"], input=script, text=True, check=True)
 
     def test_marks_stay_clear_of_the_health_bar(self):
         source = translate() + '\nconst out={};for(const s of %s)for(let i=0;i<5;i++)for(let t=0;t<4;t+=.05){const p=hfxEPose106(s,i,5,t,3);' \

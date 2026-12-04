@@ -83,6 +83,8 @@ class LaughingBatmanTests(unittest.TestCase):
                 battle = self.battle(lines)
                 owner = battle.a[0]
                 owner['_team'] = battle.a
+                owner['new_4attrs'].update(hit=100, flee=200, crit=300, tough=400)
+                battle._add_buff(owner, 'hitup', 1, 50)
                 captain = owner['leader_skill']['skills'][0]
                 with patch.object(battle, 'hit', return_value=True) as hit:
                     self.assertTrue(execute(battle, owner, 'car', captain))
@@ -90,6 +92,8 @@ class LaughingBatmanTests(unittest.TestCase):
                 bats = battle.a[1:]
                 self.assertEqual([unit['line'] for unit in bats], expected)
                 self.assertTrue(all(unit['hp'] == 5000 and battle._buff(unit, 'summon').round == 3 for unit in bats))
+                for bat in bats:
+                    self.assertEqual(bat['new_4attrs'], dict(hit=150, flee=200, crit=300, tough=400))
                 bat = bats[-1]
                 owner_front, owner_rear = battle.b[-1], battle.b[-2]
                 owner_rear['pos'] = owner_front['pos'] - 300

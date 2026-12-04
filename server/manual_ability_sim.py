@@ -286,8 +286,13 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         return empyrean.defense(self, unit, value, True)
 
     def _summon_panel_snapshot(self, owner):
+        from laughing_batman_battle import armor
         result=dict(hp_max=self._get_hp(owner),ap=self._ap_with_talent(owner),
                     de_ph=self._get_de_ph(owner),de_ma=self._get_de_ma(owner))
+        if armor(owner):
+            result.update(hit=self._get_hit(owner), flee=self._get_flee(owner),
+                          crit=self._get_crit(owner), tough=self._get_tough(owner))
+            return result
         for key in ('hit','flee','crit','tough'):
             result[key]=self._stat_buff(owner,key)+(int(self._get_manual_battle_stack(owner,'flee')) if key=='flee' else 0)
         return result

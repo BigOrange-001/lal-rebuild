@@ -659,14 +659,15 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
     def _get_hit(self,owner):
         from laughing_batman_battle import secondary
         state = self.state(owner)
-        value = (super()._get_hit(owner) + int(state.get('polar_cast_hit', 0))
+        value = (self._hit_before_master_reduction(owner) + int(state.get('polar_cast_hit', 0))
                  + int(state.get('veigar_cast_hit', 0)) + state.get('batch_kayle_hit', 0))
-        return self.six_ftb_hit(owner, secondary(self, owner, value)) + secondary(self, owner, winter.aura(self, owner, 'hit'))
+        value = secondary(self, owner, value) - self._master_hit_reduction(owner)
+        return self.six_ftb_hit(owner, value) + secondary(self, owner, winter.aura(self, owner, 'hit'))
 
     def _get_flee(self, unit):
         from laughing_batman_battle import secondary
         value = self.six_ftb_flee(unit, super()._get_flee(unit))
-        return secondary(self, unit, self.six_ftc_flee(unit, value) + winter.aura(self, unit, 'flee'))
+        return self.six_ftc_flee(unit, value) + secondary(self, unit, winter.aura(self, unit, 'flee'))
 
     def _final_direct_damage(self, amount, target, critical=1, ignore_tough=False):
         dealt = super()._final_direct_damage(amount, target, critical, ignore_tough)
@@ -1408,7 +1409,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
     def _run_unit_turn_base(self, attacker, sides, side):
         from champion_camille_battle import kit_action
         from champion_kaisa_battle import kit_action as kaisa_action
-        from laughing_batman_battle import armor, before_action, is_bat
+        from laughing_batman_battle import before_action, uses_ability
 
         attacker['_team']=sides[side]
         self._resolve_pending_strike(attacker)
@@ -1421,15 +1422,19 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         ftc_skip = not ended and self.six_ftc_owner_turn(attacker)
         if ended or self._tick_buffs(attacker) or attacker['hp'] <= 0 or ftc_skip:
             if attacker['hp'] <= 0:
-                self.six_ftc_event(attacker, 'death')
-                self.six_batch_notify_death(attacker, None)
+                if uses_ability(attacker, 'explosion'):
+                    if not self.state(attacker).get('death_handled'):
+                        self.death(attacker)
+                else:
+                    self.six_ftc_event(attacker, 'death')
+                    self.six_batch_notify_death(attacker, None)
             return True
         net = self.state(attacker).get('reaction_elise_net')
         if net and net.pop('skip', False):
             net['until'] = self.state(attacker)['serial']
             return True
         if self._buff(attacker,'stun') or self.state(attacker).get('master_egg'):return True
-        if is_bat(attacker):
+        if uses_ability(attacker, 'explosion'):
             if not self._buff(attacker, 'silence'):
                 self._use_skill_slot(attacker, enemies, 'skill', '_skill_cd')
             return True
@@ -1448,7 +1453,9 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         enemies=self.opponents(attacker)
         if not enemies:return False
         summoned=self._buff(attacker,'summon') is not None
-        if (kit_action(attacker, 'skill', 'engage') or kaisa_action(attacker, 'skill', 'seeker') or armor(attacker)) and not any(unit['line'] == attacker['line'] for unit in enemies):
+        global_cast = (kit_action(attacker, 'skill', 'engage') or kaisa_action(attacker, 'skill', 'seeker')
+                       or uses_ability(attacker, 'grenade'))
+        if global_cast and not any(unit['line'] == attacker['line'] for unit in enemies):
             # A global cast from a cleared lane must capture the actual origin
             # before the generic turn logic moves the hero to a different lane.
             if not self._buff(attacker, 'silence'):

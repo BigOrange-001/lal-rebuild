@@ -50,9 +50,9 @@ def before_action(battle, owner):
                                          0, action[9], owner, 6, True)
 
 
-def is_bat(owner):
+def uses_ability(owner, ability):
     actions = (owner.get('skill') or {}).get('skills') or ()
-    return bool(actions and actions[0][:2] == ['manual_ability', 'laughing_batman_explosion'])
+    return bool(actions and actions[0][:2] == ['manual_ability', 'laughing_batman_' + ability])
 
 
 def execute(battle, owner, kind, action):
@@ -98,5 +98,6 @@ def execute(battle, owner, kind, action):
             if abs(target['pos'] - front['pos']) <= radius:
                 battle.hit(owner, target, coefficient, 2)
         owner['hp'] = 0
+        battle.death(owner)
         return True
     return False

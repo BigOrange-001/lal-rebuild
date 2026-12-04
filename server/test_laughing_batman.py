@@ -15,8 +15,8 @@ class LaughingBatmanTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         cls.cfg = load_game_config(root / 'config/reconstruction/full-config.json')['cfg']
 
-    def battle(self, lines=3, rank=10):
-        owner = base_unit(self.cfg, HERO, 60, rank, lines - 1, .80, True, 1)
+    def battle(self, lines=3, rank=10, star=6):
+        owner = base_unit(self.cfg, f'{FAMILY}_{star}', 60, rank, lines - 1, .80, True, 1)
         enemies = [base_unit(self.cfg, 'A_1001_5', 60, 1, lane, pos, False, 2)
                    for lane in range(lines) for pos in (.15, .50)]
         owner.update(hp=10000, hp_max=10000)
@@ -77,6 +77,28 @@ class LaughingBatmanTests(unittest.TestCase):
             poison, = foe['_manual_dots'].values()
             self.assertEqual((poison['apTick'], poison['round']), (1650, 2))
 
+    def test_armor_scales_stat_gains_without_scaling_reductions(self):
+        battle = self.battle()
+        owner = battle.a[0]
+        owner['new_4attrs'].update(hit=5000, flee=4000)
+        state = battle.state(owner)
+        state[('master_hitdown', 0)] = {'amount': 3000}
+        state[('ranged_ground', 0)] = {'removed': 3000}
+        self.assertEqual((battle._get_hit(owner), battle._get_flee(owner)), (7000, 5000))
+
+    def test_both_qualities_cast_from_their_cleared_origin_lane(self):
+        for star in (5, 6):
+            with self.subTest(star=star):
+                battle = self.battle(lines=2, star=star)
+                owner = battle.a[0]
+                for foe in battle.b[-2:]:
+                    foe['hp'] = 0
+                with patch.object(battle, 'hit', wraps=battle.hit) as hit:
+                    battle._run_unit_turn(owner, {1: battle.a, 2: battle.b}, 1)
+                    self.assertEqual([call.args[1:4] for call in hit.call_args_list], [(battle.b[0], 1, 3)])
+                self.assertEqual(owner['line'], 1)
+                self.assertEqual([unit['line'] for unit in battle.a[1:]], [0, 1, 1])
+
     def test_car_fills_missing_lanes_and_bat_explodes_after_warmup(self):
         for lines, expected in ((1, [0, 0, 0]), (2, [0, 1, 1]), (3, [0, 1, 2])):
             with self.subTest(lines=lines):
@@ -105,5 +127,21 @@ class LaughingBatmanTests(unittest.TestCase):
                     self.assertEqual([call.args[1:4] for call in hit.call_args_list],
                                      [(owner_rear, 4.44, 2), (owner_front, 4.44, 2)])
                 self.assertEqual(bat['hp'], 0)
+                self.assertTrue(battle.state(bat).get('death_handled'))
+                self.assertTrue(battle.state(bat).get('batch_death_notified'))
                 self.assertEqual(battle._buff_value(owner, 'critup'), 4000)
                 self.assertEqual(battle._buff_value(owner, 'hitup'), 4000)
+
+    def test_bat_expiry_uses_the_same_death_handler(self):
+        battle = self.battle(lines=1)
+        owner = battle.a[0]
+        owner['_team'] = battle.a
+        self.assertTrue(execute(battle, owner, 'car', owner['leader_skill']['skills'][0]))
+        bat = battle.a[-1]
+        battle._add_buff(bat, 'silence', 4)
+        for _ in range(3):
+            battle._run_unit_turn(bat, {1: battle.a, 2: battle.b}, 1)
+            self.assertGreater(bat['hp'], 0)
+        battle._run_unit_turn(bat, {1: battle.a, 2: battle.b}, 1)
+        self.assertEqual(bat['hp'], 0)
+        self.assertTrue(battle.state(bat).get('death_handled'))

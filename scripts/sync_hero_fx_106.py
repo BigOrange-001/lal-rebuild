@@ -16,7 +16,7 @@ SOURCES = ['hero_sound_106.aspart', 'hero_fx_core_106.aspart', 'volley_art_106.a
 START = '      // BEGIN HERO CODE FX 106\n'
 END = '      // END HERO CODE FX 106\n'
 NATIVE_HOOK = """         var volleyCtx:Object=currentAbilityAttack();
-         if(bookBasicAttack && abilityState.rangedSpray) volleyCtx={owner:this};
+         if(skillBasic && abilityState.rangedSpray) volleyCtx={owner:this};
          var volleyMode:String=volleyMode106(volleyCtx,bookBasicAttack,aimTarget,param2,param5);
          if(volleyMode=="glaive" || volleyMode=="boomerang" || volleyMode=="orb")
             volleyTurn106(volleyCtx,param1,param4);

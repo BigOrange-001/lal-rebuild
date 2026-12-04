@@ -21,14 +21,16 @@ def nearest(battle, units, origin):
 
 
 def mark(battle, owner, target):
-    if target['hp'] <= 0 or not has_passive(owner):
+    if not has_passive(owner):
+        return
+    if owner.get('skill'):
+        owner.setdefault('_skill_cd', owner['skill']['pl'][0])
+        battle.ranged_cd(owner, '_skill_cd', 1)
+    if target['hp'] <= 0:
         return
     marks = battle.state(target).setdefault('empyrean_marks', [])
     if len(marks) < 3:
         marks.append(owner)
-    if owner.get('skill'):
-        owner.setdefault('_skill_cd', owner['skill']['pl'][0])
-        battle.ranged_cd(owner, '_skill_cd', 1)
 
 
 def defense(battle, unit, value, magic):
@@ -83,7 +85,7 @@ def link(battle, owner, origin, target, initial):
             battle._remove_all_good(target)
         battle.control(owner, target, 'curse', 1)
         battle.control(owner, target, 'stun', 1)
-        mark(battle, owner, target)
+    mark(battle, owner, target)
     return True
 
 

@@ -21848,10 +21848,11 @@ package com.meng52.game.module.avatar
 
       private function empyreanMark(target:Avatar):void
       {
-         if(target.hp<=0 || !empyreanPassive()) return;
+         if(!empyreanPassive()) return;
+         if(skill0) skill0.m_cooldownNum=Math.max(-1,skill0.m_cooldownNum-1);
+         if(target.hp<=0) return;
          var marks:Array=target.abilityState.empyreanMarks as Array;
          if(!marks) {marks=[];target.abilityState.empyreanMarks=marks;}
-         if(skill0) skill0.m_cooldownNum=Math.max(-1,skill0.m_cooldownNum-1);
          if(marks.length>=3) return;
          if(marks.length) target.heroFxStop106("x:mark"+marks.length);
          marks.push(this);
@@ -21931,7 +21932,12 @@ package com.meng52.game.module.avatar
             }
          }
          finally {endAbilityAttack(ctx);}
-         if(!focus) emitModEvent("basic_attack",this,target);
+         if(!focus)
+         {
+            abilityState.rangedBasicHit = ctx.hits.indexOf(target)>=0;
+            try {emitModEvent("basic_attack",this,target);}
+            finally {delete abilityState.rangedBasicHit;}
+         }
          return total;
       }
 
@@ -21965,8 +21971,8 @@ package com.meng52.game.module.avatar
             if(initial) target.dispelGoodBuffsForSkill();
             abilityControl(target,"curse",1);
             abilityControl(target,"stun",1);
-            empyreanMark(target);
          }
+         empyreanMark(target);
          return true;
       }
 
@@ -28989,7 +28995,7 @@ package com.meng52.game.module.avatar
          // A finished lane may still supply a global turn-start passive.
          // The lane-end guard below stops normal attacks, skills and movement.
          var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker"));
-         if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.nextRequiem &&
+         if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.empyreanChains && !abilityState.empyreanChannel && !abilityState.nextRequiem &&
             !abilityState.nextStorm && (!skillB || skillB.getCastRange() <= GameMapConfig.LINE_POS)))
          {
             return false;
@@ -29061,6 +29067,11 @@ package com.meng52.game.module.avatar
          getTeamHp();
          if(GameMap.currentMap.isEnd(line) && !camilleGlobal)
          {
+            if(abilityState.empyreanChains || abilityState.empyreanChannel)
+            {
+               ++abilitySerial;
+               empyreanTurn();
+            }
             _gl.delayCall(_currentMap.endAction,GameMap.actionDelay);
             return true;
          }
@@ -30046,16 +30057,6 @@ package com.meng52.game.module.avatar
          {
             _loc41_ = {};
          }
-         var volleyCtx:Object=currentAbilityAttack();
-         if(bookBasicAttack && abilityState.rangedSpray) volleyCtx={owner:this};
-         var volleyMode:String=volleyMode106(volleyCtx,bookBasicAttack,aimTarget,param2,param5);
-         if(volleyMode=="glaive" || volleyMode=="boomerang" || volleyMode=="orb")
-            volleyTurn106(volleyCtx,param1,param4);
-         var volleyEnd:Number=GameMap.actionDelay;
-         var heroFxClaimed106:Object={targets:param1,buff:param7};
-         if(volleyMode) _loc41_={};
-         else if(param5 && param1 && param1.length && heroFxClaim106("native",param5,param1[0],heroFxClaimed106))
-            _loc41_ = {nativeContact104:_loc41_.nativeContact104,laneWave:_loc41_.laneWave,sp:heroFxClaimed106.sp};
          var volleyCtx:Object=currentAbilityAttack();
          if(skillBasic && abilityState.rangedSpray) volleyCtx={owner:this};
          var volleyMode:String=volleyMode106(volleyCtx,bookBasicAttack,aimTarget,param2,param5);

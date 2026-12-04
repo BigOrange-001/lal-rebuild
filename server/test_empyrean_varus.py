@@ -161,6 +161,21 @@ class EmpyreanVarusTest(unittest.TestCase):
         self.assertEqual(len(battle.state(target)['empyrean_marks']), 1)
         self.assertEqual((owner['_skill_cd'], target['hp']), before)
 
+    def test_lethal_basic_focus_and_chain_hits_shorten_preparation(self):
+        battle, owner = self.battle([0, 0, 0, 1])
+        owner['_skill_cd'] = 6
+        for foe in battle.b:
+            foe['hp'] = 1
+        with patch.object(battle, '_roll_attack', return_value=1):
+            battle._basic_attack(owner, battle.b[0])
+            basic(battle, owner, battle.b[1], focus=True)
+            battle._apply_native_skill(owner, battle.b, 'leader_skill')
+            battle.turn_start(owner)
+        self.assertEqual(owner['_skill_cd'], 2)
+        for foe in battle.b:
+            self.assertLessEqual(foe['hp'], 0)
+            self.assertFalse(battle.state(foe).get('empyrean_marks'))
+
     def test_chain_frontiers_cross_lanes_and_casts_are_independent(self):
         battle, owner = self.battle([0,0,1,1,1,2,2,2])
         for foe in battle.b:

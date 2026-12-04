@@ -6000,6 +6000,13 @@ package com.meng52.game.module.avatar
          if(sourceSkill && sourceSkill === skillB) return;
          if(sourceSkill)
          {
+            if(sourceSkill === skill0 && sixBatchPassive105("gabriel") && GameMap.currentMap)
+            {
+               var allies:int = 0;
+               for each(var ally:Avatar in GameMap.currentMap.getLineAliveList(team,line))
+                  if(ally !== this) ++allies;
+               attack.sixGabrielCooldown105 = Math.max(0,sourceSkill.skillSetData.cooldown - allies);
+            }
             var row:Object=GlobalData.$mConfig_skill[sourceSkill.skillSetData.id];
             if(row && row.sixStarLeech105) attack.sixLeech105=true;
             if(row && row.sixStarNamiWave105) attack.sixNamiWave105=true;
@@ -6042,11 +6049,6 @@ package com.meng52.game.module.avatar
                   sand.hp=sand.hpMax;
                   sand.queueVitalBar104(GameMap.actionDelay);
                }
-         }
-         if(sourceSkill===skill0 && skillB && sixBatchPassive105("gabriel"))
-         {
-            var friends:int=abilityCandidates(team,line,pos,GameMapConfig.LINE_POS,-1,false,"nearest",[this]).length;
-            sourceSkill.abilityCooldownOverride=Math.max(0,sourceSkill.skillSetData.cooldown-friends);
          }
          if(row && row.sixStarLeech105 && Number(attack.sixDrain105)>0)
             injured(int(attack.sixDrain105),1,DisplayTools.getAttrs("FX60_HEAL"),4,this,false,this);
@@ -28475,8 +28477,9 @@ package com.meng52.game.module.avatar
 
       private function getExperienceCurve() : Array
       {
+         var star:int = getStar();
          var curves:Object = GlobalData.$mConfig_simple.avatar_exp_curves;
-         var curve:Array = curves ? curves[String(getStar())] as Array : null;
+         var curve:Array = curves && (star < 2 || star > 4 || getType() == 1) ? curves[String(star)] as Array : null;
          return curve || GlobalData.$mConfig_simple.avatar_exp_curve as Array;
       }
 

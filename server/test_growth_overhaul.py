@@ -54,6 +54,49 @@ class GrowthOverhaulTests(unittest.TestCase):
         self.assertEqual(self.roster.dispatch(self.uid, "user.swallow_avatar", {
             "aid": target[0], "aids": [food[0]], "actionID": "feed-price"}), result)
 
+    def test_lower_quality_heroes_reach_cap_at_two_thirds_of_purple_experience(self):
+        for quality, cap in ((2, 20), (3, 30), (4, 60)):
+            with self.subTest(quality=quality):
+                aid = f"A_1001_{quality}"
+                self.assertEqual(self.roster._hero_level_cap(aid), cap)
+                required = self.roster._exp_requirement("A_1001_5", cap) * 2 // 3
+                self.assertEqual(self.roster._exp_requirement(aid, 1), 0)
+                self.assertEqual(self.roster._exp_requirement(aid, cap), required)
+                self.assertEqual(self.roster._level_from_exp(required - 1, cap, aid)[0], cap - 1)
+                food = self.hero("A_6053_4", "food")
+                partial = required - self.roster._exp_requirement(aid, cap - 1) - 100
+                target = self.hero(aid, "target", level=cap - 1, exp=partial)
+                self.seed([target, food], gold=100_000)
+                result = self.roster.dispatch(self.uid, "user.swallow_avatar", {
+                    "aid": target[0], "aids": [food[0]], "actionID": f"feed-{quality}"})
+                self.assertEqual((result["avatar"]["lv"], result["avatar"]["exp"]), (cap, 0))
+
+    def test_login_rebases_lower_quality_progress_once(self):
+        blue = self.hero("A_1001_4", "blue", level=59, exp=2500)
+        capped = self.hero("A_1002_4", "capped", level=60, exp=93)
+        purple = self.hero("A_1001_5", "purple", level=59, exp=2500)
+        monster = self.hero("A_2001_4", "monster", level=59, exp=2500)
+        self.seed([blue, capped, purple, monster])
+
+        def mark_old_curve(profile):
+            profile["attrs"]["avatar_exp_curve_version"] = 2
+            return profile, {}
+
+        self.store.atomic_update(self.uid, mark_old_curve)
+        shared = self.roster.simple["avatar_exp_curve"]
+        old_step = shared[59] - shared[58]
+        new_step = (self.roster._exp_requirement("A_1001_4", 60)
+                    - self.roster._exp_requirement("A_1001_4", 59))
+        saved = self.store.login(self.id())
+        self.assertEqual(saved["attrs"]["avatar_exp_curve_version"], 3)
+        self.assertEqual(saved["avatars"][blue[0]]["lv"], 59)
+        self.assertEqual(saved["avatars"][blue[0]]["exp"], 2500 * new_step // old_step)
+        for iid, hero in (capped, purple, monster):
+            self.assertEqual(saved["avatars"][iid]["lv"], hero["lv"])
+            self.assertEqual(saved["avatars"][iid]["exp"], hero["exp"])
+        self.assertEqual(self.roster._exp_requirement("A_2001_4", 59), shared[58])
+        self.assertEqual(self.store.login(self.id())["avatars"], saved["avatars"])
+
     def test_star_up_is_free_preserves_level_and_rejects_extra_materials(self):
         target = self.hero("A_1001_4", "target", level=60, exp=17)
         spare = self.hero("A_1002_4", "spare")

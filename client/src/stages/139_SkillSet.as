@@ -2796,6 +2796,8 @@ package com.meng52.game.module.skill
                avatar.emitModEvent("skill_cast",avatar,avatar);
             }
             if(abilityCooldownOverride >= 0) m_cooldownNum = abilityCooldownOverride;
+            if(modCastCompleted && avatar && avatar.hp > 0 && wholeAttack.sixGabrielCooldown105 != null)
+               m_cooldownNum = int(wholeAttack.sixGabrielCooldown105);
          }
       }
 

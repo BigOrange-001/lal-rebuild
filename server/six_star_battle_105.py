@@ -105,6 +105,9 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
 
     def six_star_begin(self, owner, ctx, slot):
         ctx['six_slot'] = slot
+        if slot == 'skill' and self.six_batch_passive(owner, 'gabriel'):
+            count = len(self.six_followup_allies(owner, exclude_self=True))
+            ctx['gabriel_cooldown'] = max(0, ctx['skill']['pl'][1] - count)
         if self.six_star_row(ctx.get('skill')).get('sixStarBatchShacoBox105'):
             ctx['batch_shaco_origin'] = (owner['line'], owner['pos'])
         if slot != 'skillB' and self.state(owner).pop('six_fire', False):
@@ -123,10 +126,8 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
             for unit in owner.get('_team', ()):
                 if unit['hp'] > 0 and unit.get('_batch_sand') and unit.get('summon_owner_token') == owner.get('_owner_token'):
                     unit['hp'] = unit['hp_max']
-        if slot == 'skill' and self.six_batch_passive(owner, 'gabriel'):
-            count = len(self.six_followup_allies(owner, exclude_self=True))
-            original = skill['pl'][1]
-            owner['_ability_cd_override'] = max(0, original-count)
+        if 'gabriel_cooldown' in ctx:
+            owner['_ability_cd_override'] = ctx['gabriel_cooldown']
         kind = passive_kind(owner)
         self.six_followup_finished(owner,kind)
         if self.six_star_row(skill).get('sixStarLeech105'):

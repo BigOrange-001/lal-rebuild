@@ -434,7 +434,7 @@ class SixStarBalanceTests(TestCase):
         self.assertLess(enemies[0]['hp'], 92000)
         self.assertEqual(enemies[1]['hp'], 100000)
 
-    def test_extended_vayne_twisted_fate_and_gabriel(self):
+    def test_extended_vayne_and_twisted_fate(self):
         battle, owner, enemies = self.arena(1206, [(0,1300,100000), (0,400,100000), (1,300,100000)])
         battle._basic_attack(owner,enemies[0])
         self.assertTrue(self.cast(battle, owner))
@@ -468,10 +468,44 @@ class SixStarBalanceTests(TestCase):
             battle._injured(foe,100,2,source=owner)
         self.assertIsNotNone(battle._buff(foe, 'curse'))
 
-        battle, owner, enemies = self.arena(1998, [(0,1300,100000)], [(0,1800,100000), (0,1900,100000), (1,1800,100000)])
-        owner['_skill_cd'] = -1
-        self.assertTrue(battle._use_skill_slot(owner, enemies, 'skill', '_skill_cd'))
-        self.assertEqual(owner['_skill_cd'], 2)
+    def test_gabriel_normal_cooldown_counts_live_lane_allies_once_per_cast(self):
+        battle, owner, enemies = self.arena(1998, [(0, 1300, 100000)], [
+            (0, 1800, 100000), (0, 1900, 100000), (1, 1800, 100000), (0, 2000, 0),
+        ])
+        allies = battle.a[1:3]
+        normal_cd = '_skill_cd'
+        base_cooldown = owner['skill']['pl'][1]
+        owner[normal_cd] = -1
+        emit = battle._emit_mod_event
+
+        def leave_lane(unit, kind, *args):
+            if unit is owner and kind == 'skill_cast':
+                for ally in allies:
+                    ally['line'] = 1
+            return emit(unit, kind, *args)
+
+        with patch.object(battle, '_emit_mod_event', side_effect=leave_lane):
+            self.assertTrue(battle._use_skill_slot(owner, enemies, 'skill', normal_cd))
+        self.assertEqual(owner[normal_cd], 2)
+        for _ in range(2):
+            battle._tick_slot_cd(owner, normal_cd)
+            self.assertFalse(battle._use_skill_slot(owner, enemies, 'skill', normal_cd))
+        battle._tick_slot_cd(owner, normal_cd)
+        self.assertTrue(battle._use_skill_slot(owner, enemies, 'skill', normal_cd))
+        self.assertEqual(owner[normal_cd], base_cooldown)
+
+        for _ in range(5):
+            summon = battle._spawn_summon(owner, 'A_2003_2', .5, 3)
+            self.assertIsNotNone(summon)
+        for _ in range(base_cooldown + 1):
+            battle._tick_slot_cd(owner, normal_cd)
+        self.assertTrue(battle._use_skill_slot(owner, enemies, 'skill', normal_cd))
+        self.assertEqual(owner[normal_cd], 0)
+        self.assertFalse(battle._use_skill_slot(owner, enemies, 'skill', normal_cd))
+        battle._tick_slot_cd(owner, normal_cd)
+        self.assertTrue(battle._use_skill_slot(owner, enemies, 'skill', normal_cd))
+        self.assertEqual(owner[normal_cd], 0)
+        self.assertEqual(owner['skill']['pl'][1], 4)
 
     def test_existing_event_passives(self):
         b, owner, enemies = self.arena(1001, [(0,1400,100000)])

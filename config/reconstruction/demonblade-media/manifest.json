@@ -1,5 +1,5 @@
 {
-  "digest": "6de221cda4b5b2ce10c056cb24f96aeba1dccbe2659bc20dac81fe07022b28fe",
+  "digest": "e6f22c4a39354ecc860b425ba23569e29c2c6de0dfa3d330387d5e8510803088",
   "assets": [
     {
       "alias": "MOD_DEMONBLADE_5",
@@ -12,7 +12,7 @@
       "role": "portrait",
       "packageId": "builtin.demonblade-tryndamere-105",
       "version": "1.0.5",
-      "contentDigest": "6de221cda4b5b2ce10c056cb24f96aeba1dccbe2659bc20dac81fe07022b28fe"
+      "contentDigest": "e6f22c4a39354ecc860b425ba23569e29c2c6de0dfa3d330387d5e8510803088"
     },
     {
       "alias": "MOD_DEMONBLADE_5_icon0000",
@@ -31,20 +31,20 @@
         112,
         128
       ],
-      "contentDigest": "6de221cda4b5b2ce10c056cb24f96aeba1dccbe2659bc20dac81fe07022b28fe"
+      "contentDigest": "e6f22c4a39354ecc860b425ba23569e29c2c6de0dfa3d330387d5e8510803088"
     },
     {
       "alias": "MOD_DEMONBLADE_6",
       "kind": "image",
       "path": "portraits/A_1803_6.png",
-      "sha256": "c99d495a0b068d5ac723cc2b2906afd849a9b8250b95afb72e0297d9d98c1526",
-      "bytes": 168480,
+      "sha256": "dfffe24512cbf0bc01dd0a2ead643a6bccf61a3ae1ba8cd049d782f7f8a93f37",
+      "bytes": 309796,
       "width": 600,
       "height": 300,
       "role": "portrait",
       "packageId": "builtin.demonblade-tryndamere-105",
       "version": "1.0.5",
-      "contentDigest": "6de221cda4b5b2ce10c056cb24f96aeba1dccbe2659bc20dac81fe07022b28fe"
+      "contentDigest": "e6f22c4a39354ecc860b425ba23569e29c2c6de0dfa3d330387d5e8510803088"
     },
     {
       "alias": "MOD_DEMONBLADE_6_icon0000",
@@ -63,7 +63,7 @@
         112,
         128
       ],
-      "contentDigest": "6de221cda4b5b2ce10c056cb24f96aeba1dccbe2659bc20dac81fe07022b28fe"
+      "contentDigest": "e6f22c4a39354ecc860b425ba23569e29c2c6de0dfa3d330387d5e8510803088"
     }
   ]
 }

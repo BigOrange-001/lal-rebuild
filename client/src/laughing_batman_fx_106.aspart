@@ -1,0 +1,207 @@
+      // BEGIN HFX J PURE 106
+      // Artwork and timelines shared by the live client and the AIR preview.
+      private static const HFX_J_GREEN106:uint = 0x90FF49;
+      private static const HFX_J_VIOLET106:uint = 0xB354FF;
+      private static const HFX_J_RED106:uint = 0xFF436A;
+      private static const HFX_J_AMBER106:uint = 0xFFB65A;
+
+      public static function heroFxPaintJ106(id:String) : flash.display.BitmapData
+      {
+         var size:Array;
+         switch(id)
+         {
+            case "grenade": size=[50,42];break;
+            case "armor": size=[150,162];break;
+            case "car": size=[180,96];break;
+            case "wing": size=[106,54];break;
+            case "ring": size=[156,156];break;
+            case "flare": size=[100,100];break;
+            case "shard": size=[25,16];break;
+            default: return null;
+         }
+         var w:int=size[0];var h:int=size[1];
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         var m:flash.geom.Matrix=new flash.geom.Matrix();
+         var i:int;
+         if(id=="grenade")
+         {
+            g.lineStyle(2,0x222B22);g.beginFill(0x596B54);
+            hfxJPolygon106(g,[5,11,11,6,35,6,43,13,43,29,35,36,11,36,5,31]);g.endFill();
+            g.lineStyle();g.beginFill(0x22272D);g.drawRoundRect(10,5,8,33,4);g.drawRect(33,7,6,29);g.endFill();
+            g.beginFill(0xB3FE57);hfxJPolygon106(g,[18,11,28,11,34,20,28,31,18,30,15,22]);g.endFill();
+            g.lineStyle(1,0xF3FFD6,.9);g.moveTo(18,11);g.lineTo(23,21);g.lineTo(28,11);g.moveTo(23,21);g.lineTo(18,30);
+            g.lineStyle(3,0x92A989);g.drawCircle(45,9,4);
+         }
+         else if(id=="armor")
+         {
+            m.createGradientBox(w,h,Math.PI/2);
+            g.lineStyle(3,0xCA9EF6,.85);
+            g.beginGradientFill("linear",[0x403457,0x222235,0x3F2854],[.63,.25,.88],[0,135,255],m);
+            hfxJPolygon106(g,[75,5,124,21,142,55,129,116,75,155,21,116,8,55,26,21]);g.endFill();
+            g.lineStyle(2,0x8D65BC,.75);
+            g.moveTo(26,21);g.lineTo(56,51);g.lineTo(75,58);g.lineTo(94,51);g.lineTo(124,21);
+            g.moveTo(21,116);g.lineTo(55,93);g.lineTo(75,108);g.lineTo(95,93);g.lineTo(129,116);
+            g.moveTo(75,8);g.lineTo(75,38);g.moveTo(75,123);g.lineTo(75,153);
+            g.lineStyle();g.beginFill(0xE5538E);hfxJPolygon106(g,[41,65,65,70,60,78,45,76]);
+            hfxJPolygon106(g,[109,65,85,70,90,78,105,76]);g.endFill();
+         }
+         else if(id=="car")
+         {
+            g.beginFill(0x111017);g.drawRoundRect(37,8,34,24,8);g.drawRoundRect(37,64,34,24,8);
+            g.drawRoundRect(107,6,38,27,9);g.drawRoundRect(107,63,38,27,9);g.endFill();
+            m.createGradientBox(w,h,Math.PI/2);
+            g.lineStyle(2,0x8575A6,.95);
+            g.beginGradientFill("linear",[0x5A5169,0x24232E,0x453655],[1,1,1],[0,132,255],m);
+            hfxJPolygon106(g,[9,15,38,24,64,20,85,28,120,24,153,30,175,40,175,56,153,66,120,72,85,68,64,76,38,72,9,81,26,55,26,41]);g.endFill();
+            g.lineStyle(2,0x8A6FAE);g.beginFill(0x402D62);
+            hfxJPolygon106(g,[71,35,112,29,129,41,129,55,112,67,71,61,58,48]);g.endFill();
+            g.lineStyle(2,0xC99CF4,.7);g.moveTo(69,48);g.lineTo(115,48);
+            g.lineStyle();g.beginFill(0xF05473);g.drawRoundRect(21,42,26,12,4);g.endFill();
+            g.beginFill(0xF0E0FF);hfxJPolygon106(g,[149,34,168,40,169,45,151,42]);
+            hfxJPolygon106(g,[149,62,168,56,169,51,151,54]);g.endFill();
+         }
+         else if(id=="wing")
+         {
+            g.beginFill(0x24172D);g.lineStyle(2,0xB8659D);
+            g.moveTo(3,6);g.curveTo(27,22,44,17);g.lineTo(48,12);g.lineTo(52,22);g.lineTo(57,12);g.lineTo(62,17);
+            g.curveTo(79,22,103,6);g.curveTo(99,24,97,41);g.curveTo(86,29,74,46);
+            g.curveTo(66,34,53,50);g.curveTo(40,34,32,46);g.curveTo(20,29,9,41);g.curveTo(7,24,3,6);g.endFill();
+            g.lineStyle();g.beginFill(0xFE456F);g.drawEllipse(45,26,6,3);g.drawEllipse(55,26,6,3);g.endFill();
+         }
+         else if(id=="ring")
+         {
+            g.lineStyle(3,0xFFFFFF);g.drawCircle(78,78,71);
+            for(i=0;i<12;i++)
+            {
+               var a:Number=i*Math.PI/6;
+               g.lineStyle(i%3==0 ? 3 : 1,0xFFFFFF,.85);
+               g.moveTo(78+Math.cos(a)*63,78+Math.sin(a)*63);g.lineTo(78+Math.cos(a)*76,78+Math.sin(a)*76);
+            }
+         }
+         else if(id=="flare")
+         {
+            m.createGradientBox(w,h);
+            g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.42,0],[0,112,255],m);
+            g.drawCircle(50,50,50);g.endFill();
+         }
+         else
+         {
+            g.beginFill(0xFFFFFF);hfxJPolygon106(g,[1,7,12,1,24,7,15,15]);g.endFill();
+         }
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(w,h,true,0);
+         bmp.draw(shape);return bmp;
+      }
+
+      private static function hfxJPolygon106(g:flash.display.Graphics, points:Array) : void
+      {
+         g.moveTo(points[0],points[1]);
+         for(var i:int=2;i<points.length;i+=2) g.lineTo(points[i],points[i+1]);
+         g.lineTo(points[0],points[1]);
+      }
+
+      public static function heroFxLifeJ106(kind:String) : Number
+      {
+         switch(kind)
+         {
+            case "grenade": return 1.07;
+            case "guard": return .92;
+            case "retaliate": return .78;
+            case "car": return .51;
+            case "impact": return .55;
+            case "spawn": return .68;
+            case "signal": return .62;
+            case "dive": return .37;
+            case "explode": return .93;
+         }
+         return 0;
+      }
+
+      private static function hfxJBurst106(out:Array, t:Number, x:Number, y:Number, seed:int, color:uint, radius:Number, pieces:int, flat:Number) : void
+      {
+         var p:Number=hfxOut106(t);
+         hfxPut106(out,"ring",x,y,(20+radius*p)/78,(20+radius*p)/78,p*.65,.78*(1-t),color,true,flat);
+         hfxPut106(out,"flare",x,y,.45+radius*.009*p,.45+radius*.009*p,0,.78*hfxClamp106(1-3*t),color);
+         for(var i:int=0;i<pieces;i++)
+         {
+            var a:Number=(i+hfxRand106(seed,i))*(2*Math.PI/pieces);
+            var r:Number=(.35+.65*hfxRand106(seed,i+pieces))*radius*p;
+            hfxPut106(out,"shard",x+Math.cos(a)*r,y+Math.sin(a)*r*flat,.3+.3*(1-t),.23,a+t*2,(1-t)*.82,color);
+         }
+      }
+
+      public static function heroFxSpritesJ106(kind:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,seed:int,out:Array) : void
+      {
+         var q:Number;
+         var x:Number;
+         var y:Number;
+         var i:int;
+         var angle:Number=Math.atan2(ty-sy,tx-sx);
+         switch(kind)
+         {
+            case "grenade":
+               if(t<.34)
+               {
+                  q=hfxClamp106(t/.34);
+                  x=sx+(tx-sx)*q;y=sy+(ty-sy)*q-48*Math.sin(Math.PI*q);
+                  hfxPut106(out,"flare",x,y,.55,.55,0,.5,HFX_J_GREEN106);
+                  hfxPut106(out,"grenade",x,y,.65,.65,angle+q*5.5,1,0xFFFFFF,false);
+               }
+               else
+               {
+                  q=(t-.34)/.73;
+                  hfxJBurst106(out,q,tx,ty,seed,HFX_J_GREEN106,83,10,.63);
+                  if(q>.18) hfxJBurst106(out,(q-.18)/.82,tx,ty,seed+3,0xD4FF8B,57,5,.63);
+               }
+               break;
+            case "guard":
+               q=t/.92;
+               hfxPut106(out,"armor",tx,ty,.76+.22*hfxOut106(q*3),.76+.22*hfxOut106(q*3),0,hfxClamp106(q*10)*hfxClamp106((1-q)*4),0xFFFFFF,false);
+               hfxPut106(out,"ring",tx,ty+26,.72+.35*q,.72+.35*q,q*.4,.48*(1-q),HFX_J_VIOLET106,true,.42);
+               break;
+            case "retaliate":
+               if(t<.28)
+               {
+                  q=hfxClamp106(t/.28);
+                  for(i=0;i<3;i++)
+                  {
+                     var p:Number=hfxClamp106(q-i*.11);
+                     x=sx+(tx-sx)*p;y=sy+(ty-sy)*p;
+                     hfxPut106(out,"wing",x,y-10*Math.sin(Math.PI*p)+i*9,.44,.22+.18*Math.abs(Math.cos(q*19+i)),0,.95-i*.2,0xFFFFFF,false);
+                  }
+               }
+               else hfxJBurst106(out,(t-.28)/.50,tx,ty,seed,HFX_J_VIOLET106,56,8,.83);
+               break;
+            case "car":
+               q=hfxClamp106(t/.47);x=sx+(tx-sx)*q;y=sy+(ty-sy)*q;
+               for(i=1;i<=5;i++)
+                  hfxPut106(out,"flare",x-Math.cos(angle)*i*16,y-Math.sin(angle)*i*16,.62-i*.05,.44,angle,(6-i)*.09,HFX_J_RED106);
+               hfxPut106(out,"car",x,y,.94,.86,angle,hfxClamp106((.51-t)*25),0xFFFFFF,false);
+               break;
+            case "impact":
+               hfxJBurst106(out,t/.55,tx,ty,seed,HFX_J_VIOLET106,70,9,.55);
+               break;
+            case "spawn":
+               q=t/.68;
+               hfxPut106(out,"ring",tx,ty+20,.46+.35*q,.46+.35*q,-q,.85*(1-q),HFX_J_VIOLET106,true,.45);
+               hfxPut106(out,"wing",tx,ty+20-47*hfxOut106(q),.58+.2*q,.34+.18*Math.abs(Math.sin(t*31)),0,1-q,0xFFFFFF,false);
+               break;
+            case "signal":
+               q=t/.62;
+               hfxPut106(out,"wing",tx,ty-39-18*q,.35,.32,0,.85*(1-q),0xFFD992,false);
+               hfxPut106(out,"ring",tx,ty+22,.42+.5*q,.42+.5*q,-q,.65*(1-q),HFX_J_AMBER106,true,.45);
+               break;
+            case "dive":
+               q=hfxInOut106(t/.36);
+               x=sx+(tx-sx)*q;y=sy+(ty-sy)*q-52*Math.sin(q*Math.PI);
+               hfxPut106(out,"flare",x,y,1,.46,angle,.57,HFX_J_RED106);
+               hfxPut106(out,"wing",x,y,.87,.38+.2*Math.abs(Math.cos(t*29)),0,.97,0xFFFFFF,false);
+               break;
+            case "explode":
+               q=t/.93;
+               hfxJBurst106(out,q,tx,ty,seed,HFX_J_RED106,106,16,.78);
+               if(q>.13) hfxJBurst106(out,(q-.13)/.87,tx,ty,seed+6,HFX_J_AMBER106,77,10,.74);
+               break;
+         }
+      }
+      // END HFX J PURE 106

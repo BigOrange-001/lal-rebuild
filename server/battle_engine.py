@@ -307,6 +307,7 @@ class ReferenceBattle:
     def __init__(self, team_a, team_b, seed=82684, max_rounds=30, config=None):
         self.a = copy.deepcopy([dict(x) for x in team_a])
         self.b = copy.deepcopy([dict(x) for x in team_b])
+        self._laughing_batman_lanes = sorted({unit.get('line', 0) for unit in (*self.a, *self.b)})
         # boundedSummons belongs to each SkillSet/Avatar instance. Keep the
         # public aid for compatibility and add a private owner token so two
         # copies of the same hero do not share one bounded summon slot.
@@ -886,6 +887,9 @@ class ReferenceBattle:
             amount = _to_int(amount * (1 + self._book_bonus(source if source is not None else target, 'healing')))
             if self._has_manual_dot_kind(target, "burn"):
                 amount = _to_int(amount * .6)
+            heal_cut = target.get('_laughing_batman_heal_cut')
+            if heal_cut and target.get('_mod_owner_turn', 0) <= heal_cut[0]:
+                amount = _to_int(amount * round(1 - heal_cut[1], 10))
             was_alive = target.get("hp", 0) > 0
             missing = max(0, int(target.get("hp_max", 0)) - int(target.get("hp", 0)))
             healed = max(0, min(missing, amount))
@@ -946,12 +950,15 @@ class ReferenceBattle:
         observer = getattr(self, '_study_statistics_event', None)
         if observer is not None and int(target.get('hp', 0)) > 0:
             observer(source, target, max(0, absorbed) + min(max(0, amount), int(target['hp'])), 0)
+        from laughing_batman_battle import record_damage
         if amount <= 0:
+            record_damage(self, source, target, absorbed)
             return 0
         before_hit = int(target.get('hp', 0))
         floor = getattr(self, 'master_floor', None)
         if floor is not None:
             amount = floor(target, amount, damage_type)
+        record_damage(self, source, target, absorbed + min(before_hit, max(0, amount)))
         target["hp"] = max(0, before_hit - amount)
         if target.get('skillB') and target['hp'] > 0:
             from champion_camille_battle import trigger_fmvp
@@ -3189,11 +3196,12 @@ class ReferenceBattle:
                 value = row.get("growth_value", 0)
                 if key in aura and isinstance(value, (int, float)) and math.isfinite(value):
                     aura[key] = max(aura[key], max(0, _to_int(value)))
+        from laughing_batman_battle import secondary
         for key in aura:
             value = self._stat_buff(owner, key) + aura[key]
             if key == "flee":
                 value += _to_int(self._get_manual_battle_stack(owner, "flee"))
-            result[key] = max(0, _to_int(value))
+            result[key] = max(0, _to_int(secondary(self, owner, value)))
         return result
 
     @staticmethod
@@ -3752,6 +3760,9 @@ class ReferenceBattle:
                 wild.round -= 1
         if attacker.get('hp',0)>0:
             attacker['_mod_owner_turn']=attacker.get('_mod_owner_turn',0)+1
+            if attacker.get('skillB'):
+                from laughing_batman_battle import shield_at_turn_start
+                shield_at_turn_start(self, attacker)
             self._emit_mod_event(attacker,'turn_start',attacker,attacker)
         try:return self._run_unit_turn_base(attacker,sides,side)
         finally:self._emit_mod_event(attacker,'turn_end',attacker,attacker)

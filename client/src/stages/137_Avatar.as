@@ -2857,7 +2857,7 @@ package com.meng52.game.module.avatar
          var removed:Number = 0;
          for(var key:String in abilityState)
             if(key.indexOf("rangedGround_") == 0) removed = Math.max(removed,abilityState[key].removed);
-         return Math.max(0,value+(rangedWind106() ? 3000 : 0)-removed);
+         return Math.max(0,value+laughingBatmanSecondary(rangedWind106() ? 3000 : 0)-removed);
       }
 
       private function rangedGrowth106() : int
@@ -7112,7 +7112,7 @@ package com.meng52.game.module.avatar
       {
          var keys:Array=[];
          for(var key:String in buffs)
-            if(key.indexOf("yasuoShield104_")==0 || key=="sixReactionMfShield105" ||
+            if(key.indexOf("yasuoShield104_")==0 || key=="sixReactionMfShield105" || key=="laughingBatmanShield" ||
                key=="nextDianaShield" || key=="nextDragonShield") keys.push(key);
          for each(key in keys) removeBuff(key);
       }
@@ -8515,6 +8515,7 @@ package com.meng52.game.module.avatar
          if(group=="v") return p ? p.flight*(local=="glaive" || local=="boomerang" || local=="orb" ? 2 : 1)+.04 : 0;
          if(group=="k") return heroFxLifeK106(local,p);
          if(group=="x") return empyreanLife(local,p);
+         if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
          if(group=="f") return heroFxLifeF106(local);
@@ -8532,6 +8533,7 @@ package com.meng52.game.module.avatar
          if(group=="v") heroFxSpritesV106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="x") empyreanSprites(local,t,sx,sy,tx,ty,out,p);
+         else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="f") heroFxSpritesF106(local,t,sx,sy,tx,ty,seed,out);
@@ -8550,6 +8552,7 @@ package com.meng52.game.module.avatar
          if(group=="v") return heroFxPaintV106(local);
          if(group=="k") return heroFxPaintK106(local);
          if(group=="x") return empyreanPaint(local);
+         if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
          if(group=="f") return heroFxPaintF106(local);
@@ -21308,12 +21311,366 @@ package com.meng52.game.module.avatar
          }
       }
 
+      // BEGIN HFX J PURE 106
+      // Artwork and timelines shared by the live client and the AIR preview.
+      private static const HFX_J_GREEN106:uint = 0x90FF49;
+      private static const HFX_J_VIOLET106:uint = 0xB354FF;
+      private static const HFX_J_RED106:uint = 0xFF436A;
+      private static const HFX_J_AMBER106:uint = 0xFFB65A;
+
+      public static function heroFxPaintJ106(id:String) : flash.display.BitmapData
+      {
+         var size:Array;
+         switch(id)
+         {
+            case "grenade": size=[50,42];break;
+            case "armor": size=[150,162];break;
+            case "car": size=[180,96];break;
+            case "wing": size=[106,54];break;
+            case "ring": size=[156,156];break;
+            case "flare": size=[100,100];break;
+            case "shard": size=[25,16];break;
+            default: return null;
+         }
+         var w:int=size[0];var h:int=size[1];
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         var m:flash.geom.Matrix=new flash.geom.Matrix();
+         var i:int;
+         if(id=="grenade")
+         {
+            g.lineStyle(2,0x222B22);g.beginFill(0x596B54);
+            hfxJPolygon106(g,[5,11,11,6,35,6,43,13,43,29,35,36,11,36,5,31]);g.endFill();
+            g.lineStyle();g.beginFill(0x22272D);g.drawRoundRect(10,5,8,33,4);g.drawRect(33,7,6,29);g.endFill();
+            g.beginFill(0xB3FE57);hfxJPolygon106(g,[18,11,28,11,34,20,28,31,18,30,15,22]);g.endFill();
+            g.lineStyle(1,0xF3FFD6,.9);g.moveTo(18,11);g.lineTo(23,21);g.lineTo(28,11);g.moveTo(23,21);g.lineTo(18,30);
+            g.lineStyle(3,0x92A989);g.drawCircle(45,9,4);
+         }
+         else if(id=="armor")
+         {
+            m.createGradientBox(w,h,Math.PI/2);
+            g.lineStyle(3,0xCA9EF6,.85);
+            g.beginGradientFill("linear",[0x403457,0x222235,0x3F2854],[.63,.25,.88],[0,135,255],m);
+            hfxJPolygon106(g,[75,5,124,21,142,55,129,116,75,155,21,116,8,55,26,21]);g.endFill();
+            g.lineStyle(2,0x8D65BC,.75);
+            g.moveTo(26,21);g.lineTo(56,51);g.lineTo(75,58);g.lineTo(94,51);g.lineTo(124,21);
+            g.moveTo(21,116);g.lineTo(55,93);g.lineTo(75,108);g.lineTo(95,93);g.lineTo(129,116);
+            g.moveTo(75,8);g.lineTo(75,38);g.moveTo(75,123);g.lineTo(75,153);
+            g.lineStyle();g.beginFill(0xE5538E);hfxJPolygon106(g,[41,65,65,70,60,78,45,76]);
+            hfxJPolygon106(g,[109,65,85,70,90,78,105,76]);g.endFill();
+         }
+         else if(id=="car")
+         {
+            g.beginFill(0x111017);g.drawRoundRect(37,8,34,24,8);g.drawRoundRect(37,64,34,24,8);
+            g.drawRoundRect(107,6,38,27,9);g.drawRoundRect(107,63,38,27,9);g.endFill();
+            m.createGradientBox(w,h,Math.PI/2);
+            g.lineStyle(2,0x8575A6,.95);
+            g.beginGradientFill("linear",[0x5A5169,0x24232E,0x453655],[1,1,1],[0,132,255],m);
+            hfxJPolygon106(g,[9,15,38,24,64,20,85,28,120,24,153,30,175,40,175,56,153,66,120,72,85,68,64,76,38,72,9,81,26,55,26,41]);g.endFill();
+            g.lineStyle(2,0x8A6FAE);g.beginFill(0x402D62);
+            hfxJPolygon106(g,[71,35,112,29,129,41,129,55,112,67,71,61,58,48]);g.endFill();
+            g.lineStyle(2,0xC99CF4,.7);g.moveTo(69,48);g.lineTo(115,48);
+            g.lineStyle();g.beginFill(0xF05473);g.drawRoundRect(21,42,26,12,4);g.endFill();
+            g.beginFill(0xF0E0FF);hfxJPolygon106(g,[149,34,168,40,169,45,151,42]);
+            hfxJPolygon106(g,[149,62,168,56,169,51,151,54]);g.endFill();
+         }
+         else if(id=="wing")
+         {
+            g.beginFill(0x24172D);g.lineStyle(2,0xB8659D);
+            g.moveTo(3,6);g.curveTo(27,22,44,17);g.lineTo(48,12);g.lineTo(52,22);g.lineTo(57,12);g.lineTo(62,17);
+            g.curveTo(79,22,103,6);g.curveTo(99,24,97,41);g.curveTo(86,29,74,46);
+            g.curveTo(66,34,53,50);g.curveTo(40,34,32,46);g.curveTo(20,29,9,41);g.curveTo(7,24,3,6);g.endFill();
+            g.lineStyle();g.beginFill(0xFE456F);g.drawEllipse(45,26,6,3);g.drawEllipse(55,26,6,3);g.endFill();
+         }
+         else if(id=="ring")
+         {
+            g.lineStyle(3,0xFFFFFF);g.drawCircle(78,78,71);
+            for(i=0;i<12;i++)
+            {
+               var a:Number=i*Math.PI/6;
+               g.lineStyle(i%3==0 ? 3 : 1,0xFFFFFF,.85);
+               g.moveTo(78+Math.cos(a)*63,78+Math.sin(a)*63);g.lineTo(78+Math.cos(a)*76,78+Math.sin(a)*76);
+            }
+         }
+         else if(id=="flare")
+         {
+            m.createGradientBox(w,h);
+            g.beginGradientFill("radial",[0xFFFFFF,0xFFFFFF,0xFFFFFF],[1,.42,0],[0,112,255],m);
+            g.drawCircle(50,50,50);g.endFill();
+         }
+         else
+         {
+            g.beginFill(0xFFFFFF);hfxJPolygon106(g,[1,7,12,1,24,7,15,15]);g.endFill();
+         }
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(w,h,true,0);
+         bmp.draw(shape);return bmp;
+      }
+
+      private static function hfxJPolygon106(g:flash.display.Graphics, points:Array) : void
+      {
+         g.moveTo(points[0],points[1]);
+         for(var i:int=2;i<points.length;i+=2) g.lineTo(points[i],points[i+1]);
+         g.lineTo(points[0],points[1]);
+      }
+
+      public static function heroFxLifeJ106(kind:String) : Number
+      {
+         switch(kind)
+         {
+            case "grenade": return 1.07;
+            case "guard": return .92;
+            case "retaliate": return .78;
+            case "car": return .51;
+            case "impact": return .55;
+            case "spawn": return .68;
+            case "signal": return .62;
+            case "dive": return .37;
+            case "explode": return .93;
+         }
+         return 0;
+      }
+
+      private static function hfxJBurst106(out:Array, t:Number, x:Number, y:Number, seed:int, color:uint, radius:Number, pieces:int, flat:Number) : void
+      {
+         var p:Number=hfxOut106(t);
+         hfxPut106(out,"ring",x,y,(20+radius*p)/78,(20+radius*p)/78,p*.65,.78*(1-t),color,true,flat);
+         hfxPut106(out,"flare",x,y,.45+radius*.009*p,.45+radius*.009*p,0,.78*hfxClamp106(1-3*t),color);
+         for(var i:int=0;i<pieces;i++)
+         {
+            var a:Number=(i+hfxRand106(seed,i))*(2*Math.PI/pieces);
+            var r:Number=(.35+.65*hfxRand106(seed,i+pieces))*radius*p;
+            hfxPut106(out,"shard",x+Math.cos(a)*r,y+Math.sin(a)*r*flat,.3+.3*(1-t),.23,a+t*2,(1-t)*.82,color);
+         }
+      }
+
+      public static function heroFxSpritesJ106(kind:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,seed:int,out:Array) : void
+      {
+         var q:Number;
+         var x:Number;
+         var y:Number;
+         var i:int;
+         var angle:Number=Math.atan2(ty-sy,tx-sx);
+         switch(kind)
+         {
+            case "grenade":
+               if(t<.34)
+               {
+                  q=hfxClamp106(t/.34);
+                  x=sx+(tx-sx)*q;y=sy+(ty-sy)*q-48*Math.sin(Math.PI*q);
+                  hfxPut106(out,"flare",x,y,.55,.55,0,.5,HFX_J_GREEN106);
+                  hfxPut106(out,"grenade",x,y,.65,.65,angle+q*5.5,1,0xFFFFFF,false);
+               }
+               else
+               {
+                  q=(t-.34)/.73;
+                  hfxJBurst106(out,q,tx,ty,seed,HFX_J_GREEN106,83,10,.63);
+                  if(q>.18) hfxJBurst106(out,(q-.18)/.82,tx,ty,seed+3,0xD4FF8B,57,5,.63);
+               }
+               break;
+            case "guard":
+               q=t/.92;
+               hfxPut106(out,"armor",tx,ty,.76+.22*hfxOut106(q*3),.76+.22*hfxOut106(q*3),0,hfxClamp106(q*10)*hfxClamp106((1-q)*4),0xFFFFFF,false);
+               hfxPut106(out,"ring",tx,ty+26,.72+.35*q,.72+.35*q,q*.4,.48*(1-q),HFX_J_VIOLET106,true,.42);
+               break;
+            case "retaliate":
+               if(t<.28)
+               {
+                  q=hfxClamp106(t/.28);
+                  for(i=0;i<3;i++)
+                  {
+                     var p:Number=hfxClamp106(q-i*.11);
+                     x=sx+(tx-sx)*p;y=sy+(ty-sy)*p;
+                     hfxPut106(out,"wing",x,y-10*Math.sin(Math.PI*p)+i*9,.44,.22+.18*Math.abs(Math.cos(q*19+i)),0,.95-i*.2,0xFFFFFF,false);
+                  }
+               }
+               else hfxJBurst106(out,(t-.28)/.50,tx,ty,seed,HFX_J_VIOLET106,56,8,.83);
+               break;
+            case "car":
+               q=hfxClamp106(t/.47);x=sx+(tx-sx)*q;y=sy+(ty-sy)*q;
+               for(i=1;i<=5;i++)
+                  hfxPut106(out,"flare",x-Math.cos(angle)*i*16,y-Math.sin(angle)*i*16,.62-i*.05,.44,angle,(6-i)*.09,HFX_J_RED106);
+               hfxPut106(out,"car",x,y,.94,.86,angle,hfxClamp106((.51-t)*25),0xFFFFFF,false);
+               break;
+            case "impact":
+               hfxJBurst106(out,t/.55,tx,ty,seed,HFX_J_VIOLET106,70,9,.55);
+               break;
+            case "spawn":
+               q=t/.68;
+               hfxPut106(out,"ring",tx,ty+20,.46+.35*q,.46+.35*q,-q,.85*(1-q),HFX_J_VIOLET106,true,.45);
+               hfxPut106(out,"wing",tx,ty+20-47*hfxOut106(q),.58+.2*q,.34+.18*Math.abs(Math.sin(t*31)),0,1-q,0xFFFFFF,false);
+               break;
+            case "signal":
+               q=t/.62;
+               hfxPut106(out,"wing",tx,ty-39-18*q,.35,.32,0,.85*(1-q),0xFFD992,false);
+               hfxPut106(out,"ring",tx,ty+22,.42+.5*q,.42+.5*q,-q,.65*(1-q),HFX_J_AMBER106,true,.45);
+               break;
+            case "dive":
+               q=hfxInOut106(t/.36);
+               x=sx+(tx-sx)*q;y=sy+(ty-sy)*q-52*Math.sin(q*Math.PI);
+               hfxPut106(out,"flare",x,y,1,.46,angle,.57,HFX_J_RED106);
+               hfxPut106(out,"wing",x,y,.87,.38+.2*Math.abs(Math.cos(t*29)),0,.97,0xFFFFFF,false);
+               break;
+            case "explode":
+               q=t/.93;
+               hfxJBurst106(out,q,tx,ty,seed,HFX_J_RED106,106,16,.78);
+               if(q>.13) hfxJBurst106(out,(q-.13)/.87,tx,ty,seed+6,HFX_J_AMBER106,77,10,.74);
+               break;
+         }
+      }
+      // END HFX J PURE 106
       // END HERO CODE FX 106
 
       // The native Champion Camille kit uses the authored unit definitions.
       public function get camilleWild() : Boolean
       {
          return buffs && buffs["camille_wild"] != null;
+      }
+
+      private function laughingBatmanAction(skill:SkillSet, ability:String) : Array
+      {
+         var action:Array = skill && skill.skills && skill.skills.length ? skill.skills[0] as Array : null;
+         return action && action[0] == "manual_ability" && action[1] == "laughing_batman_" + ability ? action : null;
+      }
+
+      private function laughingBatmanSecondary(value:int) : int
+      {
+         var action:Array = laughingBatmanAction(skillB,"armor");
+         return action && !camilleWild && !initializingFightAttributes ? int(value * Number(action[4])) : value;
+      }
+
+      private function laughingBatmanShield() : void
+      {
+         var action:Array = laughingBatmanAction(skillB,"armor");
+         if(!action || camilleWild) return;
+         if(buffs.evil) { removeBuff("evil"); return; }
+         var shield:Buff = new Buff("shield",1,int(hpMax * Number(action[5])));
+         shield.source = this;
+         buffs["laughingBatmanShield"] = shield;
+         queueVitalBar104();
+         heroFx106("j:guard",this);
+      }
+
+      private function laughingBatmanRecord(source:Avatar, damage:Number) : void
+      {
+         if(damage <= 0) return;
+         if(source && source.team != team)
+            source.abilityState.laughingBatmanDealt = Number(source.abilityState.laughingBatmanDealt || 0) + damage;
+         var action:Array = laughingBatmanAction(skillB,"armor");
+         if(action)
+            abilityState.laughingBatmanTaken = Math.min(int(hpMax * Number(action[6])),Number(abilityState.laughingBatmanTaken || 0) + damage);
+      }
+
+      private function laughingBatmanRetaliate() : void
+      {
+         var action:Array = laughingBatmanAction(skillB,"armor");
+         if(!action || camilleWild) return;
+         var damage:int = int(Number(abilityState.laughingBatmanTaken || 0) * Number(action[7]));
+         delete abilityState.laughingBatmanTaken;
+         if(damage <= 0) return;
+         var foes:Array = abilityAllEnemies();
+         foes.sort(function(a:Avatar,b:Avatar):Number {
+            return Number(b.abilityState.laughingBatmanDealt || 0) - Number(a.abilityState.laughingBatmanDealt || 0) || a.abilityIndex - b.abilityIndex;
+         });
+         for(var index:int = 0; index < Math.min(2,foes.length); index++)
+            heroFx106("j:retaliate",foes[index] as Avatar);
+         if(foes.length && !GameMapLayer.isFastest) GameMap.actionDelay += .28;
+         for(var i:int = 0; i < Math.min(2,foes.length) && hp > 0; i++)
+         {
+            var target:Avatar = foes[i] as Avatar;
+            target.injured(damage,1,null,3,this,false,this,null,"",true);
+            if(target.hp <= 0) continue;
+            for(var charge:int = 0; charge < int(action[8]); charge++)
+               target.addBuff("curse",0,1,0,-1,this);
+            target.addManualSkillDot("laughingBatmanArmor","poison",damage / Number(action[9]),0,int(action[9]),this,6,true);
+         }
+      }
+
+      private function laughingBatmanCanCast(kind:String) : Boolean
+      {
+         if(camilleWild || hp <= 0 || !GameMap.currentMap) return false;
+         if(kind == "explosion") return !buffs.root && !abilityState.root && sixStarLane105().length > 0;
+         return (kind == "grenade" || kind == "car") && abilityAllEnemies().length > 0;
+      }
+
+      private function laughingBatmanSpawn(aid:String, lane:int, ratio:Number, lifetime:int) : void
+      {
+         var bat:Avatar = new Avatar(aid,{lv:lv,slv:1});
+         bat.goFight(team,lane,0,false);
+         if(!bat.inheritSummonPanel(this,ratio)) return;
+         bat.addBuff("summon",lifetime);
+         GameMap.currentMap.addAvatar(bat,team,lane,pos + (team == 1 ? -GameMapConfig.SUMMON_POS : GameMapConfig.SUMMON_POS),false);
+         heroFx106("j:spawn",bat,{lane:lane,pos:bat.pos});
+      }
+
+      private function laughingBatmanCast(kind:String, skill:SkillSet) : Boolean
+      {
+         var action:Array = laughingBatmanAction(skill,kind);
+         if(!action || !laughingBatmanCanCast(kind)) return false;
+         var target:Avatar;
+         var foe:Avatar;
+         var laneId:int;
+         var foes:Array = abilityAllEnemies();
+         if(kind == "grenade")
+         {
+            var rear:Object = {};
+            for each(foe in foes)
+            {
+               target = rear[foe.line] as Avatar;
+               if(!target || (team == 1 ? foe.pos < target.pos : foe.pos > target.pos)) rear[foe.line] = foe;
+            }
+            for each(target in rear) heroFx106("j:grenade",target);
+            if(!GameMapLayer.isFastest) GameMap.actionDelay += .34;
+            for(laneId = 0; laneId < GameMap.currentMap.getLaneCount(); laneId++)
+            {
+               target = rear[laneId] as Avatar;
+               if(!target || !abilityHit(target,Number(action[4]),3,"") || target.hp <= 0) continue;
+               target.abilityState.laughingBatmanHealUntil = target.manualOwnerActionSerial + int(action[8]);
+               target.abilityState.laughingBatmanHealCut = Number(action[5]);
+               abilityControl(target,"sunder",int(action[8]),Number(action[6]));
+               target.addManualSkillDot("laughingBatmanGrenade","poison",getDamage() * Number(action[7]),0,int(action[9]),this,6,true);
+            }
+            return true;
+         }
+         if(kind == "car")
+         {
+            for each(foe in foes)
+               if(foe.line == line && (!target || (team == 1 ? foe.pos < target.pos : foe.pos > target.pos))) target = foe;
+            if(target) heroFx106("j:car",target);
+            else heroFx106("j:car",null,{lane:line,pos:team == 1 ? 0 : GameMapConfig.LINE_POS});
+            if(!GameMapLayer.isFastest) GameMap.actionDelay += .47;
+            for each(foe in foes)
+               if(foe.line == line)
+               {
+                  heroFx106("j:impact",foe);
+                  abilityHit(foe,Number(action[4]),1,"");
+               }
+            var lanes:int = Math.min(3,GameMap.currentMap.getLaneCount());
+            for(laneId = 0; laneId < 3; laneId++)
+               laughingBatmanSpawn(String(action[7]),laneId < lanes ? laneId : line,Number(action[5]),int(action[6]));
+            return true;
+         }
+         for each(foe in foes)
+            if(foe.line == line && (!target || (team == 1 ? foe.pos > target.pos : foe.pos < target.pos))) target = foe;
+         if(!target) return false;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+         {
+            if(!ally || ally.hp <= 0 || ally.line != line) continue;
+            ally.addBuff("critup",int(action[5]),Number(action[4]),0,-1,this);
+            ally.addBuff("hitup",int(action[5]),Number(action[4]),0,-1,this);
+            heroFx106("j:signal",ally);
+         }
+         heroFx106("j:dive",target,{fixedLaunch:true,launchLane:line,launchPos:pos,launchOffset:offset});
+         var diveImpact:Number = GameMap.actionDelay + (GameMapLayer.isFastest ? 0 : .36);
+         abilityDash(target);
+         GameMap.actionDelay = Math.max(GameMap.actionDelay,diveImpact);
+         var center:int = target.pos;
+         heroFx106("j:explode",target,{lane:line,pos:center,offset:target.offset});
+         for each(foe in foes)
+            if(foe.line == line && Math.abs(foe.pos - center) <= Number(action[6]))
+               abilityHit(foe,Number(action[7]),2,"");
+         hp = 0;
+         dead();
+         return true;
       }
 
       private function camilleAction(skill:SkillSet, ability:String) : Array
@@ -22798,6 +23155,7 @@ package com.meng52.game.module.avatar
                if(kind=="dec_zed_c" ? int(foe.abilityState.zedMarks)>0 : foe.getType()==1 && !foe.isManualSummonUnit) return true;
             return false;
          }
+         if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCanCast(kind.substr(16));
          if(kind.indexOf("champion_camille_")==0) return camilleCanCast(kind.substr(17));
          if(kind.indexOf("empyrean_")==0) return empyreanCan(kind);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaCanCast106(kind.substr(15));
@@ -24008,6 +24366,7 @@ package com.meng52.game.module.avatar
       private function executeAbilityBody(kind:String, scale:Number, effect:String, sourceSkill:*) : Boolean
       {
          if(kind.indexOf("dec_")==0) return decemberCast106(kind,sourceSkill);
+         if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCast(kind.substr(16),sourceSkill as SkillSet);
          if(kind.indexOf("champion_camille_")==0) return camilleExecute(kind.substr(17),sourceSkill as SkillSet);
          if(kind.indexOf("empyrean_")==0) return empyreanCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaExecute106(kind.substr(15),sourceSkill as SkillSet);
@@ -28230,10 +28589,11 @@ package com.meng52.game.module.avatar
             }
          }
          var fighterHit:Number = _loc3_ + (initializingFightAttributes ? 0 : teamTalentFlat("team_hit")) + (this.abilityState ? int(this.abilityState.polarCastHit) + int(this.abilityState.veigarCastHit) : 0);
+         if(!initializingFightAttributes) fighterHit = laughingBatmanSecondary(int(fighterHit));
          if(GameMap.currentMap && !initializingFightAttributes)
             for(var key:String in abilityState)
                if(key.indexOf("masterHitdown_") == 0) fighterHit -= int(abilityState[key].amount);
-         return initializingFightAttributes ? int(fighterHit) : int(ftbHitStat106(fighterHit))+djAura106(0);
+         return initializingFightAttributes ? int(fighterHit) : int(ftbHitStat106(fighterHit))+laughingBatmanSecondary(djAura106(0));
       }
 
       public function getFlee() : int
@@ -28277,8 +28637,8 @@ package com.meng52.game.module.avatar
          }
          var fighterFlee:Number = _loc2_ + int(getManualBattleStack("flee")) + (initializingFightAttributes ? 0 : teamTalentFlat("team_flee"));
          if(initializingFightAttributes) return int(fighterFlee);
-         fighterFlee = ftcFlee106(ftbFleeStat106(fighterFlee));
-         return GameMap.currentMap ? int(rangedFlee106(fighterFlee))+djAura106(3) : int(fighterFlee);
+         fighterFlee = ftcFlee106(ftbFleeStat106(laughingBatmanSecondary(int(fighterFlee))));
+         return GameMap.currentMap ? int(rangedFlee106(fighterFlee))+laughingBatmanSecondary(djAura106(3)) : int(fighterFlee);
       }
 
       public function getCrit() : int
@@ -28327,7 +28687,7 @@ package com.meng52.game.module.avatar
          }
          if(GameMap.currentMap && !initializingFightAttributes)
             _loc2_ += 180*int(abilityState.masterEvil)+800*int(abilityState.masterCharge);
-         return _loc2_ + yasuoCritBonus104 + (initializingFightAttributes ? 0 : teamTalentFlat("team_crit") + ftaCrit106()+djAura106(1));
+         return laughingBatmanSecondary(_loc2_ + yasuoCritBonus104 + (initializingFightAttributes ? 0 : teamTalentFlat("team_crit") + ftaCrit106()+djAura106(1)));
       }
 
       public function getTough() : int
@@ -28369,7 +28729,7 @@ package com.meng52.game.module.avatar
                _loc2_ += _loc1_.value;
             }
          }
-         return _loc2_ + (initializingFightAttributes ? 0 : teamTalentFlat("team_tough")+djAura106(2));
+         return laughingBatmanSecondary(_loc2_ + (initializingFightAttributes ? 0 : teamTalentFlat("team_tough")+djAura106(2)));
       }
 
       public function getLoveList() : Array
@@ -28994,7 +29354,8 @@ package com.meng52.game.module.avatar
          }
          // A finished lane may still supply a global turn-start passive.
          // The lane-end guard below stops normal attacks, skills and movement.
-         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker"));
+         var batExplosion:Boolean = laughingBatmanAction(skill0,"explosion") != null;
+         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker") || laughingBatmanAction(skill0,"grenade"));
          if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.empyreanChains && !abilityState.empyreanChannel && !abilityState.nextRequiem &&
             !abilityState.nextStorm && (!skillB || skillB.getCastRange() <= GameMapConfig.LINE_POS)))
          {
@@ -29044,6 +29405,7 @@ package com.meng52.game.module.avatar
          }
          kaisaTryCaptain104();
          getTeamHp();
+         laughingBatmanShield();
          emitModEvent("turn_start",this,this);
          ftaRenekPreControl106();
          if(!camilleWild) ftbPreControl106();
@@ -29104,6 +29466,15 @@ package com.meng52.game.module.avatar
             _gl.delayCall(_currentMap.endAction,GameMap.actionDelay);
             return true;
          }
+         if(!(cocoon && cocoon.skip) && !buffs.stun && laughingBatmanAction(skillB,"armor"))
+         {
+            laughingBatmanRetaliate();
+            if(hp <= 0 || _currentMap.isEnd())
+            {
+               _gl.delayCall(_currentMap.endAction,GameMap.actionDelay);
+               return true;
+            }
+         }
          if(cocoon && cocoon.skip)
          {
             cocoon.skip=false;
@@ -29113,6 +29484,10 @@ package com.meng52.game.module.avatar
          {
             _gl.delayCall(SoundManager.getOnlyExample().playSound,GameMap.actionDelay,"stun");
             GameMap.actionDelay += 0.2;
+         }
+         else if(batExplosion)
+         {
+            if(!camilleWild && !buffs.silence) skill0.checkUse();
          }
          else if(camilleGlobal && (camilleAction(skill0,"rain") || _currentMap.isEnd(line)))
          {
@@ -30711,6 +31086,8 @@ package com.meng52.game.module.avatar
             {
                param1 = Tools.toInt(param1 * 0.6);
             }
+            if(abilityState.laughingBatmanHealCut && manualOwnerActionSerial <= int(abilityState.laughingBatmanHealUntil))
+               param1 = Tools.toInt(param1 * Math.round(100 * (1 - Number(abilityState.laughingBatmanHealCut))) / 100);
             nurseHealAmount = Math.max(0,param1);
             param1 = Math.min(param1,hpMax - hp);
             hp += param1;
@@ -30799,6 +31176,7 @@ package com.meng52.game.module.avatar
             hp -= param1;
             if(hp>0 && skillB) camilleFmvp(abilityHpBefore);
             abilityDamageTaken = Math.min(Math.max(0,param1),Math.max(0,abilityHpBefore));
+            if(param4 >= 1 && param4 != 5) laughingBatmanRecord(param7 || param5,abilityDamageTaken + statisticsShield104);
             if(param4 == 6)
             {
                _loc12_ = (dotKind == "bleed" ? "流血" : dotKind == "phantasm" ? "幻象" : GlobalLanguageStr.getLanguageStr(30013)) + param1;

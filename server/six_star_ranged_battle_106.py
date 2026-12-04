@@ -1073,16 +1073,22 @@ class SixStarRangedBattle(MasterRangedKits):
         return int(value*(1-pen[1])) if pen and pen[0] == damage_type else value
 
     def _get_flee(self, unit):
+        from laughing_batman_battle import secondary
         value = super()._get_flee(unit)
         if any(self.ranged_kind(owner) == 'janna' for owner in self.ranged_allies(unit)):
             value += 3000
-        return max(0, value-max((entry['removed'] for key, entry in self.state(unit).items()
+        return max(0, secondary(self, unit, value)-max((entry['removed'] for key, entry in self.state(unit).items()
                                  if isinstance(key, tuple) and key[0] == 'ranged_ground'), default=0))
 
     def _get_hit(self, unit):
+        return self._hit_before_master_reduction(unit) - self._master_hit_reduction(unit)
+
+    def _master_hit_reduction(self, unit):
+        return sum(entry['amount'] for key, entry in self.state(unit).items()
+                   if isinstance(key, tuple) and key[0] == 'master_hitdown')
+
+    def _hit_before_master_reduction(self, unit):
         value = super()._get_hit(unit)
-        value -= sum(entry['amount'] for key, entry in self.state(unit).items()
-                     if isinstance(key, tuple) and key[0] == 'master_hitdown')
         ctx = self._context(unit)
         if ctx:
             value += ctx.get('master_hit', 0)

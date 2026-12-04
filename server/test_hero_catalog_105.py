@@ -18,7 +18,7 @@ class HeroCatalogTests(unittest.TestCase):
 
     def test_archive_is_idempotent_and_legacy_heroes_remain_available(self):
         cfg=self.cfg
-        families={'A_1224','A_1225','A_1997','A_1999'}
+        families={'A_1224','A_1997','A_1999'}
         self.assertEqual(set(cfg['system_simple']['abandoned_hero_families_105']),families)
         for family in families:
             aid=family+'_6'

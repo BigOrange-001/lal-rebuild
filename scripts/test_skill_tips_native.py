@@ -105,6 +105,42 @@ console.log(`Skill popup layout cases passed: ${cases}`);
 
 
 class NativeSkillTipTests(unittest.TestCase):
+    def test_empyrean_varus_ranked_popups(self):
+        from battle_engine import _native_skill_snapshot
+        from empyrean_varus import AID
+        from gateway import load_game_config
+        from test_skill_rank_growth_104 import translated
+
+        cfg = load_game_config(ROOT / 'config/reconstruction/full-config.json')['cfg']
+        hero = cfg['avatar'][AID]
+        normal, captain, passive = (hero['pl'][index] for index in (10, 11, 13))
+        rows = {sid: cfg['skill'][sid] for sid in (normal, captain, passive)}
+        cases = [(sid, lv, _native_skill_snapshot(cfg, sid, lv)['skills'])
+                 for sid in rows for lv in (1, 10)]
+        data = json.dumps([AID, hero['tipTerms105'], rows, cases, normal, captain, passive])
+        native = (ROOT / 'client/src/stages/139_SkillSet.as').read_text('utf-8')
+        script = FIXTURE.replace('/*METHODS*/', translate()) + '''
+const [aid,terms,rows,casesToCheck,q,r,p]=DATA;
+GlobalData.$mConfig_avatar[aid]={tipTerms105:terms};
+Object.assign(GlobalData.$mConfig_skill,rows);
+for(const [sid,lv,skills] of casesToCheck){
+ const row=rows[sid], panel=skill(sid,row.info,row.pl[0],row.pl[1],aid);
+ Object.assign(panel,{lv,skills,isSuper:false});
+ panel.getInfo=function(){with(this){RANK_BODY}};
+ const text=panel.getInfoDetails(), html=methods.formatTip105(text);
+ assert.ok(text.startsWith('{准备:'+row.pl[0]+'  冷却:'+row.pl[1]+'}\\n'));
+ assert.ok(panel.getInfo().split('\\n').length>=2);
+ assert.ok(!text.includes('{rank:') && !row.info.includes('{rank:'));
+ assert.ok(html.includes('<font color="#d17aff">至高裁决印记</font>'));
+ assert.ok(methods.tipLineCount105(text)<=methods.TIP_LINE_BUDGET105, text);
+ if(sid===q) assert.ok(text.includes((lv===1?'400%':'800%')+'攻击力的物理伤害'));
+ if(sid===r) assert.ok(text.includes('\\n(可跨路)'));
+ if(sid===p) assert.ok(text.includes('\\n\\n[至高裁决印记：') && html.includes('<font color="#67f8ff">虹烬觉醒</font>'));
+}
+'''.replace('DATA', data).replace('RANK_BODY', translated(native, 'getLevelInfo'))
+        run = subprocess.run(['node'], input=script, text=True, encoding='utf-8', capture_output=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_native_layout(self):
         source = FIXTURE.replace('/*METHODS*/', translate())
         run = subprocess.run(['node'], input=source, text=True, encoding='utf-8', capture_output=True, cwd=ROOT)

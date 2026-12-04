@@ -8,6 +8,7 @@ from pathlib import Path
 
 AID = 'A_1807_6'
 PANEL_SOURCE = 'A_1099_6'
+BASE_STATS = (14100, 2550, 900, 990)  # HP, attack, physical and magic defense.
 MEDIA = Path(__file__).resolve().parents[1] / 'config/reconstruction/empyrean-varus-media'
 
 
@@ -23,8 +24,9 @@ def apply_empyrean_varus(document):
     traits = list(template['tl'])
     traits[8] = []
     traits[9] = 1 + max(row['tl'][9] for aid, row in avatars.items() if aid.startswith('A_1'))
-    # Use Twitch's final panel, growth and movement with Varus's own attack reach.
-    panel = [*template['pl'][:9], 900, None, None, template['pl'][12], None]
+    # Use the standard six-star growth curve with Varus's own artillery panel.
+    panel = [value for stat in BASE_STATS for value in (stat, round(stat / 24.5, 9))]
+    panel.extend([330, 900, None, None, template['pl'][12], None])
     hero = dict(
         id=AID, name='至高天韦鲁斯', res='MOD_EMPYREAN_VARUS_6', role=template['role'],
         tl=traits, pl=panel, modUnitType='hero', skillup=template['skillup'],

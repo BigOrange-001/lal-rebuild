@@ -1,18 +1,18 @@
 {
-  "digest": "bcad0666bf5e3c5af0b62d3e6d8ee697c6f7479b1f631c9dda860db53449ad6e",
+  "digest": "d14b8441eed79813589bc18001fe2f703578b6b30af0dc9d8f4e8a1cc06fa85d",
   "assets": [
     {
       "alias": "MOD_CHAMPION_CAMILLE_6",
       "kind": "image",
       "path": "portraits/A_1805_6.png",
-      "sha256": "f670f56da945ba93445c7f61afc6cdfa5ab3e218caac78c2260748da6dbecdcd",
-      "bytes": 213005,
+      "sha256": "5d095705d63334374b8ffec0e4af3a0315f9689105ab2709bf5065ca9df9ea6d",
+      "bytes": 362154,
       "width": 600,
       "height": 300,
       "role": "portrait",
       "packageId": "builtin.champion-camille",
       "version": "1.0.6",
-      "contentDigest": "bcad0666bf5e3c5af0b62d3e6d8ee697c6f7479b1f631c9dda860db53449ad6e"
+      "contentDigest": "d14b8441eed79813589bc18001fe2f703578b6b30af0dc9d8f4e8a1cc06fa85d"
     },
     {
       "alias": "MOD_CHAMPION_CAMILLE_6_icon0000",
@@ -31,7 +31,7 @@
         112,
         128
       ],
-      "contentDigest": "bcad0666bf5e3c5af0b62d3e6d8ee697c6f7479b1f631c9dda860db53449ad6e"
+      "contentDigest": "d14b8441eed79813589bc18001fe2f703578b6b30af0dc9d8f4e8a1cc06fa85d"
     },
     {
       "alias": "MOD_CHAMPION_TROPHY_6",
@@ -44,7 +44,7 @@
       "role": "portrait",
       "packageId": "builtin.champion-camille",
       "version": "1.0.6",
-      "contentDigest": "bcad0666bf5e3c5af0b62d3e6d8ee697c6f7479b1f631c9dda860db53449ad6e"
+      "contentDigest": "d14b8441eed79813589bc18001fe2f703578b6b30af0dc9d8f4e8a1cc06fa85d"
     },
     {
       "alias": "MOD_CHAMPION_TROPHY_6_icon0000",
@@ -63,7 +63,7 @@
         112,
         128
       ],
-      "contentDigest": "bcad0666bf5e3c5af0b62d3e6d8ee697c6f7479b1f631c9dda860db53449ad6e"
+      "contentDigest": "d14b8441eed79813589bc18001fe2f703578b6b30af0dc9d8f4e8a1cc06fa85d"
     }
   ]
 }

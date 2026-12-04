@@ -1,0 +1,107 @@
+      private static function empyreanLife(kind:String,p:Object):Number
+      {
+         if(kind=="mark1" || kind=="mark2" || kind=="mark3" || kind=="charge") return -1;
+         if(kind=="arrow") return p ? Number(p.flight) : 0;
+         if(kind=="chain") return .46;
+         return .32;
+      }
+
+      private static function empyreanPaint(kind:String):flash.display.BitmapData
+      {
+         var art:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=art.graphics;
+         var bmp:flash.display.BitmapData;
+         if(kind=="blade")
+         {
+            bmp=new flash.display.BitmapData(100,26,true,0);
+            g.beginFill(0x461258);g.moveTo(0,13);g.lineTo(62,5);g.lineTo(56,0);g.lineTo(99,13);
+            g.lineTo(56,25);g.lineTo(62,20);g.lineTo(0,13);g.endFill();
+            g.beginFill(0xFA66EF);g.moveTo(9,13);g.lineTo(65,7);g.lineTo(93,13);g.endFill();
+            g.beginFill(0x6EF9FF);g.moveTo(9,13);g.lineTo(93,13);g.lineTo(62,18);g.endFill();
+         }
+         else if(kind=="link")
+         {
+            bmp=new flash.display.BitmapData(32,16,true,0);
+            g.lineStyle(3,0xC775FF);g.drawRoundRect(2,2,28,12,10,10);
+            g.lineStyle(1,0x91FDFF);g.moveTo(7,3);g.lineTo(24,3);
+         }
+         else
+         {
+            var color:uint=kind=="violet" ? 0xD17AFF : kind=="cyan" ? 0x67F8FF : 0xFFAC67;
+            bmp=new flash.display.BitmapData(26,26,true,0);
+            g.lineStyle(2,color);g.beginFill(0x261137);g.drawCircle(13,13,9);g.endFill();
+            g.lineStyle(0,0,0);g.beginFill(color);g.moveTo(13,4);g.lineTo(19,12);
+            g.lineTo(13,21);g.lineTo(7,13);g.lineTo(13,4);g.endFill();
+            g.beginFill(0xFFFFFF);g.moveTo(13,6);g.lineTo(14,12);g.lineTo(9,13);g.endFill();
+         }
+         bmp.draw(art);
+         return bmp;
+      }
+
+      private static function empyreanOrb(out:Array,gem:String,t:Number,x:Number,y:Number,phase:Number,tilt:Number):void
+      {
+         var a:Number=t*2.4+phase;
+         var cx:Number=56*Math.cos(a);
+         var cy:Number=15*Math.sin(a)+cx*tilt;
+         var scale:Number=.47+.09*Math.sin(a);
+         hfxPut106(out,gem,x+cx,y-22+cy,scale,scale,a*.35,.96,0xFFFFFF,false);
+      }
+
+      private static function empyreanSprites(kind:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array,p:Object):void
+      {
+         if(kind=="mark1")
+         {
+            empyreanOrb(out,"violet",t,sx,sy,0,-.16);
+            return;
+         }
+         if(kind=="mark2")
+         {
+            empyreanOrb(out,"violet",t,sx,sy,.4,-.16);
+            empyreanOrb(out,"cyan",t,sx,sy,.4+Math.PI,-.16);
+            return;
+         }
+         if(kind=="mark3")
+         {
+            empyreanOrb(out,"violet",t,sx,sy,.8,-.16);
+            empyreanOrb(out,"cyan",t,sx,sy,.8+2*Math.PI/3,-.16);
+            empyreanOrb(out,"amber",t,sx,sy,.8+4*Math.PI/3,-.16);
+            return;
+         }
+         sy-=18;ty-=18;
+         var dx:Number=tx-sx;
+         var dy:Number=ty-sy;
+         var angle:Number=Math.atan2(dy,dx);
+         var i:int;
+         if(kind=="arrow" || kind=="bolt")
+         {
+            var progress:Number=Math.min(1,t/(kind=="arrow" ? Number(p.flight) : .22));
+            var size:Number=kind=="arrow" ? 1 : .35;
+            hfxPut106(out,"blade",sx+dx*progress,sy+dy*progress,size,size,angle,1,0xFFFFFF,false);
+         }
+         else if(kind=="chain")
+         {
+            var segments:int=Math.max(3,Math.min(30,Math.ceil(Math.sqrt(dx*dx+dy*dy)/17)));
+            var reach:Number=Math.min(1,t/.25);
+            for(i=1;i<=segments*reach;i++)
+            {
+               var u:Number=i/segments;
+               var wave:Number=Math.sin(Math.PI*u)*Math.sin(u*15-t*21)*6*(1-reach);
+               hfxPut106(out,"link",sx+u*dx-Math.sin(angle)*wave,sy+u*dy+Math.cos(angle)*wave,
+                  Math.max(.25,Math.sqrt(dx*dx+dy*dy)/segments/27),i%2 ? .42 : .7,angle,Math.min(1,(.46-t)/.17),0xFFFFFF,false);
+            }
+         }
+         else if(kind=="charge")
+         {
+            for(i=0;i<3;i++)
+               hfxPut106(out,"blade",sx,sy-17,.33,.35,t*2+i*2*Math.PI/3,.65);
+         }
+         else
+         {
+            for(i=0;i<6;i++)
+            {
+               var ray:Number=i*Math.PI/3+t;
+               hfxPut106(out,"blade",tx+Math.cos(ray)*t*106,ty+Math.sin(ray)*t*106,.18,.28,ray,1-t/.32);
+            }
+         }
+      }
+

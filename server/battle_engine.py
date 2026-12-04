@@ -3397,6 +3397,11 @@ class ReferenceBattle:
             if abs(_to_int(ally.get("pos", 0)) - _to_int(target.get("pos", 0))) > self._get_range(ally):
                 continue
             before = int(target.get('hp', 0))
+            from empyrean_varus_battle import has_passive, basic
+            if hasattr(self, 'context') and has_passive(ally):
+                with self.context(ally, 'basic'):
+                    basic(self, ally, target, focus=True)
+                continue
             self._injured_absolute(target, self._get_damage(ally), 1, source=ally)
             self._book_attack_effects(ally, target, max(0, before - int(target.get('hp', 0))))
 

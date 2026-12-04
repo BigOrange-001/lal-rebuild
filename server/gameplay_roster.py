@@ -2340,26 +2340,42 @@ class GameplayRosterEquipment:
 
     def _experience_curve(self, aid):
         curves = self.simple.get("avatar_exp_curves", {})
-        quality = str(aid).split("|")[0].rsplit("_", 1)[-1]
+        aid = str(aid).split("|")[0]
+        quality = aid.rsplit("_", 1)[-1]
+        if quality in ("2", "3", "4") and (
+            not aid.startswith("A_1") or self.heroes.get(aid, {}).get("modUnitType") == "summon"
+        ):
+            return self.simple.get("avatar_exp_curve")
         if isinstance(curves, dict) and isinstance(curves.get(quality), list):
             return curves[quality]
         return self.simple.get("avatar_exp_curve")
 
     def _migrate_hero_experience(self, profile):
         attrs = profile.setdefault("attrs", {})
-        if not self.simple.get("avatar_exp_curves") or int(attrs.get("avatar_exp_curve_version", 0) or 0) >= 2:
+        curves = self.simple.get("avatar_exp_curves")
+        if not curves:
             return
-        old_curve = self.simple.get("avatar_exp_curve", [])
         old_version = int(attrs.get("avatar_exp_curve_version", 0) or 0)
+        lower_qualities = {"2", "3", "4"}.intersection(curves)
+        curve_version = 3 if lower_qualities else 2
+        if old_version >= curve_version:
+            return
+        migrating_qualities = lower_qualities if old_version >= 2 else curves
+        old_curve = self.simple.get("avatar_exp_curve", [])
         for hero in profile.get("avatars", {}).values():
             aid = str(hero.get("aid", hero.get("id", ""))).split("|")[0]
             if mod_runtime(self.full_config) and not hero_available(self.full_config, aid):
                 continue
             quality = aid.rsplit("_", 1)[-1]
-            if not aid.startswith("A_1") or quality not in self.simple["avatar_exp_curves"]:
+            if not aid.startswith("A_1") or quality not in migrating_qualities:
                 continue
             level = max(1, int(hero.get("lv", 1)))
-            rate = float(self.heroes.get(aid, {}).get("tl", [0] * 6)[5])
+            if quality in lower_qualities and (
+                self._experience_curve(aid) is old_curve or level >= self._hero_level_cap(aid, hero)
+            ):
+                continue
+            tl = self.heroes.get(aid, {}).get("tl", [])
+            rate = float(tl[5]) if len(tl) > 5 else 1.0
             if old_version >= 1 and 1 <= level < len(old_curve):
                 old_step = int(old_curve[level] * rate) - int(old_curve[level - 1] * rate)
             else:
@@ -2367,7 +2383,7 @@ class GameplayRosterEquipment:
             new_step = self._exp_requirement(aid, level + 1, rate) - self._exp_requirement(aid, level, rate)
             if old_step > 0 and new_step > 0:
                 hero["exp"] = max(0, int(hero.get("exp", 0))) * new_step // old_step
-        attrs["avatar_exp_curve_version"] = 2
+        attrs["avatar_exp_curve_version"] = curve_version
 
     def _hero_all_exp(self, hero, aid=None):
         aid = (aid or hero.get("aid", "")).split("|")[0]

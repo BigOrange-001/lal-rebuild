@@ -5,6 +5,7 @@ the underlying ReferenceBattle remains an offline model, not the AIR runtime.
 """
 from __future__ import annotations
 
+import empyrean_varus_battle as empyrean
 import math
 from hero_active_quality_106 import active_kit_quality
 from master_promoted_battle_106 import active_number
@@ -277,11 +278,12 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
     def _get_de_ph(self, unit, ignore_sunder=False):
         base=dict(unit,de_ph=self.six_reaction_defense(unit,'de_ph'))
         value = self.six_ftb_defense_ph(unit, super()._get_de_ph(base, ignore_sunder))
-        return self.six_ftc_defense(unit, value, 'de_ph')
+        return empyrean.defense(self, unit, self.six_ftc_defense(unit, value, 'de_ph'), False)
 
     def _get_de_ma(self, unit, ignore_sunder=False):
         base=dict(unit,de_ma=self.six_reaction_defense(unit,'de_ma'))
-        return self.six_ftc_defense(unit, super()._get_de_ma(base, ignore_sunder), 'de_ma')
+        value = self.six_ftc_defense(unit, super()._get_de_ma(base, ignore_sunder), 'de_ma')
+        return empyrean.defense(self, unit, value, True)
 
     def _summon_panel_snapshot(self, owner):
         result=dict(hp_max=self._get_hp(owner),ap=self._ap_with_talent(owner),
@@ -299,6 +301,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return winter.cast(self, owner, kind, skill)
         if kind.startswith('dec_'):
             return december.cast(self, owner, kind, skill)
+        if kind.startswith('empyrean_'):
+            return empyrean.execute(self, owner, kind, skill['skills'][0])
         if kind.startswith('champion_camille_'):
             from champion_camille_battle import execute
             return execute(self, owner, kind.removeprefix('champion_camille_'), skill['skills'][0])
@@ -850,6 +854,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if kind in ('stun','silence') and self._buff(unit,kind):
             self.six_next_interrupt(unit)
         if kind=='stun' and self._buff(unit,'stun'):
+            state.pop('empyrean_channel', None)
             winter.interrupt(self, unit)
             self.kaisa_stun(unit)
             self.six_star_stun_applied(unit)
@@ -985,6 +990,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                     break
                 scorer=parent
             scorer['_tour_output']=scorer.get('_tour_output',0)+tour_damage
+        if damage_type in (1, 2, 3, 6, 7, 8):
+            empyrean.after_damage(self, source, target, taken, before > 0 >= target['hp'])
         december.after_damage(self,source,target,lost,damage_type,ctx)
         if lost and damage_type in (1,2,3,6,7,8) and not self._buff(target,'camille_wild') and self.six_followup_passive(target,'tahm'):
             state['six_tahm_grey']=state.get('six_tahm_grey',0)+lost
@@ -1093,7 +1100,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         return target
 
     def _basic_attack(self, attacker, target):
-        if self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm'):
+        if self.state(attacker).get('empyrean_channel') or self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm'):
             return
         if self._buff(attacker, 'camille_wild'):
             with self.context(attacker, 'basic'):
@@ -1121,7 +1128,9 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             if shen and shen['charges']>0:
                 ctx['six_shen_strike']=True
                 shen['charges']-=1
-            if not self.six_batch_kayle_attack(attacker, damage_type):
+            if empyrean.has_passive(attacker):
+                empyrean.basic(self, attacker, target, focus=getattr(self, '_dj_focus', False))
+            elif not self.six_batch_kayle_attack(attacker, damage_type):
                 targets=[target]
                 if self.state(attacker).get('ranged_spray'):
                     targets = [target, *(u for u in self.ranged_foes(attacker) if u is not target)]
@@ -1165,6 +1174,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         return result
 
     def _check_move(self, unit, forward, distance=0, forced=False):
+        if not forced and self.state(unit).get('empyrean_channel'):
+            return False
         if unit.get("aid") == "A_1218_6" and not forced:return False
         if unit.get("_six_star_turret") or forced and self.state(unit).get("channel"):return False
         cast = self._context()
@@ -1180,6 +1191,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         return result
 
     def _reline(self, unit, line, pos=None, offset=None, forced=False):
+        if not forced and self.state(unit).get('empyrean_channel'):
+            return False
         if unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
             return False
         previous = (unit['line'], unit['pos'])
@@ -1342,6 +1355,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def turn_start(self, owner):
         state=self.state(owner);state['serial']+=1;serial=state['serial']
+        if state.get('empyrean_channel') or state.get('empyrean_chains'):
+            empyrean.turn_start(self, owner)
         self.six_fta_pre_control(owner)
         self.ranged_owner_turn(owner)
         for key,entry in list(state.items()):

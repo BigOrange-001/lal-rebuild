@@ -813,6 +813,11 @@ class GameplayCombat:
                     self.full_config, stage, self._reward_rng(uid, fight_id, pending, "hero-challenge"))
                 if challenge_hero is not None:
                     reward.setdefault("heroes", []).append({"aid": challenge_hero, "num": 1})
+            roster_rules = None
+            if reward.get("avatar_exp"):
+                from gameplay_roster import GameplayRosterEquipment
+                roster_rules = GameplayRosterEquipment.for_config(self.store, self.full_config)
+                roster_rules._migrate_hero_experience(profile)
             before_avatars=set(profile.get("avatars",{})); before_equips=set(profile.get("my_equips",{}))
             grant_reward(profile, reward, self.full_config,
                          allow_skin=tower_drop is not None or challenge_hero is not None)
@@ -827,9 +832,7 @@ class GameplayCombat:
                 from abyss_relics import normalize_relic_slots
                 normalize_relic_slots(profile)
                 profile["abyss_relics"][campaign_relic["id"]] = campaign_relic
-            if reward.get("avatar_exp"):
-                from gameplay_roster import GameplayRosterEquipment
-                roster_rules = GameplayRosterEquipment.for_config(self.store, self.full_config)
+            if roster_rules is not None:
                 hero_id = reward["avatar_exp"]["hero_id"]
                 hero = profile["avatars"][hero_id]
                 hero_aid = str(hero.get("aid", hero_id)).split("|")[0]

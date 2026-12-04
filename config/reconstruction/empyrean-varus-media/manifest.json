@@ -1,0 +1,37 @@
+{
+  "digest": "71f16f3e8a1e2d5c640694050cf3fdaabf3b1b1935ff7fb49ea91981e65ba3ba",
+  "assets": [
+    {
+      "alias": "MOD_EMPYREAN_VARUS_6",
+      "kind": "image",
+      "path": "portraits/A_1807_6.png",
+      "sha256": "bc3579ee6630705eb0c7c29ce623db98b8447e188134a07cd09a4676e651f252",
+      "bytes": 399797,
+      "width": 600,
+      "height": 300,
+      "role": "portrait",
+      "packageId": "builtin.empyrean-varus",
+      "version": "1.0.6",
+      "contentDigest": "71f16f3e8a1e2d5c640694050cf3fdaabf3b1b1935ff7fb49ea91981e65ba3ba"
+    },
+    {
+      "alias": "MOD_EMPYREAN_VARUS_6_icon0000",
+      "kind": "image",
+      "path": "cards/A_1807_6.png",
+      "sha256": "0dd0115f9cce5e697e1a83bf2f9fd3ce2925c8d3c76ba291b976f15ef71c51b0",
+      "bytes": 29451,
+      "width": 160,
+      "height": 160,
+      "role": "icon",
+      "packageId": "builtin.empyrean-varus",
+      "version": "1.0.6",
+      "cardFrame": [
+        24,
+        16,
+        112,
+        128
+      ],
+      "contentDigest": "71f16f3e8a1e2d5c640694050cf3fdaabf3b1b1935ff7fb49ea91981e65ba3ba"
+    }
+  ]
+}

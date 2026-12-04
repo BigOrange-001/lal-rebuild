@@ -72,6 +72,7 @@
          var group:String=heroFxGroup106(kind);var local:String=kind ? kind.substr(2) : "";
          if(group=="v") return p ? p.flight*(local=="glaive" || local=="boomerang" || local=="orb" ? 2 : 1)+.04 : 0;
          if(group=="k") return heroFxLifeK106(local,p);
+         if(group=="x") return empyreanLife(local,p);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
          if(group=="f") return heroFxLifeF106(local);
@@ -88,6 +89,7 @@
          var group:String=heroFxGroup106(kind);var local:String=kind.substr(2);var first:int=out.length;
          if(group=="v") heroFxSpritesV106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
+         else if(group=="x") empyreanSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="f") heroFxSpritesF106(local,t,sx,sy,tx,ty,seed,out);
@@ -105,6 +107,7 @@
          var group:String=heroFxGroup106(id);var local:String=id.substr(2);
          if(group=="v") return heroFxPaintV106(local);
          if(group=="k") return heroFxPaintK106(local);
+         if(group=="x") return empyreanPaint(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
          if(group=="f") return heroFxPaintF106(local);
@@ -200,6 +203,7 @@
          var ground:Point=extra && extra.lane!=undefined && extra.pos!=undefined ? heroFxGround106(int(extra.lane),Number(extra.pos)) : null;
          var from:Point=heroFxOrigin106(source);var to:Point=ground || heroFxOrigin106(target);
          // A lethal hit can remove an actor before the queued next hop starts.
+         if(extra && extra.fixedLaunch) from=null;
          if(!from && extra && extra.launchPos!==undefined)
             from=heroFxGround106(extra.launchLane,extra.launchPos,extra.launchOffset);
          if(!to && extra && extra.hitPos!==undefined)

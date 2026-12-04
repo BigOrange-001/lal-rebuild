@@ -166,4 +166,4 @@ def apply_extended(normal, captain, passive):
     endpoint(row, 3, 1, .75)
     text(row, '驱散本路全体敌人的增益，对全场敌人造成{rank:1:1}攻击力真实伤害。本路友军获得净化和{rank:3:1}力量3回合，自身获得1次神佑。')
     compound(passive(1998), 'batch_gabriel_p', 0, 0, 0, SLASH, [1],
-             '施放小技能时，本路每有1名其他存活友军，缩短该次小技能冷却1回合，最低为0。')
+             '施放小技能时，本路每有1名其他存活友军（含召唤物），缩短下一次小技能的等待1回合，冷却最低为0。')

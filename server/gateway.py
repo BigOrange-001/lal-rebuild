@@ -242,6 +242,9 @@ def build_static_config(path):
  apply_hero_mechanic_terms(document)
  from hero_active_quality_106 import synchronize_five_star_kits
  synchronize_five_star_kits(document)
+ # Register the pending kit after the general hero and shop overlays.
+ from empyrean_varus import apply_empyrean_varus
+ apply_empyrean_varus(document)
  return document
 
 

@@ -6000,6 +6000,13 @@ package com.meng52.game.module.avatar
          if(sourceSkill && sourceSkill === skillB) return;
          if(sourceSkill)
          {
+            if(sourceSkill === skill0 && sixBatchPassive105("gabriel") && GameMap.currentMap)
+            {
+               var allies:int = 0;
+               for each(var ally:Avatar in GameMap.currentMap.getLineAliveList(team,line))
+                  if(ally !== this) ++allies;
+               attack.sixGabrielCooldown105 = Math.max(0,sourceSkill.skillSetData.cooldown - allies);
+            }
             var row:Object=GlobalData.$mConfig_skill[sourceSkill.skillSetData.id];
             if(row && row.sixStarLeech105) attack.sixLeech105=true;
             if(row && row.sixStarNamiWave105) attack.sixNamiWave105=true;
@@ -6042,11 +6049,6 @@ package com.meng52.game.module.avatar
                   sand.hp=sand.hpMax;
                   sand.queueVitalBar104(GameMap.actionDelay);
                }
-         }
-         if(sourceSkill===skill0 && skillB && sixBatchPassive105("gabriel"))
-         {
-            var friends:int=abilityCandidates(team,line,pos,GameMapConfig.LINE_POS,-1,false,"nearest",[this]).length;
-            sourceSkill.abilityCooldownOverride=Math.max(0,sourceSkill.skillSetData.cooldown-friends);
          }
          if(row && row.sixStarLeech105 && Number(attack.sixDrain105)>0)
             injured(int(attack.sixDrain105),1,DisplayTools.getAttrs("FX60_HEAL"),4,this,false,this);
@@ -6555,6 +6557,7 @@ package com.meng52.game.module.avatar
       private function abilityTurnStart() : Boolean
       {
          ++abilitySerial;
+         if(abilityState.empyreanChains || abilityState.empyreanChannel) empyreanTurn();
          rangedExpire106();
          if(hp <= 0) {dead(); return true;}
          if(buffs.sixReactionMfShield105 && Number(buffs.sixReactionMfShield105.value)>0)
@@ -8511,6 +8514,7 @@ package com.meng52.game.module.avatar
          var group:String=heroFxGroup106(kind);var local:String=kind ? kind.substr(2) : "";
          if(group=="v") return p ? p.flight*(local=="glaive" || local=="boomerang" || local=="orb" ? 2 : 1)+.04 : 0;
          if(group=="k") return heroFxLifeK106(local,p);
+         if(group=="x") return empyreanLife(local,p);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
          if(group=="f") return heroFxLifeF106(local);
@@ -8527,6 +8531,7 @@ package com.meng52.game.module.avatar
          var group:String=heroFxGroup106(kind);var local:String=kind.substr(2);var first:int=out.length;
          if(group=="v") heroFxSpritesV106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
+         else if(group=="x") empyreanSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="f") heroFxSpritesF106(local,t,sx,sy,tx,ty,seed,out);
@@ -8544,6 +8549,7 @@ package com.meng52.game.module.avatar
          var group:String=heroFxGroup106(id);var local:String=id.substr(2);
          if(group=="v") return heroFxPaintV106(local);
          if(group=="k") return heroFxPaintK106(local);
+         if(group=="x") return empyreanPaint(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
          if(group=="f") return heroFxPaintF106(local);
@@ -8639,6 +8645,7 @@ package com.meng52.game.module.avatar
          var ground:Point=extra && extra.lane!=undefined && extra.pos!=undefined ? heroFxGround106(int(extra.lane),Number(extra.pos)) : null;
          var from:Point=heroFxOrigin106(source);var to:Point=ground || heroFxOrigin106(target);
          // A lethal hit can remove an actor before the queued next hop starts.
+         if(extra && extra.fixedLaunch) from=null;
          if(!from && extra && extra.launchPos!==undefined)
             from=heroFxGround106(extra.launchLane,extra.launchPos,extra.launchOffset);
          if(!to && extra && extra.hitPos!==undefined)
@@ -21194,6 +21201,113 @@ package com.meng52.game.module.avatar
          return true;
       }
       // END HERO FX E 106
+      private static function empyreanLife(kind:String,p:Object):Number
+      {
+         if(kind=="mark1" || kind=="mark2" || kind=="mark3" || kind=="charge") return -1;
+         if(kind=="arrow") return p ? Number(p.flight) : 0;
+         if(kind=="chain") return .46;
+         return .32;
+      }
+
+      private static function empyreanPaint(kind:String):flash.display.BitmapData
+      {
+         var art:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=art.graphics;
+         var bmp:flash.display.BitmapData;
+         if(kind=="blade")
+         {
+            bmp=new flash.display.BitmapData(100,26,true,0);
+            g.beginFill(0x461258);g.moveTo(0,13);g.lineTo(62,5);g.lineTo(56,0);g.lineTo(99,13);
+            g.lineTo(56,25);g.lineTo(62,20);g.lineTo(0,13);g.endFill();
+            g.beginFill(0xFA66EF);g.moveTo(9,13);g.lineTo(65,7);g.lineTo(93,13);g.endFill();
+            g.beginFill(0x6EF9FF);g.moveTo(9,13);g.lineTo(93,13);g.lineTo(62,18);g.endFill();
+         }
+         else if(kind=="link")
+         {
+            bmp=new flash.display.BitmapData(32,16,true,0);
+            g.lineStyle(3,0xC775FF);g.drawRoundRect(2,2,28,12,10,10);
+            g.lineStyle(1,0x91FDFF);g.moveTo(7,3);g.lineTo(24,3);
+         }
+         else
+         {
+            var color:uint=kind=="violet" ? 0xD17AFF : kind=="cyan" ? 0x67F8FF : 0xFFAC67;
+            bmp=new flash.display.BitmapData(26,26,true,0);
+            g.lineStyle(2,color);g.beginFill(0x261137);g.drawCircle(13,13,9);g.endFill();
+            g.lineStyle(0,0,0);g.beginFill(color);g.moveTo(13,4);g.lineTo(19,12);
+            g.lineTo(13,21);g.lineTo(7,13);g.lineTo(13,4);g.endFill();
+            g.beginFill(0xFFFFFF);g.moveTo(13,6);g.lineTo(14,12);g.lineTo(9,13);g.endFill();
+         }
+         bmp.draw(art);
+         return bmp;
+      }
+
+      private static function empyreanOrb(out:Array,gem:String,t:Number,x:Number,y:Number,phase:Number,tilt:Number):void
+      {
+         var a:Number=t*2.4+phase;
+         var cx:Number=56*Math.cos(a);
+         var cy:Number=15*Math.sin(a)+cx*tilt;
+         var scale:Number=.47+.09*Math.sin(a);
+         hfxPut106(out,gem,x+cx,y-22+cy,scale,scale,a*.35,.96,0xFFFFFF,false);
+      }
+
+      private static function empyreanSprites(kind:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array,p:Object):void
+      {
+         if(kind=="mark1")
+         {
+            empyreanOrb(out,"violet",t,sx,sy,0,-.16);
+            return;
+         }
+         if(kind=="mark2")
+         {
+            empyreanOrb(out,"violet",t,sx,sy,.4,-.16);
+            empyreanOrb(out,"cyan",t,sx,sy,.4+Math.PI,-.16);
+            return;
+         }
+         if(kind=="mark3")
+         {
+            empyreanOrb(out,"violet",t,sx,sy,.8,-.16);
+            empyreanOrb(out,"cyan",t,sx,sy,.8+2*Math.PI/3,-.16);
+            empyreanOrb(out,"amber",t,sx,sy,.8+4*Math.PI/3,-.16);
+            return;
+         }
+         sy-=18;ty-=18;
+         var dx:Number=tx-sx;
+         var dy:Number=ty-sy;
+         var angle:Number=Math.atan2(dy,dx);
+         var i:int;
+         if(kind=="arrow" || kind=="bolt")
+         {
+            var progress:Number=Math.min(1,t/(kind=="arrow" ? Number(p.flight) : .22));
+            var size:Number=kind=="arrow" ? 1 : .35;
+            hfxPut106(out,"blade",sx+dx*progress,sy+dy*progress,size,size,angle,1,0xFFFFFF,false);
+         }
+         else if(kind=="chain")
+         {
+            var segments:int=Math.max(3,Math.min(30,Math.ceil(Math.sqrt(dx*dx+dy*dy)/17)));
+            var reach:Number=Math.min(1,t/.25);
+            for(i=1;i<=segments*reach;i++)
+            {
+               var u:Number=i/segments;
+               var wave:Number=Math.sin(Math.PI*u)*Math.sin(u*15-t*21)*6*(1-reach);
+               hfxPut106(out,"link",sx+u*dx-Math.sin(angle)*wave,sy+u*dy+Math.cos(angle)*wave,
+                  Math.max(.25,Math.sqrt(dx*dx+dy*dy)/segments/27),i%2 ? .42 : .7,angle,Math.min(1,(.46-t)/.17),0xFFFFFF,false);
+            }
+         }
+         else if(kind=="charge")
+         {
+            for(i=0;i<3;i++)
+               hfxPut106(out,"blade",sx,sy-17,.33,.35,t*2+i*2*Math.PI/3,.65);
+         }
+         else
+         {
+            for(i=0;i<6;i++)
+            {
+               var ray:Number=i*Math.PI/3+t;
+               hfxPut106(out,"blade",tx+Math.cos(ray)*t*106,ty+Math.sin(ray)*t*106,.18,.28,ray,1-t/.32);
+            }
+         }
+      }
+
       // END HERO CODE FX 106
 
       // The native Champion Camille kit uses the authored unit definitions.
@@ -21718,6 +21832,243 @@ package com.meng52.game.module.avatar
          return best;
       }
 
+      private function empyreanPassive():Boolean
+      {
+         return !camilleWild && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="empyrean_judgment";
+      }
+
+      private function empyreanNearest(pool:Array,origin:Avatar):Array
+      {
+         return pool.sort(function(a:Avatar,b:Avatar):Number {
+            var da:Number=Math.pow(a.pos-origin.pos,2)+Math.pow(300*(a.line-origin.line),2);
+            var db:Number=Math.pow(b.pos-origin.pos,2)+Math.pow(300*(b.line-origin.line),2);
+            return da==db ? a.abilityIndex-b.abilityIndex : da-db;
+         });
+      }
+
+      private function empyreanMark(target:Avatar):void
+      {
+         if(!empyreanPassive()) return;
+         if(skill0) skill0.m_cooldownNum=Math.max(-1,skill0.m_cooldownNum-1);
+         if(target.hp<=0) return;
+         var marks:Array=target.abilityState.empyreanMarks as Array;
+         if(!marks) {marks=[];target.abilityState.empyreanMarks=marks;}
+         if(marks.length>=3) return;
+         if(marks.length) target.heroFxStop106("x:mark"+marks.length);
+         marks.push(this);
+         target.heroFx106("x:mark"+marks.length,target,{soundHandled:true});
+      }
+
+      private function empyreanDefense(value:int,magic:Boolean):int
+      {
+         if(!abilityState) return value;
+         if(abilityState.empyreanChannel) value=int(value*1.5);
+         if(magic && abilityState.empyreanMarks)
+         {
+            var reduction:Number=0;
+            for each(var owner:Avatar in abilityState.empyreanMarks) reduction+=.16*owner.getDamage();
+            value-=int(Math.min(Math.max(0,value)*.9,reduction));
+         }
+         return value;
+      }
+
+      private function empyreanDamageCredit(source:Avatar,damage:Number,killed:Boolean):void
+      {
+         var contributors:Array=abilityState.empyreanContributors as Array;
+         if(damage>0 && source && source.team!=team && source.empyreanPassive())
+         {
+            if(!contributors) {contributors=[];abilityState.empyreanContributors=contributors;}
+            if(contributors.indexOf(source)<0) contributors.push(source);
+         }
+         if(killed)
+         {
+            if(contributors) for each(var owner:Avatar in contributors)
+               if(owner.hp>0) {owner.abilityState.empyreanAwake=owner.abilitySerial+2;owner.abilityFeedback("虹烬觉醒");}
+            if(abilityState.empyreanMarks) heroFxStop106("x:mark"+abilityState.empyreanMarks.length);
+            delete abilityState.empyreanMarks;
+            delete abilityState.empyreanContributors;
+            delete abilityState.empyreanChains;
+            empyreanInterrupt();
+         }
+      }
+
+      private function empyreanInterrupt():void
+      {
+         if(!abilityState.empyreanChannel) return;
+         delete abilityState.empyreanChannel;
+         heroFxStop106("x:charge");
+      }
+
+      private function empyreanBasic(target:Avatar,focus:Boolean):int
+      {
+         if(!target || abilityState.empyreanChannel || abilityState.rangedDisarm) return 0;
+         var awake:Boolean=!focus && abilityState.empyreanAwake!==undefined && abilitySerial<=abilityState.empyreanAwake;
+         var victims:Array=[target];
+         if(awake)
+         {
+            var next:Array=[];
+            for each(var foe:Avatar in abilityAllEnemies()) if(foe!==target && foe.line==line) next.push(foe);
+            if(next.length) victims.push(empyreanNearest(next,this)[0]);
+         }
+         var total:int=0;
+         var ctx:Object=beginAbilityAttack(this,"basic");
+         try
+         {
+            for(var i:int=0;i<(awake ? 2 : 1);i++)
+            {
+               for each(var victim:Avatar in victims)
+               {
+                  if(hp<=0 || victim.hp<=0) continue;
+                  var before:int=victim.hp;
+                  var scale:Number=victim===target ? 1 : .5;
+                  heroFx106("x:bolt",victim,{soundKey:"winter:void_bolt"});
+                  if(ftHit106(victim,scale,2,"",before*.2*scale))
+                  {
+                     empyreanMark(victim);
+                     applyBookAttackEffects(victim,Math.max(0,before-victim.hp));
+                     total+=Math.max(0,before-victim.hp);
+                  }
+               }
+            }
+         }
+         finally {endAbilityAttack(ctx);}
+         if(!focus)
+         {
+            abilityState.rangedBasicHit = ctx.hits.indexOf(target)>=0;
+            try {emitModEvent("basic_attack",this,target);}
+            finally {delete abilityState.rangedBasicHit;}
+         }
+         return total;
+      }
+
+      private function empyreanLane():Array
+      {
+         var lane:Array=[];
+         for each(var foe:Avatar in abilityAllEnemies()) if(foe.line==line) lane.push(foe);
+         var direction:int=team==1 ? -1 : 1;
+         lane.sort(function(a:Avatar,b:Avatar):Number {
+            return a.pos==b.pos ? a.abilityIndex-b.abilityIndex : direction*(a.pos-b.pos);
+         });
+         return lane;
+      }
+
+      private function empyreanCan(kind:String):Boolean
+      {
+         if(camilleWild || hp<=0 || !GameMap.currentMap) return false;
+         if(kind=="empyrean_pierce") return !abilityState.empyreanChannel && empyreanLane().length>0;
+         return kind=="empyrean_chains" && abilityAllEnemies().length>0;
+      }
+
+      private function empyreanLink(origin:Avatar,target:Avatar,initial:Boolean):Boolean
+      {
+         heroFx106("x:chain",target,{from:origin,soundKey:"empyrean:chain",launchLane:origin.line,
+            launchPos:origin.pos,launchOffset:origin.offset,fixedLaunch:origin.hp<=0,
+            hitLane:target.line,hitPos:target.pos,hitOffset:target.offset});
+         GameMap.actionDelay+=.25;
+         if(!ftHit106(target,1.75,2,"")) return false;
+         if(target.hp>0)
+         {
+            if(initial) target.dispelGoodBuffsForSkill();
+            abilityControl(target,"curse",1);
+            abilityControl(target,"stun",1);
+         }
+         empyreanMark(target);
+         return true;
+      }
+
+      private function empyreanCast(kind:String,skill:SkillSet):Boolean
+      {
+         if(!empyreanCan(kind)) return false;
+         if(kind=="empyrean_pierce")
+         {
+            abilityState.empyreanChannel=Number(skill.skills[0][4]);
+            addPurifyCharges(1);
+            heroFx106("x:charge",this,{soundKey:"empyrean:draw"});
+            return true;
+         }
+         var target:Avatar=empyreanNearest(abilityAllEnemies(),this)[0];
+         if(empyreanLink(this,target,true))
+         {
+            if(!abilityState.empyreanChains) abilityState.empyreanChains=[];
+            abilityState.empyreanChains.push({visited:[target],wave:[target]});
+         }
+         return true;
+      }
+
+      private function empyreanPierce(power:Number):void
+      {
+         var lane:Array=empyreanLane();
+         var end:int=team==1 ? 0 : GameMapConfig.LINE_POS;
+         var start:int=pos;
+         if(lane.length) start=team==1 ? Math.max(start,lane[0].pos) : Math.min(start,lane[0].pos);
+         var distance:Number=Math.max(1,Math.abs(end-start));
+         var flight:Number=Math.max(.18,distance/3000);
+         var launch:Number=GameMap.actionDelay;
+         var latest:Number=launch;
+         heroFx106("x:arrow",null,{lane:line,pos:end,fixedLaunch:start!=pos,launchLane:line,launchPos:start,
+            launchOffset:offset,p:{flight:flight},soundKey:"empyrean:pierce"});
+         for(var i:int=0;i<lane.length && hp>0;i++)
+         {
+            var victim:Avatar=lane[i];
+            if(victim.hp<=0) continue;
+            GameMap.actionDelay=launch+flight*Math.abs(victim.pos-start)/distance;
+            if(ftHit106(victim,power*(i==0 ? 1 : .6),1,"") && victim.hp>0)
+            {
+               var marks:Array=victim.abilityState.empyreanMarks as Array;
+               if(marks && marks.length)
+               {
+                  victim.heroFxStop106("x:mark"+marks.length);
+                  delete victim.abilityState.empyreanMarks;
+                  victim.heroFx106("x:burst",victim,{soundKey:"empyrean:burst"});
+                  victim.injured(int((victim.hpMax-victim.hp)*.12*marks.length),1,null,3,this,false,this);
+               }
+            }
+            latest=Math.max(latest,GameMap.actionDelay);
+         }
+         GameMap.actionDelay=Math.max(latest,launch+flight);
+      }
+
+      private function empyreanTurn():void
+      {
+         if(hp<=0) return;
+         if(abilityState.empyreanChannel)
+         {
+            var power:Number=Number(abilityState.empyreanChannel);
+            empyreanInterrupt();
+            empyreanPierce(power);
+         }
+         var casts:Array=abilityState.empyreanChains as Array;
+         if(!casts) return;
+         delete abilityState.empyreanChains;
+         var start:Number=GameMap.actionDelay;
+         var end:Number=start;
+         for each(var cast:Object in casts)
+         {
+            var next:Array=[];
+            var attempted:Array=cast.visited.concat();
+            for each(var origin:Avatar in cast.wave)
+            {
+               var pool:Array=[];
+               for each(var foe:Avatar in abilityAllEnemies()) if(attempted.indexOf(foe)<0) pool.push(foe);
+               for each(var target:Avatar in empyreanNearest(pool,origin).slice(0,2))
+               {
+                  if(hp<=0 || target.hp<=0) continue;
+                  attempted.push(target);
+                  GameMap.actionDelay=start;
+                  if(empyreanLink(origin,target,false)) {cast.visited.push(target);next.push(target);}
+                  end=Math.max(end,GameMap.actionDelay);
+               }
+            }
+            if(next.length)
+            {
+               cast.wave=next;
+               if(!abilityState.empyreanChains) abilityState.empyreanChains=[];
+               abilityState.empyreanChains.push(cast);
+            }
+         }
+         GameMap.actionDelay=end;
+      }
+
       private function champKaisaCanCast106(ability:String) : Boolean
       {
          if(camilleWild || hp<=0 || !GameMap.currentMap || ability=="wings") return false;
@@ -21998,6 +22349,7 @@ package com.meng52.game.module.avatar
             return true;
          }
          if(Math.abs(pos-target.pos)>getRange()) return false;
+         if(empyreanPassive()) return empyreanBasic(target,true)>0;
          var one:Vector.<Avatar> =new Vector.<Avatar>();one.push(target);
          return attackAimList(one,-1,1,0,null,false,null,-1,1)>0;
       }
@@ -22447,6 +22799,7 @@ package com.meng52.game.module.avatar
             return false;
          }
          if(kind.indexOf("champion_camille_")==0) return camilleCanCast(kind.substr(17));
+         if(kind.indexOf("empyrean_")==0) return empyreanCan(kind);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaCanCast106(kind.substr(15));
          if(hp <= 0 || !GameMap.currentMap) return false;
          if(kind.indexOf("six_")==0) return sixStarCanCast105(kind,distance);
@@ -23656,6 +24009,7 @@ package com.meng52.game.module.avatar
       {
          if(kind.indexOf("dec_")==0) return decemberCast106(kind,sourceSkill);
          if(kind.indexOf("champion_camille_")==0) return camilleExecute(kind.substr(17),sourceSkill as SkillSet);
+         if(kind.indexOf("empyrean_")==0) return empyreanCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaExecute106(kind.substr(15),sourceSkill as SkillSet);
          if(kind.indexOf("six_")==0) return sixStarExecute105(kind,effect,sourceSkill);
          if(kind.indexOf("demon_trynd_")==0) return demonExecute105(kind,sourceSkill);
@@ -26776,7 +27130,7 @@ package com.meng52.game.module.avatar
                abilityState.masterVigilance = int(abilityState.masterVigilance)+1;
             s2AnnieStatus(param1);
             if(param1=="curse") sixBatchCurse105();
-            if(param1=="stun") {interruptSiphon106();sixReactionStun105();sixNextStun105();rangedStunned106();}
+            if(param1=="stun") {empyreanInterrupt();interruptSiphon106();sixReactionStun105();sixNextStun105();rangedStunned106();}
             if(param1=="burn" && param3>0)
             {
                abilityState.sixReactionBurnLayers105=priorBurnLayers+1;
@@ -27655,7 +28009,7 @@ package com.meng52.game.module.avatar
             _loc4_ = int(ftcPhysicalDefense106(ftbPhysicalDefense106(_loc4_)));
             if(GameMap.currentMap) _loc4_ = int(rangedDefense106(_loc4_,true));
          }
-         return _loc4_;
+         return empyreanDefense(_loc4_,false);
       }
 
       public function getDeMa(param1:int = -1, param2:int = -1, param3:Boolean = false) : int
@@ -27751,7 +28105,7 @@ package com.meng52.game.module.avatar
             _loc4_ = int(ftcMagicDefense106(_loc4_));
             if(GameMap.currentMap) _loc4_ = int(rangedDefense106(_loc4_,false));
          }
-         return Math.max(_loc4_,0);
+         return empyreanDefense(Math.max(_loc4_,0),true);
       }
 
       public function getSpeed(param1:Boolean = false) : int
@@ -28129,8 +28483,9 @@ package com.meng52.game.module.avatar
 
       private function getExperienceCurve() : Array
       {
+         var star:int = getStar();
          var curves:Object = GlobalData.$mConfig_simple.avatar_exp_curves;
-         var curve:Array = curves ? curves[String(getStar())] as Array : null;
+         var curve:Array = curves && (star < 2 || star > 4 || getType() == 1) ? curves[String(star)] as Array : null;
          return curve || GlobalData.$mConfig_simple.avatar_exp_curve as Array;
       }
 
@@ -28640,7 +28995,7 @@ package com.meng52.game.module.avatar
          // A finished lane may still supply a global turn-start passive.
          // The lane-end guard below stops normal attacks, skills and movement.
          var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker"));
-         if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.nextRequiem &&
+         if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.empyreanChains && !abilityState.empyreanChannel && !abilityState.nextRequiem &&
             !abilityState.nextStorm && (!skillB || skillB.getCastRange() <= GameMapConfig.LINE_POS)))
          {
             return false;
@@ -28712,6 +29067,11 @@ package com.meng52.game.module.avatar
          getTeamHp();
          if(GameMap.currentMap.isEnd(line) && !camilleGlobal)
          {
+            if(abilityState.empyreanChains || abilityState.empyreanChannel)
+            {
+               ++abilitySerial;
+               empyreanTurn();
+            }
             _gl.delayCall(_currentMap.endAction,GameMap.actionDelay);
             return true;
          }
@@ -29014,7 +29374,7 @@ package com.meng52.game.module.avatar
       public function checkMove(param1:Boolean, param2:int = 0, param3:Avatar = null, param4:Number = -1, param5:Boolean = false, param6:String = null) : Number
       {
          if(abilityState.sixTurret105 || param5 && abilityState.channel) return 0;
-         if(!param5 && avatarData.id=="A_1218_6") return 0;
+         if(!param5 && (abilityState.empyreanChannel || avatarData.id=="A_1218_6")) return 0;
          if(abilityState.nextStorm && !param5 && param2==0) return 0;
          if(!param5 && s2LiveMark(this,"cold") && param2>0) param2=Math.round(param2*s2ColdMoveFactor());
          if(abilityState.root && !param5) return 0;
@@ -29234,7 +29594,7 @@ package com.meng52.game.module.avatar
 
       public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false) : void
       {
-         if(abilityState && abilityState.sixTurret105) return;
+         if(abilityState && (abilityState.sixTurret105 || !forced && abilityState.empyreanChannel)) return;
          if(forced && abilityState.channel && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(!forced && s2LiveMark(this,"cold") && param2!=-2147483648) param2=pos+Math.round((param2-pos)*s2ColdMoveFactor());
          if(abilityState.root && !forced) return;
@@ -29535,6 +29895,7 @@ package com.meng52.game.module.avatar
          if(ftCastInterrupted106() || abilityState.sixBatchSand105 && (param2<0 || param2>=1 && param2<=3)) return 0;
          if(param2 == -1 && abilityState.rangedDisarm) return 0;
          var skillBasic:Boolean=param2 == -1 && !camilleWild;
+         if(skillBasic && empyreanPassive() && param1 && param1.length) return empyreanBasic(param1[0],false);
          if(skillBasic && abilityState.fiddleDrain) return 0;
          if(skillBasic && skillB && param1 && param1.length)
          {
@@ -30679,6 +31040,7 @@ package com.meng52.game.module.avatar
          }
          else if(param4 >= 1 && param4 != 4 && param4 != 5)
          {
+            empyreanDamageCredit(param7,modActualDamage+Math.max(0,modShieldBefore-shieldValue104()),modKilled);
             if(modActualDamage > 0)
             {
                emitModEvent("damage_taken",param7,this,modActualDamage);

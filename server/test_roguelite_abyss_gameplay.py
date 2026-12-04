@@ -269,7 +269,8 @@ class PoolExclusionTests(unittest.TestCase):
         for family in ('A_1033', 'A_1137', 'A_1001'):  # real custom skills S_9140/S_9150
             self.assertNotIn(family, found)
         excluded = set(rules(self.cfg)['excluded_families'])
-        self.assertTrue(found <= excluded)
+        self.assertTrue((found - {'A_1225'}) <= excluded)
+        self.assertNotIn('A_1225', excluded)
         self.assertTrue({'A_1903', 'A_1904', 'A_1905', 'A_1909', 'A_190001'} <= excluded)
 
     def test_excluded_families_never_reach_pool_offers_or_enemies(self):

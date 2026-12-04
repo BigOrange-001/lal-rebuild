@@ -73,6 +73,7 @@
          if(group=="v") return p ? p.flight*(local=="glaive" || local=="boomerang" || local=="orb" ? 2 : 1)+.04 : 0;
          if(group=="k") return heroFxLifeK106(local,p);
          if(group=="x") return empyreanLife(local,p);
+         if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
          if(group=="f") return heroFxLifeF106(local);
@@ -90,6 +91,7 @@
          if(group=="v") heroFxSpritesV106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="x") empyreanSprites(local,t,sx,sy,tx,ty,out,p);
+         else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="f") heroFxSpritesF106(local,t,sx,sy,tx,ty,seed,out);
@@ -108,6 +110,7 @@
          if(group=="v") return heroFxPaintV106(local);
          if(group=="k") return heroFxPaintK106(local);
          if(group=="x") return empyreanPaint(local);
+         if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
          if(group=="f") return heroFxPaintF106(local);

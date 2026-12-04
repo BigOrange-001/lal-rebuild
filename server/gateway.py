@@ -202,6 +202,9 @@ def build_static_config(path):
  apply_player_copy_104(document)
  from december_skills_106 import apply_december_skills
  apply_december_skills(document["cfg"])
+ from laughing_batman import FAMILY as LAUGHING_BATMAN_FAMILY, apply_laughing_batman
+ apply_laughing_batman(document)
+ abyss_placeholders.discard(LAUGHING_BATMAN_FAMILY)
  from hero_catalog_105 import apply_hero_catalog
  apply_hero_catalog(document)
  from roguelite_abyss import apply_abyss_config

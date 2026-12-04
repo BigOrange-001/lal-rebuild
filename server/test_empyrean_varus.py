@@ -111,6 +111,56 @@ class EmpyreanVarusTest(unittest.TestCase):
             self.assertEqual(owner['_skill_cd'], 6)
             self.assertEqual(battle.state(owner)['empyrean_channel'], 8)
 
+    def test_awakened_arrows_and_focus_only_refresh_marks_on_individual_hits(self):
+        battle, owner = self.battle([0, 0])
+        main, splash = battle.b
+        for _ in range(3):
+            mark(battle, owner, main)
+        battle.state(owner)['empyrean_awake'] = 2
+        owner['_skill_cd'] = 6
+        # First arrow misses the capped target and hits the splash. The second is reversed.
+        with patch.object(battle, '_roll_attack', side_effect=[0, 1, 1, 0]) as rolls:
+            battle._basic_attack(owner, main)
+        self.assertEqual([id(c.args[1]) for c in rolls.call_args_list],
+                         [id(main), id(splash), id(main), id(splash)])
+        self.assertEqual(owner['_skill_cd'], 4)
+        self.assertEqual([len(battle.state(u)['empyrean_marks']) for u in battle.b], [3, 1])
+        with patch.object(battle, '_roll_attack', return_value=0):
+            basic(battle, owner, splash, focus=True)
+        self.assertEqual(len(battle.state(splash)['empyrean_marks']), 1)
+        self.assertEqual(owner['_skill_cd'], 4)
+
+    def test_chain_dodges_skip_mark_cooldown_control_and_next_wave(self):
+        battle, owner = self.battle([0, 0, 0])
+        first, dodged, landed = battle.b
+        owner['_skill_cd'] = 6
+        battle._add_buff(first, 'taunt', 3)
+        with patch.object(battle, '_roll_attack', return_value=0):
+            battle._apply_native_skill(owner, battle.b, 'leader_skill')
+        self.assertTrue(battle._buff(first, 'taunt'))
+        self.assertFalse(battle.state(owner).get('empyrean_chains'))
+        self.assertEqual(owner['_skill_cd'], 6)
+        with patch.object(battle, '_roll_attack', side_effect=[1, 0, 1]):
+            battle._apply_native_skill(owner, battle.b, 'leader_skill')
+            battle.turn_start(owner)
+        self.assertEqual([len(battle.state(u).get('empyrean_marks', [])) for u in battle.b], [1, 0, 1])
+        self.assertEqual(owner['_skill_cd'], 4)
+        self.assertFalse(battle._buff(dodged, 'stun') or battle._buff(dodged, 'curse'))
+        visited, wave = battle.state(owner)['empyrean_chains'][0]
+        self.assertEqual(visited, {id(first), id(landed)})
+        self.assertEqual(list(map(id, wave)), [id(landed)])
+
+    def test_dodged_pierce_keeps_existing_marks(self):
+        battle, owner = self.battle([0])
+        target = battle.b[0]
+        mark(battle, owner, target)
+        battle._apply_native_skill(owner, battle.b, 'skill')
+        before = (owner['_skill_cd'], target['hp'])
+        with patch.object(battle, '_roll_attack', return_value=0):
+            battle.turn_start(owner)
+        self.assertEqual(len(battle.state(target)['empyrean_marks']), 1)
+        self.assertEqual((owner['_skill_cd'], target['hp']), before)
+
     def test_chain_frontiers_cross_lanes_and_casts_are_independent(self):
         battle, owner = self.battle([0,0,1,1,1,2,2,2])
         for foe in battle.b:

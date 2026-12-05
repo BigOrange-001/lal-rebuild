@@ -24,7 +24,7 @@ function endAbilityAttack(c){if(currentAbilityAttack()!==c)throw Error('context 
 function Buff(type,round,value=0){this.type=type;this.round=round;this.value=value;}
 const Random={getRandom:n=>(picks++)%n};
 let enemies=Array.from({length:4},(_,i)=>({id:'enemy'+i,team:2,hp:10000,hpMax:10000,line:0,pos:1600-100*i,ap:300,abilityIndex:10+i,buffs:{},getDamage(){return this.ap;},addBuff(kind,round,value=0){this.buffs[kind]=new Buff(kind,round,value);}}));
-const unit={heroSkillOutputRate104:()=>1,equipmentPart104:(skill,part,value)=>value,id:'owner',team:1,otherTeam:2,line:0,pos:2200,hp:5000,hpMax:10000,abilityIndex:1,
+const unit={skinBondNumber104:()=>0,heroSkillOutputRate104:()=>1,equipmentPart104:(skill,part,value)=>value,id:'owner',team:1,otherTeam:2,line:0,pos:2200,hp:5000,hpMax:10000,abilityIndex:1,
 abilityState:{},parallelVisualBatches:[],buffs:{},skillB:null,m_buff:{},showBuff:noop,abilityFeedback:noop,checkTalent:()=>0,flushParallelVisualBatch:noop,
 abilityDirectMultiplier:()=>1,getTough:()=>0,getBookCombatBonus:()=>0,hasManualDotKind:()=>false,abilityRecordDamage:noop,
 ap:300,abilityEntryAttack:0,getManualBattleStack:()=>0,getManualTimedStack:()=>0,demonAttack105:v=>v,
@@ -128,11 +128,21 @@ console.log(JSON.stringify({normal,events,buffs:unit.buffs,hit:unit.abilityState
         self.assertEqual(result['buffs']['critup']['value'],100000)
         self.assertEqual(result['enemyBuffs'][0]['curse']['round'],1)
     def test_polar_first_basic_same_round_cap_and_skipped_round_decay(self):
-        result=self.run_case('''unit.skillB={skills:[['polar_basic',.6,4]]};let counts=[];
-for(let r of [0,0,1,2,3,4,7,20]){GameMap.currentMap.roundNum=r;unit.polarBasicAttack();counts.push(unit.abilityState.polarCount);}
-console.log(JSON.stringify({counts,events}));''')
-        self.assertEqual(result['counts'],[1,1,2,3,4,4,3,1])
-        self.assertEqual(len(result['events']),8)
+        result=self.run_case('''unit.avatarData={id:'A_1202_6'}; unit.getDamage=()=>unit.ap; unit.volleyAt106=noop; unit.volleyFlight106=()=>0; unit.heroQueueSound106=noop;
+unit.skillB={skills:[['polar_basic',.6,4]]};
+function stackCounts(capBonus) {
+  unit.abilityState={};
+  unit.skinBondNumber104=key=>key==='ashe_passive_cap_bonus'?capBonus:0;
+  const counts=[];
+  for(let r of [0,0,1,2,3,4,5,6,9,20]){
+    GameMap.currentMap.roundNum=r;unit.polarBasicAttack();counts.push(unit.abilityState.polarCount);
+  }
+  return counts;
+}
+console.log(JSON.stringify({base:stackCounts(0),bonded:stackCounts(2),events}));''')
+        self.assertEqual(result['base'],[1,1,2,3,4,4,4,4,3,1])
+        self.assertEqual(result['bonded'],[1,1,2,3,4,5,6,6,5,1])
+        self.assertEqual(len(result['events']),20)
     def test_santa_kill_changes_next_cast_and_does_not_recast_immediately(self):
         result=self.run_case('''enemies=enemies.slice(0,2);enemies[0].hp=1;
 unit.skillB={skills:[['santa_kill',2,1,.05]]};unit.skill0={skills:[['manual_ability','santa_n',1,'FX',1.3]]};

@@ -48,6 +48,10 @@ def apply_new_skin_bonds_104(document):
         'S_98618023_6': '龙影夜刃羁绊激活时，暴击附加伤害提高至59%。',
         'S_98618063_6': '极境双冠激活时，每回合换路响应上限增至3次，原分路双防延长至3回合。',
     }
+    ashe_passive = cfg['avatar']['A_1202_6']['pl'][13]
+    ashe_variants = simple['equipment_skill_variants_104'].get('A_1202_6', {}).get(ashe_passive, {})
+    for sid in (ashe_passive, *ashe_variants.values()):
+        notes[sid] = '凛冬怒火激活时，极地追击的叠层上限增加2层。'
     for q in (5, 6):
         notes[f'S_98618030_{q}'] = (
             '蛮易信三兄弟激活时，伤害系数提高48%，对召唤物造成2.6倍伤害。'

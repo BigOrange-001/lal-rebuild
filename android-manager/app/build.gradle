@@ -112,7 +112,8 @@ android {
 }
 
 dependencies {
-    // Deliberately empty.
+    // R8 needs Chaquopy's annotation types on its compile classpath.
+    compileOnly "org.jetbrains:annotations:23.0.0"
     //
     // The merged APK keeps the AIR client's resources.arsc byte-for-byte, which
     // means this module must contribute no Android resources at all — an APK

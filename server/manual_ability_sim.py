@@ -1131,7 +1131,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 ctx['six_shen_strike']=True
                 shen['charges']-=1
             if empyrean.has_passive(attacker):
-                empyrean.basic(self, attacker, target, focus=getattr(self, '_dj_focus', False))
+                empyrean.basic(self, attacker, target, focus=focus)
             elif not self.six_batch_kayle_attack(attacker, damage_type):
                 targets=[target]
                 if self.state(attacker).get('ranged_spray'):
@@ -1146,11 +1146,10 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                         if winter.has_passive(attacker, 'dec_hunter_p'):
                             winter.hunter_knock(self, attacker, victim)
         entry = ctx['targets'].get(id(target))
-        senna.basic_finished(self, attacker, target, entry is not None, entry[1] if entry else 0, focus=focus)
-        if not focus:
-            for victim, _ in ctx['targets'].values():
-                if victim is not target:
-                    senna.assist(self, attacker, victim, True)
+        senna.basic_finished(self, attacker, target, entry is not None, entry[1] if entry else 0)
+        for victim, _ in ctx['targets'].values():
+            if victim is not target:
+                senna.assist(self, attacker, victim, True)
         self.ranged_basic_finished(attacker, target, id(target) in ctx['targets'])
         self.six_ftc_basic_attack(attacker)
         self.polar_basic_attack(attacker)

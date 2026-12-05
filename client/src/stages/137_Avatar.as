@@ -1705,6 +1705,8 @@ package com.meng52.game.module.avatar
             endParallelVisualBatch(batch);
             endAbilityAttack(attack);
             sennaAfterBasic(aim,attack.hits.indexOf(aim)>=0,attack.damage);
+            for each(var hitVictim:Avatar in attack.hits)
+               if(hitVictim!==aim) sennaAssist(hitVictim,true);
             emitModEvent("basic_attack",this,aim);
          }
          return total;
@@ -21600,7 +21602,7 @@ package com.meng52.game.module.avatar
             }
             sennaTryDawn();
          }
-         if(!abilityState.sennaFocus) sennaAssist(target,hit);
+         sennaAssist(target,hit);
       }
 
       private function sennaAssist(target:Avatar, hit:Boolean) : void
@@ -22441,13 +22443,12 @@ package com.meng52.game.module.avatar
             }
          }
          finally {endAbilityAttack(ctx);}
-         if(!focus)
-         {
-            abilityState.rangedBasicHit = ctx.hits.indexOf(target)>=0;
-            sennaAfterBasic(target,abilityState.rangedBasicHit,total);
-            try {emitModEvent("basic_attack",this,target);}
-            finally {delete abilityState.rangedBasicHit;}
-         }
+         abilityState.rangedBasicHit = ctx.hits.indexOf(target)>=0;
+         sennaAfterBasic(target,abilityState.rangedBasicHit,total);
+         for each(var hitVictim:Avatar in ctx.hits)
+            if(hitVictim!==target) sennaAssist(hitVictim,true);
+         try {emitModEvent("basic_attack",this,target);}
+         finally {delete abilityState.rangedBasicHit;}
          return total;
       }
 
@@ -22859,21 +22860,21 @@ package com.meng52.game.module.avatar
             return true;
          }
          if(Math.abs(pos-target.pos)>getRange()) return false;
-         var previousFocus:Boolean=Boolean(abilityState.sennaFocus);
-         abilityState.sennaFocus=true;
-         try {
-         if(empyreanPassive()) return empyreanBasic(target,true)>0;
-         var one:Vector.<Avatar> =new Vector.<Avatar>();one.push(target);
-         return attackAimList(one,-1,1,0,null,false,null,-1,1)>0;
-         } finally {abilityState.sennaFocus=previousFocus;}
+         var previous:Boolean=djFocus106;
+         djFocus106=true;
+         try
+         {
+            if(empyreanPassive() && !camilleWild) return empyreanBasic(target,true)>0;
+            var one:Vector.<Avatar> =new Vector.<Avatar>();
+            one.push(target);
+            return attackAimList(one,-1,1,0,null,false,null,-1,1)>0;
+         }
+         finally {djFocus106=previous;}
       }
 
       private function laneFocus106(target:Avatar) : void
       {
-         var previous:Boolean=djFocus106;
-         djFocus106=true;
-         try {for each(var ally:Avatar in s2Lane(true)) if(target.hp>0) ally.respondFocus106(target);}
-         finally {djFocus106=previous;}
+         for each(var ally:Avatar in s2Lane(true)) if(target.hp>0) ally.respondFocus106(target);
       }
 
       private function tourClone106(original:Avatar, lane:int, place:int, hunter:Boolean, ratio:Number) : void
@@ -31007,9 +31008,8 @@ package com.meng52.game.module.avatar
                    sixNextRivenAttack105(rivenTargets105,basicPassive105);
                    abilityState.rangedBasicHit = basicContext.hits.indexOf(aimTarget) >= 0;
                    sennaAfterBasic(aimTarget,abilityState.rangedBasicHit,basicContext.damage);
-                   if(!abilityState.sennaFocus)
-                      for each(var sennaVictim:Avatar in basicContext.hits)
-                         if(sennaVictim!==aimTarget) sennaAssist(sennaVictim,true);
+                   for each(var sennaVictim:Avatar in basicContext.hits)
+                      if(sennaVictim!==aimTarget) sennaAssist(sennaVictim,true);
                    emitModEvent("basic_attack",this,aimTarget);
                    delete abilityState.rangedBasicHit;
                 }

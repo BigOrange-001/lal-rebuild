@@ -89,6 +89,10 @@ def apply_orange_ascension_104(document):
 
 
 def builtin_asset(cfg, content_digest, path):
+    from senna import builtin_asset as senna_asset
+    custom = senna_asset(cfg, content_digest, path)
+    if custom is not None:
+        return custom
     from empyrean_varus import builtin_asset as varus_asset
     custom = varus_asset(cfg, content_digest, path)
     if custom is not None:

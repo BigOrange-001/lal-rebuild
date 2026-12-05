@@ -1,11 +1,18 @@
-"""Native skills referenced by the Senna hero pack."""
+"""Built-in six-star Senna, her artwork, and native skills."""
+import copy
+import hashlib
+import json
+from pathlib import Path
+
+AID = "A_1144_6"
+MEDIA = Path(__file__).resolve().parents[1] / "config/reconstruction/senna-media"
 NORMAL = "S_9863500_6"
 CAPTAIN = "S_9863501_6"
 PASSIVE = "S_9863503_6"
 SKILLS = (NORMAL, CAPTAIN, PASSIVE)
 
 
-def register(cfg):
+def register_skills(cfg):
     rows = [
         (NORMAL, "透魂圣光", "beam", 1, 2, [.9, 1.35],
          "向本路射出一道圣光。\n"
@@ -42,3 +49,48 @@ def register(cfg):
     cfg["skill"][NORMAL]["tipNotes105"] = [bond]
     cfg["skill"][CAPTAIN]["tipNotes105"] = [soul]
     cfg["skill"][PASSIVE]["tipTerms105"] = {"赦魂": 0x86EBDA, "魂契": 0xFFD582, "协攻": 0x8BCBFF}
+
+
+def register(cfg):
+    if AID in cfg["avatar"]:
+        raise ValueError("Duplicate Senna hero " + AID)
+    register_skills(cfg)
+    # Keep the authored orange card panel and growth used by the original project.
+    reference = cfg["avatar"]["A_1136_6"]
+    traits = list(reference["tl"])
+    traits[0:4] = [1, 2, 1, 50]
+    traits[8] = []
+    traits[9] = 1 + max(r["tl"][9] for aid, r in cfg["avatar"].items() if aid.startswith("A_1"))
+    hero = dict(id=AID, name="赛娜", res="MOD_SENNA_6", role="射手",
+                info="远程物理射手。收集赦魂强化普攻，与同路友军协同射击，并以破晓天光庇护全队。",
+                tl=traits, pl=[15180.56, 619.61, 2008.7, 81.99, 859.16, 35.07, 900.35, 36.75,
+                               350, 850, NORMAL, CAPTAIN, "E_008", PASSIVE],
+                skillup=600, love=600, skill_diff=0, stat_profile=reference["stat_profile"],
+                ranged_skill=True, modUnitType="hero", voiceDisabled104=True,
+                tipTerms105=dict(cfg["skill"][PASSIVE]["tipTerms105"]))
+    cfg["avatar"][AID] = hero
+    for pool in ("advanced", "vip"):
+        cards = cfg["summon_calibration"]["pools"][pool]["qualities"]["orange"]["cards"]
+        ordinary = next(card for card in cards if card["id"] == reference["id"])
+        cards.append(dict(ordinary, id=AID, name=hero["name"]))
+        if pool == "vip":
+            cfg["ploy_system_simple"]["extract_avatar"]["activity_pool"].append(
+                dict(kind="avatar", aid=AID, weight=ordinary["weight"]))
+
+    media = json.loads((MEDIA / "manifest.json").read_text("utf8"))
+    cfg["builtin_assets_104"]["assets"].extend(copy.deepcopy(media["assets"]))
+    cfg["mod_runtime"]["assets"].extend(copy.deepcopy(media["assets"]))
+    cfg["senna"] = {"id": AID, "media": media}
+
+
+def builtin_asset(cfg, digest, path):
+    media = cfg.get("senna", {}).get("media", {})
+    if digest != media.get("digest"):
+        return None
+    entry = next((row for row in media["assets"] if row["path"] == path), None)
+    if entry is None:
+        raise ValueError("Unknown Senna asset")
+    data = (MEDIA / entry["path"]).read_bytes()
+    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+        raise ValueError("Senna asset checksum mismatch")
+    return data, "image/png"

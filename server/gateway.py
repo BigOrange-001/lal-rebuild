@@ -204,8 +204,8 @@ def build_static_config(path):
  apply_december_skills(document["cfg"])
  from laughing_batman import FAMILY as LAUGHING_BATMAN_FAMILY, apply_laughing_batman
  apply_laughing_batman(document)
- from senna import register as register_senna_skills
- register_senna_skills(document["cfg"])
+ from senna import register as register_senna
+ register_senna(document["cfg"])
  abyss_placeholders.discard(LAUGHING_BATMAN_FAMILY)
  from hero_catalog_105 import apply_hero_catalog
  apply_hero_catalog(document)

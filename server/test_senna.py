@@ -9,25 +9,47 @@ from battle_engine import base_unit
 from gateway import load_game_config
 from manual_ability_sim import SkillCompleteBattle
 from mod_packages import ModCatalog
-from senna import SKILLS, NORMAL
+from senna import AID, SKILLS, NORMAL
 
 
 class SennaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         root = Path(__file__).resolve().parents[1]
-        data = load_game_config(root / 'config/reconstruction/full-config.json')
-        directory = root / 'examples/mods/senna'
+        cls.cfg = load_game_config(root / 'config/reconstruction/full-config.json')['cfg']
+        cls.aid = AID
+
+    def test_builtin_roster_media_and_recruitment_without_mods(self):
+        from orange_ascension_104 import builtin_asset
+        cfg = self.cfg
+        hero = cfg['avatar'][AID]
+        self.assertEqual(hero['name'], '赛娜')
+        self.assertEqual(hero['pl'][10:14], [*SKILLS[:2], 'E_008', SKILLS[2]])
+        self.assertNotIn(AID, cfg['system_simple']['skin_hero_ids'])
+        self.assertIn(AID, cfg['system_simple']['vip_daily_pack_pools_105']['ordinary_orange'])
+        for pool in ('advanced', 'vip'):
+            cards = cfg['summon_calibration']['pools'][pool]['qualities']['orange']['cards']
+            self.assertEqual(sum(c['id'] == AID and c['weight'] > 0 for c in cards), 1)
+        activity = cfg['ploy_system_simple']['extract_avatar']['activity_pool']
+        self.assertEqual(sum(c.get('aid') == AID for c in activity), 1)
+        assets = [a for a in cfg['mod_runtime']['assets'] if a['packageId'] == 'builtin.senna']
+        self.assertEqual({a['alias'] for a in assets}, {hero['res'], hero['res'] + '_icon0000'})
+        for row in assets:
+            data, mime = builtin_asset(cfg, row['contentDigest'], row['path'])
+            self.assertEqual((len(data), mime), (row['bytes'], 'image/png'))
+
+    def test_legacy_pack_keeps_its_existing_hero_id(self):
+        directory = Path(__file__).resolve().parents[1] / 'examples/mods/senna'
         with ZipFile(directory / 'senna.lalhero') as project, ZipFile(directory / 'senna.heropack') as pack:
             draft = json.loads(project.read('manifest/project.json'))
-            assert draft['data']['heroes'] == json.loads(pack.read('heroes.json'))
-            assert draft['manifest'] == json.loads(pack.read('manifest.json'))
+            self.assertEqual(draft['data']['heroes'], json.loads(pack.read('heroes.json')))
         with tempfile.TemporaryDirectory() as tmp:
-            catalog = ModCatalog(Path(tmp), data)
+            catalog = ModCatalog(Path(tmp), {'cfg': self.cfg})
             installed = catalog.install(directory / 'senna.heropack')
-            compiled = catalog.compile(data, [{k: installed[k] for k in ('packageId', 'version', 'digest')}])
-        cls.cfg = compiled.document['cfg']
-        cls.aid = next(a for a, h in cls.cfg['avatar'].items() if h['pl'][10] == NORMAL)
+            compiled = catalog.compile({'cfg': self.cfg}, [{k: installed[k] for k in ('packageId', 'version', 'digest')}])
+        rows = compiled.document['cfg']['avatar']
+        self.assertEqual(rows[AID]['name'], '赛娜')
+        self.assertEqual(rows['A_180000_6']['pl'][10], NORMAL)
 
     def fight(self, rank=1):
         def make(aid, team, line, position, leader=False):
@@ -41,7 +63,7 @@ class SennaTests(unittest.TestCase):
             foe.update(hp=100000, hp_max=100000)
         return SkillCompleteBattle(allies, foes, config=self.cfg)
 
-    def test_compiled_pack_preserves_soul_and_bond_highlights(self):
+    def test_builtin_card_preserves_soul_and_bond_highlights(self):
         self.assertEqual(self.cfg['avatar'][self.aid]['tl'][1], 2)
         terms = self.cfg['avatar'][self.aid]['tipTerms105']
         self.assertNotEqual(terms['赦魂'], terms['魂契'])

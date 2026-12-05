@@ -307,7 +307,6 @@ class ReferenceBattle:
     def __init__(self, team_a, team_b, seed=82684, max_rounds=30, config=None):
         self.a = copy.deepcopy([dict(x) for x in team_a])
         self.b = copy.deepcopy([dict(x) for x in team_b])
-        self._laughing_batman_lanes = sorted({unit.get('line', 0) for unit in (*self.a, *self.b)})
         # boundedSummons belongs to each SkillSet/Avatar instance. Keep the
         # public aid for compatibility and add a private owner token so two
         # copies of the same hero do not share one bounded summon slot.

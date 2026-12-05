@@ -54,10 +54,13 @@ def apply_laughing_batman(document):
     bat['tl'][2] = 2
     bat['pl'][10:14] = [EXPLOSION, None, bat['pl'][12], None]
     avatars[BAT] = bat
+    explosion_radius = 300
+    area_scale = cfg['system_simple'].get('skill_effect_radius_scale', 1)
+    effective_radius = int(explosion_radius * area_scale + .5)
     add_skill(EXPLOSION, '中东蝙蝠当量大', 'explosion', 1, 0,
               '为本路所有友军提供4000点暴击和精准，持续1回合。然后冲向本路前排，'
-              '对目标及其附近300范围内的所有敌人各造成444%自身攻击力的魔法伤害，随后消灭自身。',
-              [4000, 1, 300, 4.44])
+              f'对目标及其附近{effective_radius}范围内的所有敌人各造成444%自身攻击力的魔法伤害，随后消灭自身。',
+              [4000, 1, explosion_radius, 4.44])
 
     cfg['system_simple']['skin_hero_ids'] = sorted(set(cfg['system_simple']['skin_hero_ids']) | {HERO})
     calibration = cfg['summon_calibration']

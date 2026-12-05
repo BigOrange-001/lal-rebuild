@@ -21801,9 +21801,14 @@ package com.meng52.game.module.avatar
                   heroFx106("j:impact",foe);
                   abilityHit(foe,Number(action[4]),1,"");
                }
-            var lanes:int = Math.min(3,GameMap.currentMap.getLaneCount());
+            var map:GameMap = GameMap.currentMap;
+            var openLanes:Array = [];
+            for(laneId = 0; laneId < map.getLaneCount() && openLanes.length < 3; laneId++)
+               if(!map.isEnd(laneId)) openLanes.push(laneId);
+            if(openLanes.length == 0) return true;
+            var fillLane:int = map.isEnd(line) ? map.getNaerestFightLine(line) : line;
             for(laneId = 0; laneId < 3; laneId++)
-               laughingBatmanSpawn(String(action[7]),laneId < lanes ? laneId : line,Number(action[5]),int(action[6]));
+               laughingBatmanSpawn(String(action[7]),laneId < openLanes.length ? int(openLanes[laneId]) : fillLane,Number(action[5]),int(action[6]));
             return true;
          }
          for each(foe in foes)
@@ -21822,9 +21827,8 @@ package com.meng52.game.module.avatar
          GameMap.actionDelay = Math.max(GameMap.actionDelay,diveImpact);
          var center:int = target.pos;
          heroFx106("j:explode",target,{lane:line,pos:center,offset:target.offset});
-         for each(foe in foes)
-            if(foe.line == line && Math.abs(foe.pos - center) <= Number(action[6]))
-               abilityHit(foe,Number(action[7]),2,"");
+         for each(foe in abilityEnemies(Number(action[6]),target,-1))
+            abilityHit(foe,Number(action[7]),2,"");
          hp = 0;
          dead();
          return true;

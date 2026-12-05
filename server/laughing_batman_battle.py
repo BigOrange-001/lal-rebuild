@@ -77,8 +77,12 @@ def execute(battle, owner, kind, action):
         coefficient, scale, lifetime, aid = action[4:8]
         for target in lane:
             battle.hit(owner, target, coefficient, 1)
-        lanes = list(battle._laughing_batman_lanes[:3])
-        lanes.extend([owner['line']] * (3 - len(lanes)))
+        lanes = sorted({target['line'] for target in battle.opponents(owner)})[:3]
+        if not lanes:
+            return True
+        # The simulator has no lane winners. Use remaining enemies to identify fighting lanes.
+        fill_lane = min(lanes, key=lambda line_id: abs(line_id - owner['line']))
+        lanes.extend([fill_lane] * (3 - len(lanes)))
         for line_id in lanes:
             bat = battle._spawn_summon(owner, aid, scale, lifetime, skill_level=1,
                                        position_anchor={'line': line_id, 'pos': owner['pos']})
@@ -94,9 +98,8 @@ def execute(battle, owner, kind, action):
                 for buff in ('critup', 'hitup'):
                     battle._add_buff(ally, buff, duration, flat, source=owner)
         battle.dash(owner, front)
-        for target in lane:
-            if abs(target['pos'] - front['pos']) <= radius:
-                battle.hit(owner, target, coefficient, 2)
+        for target in battle.enemies(owner, radius, center=front, maximum=-1):
+            battle.hit(owner, target, coefficient, 2)
         owner['hp'] = 0
         battle.death(owner)
         return True

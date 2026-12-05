@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from battle_engine import base_unit
 from gateway import load_game_config
-from laughing_batman import BAT, FAMILY, HERO
+from laughing_batman import BAT, EXPLOSION, FAMILY, HERO
 from laughing_batman_battle import before_action, execute, shield_at_turn_start
 from manual_ability_sim import SkillCompleteBattle
 
@@ -34,6 +34,7 @@ class LaughingBatmanTests(unittest.TestCase):
             self.assertEqual([row['name'] for row in cards if row['id'] == HERO], ['狂笑蝙蝠侠'])
             self.assertFalse(any(row['id'] == BAT for row in cards))
         self.assertEqual((cfg['avatar'][BAT]['name'], cfg['avatar'][BAT]['res']), ('自爆蝙蝠', 'A_2023_6'))
+        self.assertIn('420范围', cfg['skill'][EXPLOSION]['info'])
         for rank, expected in ((1, [.5, .8, .2, .35]), (10, [1, .8, .4, .7])):
             owner = self.battle(rank=rank).a[0]
             self.assertEqual(owner['skill']['skills'][0][4:8], expected)
@@ -97,7 +98,7 @@ class LaughingBatmanTests(unittest.TestCase):
                     battle._run_unit_turn(owner, {1: battle.a, 2: battle.b}, 1)
                     self.assertEqual([call.args[1:4] for call in hit.call_args_list], [(battle.b[0], 1, 3)])
                 self.assertEqual(owner['line'], 1)
-                self.assertEqual([unit['line'] for unit in battle.a[1:]], [0, 1, 1])
+                self.assertEqual([unit['line'] for unit in battle.a[1:]], [0, 0, 0])
 
     def test_car_fills_missing_lanes_and_bat_explodes_after_warmup(self):
         for lines, expected in ((1, [0, 0, 0]), (2, [0, 1, 1]), (3, [0, 1, 2])):
@@ -118,14 +119,20 @@ class LaughingBatmanTests(unittest.TestCase):
                     self.assertEqual(bat['new_4attrs'], dict(hit=150, flee=200, crit=300, tough=400))
                 bat = bats[-1]
                 owner_front, owner_rear = battle.b[-1], battle.b[-2]
-                owner_rear['pos'] = owner_front['pos'] - 300
+                owner_rear['pos'] = owner_front['pos'] - 400
+                health_before = [enemy['hp'] for enemy in (owner_front, owner_rear)]
                 sides = {1: battle.a, 2: battle.b}
-                with patch.object(battle, 'hit', return_value=True) as hit:
+                with (
+                    patch.object(battle, '_roll_attack', return_value=1),
+                    patch.object(battle, 'hit', wraps=battle.hit) as hit,
+                ):
                     battle._run_unit_turn(bat, sides, 1)
                     hit.assert_not_called()
                     battle._run_unit_turn(bat, sides, 1)
                     self.assertEqual([call.args[1:4] for call in hit.call_args_list],
-                                     [(owner_rear, 4.44, 2), (owner_front, 4.44, 2)])
+                                     [(owner_front, 4.44, 2), (owner_rear, 4.44, 2)])
+                for enemy, health in zip((owner_front, owner_rear), health_before):
+                    self.assertLess(enemy['hp'], health)
                 self.assertEqual(bat['hp'], 0)
                 self.assertTrue(battle.state(bat).get('death_handled'))
                 self.assertTrue(battle.state(bat).get('batch_death_notified'))

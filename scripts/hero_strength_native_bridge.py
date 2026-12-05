@@ -197,10 +197,6 @@ class NativeSkinBattle(MeasuredBattle):
         if getattr(self,'_bridge_ready',False):self.invoke(target,'skin2Lethal')
         return super()._resolve_lethal(target)
 
-    def _remove_all_debuff(self,u):
-        if getattr(self,'_bridge_ready',False):self.invoke(u,'skin2ClearDebuffs')
-        return super()._remove_all_debuff(u)
-
     def _status_immune(self, target):
         return bool(getattr(self,'_bridge_ready',False) and self.invoke(target,'s2AnnieImmune'))
 
@@ -210,7 +206,7 @@ class NativeSkinBattle(MeasuredBattle):
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1):
         from battle_engine import _DEBUFFS
         ready = getattr(self, '_bridge_ready', False)
-        if ready and kind in _DEBUFFS and self.invoke(unit, 's2AnnieImmune'):
+        if ready and (kind in _DEBUFFS or kind == 'camille_wild') and self.invoke(unit, 's2AnnieImmune'):
             return
         previous = unit.get('_buffs', {}).get(kind)
         before_value = previous.value if previous else None

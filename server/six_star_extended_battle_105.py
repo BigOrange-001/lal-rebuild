@@ -38,10 +38,7 @@ class SixStarExtendedBattle:
             unit['_kayle_final'] = True
             for kind in sorted(KAYLE_COMMON_DEBUFFS):
                 self._remove_buff(unit, kind)
-            dots = unit.get('_manual_dots', {})
-            for key in list(dots):
-                if dots[key]['kind'] in KAYLE_COMMON_DEBUFFS:
-                    del dots[key]
+            self._clear_other_debuffs(unit)
 
     def six_batch_near(self, owner, center, reach):
         return self.candidates(owner, 3-self._team_number(owner), center['line'],

@@ -332,7 +332,7 @@
       "index": 55,
       "class": "com.meng52.game.ui.panel.PanelDetailDN",
       "source": "client/src/stages/053_PanelDetailDN.as",
-      "source_sha256": "cbebd2a30ac1beb8d5542fd17638eab995f2477dabdc835e59fc1c43c3f9f0f6"
+      "source_sha256": "f2d961aab9e45eae21f35c279e21c17a6fd4fdb8d6fbbd86fd4546bbee337653"
     },
     {
       "index": 56,
@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "219d93f9994a06a5c4028cc66b8c618a023a8810bb64a24a43c2f0bd13038930"
+      "source_sha256": "0289e00e4b6559d5902fac83aa7a4f61cda4ba2ef349db4f53addcba0ddecdf6"
     },
     {
       "index": 141,
@@ -855,13 +855,13 @@
       "index": 142,
       "class": "com.meng52.game.module.skill.SkillSet",
       "source": "client/src/stages/139_SkillSet.as",
-      "source_sha256": "c7eca6a8817c9f26e32aaceebdcdb09599bebc77c790b385d924a17aa5be721a"
+      "source_sha256": "526546979b1b1fcc317eceb8cf8b23792a17444dbe814dfb7d9f783f9f4d776c"
     },
     {
       "index": 143,
       "class": "com.meng52.game.module.skill.Buff",
       "source": "client/src/stages/140_Buff.as",
-      "source_sha256": "139dffcfdbd98474874b98f76200ee23de370d0a13852a7b63a7126351c64652"
+      "source_sha256": "031f87bc6521553c2436aa86b59ec496bce11ba4f44f05f7f69390a75f7c71e0"
     },
     {
       "index": 144,
@@ -873,13 +873,13 @@
       "index": 145,
       "class": "com.meng52.game.ui.panel.PanelDetailDN",
       "source": "client/src/stages/142_PanelDetailDN.as",
-      "source_sha256": "cdf7bc3821bba147f452b15ea9e87e39aae4ad6462ccced7fb9de22a32911d0e"
+      "source_sha256": "bd281665e048b418791c0d7c2b2d3b01d62613c203be570bc8f66c89a46a444a"
     },
     {
       "index": 146,
       "class": "com.meng52.game.ui.element.LOL_DetailAvatar",
       "source": "client/src/stages/143_LOL_DetailAvatar.as",
-      "source_sha256": "a619f28c893e7da9cf2f7d0cb62930cfbedf34e797c83105c8080951b4b0aeb1"
+      "source_sha256": "8bc4a844dc5a72c26d7a97e6089de1198c0527b18a1d82c5acb63b2f780fa691"
     },
     {
       "index": 147,
@@ -975,7 +975,7 @@
       "index": 162,
       "class": "com.meng52.game.command.avatar.AvatarData",
       "source": "client/src/stages/161_AvatarData.as",
-      "source_sha256": "1475eedc607f52c6c7fb938d4ca9e7b5293d7d3d0f969f36861e88026b7a6384"
+      "source_sha256": "038abc78b3fe992ae417903e8c975093e00c3811334cd269867e03b8abbef946"
     },
     {
       "index": 163,

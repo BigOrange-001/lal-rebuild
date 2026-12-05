@@ -1,0 +1,55 @@
+      private static function sennaPaint(id:String) : flash.display.BitmapData
+      {
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         if(id=="sigil")
+         {
+            // A split halo around a suspended soul diamond.
+            g.lineStyle(3,0xFFFFFF,.9);
+            for(var i:int=0;i<4;i++)
+            {
+               for(var j:int=0;j<=10;j++)
+               {
+                  var a:Number=i*Math.PI/2+j*.11;
+                  var x:Number=64+47*Math.cos(a);
+                  var y:Number=64+47*Math.sin(a);
+                  if(!j) g.moveTo(x,y); else g.lineTo(x,y);
+               }
+            }
+            g.beginFill(0xFFFFFF,.75);g.moveTo(64,40);g.lineTo(74,64);
+            g.lineTo(64,88);g.lineTo(54,64);g.lineTo(64,40);g.endFill();
+         }
+         else
+         {
+            g.beginFill(0xFFFFFF);g.moveTo(0,64);g.lineTo(20,57);
+            g.lineTo(104,58);g.lineTo(128,64);g.lineTo(104,70);
+            g.lineTo(20,71);g.lineTo(0,64);g.endFill();
+         }
+         var image:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
+         image.draw(shape);return image;
+      }
+
+      private static function sennaSprites(id:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array) : void
+      {
+         var span:Number=id=="shot" ? .26 : id=="ward" || id=="dawn" ? .82 : .54;
+         var q:Number=hfxClamp106(t/span);
+         var fade:Number=Math.min(1,q*14,(1-q)*4);
+         if(id=="bond" || id=="ward")
+         {
+            hfxPut106(out,"sigil",tx,ty-12*q,.5+.5*q,.5+.5*q,-q,fade,id=="ward" ? 0xFFE5A2 : 0x72FFDC);
+            if(id=="ward") hfxPut106(out,"sigil",tx,ty+18,1.15,.29,q*.1,fade*.75,0x87F4DD);
+            return;
+         }
+         var dx:Number=tx-sx;
+         var dy:Number=ty-sy;
+         var reach:Number=Math.min(1,q*6);
+         var angle:Number=Math.atan2(dy,dx);
+         var length:Number=Math.sqrt(dx*dx+dy*dy)*reach/128;
+         var width:Number=id=="dawn" ? 3.2 : id=="beam" ? 1.7 : .7;
+         var cx:Number=sx+dx*reach*.5;
+         var cy:Number=sy+dy*reach*.5;
+         hfxPut106(out,"ray",cx,cy,length,width,angle,.62*fade,0x257C7B);
+         hfxPut106(out,"ray",cx,cy,length,width*.45,angle,fade,id=="dawn" ? 0xFFE5AA : 0xA5FFDF);
+         hfxPut106(out,"ray",cx,cy,length,width*.13,angle,fade,0xFFFFFF);
+         hfxPut106(out,"sigil",sx+dx*reach,sy+dy*reach,.19+width*.12*q,.19+width*.12*q,q,fade,0xB2FFE4);
+      }

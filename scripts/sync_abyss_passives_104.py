@@ -139,15 +139,6 @@ def avatar(s):
     # 疾风步 listens to the native dodge event.
     s = once(s, '''            param2.emitModEvent("dodge",param1,param2);''', '''            param2.emitModEvent("dodge",param1,param2);
             param2.abyssOnDodge104();''')
-    # Purify / revive clear relic DOT layers with the other debuffs.
-    s = once(s, '''         clearManualSkillDots();
-      }
-
-      protected function removeBuff(''', '''         clearManualSkillDots();
-         abyssDots104 = null;
-      }
-
-      protected function removeBuff(''')
     # Relic DOTs keep poison vulnerability / burn heal-reduction semantics.
     s = once(s, '''         if(param1 == "burn" && buffs && buffs["burn"]) return true;
 ''', '''         if(param1 == "burn" && buffs && buffs["burn"]) return true;

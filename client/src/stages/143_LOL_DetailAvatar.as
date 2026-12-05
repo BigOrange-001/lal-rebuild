@@ -805,7 +805,7 @@ package com.meng52.game.ui.element
             _loc30_.addChild(_loc36_);
             _loc19_ = GlobalLanguageStr.getLanguageStr(20166);
             _loc8_ = _loc19_.split("|");
-            _loc14_ = new LOL_TextField(_loc8_[_avatar.avatarData.actionType - 1],150,30);
+            _loc14_ = new LOL_TextField(_loc8_[_avatar.avatarData.displayActionType - 1],150,30);
             _loc14_.x = _loc12_.width + 15;
             _loc14_.y = _loc12_.y + 1;
             _loc14_.touchable = false;
@@ -1380,7 +1380,7 @@ package com.meng52.game.ui.element
             _loc20_.addChild(_loc24_);
             _loc48_ = GlobalLanguageStr.getLanguageStr(20166);
             _loc35_ = _loc48_.split("|");
-            _loc40_ = new LOL_TextField(_loc35_[_avatar.avatarData.actionType - 1],350,30);
+            _loc40_ = new LOL_TextField(_loc35_[_avatar.avatarData.displayActionType - 1],350,30);
             _loc40_.x = _loc36_.width + 15;
             _loc40_.y = _loc36_.y + 1;
             _loc40_.touchable = true;
@@ -2094,19 +2094,19 @@ package com.meng52.game.ui.element
                   _loc2_ += GlobalLanguageStr.getLanguageStr(20242);
                }
                _loc2_ += "\n";
-               if(_loc8_.actionType == 1)
+               if(_loc8_.displayActionType == 1)
                {
                   _loc2_ += GlobalLanguageStr.getLanguageStr(20243);
                }
-               else if(_loc8_.actionType == 2)
+               else if(_loc8_.displayActionType == 2)
                {
                   _loc2_ += GlobalLanguageStr.getLanguageStr(20244);
                }
-               else if(_loc8_.actionType == 3)
+               else if(_loc8_.displayActionType == 3)
                {
                   _loc2_ += GlobalLanguageStr.getLanguageStr(20245);
                }
-               else if(_loc8_.actionType == 4)
+               else if(_loc8_.displayActionType == 4)
                {
                   _loc2_ += GlobalLanguageStr.getLanguageStr(20235);
                }

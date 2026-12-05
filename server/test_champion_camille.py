@@ -119,7 +119,7 @@ class ChampionCamilleTests(unittest.TestCase):
         self.assertTrue(battle._settle_turn_buffs(cup))
         self.assertEqual(cup['hp'], 0)
 
-    def test_wild_form_keeps_stats_and_two_actions_and_can_be_purified(self):
+    def test_wild_form_keeps_stats_and_two_actions_and_can_be_prevented(self):
         battle = self.battle(extra_allies=(self.unit('A_1001_5', 1, 0, .90),))
         owner = battle.a[0]
         target = max(battle.b, key=lambda unit: unit['hp_max'])
@@ -153,9 +153,11 @@ class ChampionCamilleTests(unittest.TestCase):
         self.assertNotIn('next_requiem', state)
         battle._resolve_pending_strike(target)
         self.assertEqual(strike['rounds'], 2)
+        battle._remove_all_debuff(target)
         battle.add_purify_charges(target, 1)
         battle._resolve_pending_strike(target)
-        self.assertEqual(strike['rounds'], 1)
+        self.assertTrue(battle._buff(target, 'camille_wild'))
+        self.assertEqual(strike['rounds'], 2)
 
     def test_smite_stays_in_lane_when_camille_is_solo(self):
         same_lane = self.unit('A_1001_5', 2, 0, .20)

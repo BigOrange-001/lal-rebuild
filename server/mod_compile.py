@@ -207,6 +207,9 @@ class Compiler:
         if not skill:fail("Skill does not exist",path,"ModMissingReference")
         if skill.get('modNativeSource') or skill.get('modEffectSequence'):
             return
+        from senna import SKILLS as senna_skills
+        if sid in senna_skills and skill == self.base.get("cfg", self.base)["skill"].get(sid):
+            return
         actions=skill.get("skill",[])
         unsafe={"manual_ability","summon","summon_turret","clone_normal"}
         if skill.get("manualSummonPolicy") or skill.get("manualClonePolicy") or any(isinstance(a,list) and a and a[0] in unsafe for a in actions):
@@ -289,6 +292,8 @@ class Compiler:
                 "pl":[n for stat in STATS for n in (hero["baseStats"][stat],hero["growth"][stat])]+[hero["speed"],hero["attackRange"],skills["normal"],skills["captain"],presentation["basicAttackEffect"],skills["passive"]],
                 "skillup":hero["quality"]*100,"love":hero["quality"]*100,"modIdentity":identity,"modVoice":presentation["voice"] or "","modUnitType":hero["unitType"]}
         passive=self.cfg.get('skill',{}).get(skills['passive'],{})
+        if passive.get('tipTerms105'):
+            native['tipTerms105'] = dict(passive['tipTerms105'])
         if passive.get('modPassiveTrigger'):native['skill_diff']=passive['modPassiveTrigger']
         channels,scopes=_options(pkg,self.selected[pkg.package_id],hero,identity,aid,hero["id"])
         quality=hero["quality"]

@@ -92,6 +92,20 @@ class EmpyreanVarusTest(unittest.TestCase):
             self.assertEqual(calls.call_count, 5)
             self.assertEqual(len(battle.state(splash)['empyrean_marks']), 2)
 
+    def test_chain_dispels_generic_buffs_and_preserves_hero_effects(self):
+        battle, owner = self.battle([0])
+        target = battle.b[0]
+        battle._add_buff(target, 'strong', 3, .25)
+        battle._add_buff(target, 'shield', 2, 100)
+        battle.ranged_state(target, 'ranged_giant', 2, bonus=100)
+        mark(battle, owner, target)
+        with patch.object(battle, '_roll_attack', return_value=1):
+            self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+        self.assertIsNone(battle._buff(target, 'strong'))
+        self.assertIsNone(battle._buff(target, 'shield'))
+        self.assertIn('ranged_giant', battle.state(target))
+        self.assertEqual(len(battle.state(target)['empyrean_marks']), 2)
+
     def test_pierce_then_overlapping_chains_rearm_channel_in_same_turn(self):
         battle, owner = self.battle([0,0,0,1,1,1,2,2,2])
         def hit(*unused):

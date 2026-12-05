@@ -382,7 +382,7 @@ package com.meng52.game.module.skill
          [["破甲"],"破甲：物防和法防降低"],
          [["诅咒"],"诅咒：与净化按层1比1抵消；每层可移除或阻止共2个通用增益，最多叠加3层；护盾和英雄专属效果不受影响"],
          [["中毒"],"中毒：持续伤害，期间受到伤害提高20%"],
-         [["灼伤","灼烧"],"灼伤：持续伤害，期间受到治疗降低40%"],
+         [["灼伤","灼烧","点燃"],"灼伤：持续伤害，期间受到治疗降低40%"],
          [["流血"],"流血：持续伤害，对护盾造成3倍伤害"],
          [["神佑"],"神佑：阵亡时立即复活"],
          [["净化"],"净化：每层抵消1个通用减益或1层诅咒，可无限叠加；获得时优先抵消最早的减益；单次驱散移除1层；英雄专属效果不受影响"],
@@ -443,6 +443,13 @@ package com.meng52.game.module.skill
             {
                return "<font color=\"#" + color + "\">" + parts[0] + "</font>";
             });
+         }
+         // Each bracketed glossary note starts a bold span at column zero.
+         for each(var entry:Array in TIP_GLOSSARY105)
+         {
+            var heading:String = String(entry[0][0]);
+            var prefix:String = "<b>" + heading + "：";
+            html = html.split(prefix).join('<b><font color="#d9ad65">' + heading + '</font>：');
          }
          tipTerms105 = [];
          return html;

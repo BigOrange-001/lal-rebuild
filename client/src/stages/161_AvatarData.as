@@ -52,6 +52,8 @@ package com.meng52.game.command.avatar
 
       public var actionType:int;
 
+      public var displayActionType:int;
+
       public var damageType:int;
 
       public var leadership:int;
@@ -111,6 +113,7 @@ package com.meng52.game.command.avatar
          var _loc2_:Array = param1["pl"];
          signType = _loc3_[0];
          actionType = _loc3_[1];
+         displayActionType = param1.displayActionType || actionType;
          damageType = _loc3_[2];
          leadership = _loc3_[3];
          lvMax = _loc3_[4];

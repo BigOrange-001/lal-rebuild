@@ -42,11 +42,6 @@ class SkinStudyBattle(MeasuredBattle):
                     break
         return super().turn_start(owner)
 
-    def _remove_all_debuff(self, unit):
-        unit.pop('_skin_contract', None)
-        unit.pop('_skin_exposed', None)
-        return super()._remove_all_debuff(unit)
-
     def _skin_live_mark(self, target, key):
         mark = target.get(key) if target else None
         return mark if (mark and mark['owner'].get('hp', 0) > 0

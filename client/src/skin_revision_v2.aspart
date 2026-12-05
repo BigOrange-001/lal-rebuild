@@ -169,10 +169,6 @@
          var mark:Object=skin2.cold;
          return Math.max(0,1-mark.owner.s2Value(mark.skill,"slow"));
       }
-      private function skin2ClearDebuffs() : void
-      {
-         for each(var key:String in ["cold","wanted","charmed","exposed","airborne","contract","windmark"]) delete skin2[key];
-      }
       private function s2Heal(target:Avatar, coefficient:Number) : void
       {
          if(target && target.hp > 0 && hp > 0) target.injured(Tools.toInt(getDamage()*coefficient),1,null,4,this,false,this);

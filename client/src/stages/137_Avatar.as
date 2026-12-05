@@ -22864,10 +22864,9 @@ package com.meng52.game.module.avatar
          djFocus106=true;
          try
          {
-            if(empyreanPassive() && !camilleWild) return empyreanBasic(target,true)>0;
             var one:Vector.<Avatar> =new Vector.<Avatar>();
             one.push(target);
-            return attackAimList(one,-1,1,0,null,false,null,-1,1)>0;
+            return attackAimList(one,-1,1,0,null,false,null,-1,1,null,-1,-1,true)>0;
          }
          finally {djFocus106=previous;}
       }
@@ -30428,13 +30427,13 @@ package com.meng52.game.module.avatar
          }
       }
 
-      public function attackAimList(param1:Vector.<Avatar>, param2:int = -1, param3:Number = 1, param4:int = 0, param5:String = null, param6:Boolean = false, param7:Buff = null, param8:int = -1, param9:Number = 1, effectSource:Avatar = null, defenseBase:Number = -1, rawOverride:Number = -1) : int
+      public function attackAimList(param1:Vector.<Avatar>, param2:int = -1, param3:Number = 1, param4:int = 0, param5:String = null, param6:Boolean = false, param7:Buff = null, param8:int = -1, param9:Number = 1, effectSource:Avatar = null, defenseBase:Number = -1, rawOverride:Number = -1, focusResponse:Boolean = false) : int
       {
          if(ftCastInterrupted106() || abilityState.sixBatchSand105 && (param2<0 || param2>=1 && param2<=3)) return 0;
          if(param2 == -1 && abilityState.rangedDisarm) return 0;
          var skillBasic:Boolean=param2 == -1 && !camilleWild;
          if(skillBasic && sennaSkill(skillB,"soul") && param1 && param1.length) heroFx106("s:shot",param1[0]);
-         if(skillBasic && empyreanPassive() && param1 && param1.length) return empyreanBasic(param1[0],false);
+         if(skillBasic && empyreanPassive() && param1 && param1.length) return empyreanBasic(param1[0],focusResponse);
          if(skillBasic && abilityState.fiddleDrain) return 0;
          if(skillBasic && skillB && param1 && param1.length)
          {
@@ -30479,7 +30478,7 @@ package com.meng52.game.module.avatar
          if(param1 && param1.length == 1) prepareParallelVisualTarget(aimTarget,true);
          var playBatchAttack:Boolean = param1 && param1.length ? playParallelAttackTween() : true;
          var markedBasic:Boolean = false;
-         if((skillBasic && sennaSkill(skillB,"soul") || !currentAbilityAttack()) && (param2 < 0 || param2 >= 1 && param2 <= 3))
+         if((skillBasic && (focusResponse || sennaSkill(skillB,"soul")) || !currentAbilityAttack()) && (param2 < 0 || param2 >= 1 && param2 <= 3))
          {
             basicContext = beginAbilityAttack(this,"basic");
             if(skillBasic)

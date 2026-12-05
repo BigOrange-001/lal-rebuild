@@ -39,16 +39,7 @@
       private function yasuoCleanse104() : void
       {
          for each(var kind:String in ["stun","silence","curse","poison","burn"]) removeBuff(kind);
-         var keys:Array=[];
-         for(var key:String in manualSkillDots)
-            if(manualSkillDots[key] && ["poison","burn"].indexOf(manualSkillDots[key].kind)>=0) keys.push(key);
-         for each(key in keys)
-         {
-            var visual:Buff=manualSkillDots[key].visual as Buff;
-            if(visual && visual.displayObject && m_buff && visual.displayObject.parent==m_buff)
-               m_buff.removeChild(visual.displayObject);
-            delete manualSkillDots[key];
-         }
+         clearManualSkillDots(true);
       }
       private function yasuoLane104() : Array
       {

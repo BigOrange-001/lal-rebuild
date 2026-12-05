@@ -1364,15 +1364,8 @@ package com.meng52.game.module.avatar
          decemberFx106("b:kayle_ascend",this);
          for each(var kind:String in Buff.LIST_DEBUFF)
             if(sixBatchKayleCommonDebuff105(kind)) removeBuff(kind);
-         for(var key:String in manualSkillDots)
-         {
-            var dot:Object=manualSkillDots[key];
-            if(!dot || !sixBatchKayleCommonDebuff105(dot.kind)) continue;
-            var visual:Buff=dot.visual as Buff;
-            if(visual && visual.displayObject && m_buff && visual.displayObject.parent==m_buff)
-               m_buff.removeChild(visual.displayObject);
-            delete manualSkillDots[key];
-         }
+         clearManualSkillDots(true);
+         abyssDots104 = null;
       }
 
       private function sixBatchNear105(center:Avatar, radius:int) : Array
@@ -1711,6 +1704,7 @@ package com.meng52.game.module.avatar
          {
             endParallelVisualBatch(batch);
             endAbilityAttack(attack);
+            sennaAfterBasic(aim,attack.hits.indexOf(aim)>=0,attack.damage);
             emitModEvent("basic_attack",this,aim);
          }
          return total;
@@ -6511,19 +6505,6 @@ package com.meng52.game.module.avatar
          return isFinite(ratio) && ratio >= 0.01 && ratio <= 100;
       }
 
-      private function abilityClearStates(debuffs:Boolean) : void
-      {
-         for(var key:String in abilityState)
-         {
-            var state:Object = abilityState[key];
-            if(state && !(state is Number) && !(state is Boolean) && !(state is String) && !(state is Avatar) && !(state is Array) && state.debuff === debuffs)
-            {
-               if(key == "rangedGiant") rangedEndGiant106(state);
-               delete abilityState[key];
-            }
-         }
-      }
-
       private function abilityBombExplode(bomb:Object) : void
       {
          fxPulse104("bomb");
@@ -6983,16 +6964,7 @@ package com.meng52.game.module.avatar
       private function yasuoCleanse104() : void
       {
          for each(var kind:String in ["stun","silence","curse","poison","burn"]) removeBuff(kind);
-         var keys:Array=[];
-         for(var key:String in manualSkillDots)
-            if(manualSkillDots[key] && ["poison","burn"].indexOf(manualSkillDots[key].kind)>=0) keys.push(key);
-         for each(key in keys)
-         {
-            var visual:Buff=manualSkillDots[key].visual as Buff;
-            if(visual && visual.displayObject && m_buff && visual.displayObject.parent==m_buff)
-               m_buff.removeChild(visual.displayObject);
-            delete manualSkillDots[key];
-         }
+         clearManualSkillDots(true);
       }
       private function yasuoLane104() : Array
       {
@@ -8347,7 +8319,7 @@ package com.meng52.game.module.avatar
       private static var hSoundChannels106:Array = [];
 
       private static const heroFinisherAudio106:Object = {
-         "a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
+         "s:dawn":true,"a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
          "b:cait_snipe":true,"b:lee_kick":true,"c:yult2":true,"c:wflood":true,"c:estar4":true,
          "b:zed_burst":true,"b:morde_rise":true,"b:kayle_ascend":true,"d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
          "e:anova":true,"e:kjudge":true,"e:gshell":true,"m:fmvp":true,"f:crash":true,
@@ -8532,6 +8504,7 @@ package com.meng52.game.module.avatar
          if(group=="v") return p ? p.flight*(local=="glaive" || local=="boomerang" || local=="orb" ? 2 : 1)+.04 : 0;
          if(group=="k") return heroFxLifeK106(local,p);
          if(group=="x") return empyreanLife(local,p);
+         if(group=="s") return local=="dawn" || local=="ward" ? .82 : local=="shot" ? .26 : .54;
          if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
@@ -8550,6 +8523,7 @@ package com.meng52.game.module.avatar
          if(group=="v") heroFxSpritesV106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="x") empyreanSprites(local,t,sx,sy,tx,ty,out,p);
+         else if(group=="s") sennaSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
@@ -8569,6 +8543,7 @@ package com.meng52.game.module.avatar
          if(group=="v") return heroFxPaintV106(local);
          if(group=="k") return heroFxPaintK106(local);
          if(group=="x") return empyreanPaint(local);
+         if(group=="s") return sennaPaint(local);
          if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
@@ -8610,6 +8585,7 @@ package com.meng52.game.module.avatar
       }
       private static function heroFxState106(row:Object) : Array
       {
+         if(row.key=="sennaBond") return ["s:sigil"];
          if(row.kind=="ftaWorldEnder") return ["t:wing","t:wing"];
          var ids:Array=heroFxStateW106(row);
          if(!ids) ids=heroFxStateA106(row);
@@ -21535,12 +21511,171 @@ package com.meng52.game.module.avatar
          }
       }
       // END HFX J PURE 106
+      private static function sennaPaint(id:String) : flash.display.BitmapData
+      {
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         if(id=="sigil")
+         {
+            // A split halo around a suspended soul diamond.
+            g.lineStyle(3,0xFFFFFF,.9);
+            for(var i:int=0;i<4;i++)
+            {
+               for(var j:int=0;j<=10;j++)
+               {
+                  var a:Number=i*Math.PI/2+j*.11;
+                  var x:Number=64+47*Math.cos(a);
+                  var y:Number=64+47*Math.sin(a);
+                  if(!j) g.moveTo(x,y); else g.lineTo(x,y);
+               }
+            }
+            g.beginFill(0xFFFFFF,.75);g.moveTo(64,40);g.lineTo(74,64);
+            g.lineTo(64,88);g.lineTo(54,64);g.lineTo(64,40);g.endFill();
+         }
+         else
+         {
+            g.beginFill(0xFFFFFF);g.moveTo(0,64);g.lineTo(20,57);
+            g.lineTo(104,58);g.lineTo(128,64);g.lineTo(104,70);
+            g.lineTo(20,71);g.lineTo(0,64);g.endFill();
+         }
+         var image:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
+         image.draw(shape);return image;
+      }
+
+      private static function sennaSprites(id:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array) : void
+      {
+         var span:Number=id=="shot" ? .26 : id=="ward" || id=="dawn" ? .82 : .54;
+         var q:Number=hfxClamp106(t/span);
+         var fade:Number=Math.min(1,q*14,(1-q)*4);
+         if(id=="bond" || id=="ward")
+         {
+            hfxPut106(out,"sigil",tx,ty-12*q,.5+.5*q,.5+.5*q,-q,fade,id=="ward" ? 0xFFE5A2 : 0x72FFDC);
+            if(id=="ward") hfxPut106(out,"sigil",tx,ty+18,1.15,.29,q*.1,fade*.75,0x87F4DD);
+            return;
+         }
+         var dx:Number=tx-sx;
+         var dy:Number=ty-sy;
+         var reach:Number=Math.min(1,q*6);
+         var angle:Number=Math.atan2(dy,dx);
+         var length:Number=Math.sqrt(dx*dx+dy*dy)*reach/128;
+         var width:Number=id=="dawn" ? 3.2 : id=="beam" ? 1.7 : .7;
+         var cx:Number=sx+dx*reach*.5;
+         var cy:Number=sy+dy*reach*.5;
+         hfxPut106(out,"ray",cx,cy,length,width,angle,.62*fade,0x257C7B);
+         hfxPut106(out,"ray",cx,cy,length,width*.45,angle,fade,id=="dawn" ? 0xFFE5AA : 0xA5FFDF);
+         hfxPut106(out,"ray",cx,cy,length,width*.13,angle,fade,0xFFFFFF);
+         hfxPut106(out,"sigil",sx+dx*reach,sy+dy*reach,.19+width*.12*q,.19+width*.12*q,q,fade,0xB2FFE4);
+      }
       // END HERO CODE FX 106
 
       // The native Champion Camille kit uses the authored unit definitions.
       public function get camilleWild() : Boolean
       {
          return buffs && buffs["camille_wild"] != null;
+      }
+
+      private function sennaSkill(skill:SkillSet, kind:String) : Boolean
+      {
+         return skill && skill.skills && skill.skills.length && skill.skills[0][1]=="senna_"+kind;
+      }
+
+      private function sennaTryDawn() : void
+      {
+         if(hp>0 && isLeader && int(abilityState.sennaShots)>=8 && sennaSkill(skill1,"dawn") && skill1.m_cooldownNum<0)
+            skill1.checkUse();
+      }
+
+      private function sennaAfterBasic(target:Avatar, hit:Boolean, dealt:Number) : void
+      {
+         if(!GameMap.currentMap || !target) return;
+         if(sennaSkill(skillB,"soul"))
+         {
+            if(hit) abilityState.sennaSouls=int(abilityState.sennaSouls)+1;
+            abilityState.sennaShots=int(abilityState.sennaShots)+1;
+            var partner:Avatar=abilityState.sennaHeal as Avatar;
+            if(partner && hit && dealt>0)
+            {
+               rangedHeal106(this,dealt*.8,true);
+               rangedHeal106(partner,dealt*.8,true);
+            }
+            sennaTryDawn();
+         }
+         if(!abilityState.sennaFocus) sennaAssist(target,hit);
+      }
+
+      private function sennaAssist(target:Avatar, hit:Boolean) : void
+      {
+         if(target.hp<=0) return;
+         for each(var owner:Avatar in GameMap.currentMap.getAliveList(team))
+         {
+            if(!owner || target.hp<=0 || owner===this || owner.hp<=0 ||
+               owner.camilleWild || owner.abilityState.rangedDisarm || owner.abilityState.sennaAssisting ||
+               !owner.sennaSkill(owner.skillB,"soul")) continue;
+            var state:Object=owner.abilityState;
+            var linked:Boolean=state.sennaPartner===this && target.line==owner.line && Math.abs(target.pos-owner.pos)<=owner.getRange();
+            if(!linked)
+            {
+               if(!hit || owner.line!=line) continue;
+               if(state.sennaRound!==GameMap.currentMap.roundNum)
+               {
+                  state.sennaRound=GameMap.currentMap.roundNum;
+                  state.sennaUsed=0;
+               }
+               if(int(state.sennaUsed)>=2) continue;
+               state.sennaUsed++;
+            }
+            state.sennaAssisting=true;
+            state.sennaHeal=linked ? this : null;
+            var one:Vector.<Avatar> = new Vector.<Avatar>();
+            one.push(target);
+            try {owner.attackAimList(one);}
+            finally {delete state.sennaAssisting;delete state.sennaHeal;}
+         }
+      }
+
+      private function sennaCast(kind:String, skill:SkillSet) : Boolean
+      {
+         var unit:Avatar;
+         var attack:Number=getDamage();
+         if(kind=="senna_beam")
+         {
+            var action:Array=skill.skills[0];
+            var nearest:Number=Number.POSITIVE_INFINITY;
+            abilityState.sennaPartner=null;
+            for each(unit in GameMap.currentMap.getAliveList(team))
+            {
+               if(!unit || unit===this || unit.hp<=0) continue;
+               var across:Number=(unit.line-line)*GameMapConfig.lineOffset;
+               var delta:Number=(unit.pos-pos)*(unit.pos-pos)+across*across;
+               if(delta<nearest) {nearest=delta;abilityState.sennaPartner=unit;}
+            }
+            heroFx106("s:beam",null,{lane:line,pos:team==1 ? 0 : GameMapConfig.LINE_POS});
+            if(abilityState.sennaPartner) heroFx106("s:bond",abilityState.sennaPartner,{soundHandled:true});
+            for each(unit in s2Lane(true))
+               if(unit===this || (team==1 ? unit.pos<pos : unit.pos>pos)) rangedHeal106(unit,attack*action[4]);
+            for each(unit in s2Lane()) abilityHit(unit,Number(action[5]),1,"");
+            return true;
+         }
+         if(kind!="senna_dawn" || int(abilityState.sennaShots)<8) return false;
+         abilityState.sennaShots=0;
+         removeAllDebuff();
+         addPurifyCharges(1);
+         var amount:int=int(attack*(125+5*int(abilityState.sennaSouls))/100);
+         for each(unit in GameMap.currentMap.getAliveList(team))
+         {
+            rangedShield106(unit,amount);
+            heroFx106("s:ward",unit,{soundHandled:true});
+         }
+         heroQueueSound106("s:dawn",GameMap.actionDelay);
+         var kills:int=0;
+         for each(unit in abilityAllEnemies())
+         {
+            if(unit.hp<=0) continue;
+            heroFx106("s:dawn",unit,{soundHandled:true});
+            if(abilityHit(unit,2,1,"") && unit.hp<=0) kills++;
+         }
+         abilityState.sennaSouls=int(abilityState.sennaSouls)+kills;
+         return true;
       }
 
       private function laughingBatmanAction(skill:SkillSet, ability:String) : Array
@@ -22309,6 +22444,7 @@ package com.meng52.game.module.avatar
          if(!focus)
          {
             abilityState.rangedBasicHit = ctx.hits.indexOf(target)>=0;
+            sennaAfterBasic(target,abilityState.rangedBasicHit,total);
             try {emitModEvent("basic_attack",this,target);}
             finally {delete abilityState.rangedBasicHit;}
          }
@@ -22723,9 +22859,13 @@ package com.meng52.game.module.avatar
             return true;
          }
          if(Math.abs(pos-target.pos)>getRange()) return false;
+         var previousFocus:Boolean=Boolean(abilityState.sennaFocus);
+         abilityState.sennaFocus=true;
+         try {
          if(empyreanPassive()) return empyreanBasic(target,true)>0;
          var one:Vector.<Avatar> =new Vector.<Avatar>();one.push(target);
          return attackAimList(one,-1,1,0,null,false,null,-1,1)>0;
+         } finally {abilityState.sennaFocus=previousFocus;}
       }
 
       private function laneFocus106(target:Avatar) : void
@@ -23172,6 +23312,9 @@ package com.meng52.game.module.avatar
                if(kind=="dec_zed_c" ? int(foe.abilityState.zedMarks)>0 : foe.getType()==1 && !foe.isManualSummonUnit) return true;
             return false;
          }
+         if(kind=="senna_beam") return hp>0;
+         if(kind=="senna_soul") return false;
+         if(kind=="senna_dawn") return hp>0 && isLeader && int(abilityState.sennaShots)>=8;
          if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCanCast(kind.substr(16));
          if(kind.indexOf("champion_camille_")==0) return camilleCanCast(kind.substr(17));
          if(kind.indexOf("empyrean_")==0) return empyreanCan(kind);
@@ -23399,10 +23542,6 @@ package com.meng52.game.module.avatar
          if(!s2LiveMark(this,"cold")) return 1;
          var mark:Object=skin2.cold;
          return Math.max(0,1-mark.owner.s2Value(mark.skill,"slow"));
-      }
-      private function skin2ClearDebuffs() : void
-      {
-         for each(var key:String in ["cold","wanted","charmed","exposed","airborne","contract","windmark"]) delete skin2[key];
       }
       private function s2Heal(target:Avatar, coefficient:Number) : void
       {
@@ -23988,6 +24127,8 @@ package com.meng52.game.module.avatar
       {
          var result:Array=[];var key:String;var state:Object;var unit:Avatar;var kind:String;var count:int;
          if(hp<=0) return result;
+         var partner:Avatar=abilityState.sennaPartner as Avatar;
+         if(partner && partner.hp>0) result.push({key:"sennaBond",kind:"guard",target:partner,link:this});
          if(champKaisaHasBeacon106()) result.push({key:"champKaisaBeacon106",kind:"exposed",target:this});
          if(abilityState && abilityState.champKaisaShareRounds106!=null && int(abilityState.champKaisaShareRounds106)>=0)
             result.push({key:"champKaisaShare106",kind:"guard",target:this});
@@ -24383,6 +24524,7 @@ package com.meng52.game.module.avatar
       private function executeAbilityBody(kind:String, scale:Number, effect:String, sourceSkill:*) : Boolean
       {
          if(kind.indexOf("dec_")==0) return decemberCast106(kind,sourceSkill);
+         if(kind.indexOf("senna_")==0) return sennaCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCast(kind.substr(16),sourceSkill as SkillSet);
          if(kind.indexOf("champion_camille_")==0) return camilleExecute(kind.substr(17),sourceSkill as SkillSet);
          if(kind.indexOf("empyrean_")==0) return empyreanCast(kind,sourceSkill as SkillSet);
@@ -27047,17 +27189,18 @@ package com.meng52.game.module.avatar
          return false;
       }
 
-      public function clearManualSkillDots() : void
+      public function clearManualSkillDots(bookOnly:Boolean = false) : void
       {
          var _loc1_:String = null;
          var _loc2_:Buff = null;
          if(!manualSkillDots) return;
          for(_loc1_ in manualSkillDots)
          {
+            if(bookOnly && manualSkillDots[_loc1_].bookRemaining === undefined) continue;
             _loc2_ = manualSkillDots[_loc1_] ? manualSkillDots[_loc1_].visual as Buff : null;
             if(_loc2_ && m_buff && _loc2_.displayObject && _loc2_.displayObject.parent == m_buff) m_buff.removeChild(_loc2_.displayObject);
+            delete manualSkillDots[_loc1_];
          }
-         manualSkillDots = {};
       }
 
       private function tickManualLethalFloors() : void
@@ -27117,7 +27260,7 @@ package com.meng52.game.module.avatar
          if(yasuoImmune104(param1)) return;
          if(demonImmune105(param1)) return;
          if(param1=="weak" && ftbWeakImmune106()) return;
-         if(s2AnnieImmune() && Buff.LIST_DEBUFF.indexOf(param1)>=0) return;
+         if(s2AnnieImmune() && (Buff.LIST_DEBUFF.indexOf(param1)>=0 || param1=="camille_wild")) return;
          if(abilityState.channel && ["stun","silence","root","pull","push"].indexOf(param1)>=0) return;
          var _loc8_:* = 0;
          var _loc13_:String = null;
@@ -27256,7 +27399,7 @@ package com.meng52.game.module.avatar
          }
          if(buffs["purify"])
          {
-            if(Buff.LIST_DEBUFF.indexOf(param1) != -1)
+            if(Buff.LIST_DEBUFF.indexOf(param1) != -1 || param1 == "camille_wild")
             {
                removeBuff("purify",true);
                _loc8_ = 10526880;
@@ -27576,7 +27719,6 @@ package com.meng52.game.module.avatar
       protected function removeAllGoodBuff() : void
       {
          removeIndependentShields104();
-         abilityClearStates(false);
          var _loc1_:String = null;
          for(_loc1_ in buffs)
          {
@@ -27589,8 +27731,6 @@ package com.meng52.game.module.avatar
 
       protected function removeAllDebuff() : void
       {
-         skin2ClearDebuffs();
-         abilityClearStates(true);
          var _loc1_:String = null;
          for(_loc1_ in buffs)
          {
@@ -27599,7 +27739,7 @@ package com.meng52.game.module.avatar
                removeBuff(_loc1_);
             }
          }
-         clearManualSkillDots();
+         clearManualSkillDots(true);
          abyssDots104 = null;
       }
 
@@ -28259,7 +28399,7 @@ package com.meng52.game.module.avatar
             }
          }
          if(abilityState && abilityState.ftaWorldEnder) _loc4_ *= ftaWorldEnderFactor106("attack");
-         _loc6_ = Tools.toInt(_loc6_ * (1 + getManualBattleStack("attack") + getManualTimedStack("attack")) * _loc4_);
+         _loc6_ = Tools.toInt(_loc6_ * (1 + getManualBattleStack("attack") + getManualTimedStack("attack") + (abilityState ? .05*int(abilityState.sennaSouls) : 0)) * _loc4_);
          if(hpMax && abilityEntryAttack > 0) _loc6_ += int(abilityEntryAttack * (abilityState.evilStackBonus != null ? Number(abilityState.evilStackBonus) : 0.03 * int(abilityState.evilStacks)));
          if(hpMax && this.abilityState && int(this.abilityState.santaStacks) > 0) _loc6_ = Tools.toInt(_loc6_ * (1+(skillB && skillB.skills && skillB.skills.length && skillB.skills[0][0]=="santa_kill" ? Number(skillB.skills[0][3]) : 0.05)*int(this.abilityState.santaStacks)));
          if(this.yasuoNightRounds104>=0) _loc6_ = Tools.toInt(_loc6_*1.75);
@@ -28565,7 +28705,7 @@ package com.meng52.game.module.avatar
          {
             return Math.max(_loc3_,350,GameMapConfig.MIN_SPACE_POS);
          }
-         return GameMap.currentMap && !initializingFightAttributes ? rangedRange106(_loc3_) : _loc3_;
+         return GameMap.currentMap && !initializingFightAttributes ? rangedRange106(_loc3_) + 25*int(abilityState.sennaSouls) : _loc3_;
       }
 
       public function getHit() : int
@@ -28708,7 +28848,7 @@ package com.meng52.game.module.avatar
          }
          if(GameMap.currentMap && !initializingFightAttributes)
             _loc2_ += 180*int(abilityState.masterEvil)+800*int(abilityState.masterCharge);
-         return laughingBatmanSecondary(_loc2_ + yasuoCritBonus104 + (initializingFightAttributes ? 0 : teamTalentFlat("team_crit") + ftaCrit106()+djAura106(1)));
+         return laughingBatmanSecondary(_loc2_ + yasuoCritBonus104 + (initializingFightAttributes ? 0 : teamTalentFlat("team_crit") + ftaCrit106()+djAura106(1)+200*int(abilityState.sennaSouls)));
       }
 
       public function getTough() : int
@@ -29424,6 +29564,7 @@ package com.meng52.game.module.avatar
          {
             skillB.cooldown();
          }
+         sennaTryDawn();
          kaisaTryCaptain104();
          getTeamHp();
          laughingBatmanShield();
@@ -30291,6 +30432,7 @@ package com.meng52.game.module.avatar
          if(ftCastInterrupted106() || abilityState.sixBatchSand105 && (param2<0 || param2>=1 && param2<=3)) return 0;
          if(param2 == -1 && abilityState.rangedDisarm) return 0;
          var skillBasic:Boolean=param2 == -1 && !camilleWild;
+         if(skillBasic && sennaSkill(skillB,"soul") && param1 && param1.length) heroFx106("s:shot",param1[0]);
          if(skillBasic && empyreanPassive() && param1 && param1.length) return empyreanBasic(param1[0],false);
          if(skillBasic && abilityState.fiddleDrain) return 0;
          if(skillBasic && skillB && param1 && param1.length)
@@ -30336,7 +30478,7 @@ package com.meng52.game.module.avatar
          if(param1 && param1.length == 1) prepareParallelVisualTarget(aimTarget,true);
          var playBatchAttack:Boolean = param1 && param1.length ? playParallelAttackTween() : true;
          var markedBasic:Boolean = false;
-         if(!currentAbilityAttack() && (param2 < 0 || param2 >= 1 && param2 <= 3))
+         if((skillBasic && sennaSkill(skillB,"soul") || !currentAbilityAttack()) && (param2 < 0 || param2 >= 1 && param2 <= 3))
          {
             basicContext = beginAbilityAttack(this,"basic");
             if(skillBasic)
@@ -30864,6 +31006,10 @@ package com.meng52.game.module.avatar
                 {
                    sixNextRivenAttack105(rivenTargets105,basicPassive105);
                    abilityState.rangedBasicHit = basicContext.hits.indexOf(aimTarget) >= 0;
+                   sennaAfterBasic(aimTarget,abilityState.rangedBasicHit,basicContext.damage);
+                   if(!abilityState.sennaFocus)
+                      for each(var sennaVictim:Avatar in basicContext.hits)
+                         if(sennaVictim!==aimTarget) sennaAssist(sennaVictim,true);
                    emitModEvent("basic_attack",this,aimTarget);
                    delete abilityState.rangedBasicHit;
                 }

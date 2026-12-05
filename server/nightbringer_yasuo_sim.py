@@ -49,9 +49,7 @@ class YasuoBattleMixin:
     def yasuo_cleanse(self, owner):
         for kind in ('stun', 'silence', 'curse', 'poison', 'burn'):
             self._remove_buff(owner, kind)
-        for key, entry in list(owner.get('_manual_dots', {}).items()):
-            if entry['kind'] in ('poison', 'burn'):
-                del owner['_manual_dots'][key]
+        self._clear_book_burns(owner)
 
     def execute_yasuo(self, owner, kind, skill):
         targets = self.yasuo_lane(owner)

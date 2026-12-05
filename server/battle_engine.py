@@ -206,7 +206,7 @@ def serialize_player_team(config, profile, team_num, submitted_team, attributes_
 # Buff.LIST_BUFF / Buff.LIST_DEBUFF (140_Buff.as:57/59).
 _GOOD_BUFFS = frozenset(["shield", "strong", "taunt", "bless", "steel", "armor",
                          "hitup", "fleeup", "critup", "toughup", "purify", "book_penetration"])
-_DEBUFFS = frozenset(["root", "stun", "silence", "weak", "sunder", "poison", "burn", "evil", "curse", "camille_wild"])
+_DEBUFFS = frozenset(["root", "stun", "silence", "weak", "sunder", "poison", "burn", "evil", "curse"])
 
 # checkBuffOfSkillB's literal OR list (079_Avatar.as:3547-3552). This is the
 # exact string set the client compares against, so it is NOT _GOOD_BUFFS:
@@ -430,7 +430,7 @@ class ReferenceBattle:
             return
         # Guard order follows the client's addBuff: purify, else evil, then curse.
         if container.get("purify") is not None:
-            if kind in _DEBUFFS:
+            if kind in _DEBUFFS or kind == "camille_wild":
                 # Each purify layer refuses one incoming debuff.
                 self._remove_buff(unit,'purify',consume=True)
                 return
@@ -585,8 +585,13 @@ class ReferenceBattle:
 
     def _clear_other_debuffs(self, unit):
         unit.pop('_relic_dots',None)
-        if isinstance(unit.get("_manual_dots"), dict):
-            unit["_manual_dots"].clear()
+        self._clear_book_burns(unit)
+
+    @staticmethod
+    def _clear_book_burns(unit):
+        dots = unit.get('_manual_dots', {})
+        for key in [key for key, entry in dots.items() if 'bookRemaining' in entry]:
+            del dots[key]
 
     def _remove_all_good(self, unit):
         container = unit.get("_buffs")
@@ -604,7 +609,7 @@ class ReferenceBattle:
         if not isinstance(container, dict):
             return
         for kind in [k for k in container if k in _DEBUFFS]:
-            del container[kind]
+            self._remove_buff(unit, kind)
 
     def _tick_buffs(self, unit):
         """checkBuff (137_Avatar.as:2857): per-owner-turn buff expiry and DOTs."""
@@ -3405,6 +3410,10 @@ class ReferenceBattle:
             if abs(_to_int(ally.get("pos", 0)) - _to_int(target.get("pos", 0))) > self._get_range(ally):
                 continue
             before = int(target.get('hp', 0))
+            from senna_battle import has_skill as has_senna_skill
+            if hasattr(self, 'context') and has_senna_skill(ally, 'skillB', 'soul'):
+                self._basic_attack(ally, target, focus=True)
+                continue
             from empyrean_varus_battle import has_passive, basic
             if hasattr(self, 'context') and has_passive(ally):
                 with self.context(ally, 'basic'):

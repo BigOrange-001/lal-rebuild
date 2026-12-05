@@ -21,7 +21,7 @@ function unit(family=0,team=1,pos=1500,quality=6){
  u.shieldValue104=()=>Object.entries(u.buffs).reduce((sum,[key,buff])=>sum+(key==='shield'||key.startsWith('yasuoShield104_')?Math.max(0,buff.value):0),0);
  u.removeBuff=k=>{if(k==='shield')for(let key in u.buffs)if(key.startsWith('yasuoShield104_'))delete u.buffs[key];delete u.buffs[k]};
  u.manualSkillDots={};u.manualDotSerial=0;
- u.removeAllDebuff=()=>{u.skin2ClearDebuffs();u.manualSkillDots={};for(let k of Buff.LIST_DEBUFF)delete u.buffs[k]};
+ u.removeAllDebuff=()=>{for(let k of Buff.LIST_DEBUFF)delete u.buffs[k]};
  u.addManualSkillDot=(key,kind,apTick,hpMaxFraction,round,source,damageType,stack)=>{
   if(u.s2AnnieImmune())return;
   if(u.buffs.purify){u.removeBuff('purify');return;}

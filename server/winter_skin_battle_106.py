@@ -169,7 +169,7 @@ def lane_focus(battle, owner, target):
             if has_passive(ally,'dec_idol_p'):
                 idol_response(battle, ally, target)
             elif abs(ally['pos']-target['pos']) <= battle._get_range(ally):
-                battle._basic_attack(ally, target)
+                battle._basic_attack(ally, target, focus=True)
     finally:
         battle._dj_focus = previous
 

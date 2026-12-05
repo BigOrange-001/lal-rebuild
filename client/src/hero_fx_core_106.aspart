@@ -73,6 +73,7 @@
          if(group=="v") return p ? p.flight*(local=="glaive" || local=="boomerang" || local=="orb" ? 2 : 1)+.04 : 0;
          if(group=="k") return heroFxLifeK106(local,p);
          if(group=="x") return empyreanLife(local,p);
+         if(group=="s") return local=="dawn" || local=="ward" ? .82 : local=="shot" ? .26 : .54;
          if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
@@ -91,6 +92,7 @@
          if(group=="v") heroFxSpritesV106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="x") empyreanSprites(local,t,sx,sy,tx,ty,out,p);
+         else if(group=="s") sennaSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
@@ -110,6 +112,7 @@
          if(group=="v") return heroFxPaintV106(local);
          if(group=="k") return heroFxPaintK106(local);
          if(group=="x") return empyreanPaint(local);
+         if(group=="s") return sennaPaint(local);
          if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
@@ -151,6 +154,7 @@
       }
       private static function heroFxState106(row:Object) : Array
       {
+         if(row.key=="sennaBond") return ["s:sigil"];
          if(row.kind=="ftaWorldEnder") return ["t:wing","t:wing"];
          var ids:Array=heroFxStateW106(row);
          if(!ids) ids=heroFxStateA106(row);

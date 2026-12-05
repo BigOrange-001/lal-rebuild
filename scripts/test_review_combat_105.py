@@ -14,8 +14,8 @@ def methods():
     source = (ROOT/'client/src/stages/137_Avatar.as').read_text('utf8')
     names = ('s2Dispel', 'shieldValue104', 'removeIndependentShields104',
              'removeBuff', 'abilityDeath', 's2AnnieCore', 's2AnnieImmune',
-             's2AnnieStatus', 's2Family', 'removeAllDebuff', 'abilityClearStates',
-             'skin2ClearDebuffs', 'addManualSkillDot')
+             's2AnnieStatus', 's2Family', 'removeAllDebuff', 'clearManualSkillDots',
+             'addManualSkillDot')
     result = []
     for name in names:
         match = re.search(r'function '+name+r'\((.*?)\)\s*:\s*\w+\s*\{', source, re.S)
@@ -46,11 +46,10 @@ const methods={};
 /*METHODS*/
 function actor(id,team=1){
  const u=Object.assign({__avatar:true,avatarData:{id},team,otherTeam:3-team,line:0,pos:100,
- hp:10000,skin2:{},buffs:{},abilityState:{},abilityIndex:roster.length+1,abilitySerial:4,manualOwnerActionSerial:2,
+ hp:10000,camilleWild:false,abyssDots104:null,skin2:{},buffs:{},abilityState:{},abilityIndex:roster.length+1,abilitySerial:4,manualOwnerActionSerial:2,
  skillB:{skillSetData:{id:'passive'}},manualSkillDots:{},manualDotSerial:0,ap:1000},methods);
- u.abyssRemoveDots104=u.queueVitalBar104=u.abilityFeedback=u.fxPulse104=()=>{};
- u.yasuoImmune104=()=>false;u.showBuff=()=>{};
- u.clearManualSkillDots=()=>{u.manualSkillDots={}};
+ u.ftDeath106=u.sixBatchDeath105=u.abyssRemoveDots104=u.queueVitalBar104=u.abilityFeedback=u.fxPulse104=()=>{};
+ u.sixBatchKayleImmune105=u.yasuoImmune104=()=>false;u.showBuff=()=>{};
  u.beginAbilityAttack=()=>({});u.endAbilityAttack=()=>{};u.getDamage=()=>u.ap;
  u.addBuff=(key,round,value=0)=>{u.buffs[key]={round,value,type:key}};
  u.s2Pick=()=>roster.find(v=>v.team===u.team&&v!==u&&v.hp>0);
@@ -99,16 +98,21 @@ function spread(id,mode){
  dead.abilityDeath();assert(!dead.abilityState.malz_7);
  return {target,ally,caster,state,dead};
 }
-for(const id of ['ally','annie'])for(const mode of ['immune','purify']){
+for(const id of ['ally','annie']){
+ const mode='immune';
  const {target,caster,state}=spread(id,mode);
  assert(!target.abilityState.malz_7,'blocked infection never enters status state');
  assert.equal(Object.keys(caster.manualSkillDots).length,0,'blocked infection does not retaliate');
  assert.equal(state.hops,0);
- if(mode==='purify')assert.equal(target.buffs.purify.value,1,'consume one native purify charge');
+}
+{
+ const {target,state}=spread('ally','purify');
+ assert.equal(target.abilityState.malz_7,state);
+ assert.equal(target.buffs.purify.value,2,'a private infection does not consume generic purify');
 }
 {
  const {target,ally,caster,dead}=spread('annie','ready');
- assert(!target.abilityState.malz_7,'ready Annie cleanses the newly spread infection');
+ assert(target.abilityState.malz_7,'Annie keeps the hero-specific infection');
  assert(target.s2AnnieImmune()&&ally.s2AnnieImmune());
  assert(Object.keys(caster.manualSkillDots).length&&caster.buffs.stun&&caster.buffs.silence);
  assert(!caster.buffs.poison);assert.equal(Object.values(caster.manualSkillDots)[0].hpMaxFraction,0);

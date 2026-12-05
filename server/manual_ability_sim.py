@@ -6,6 +6,7 @@ the underlying ReferenceBattle remains an offline model, not the AIR runtime.
 from __future__ import annotations
 
 import empyrean_varus_battle as empyrean
+import senna_battle as senna
 import math
 from hero_active_quality_106 import active_kit_quality
 from master_promoted_battle_106 import active_number
@@ -51,7 +52,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             for unit in roster:
                 # Combat-only Kai'Sa counters never survive a fresh battle.
                 for key in tuple(unit):
-                    if key.startswith(('_kaisa_', '_yasuo_', '_champ_kaisa')):unit.pop(key,None)
+                    if key.startswith(('_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_')):unit.pop(key,None)
                 for key in tuple(unit.get('_buffs',{})):
                     if key.startswith('yasuoShield104_'):unit['_buffs'].pop(key,None)
                 unit['_team']=roster
@@ -268,7 +269,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         state['summons_'+key]=units
 
     def _get_damage(self, unit):
-        value=_to_int(super()._get_damage(unit)*(1+self._get_manual_battle_stack(unit,'attack')+self._get_manual_timed_stack(unit,'attack')))
+        value=_to_int(super()._get_damage(unit)*(1+.05*unit.get('_senna_souls',0)+self._get_manual_battle_stack(unit,'attack')+self._get_manual_timed_stack(unit,'attack')))
         state=self.state(unit)
         value=max(0,value+_to_int(state['entry_ap']*state.get('evil_bonus',0)))
         passive=(unit.get('skillB') or {}).get('skills',[])
@@ -307,6 +308,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return winter.cast(self, owner, kind, skill)
         if kind.startswith('dec_'):
             return december.cast(self, owner, kind, skill)
+        if kind.startswith('senna_'):
+            return senna.cast(self, owner, kind, skill['skills'][0])
         if kind.startswith('empyrean_'):
             return empyrean.execute(self, owner, kind, skill['skills'][0])
         if kind.startswith('laughing_batman_'):
@@ -848,7 +851,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         finally:state.update(cat_busy=False,cat_pending=0)
 
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1):
-        if self.state(unit).get("fiddle_ghost") and kind in winter._DEBUFFS:return
+        if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
         if self.six_batch_kayle_immune(unit, kind):return
         state=self.state(unit)
         if self.yasuo_immune(unit,kind) or kind=='weak' and state.get('highlander'):return
@@ -940,21 +943,6 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return False
         return super()._add_manual_skill_dot(target, key, kind, ap_tick, hp_max_fraction,
                                             rounds, source, damage_type, stack)
-
-    def _clear_other_debuffs(self, unit):
-        super()._clear_other_debuffs(unit)
-        state=self.state(unit)
-        for key,value in list(state.items()):
-            if isinstance(value,dict) and value.get('debuff') is True:state.pop(key,None)
-
-    def _remove_all_good(self, unit):
-        super()._remove_all_good(unit)
-        state=self.state(unit)
-        for key,value in list(state.items()):
-            if isinstance(value, dict) and value.get('debuff') is False:
-                if key == 'ranged_giant':
-                    self.ranged_end_giant(unit, value)
-                state.pop(key, None)
 
     def _resolve_lethal(self, target):
         if target.get('hp', 0) <= 0:
@@ -1113,7 +1101,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 target = next((u for u in choices if not self._buff(u,'silence')),target)
         return target
 
-    def _basic_attack(self, attacker, target):
+    def _basic_attack(self, attacker, target, *, focus=False):
         if self.state(attacker).get('empyrean_channel') or self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm'):
             return
         if self._buff(attacker, 'camille_wild'):
@@ -1157,6 +1145,12 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                         self._book_attack_effects(attacker,victim,max(0,before-victim['hp']))
                         if winter.has_passive(attacker, 'dec_hunter_p'):
                             winter.hunter_knock(self, attacker, victim)
+        entry = ctx['targets'].get(id(target))
+        senna.basic_finished(self, attacker, target, entry is not None, entry[1] if entry else 0, focus=focus)
+        if not focus:
+            for victim, _ in ctx['targets'].values():
+                if victim is not target:
+                    senna.assist(self, attacker, victim, True)
         self.ranged_basic_finished(attacker, target, id(target) in ctx['targets'])
         self.six_ftc_basic_attack(attacker)
         self.polar_basic_attack(attacker)
@@ -1236,11 +1230,11 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def _get_range(self, unit):
         if self.six_next_passive(unit,'graves'):return 500
-        return 3000 if self.six_batch_kayle_stage(unit) else super()._get_range(unit)
+        return 3000 if self.six_batch_kayle_stage(unit) else super()._get_range(unit) + 25 * unit.get('_senna_souls', 0)
 
     def _get_crit(self, unit):
         from laughing_batman_battle import secondary
-        value=super()._get_crit(unit)
+        value=super()._get_crit(unit) + 200 * unit.get('_senna_souls', 0)
         yasuo = self.six_batch_passive(unit, 'yasuo')
         if yasuo:
             temporary = self._buff_value(unit, 'critup')
@@ -1420,6 +1414,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         enemies=self.opponents(attacker)
         if not enemies:return False
         for cd in ('_skill_cd','_skill_cd_b','_skill_cd_leader','_skill_cd_book'):self._tick_slot_cd(attacker,cd)
+        senna.try_dawn(self, attacker)
         self._use_turn_start_passive(attacker,enemies)
         ended = attacker['hp'] <= 0 or self.turn_start(attacker)
         ftc_skip = not ended and self.six_ftc_owner_turn(attacker)

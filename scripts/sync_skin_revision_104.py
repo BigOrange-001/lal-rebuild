@@ -68,7 +68,6 @@ once('         var modKilled:Boolean = abilityHpBefore > 0 && hp <= 0;','       
 once('         if(param5 && abilityState.channel) return 0;','         if(param5 && abilityState.channel) return 0;\n         if(!param5 && s2LiveMark(this,"cold") && param2>0) param2=Math.round(param2*s2ColdMoveFactor());')
 once('         if(forced && abilityState.channel) return;','         if(forced && abilityState.channel) return;\n         if(!forced && s2LiveMark(this,"cold") && param2!=-2147483648) param2=pos+Math.round((param2-pos)*s2ColdMoveFactor());')
 once('         var talent:Number = checkTalent(damageType == 1 ? 2 : 3);','         if(source && damageType==1) {\n            if(s2LiveMark(this,"wanted") && skin2.wanted.owner===source) penetration=Math.max(penetration,source.s2Value(source.skill0,"penetration"));\n            if(source.skin2.penetrationEnd && source.manualOwnerActionSerial<=source.skin2.penetrationEnd) penetration=Math.max(penetration,source.s2Value(source.skill1,"penetration"));\n         }\n         var talent:Number = checkTalent(damageType == 1 ? 2 : 3);')
-once('      protected function removeAllDebuff() : void\n      {','      protected function removeAllDebuff() : void\n      {\n         skin2ClearDebuffs();')
 # Check traps after completed movement, not only at the next owner turn.
 for method,next_method in [('checkMove','resMove'),('reline','refreshReline')]:
  marker='      public function '+method+'('

@@ -42,6 +42,41 @@ SPECIAL_REACH = frozenset((1025, 1036, 1041, 1053, 1120, 1123, 1801, 1802, 1804,
 MELEE = frozenset((1005, 1056, 1086, 1140, 1208, 1215))
 SLOTS = (0, 2, 4, 6)
 
+# Kits that repeatedly create space, punish an approach, or gain damage at range.
+KITING_FAMILIES = frozenset((
+    1021, 1022, 1025, 1041, 1052, 1053, 1081, 1082, 1083, 1094,
+    1099, 1105, 1115, 1123, 1124, 1127, 1128, 1132, 1136, 1142,
+    1206, 1210, 1211, 1222, 1223,
+))
+# Extended attack reach also occurs on kits built to dive into the front line.
+FRONTLINE_FAMILIES = frozenset((1802, 1805, 1806))
+
+
+def apply_action_types(cfg):
+    avatars = cfg['avatar']
+    playable = ROLES.keys() | {1225, 1807}
+    cfg['msg']['20166'] = '勇猛型|策略型|坚守型|狡诈型'
+    for row in avatars.values():
+        family, _, star = row['id'].rpartition('_')
+        orange = avatars.get(family + '_6')
+        if not orange or not family.startswith('A_') or not star.isdigit():
+            continue
+        number = family[2:]
+        if not number.isdigit() or int(number) not in playable:
+            continue
+        number = int(number)
+        if number == 1218 and row['pl'][8] == 0:
+            # Stand's native combat rules also change enemy targeting and victory checks.
+            # This hero fights normally from a fixed position.
+            row['displayActionType'] = 3
+        if number in KITING_FAMILIES:
+            action = 4
+        elif number in FRONTLINE_FAMILIES or orange['pl'][9] < 500:
+            action = 1
+        else:
+            action = 2
+        row['tl'][1] = action
+
 
 def _weight(values):
     return sum(value * weight for value, weight in zip(values, POWER_STAT_WEIGHTS, strict=True))

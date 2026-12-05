@@ -238,7 +238,7 @@ class NightbringerYasuoTests(unittest.TestCase):
             self.assertIsNone(b._buff(o,name))
         self.assertIsNotNone(b._buff(o,'weak'))
         self.assertIn('bleed',o['_manual_dots'])
-        self.assertNotIn('poison',o['_manual_dots'])
+        self.assertIn('poison',o['_manual_dots'])
         self.assertFalse(b._add_manual_skill_dot(o,'p2','poison',5,0,2,en[0],6,False))
 
     def test_night_survives_dispel_and_reduces_all_damage_channels(self):

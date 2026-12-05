@@ -314,7 +314,7 @@ package com.meng52.game.ui.panel
             _loc3_.addChild(_loc10_);
             _loc13_ = GlobalLanguageStr.getLanguageStr(20166);
             _loc5_ = _loc13_.split("|");
-            _loc8_ = GlobalTextStyle.getTextField(_loc5_[_avatar.avatarData.actionType - 1],25,16777215,"left",160,46);
+            _loc8_ = GlobalTextStyle.getTextField(_loc5_[_avatar.avatarData.displayActionType - 1],25,16777215,"left",160,46);
             _loc8_.x = _loc6_.width + 15;
             _loc8_.y = _loc6_.y - 2;
             _loc8_.touchable = true;

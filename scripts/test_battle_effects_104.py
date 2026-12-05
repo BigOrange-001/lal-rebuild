@@ -17,11 +17,11 @@ class EffectsTests(unittest.TestCase):
   fixture=fixture.replace('/*RUNTIME_DATA*/',json.dumps(runtime_data(),ensure_ascii=False))
   fixture+='''
 function Avatar(){}
-function prepare(u){u.abilitySerial=1;u.manualBattleStacks={};u.manualTimedStacks=[];u.yasuoNight104=()=>false;u.yasuoIs104=()=>false;return u}
+function prepare(u){u.abilitySerial=1;u.manualBattleStacks={};u.manualTimedStacks=[];u.ftaWorldEnder106=()=>null;u.ftaFieldRows106=()=>[];u.yasuoNight104=()=>false;u.yasuoIs104=()=>false;return u}
 let {a,b,c,ally}=fresh(1140);roster.forEach(prepare);
 a.s2Mark(b,'wanted',1);assert(b.fxState104().some(x=>x.kind==='wanted'));
 a.manualOwnerActionSerial+=2;assert(!b.fxState104().some(x=>x.kind==='wanted'));
-a.s2Mark(b,'cold',2);b.skin2ClearDebuffs();assert(!b.fxState104().some(x=>x.kind==='cold'));
+a.s2Mark(b,'cold',2);b.removeAllDebuff();assert(b.fxState104().some(x=>x.kind==='cold'));
 a.skin2.previous={line:2,pos:777};let r=a.fxState104().find(x=>x.key==='record');assert.equal(r.lane,2);assert.equal(r.pos,777);
 a.skin2.eggs=[{line:0,pos:300,ready:a.manualOwnerActionSerial+1}];assert(a.fxState104().some(x=>x.kind==='egg'));
 a.manualOwnerActionSerial++;assert(a.fxState104().some(x=>x.kind==='egg_ready'));

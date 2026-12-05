@@ -124,6 +124,46 @@ class SennaTests(unittest.TestCase):
             lane_focus(b, friend, target)
         self.assertEqual((owner['_senna_souls'], owner['_senna_shots']), (1, 2))
 
+    def test_both_focus_commands_issue_one_basic_per_eligible_ally(self):
+        from winter_skin_battle_106 import lane_focus
+        for native in (True, False):
+            for linked in (True, False):
+                with self.subTest(native=native, linked=linked):
+                    b = self.fight()
+                    owner, friend, rear, side = b.a
+                    target = b.b[0]
+                    friend['pos'] = side['pos'] = target['pos'] + 10
+                    rear['pos'] = 3000
+                    if linked:
+                        owner['_senna_partner'] = friend
+                    with patch.object(b, '_roll_attack', return_value=1), patch.object(
+                            b, '_basic_attack', wraps=b._basic_attack) as basic:
+                        if native:
+                            friend['skill'] = {'pl': [0, 0, 1000, 0, 0, 1],
+                                               'skills': [['focus_fire', 'FX']]}
+                            self.assertTrue(b._apply_native_skill(friend, b.b))
+                        else:
+                            lane_focus(b, friend, target)
+                    direct = [id(c.args[0]) for c in basic.call_args_list if c.kwargs.get('focus')]
+                    assists = [id(c.args[0]) for c in basic.call_args_list if not c.kwargs.get('focus')]
+                    self.assertCountEqual(direct, [id(owner), id(friend)])
+                    self.assertEqual(assists, [id(owner)])
+                    self.assertTrue(all(c.args[1] is target for c in basic.call_args_list))
+                    self.assertEqual((owner['_senna_souls'], owner['_senna_shots']), (2, 2))
+                    self.assertEqual(owner.get('_senna_used', 0), 0 if linked else 1)
+
+    def test_mutually_bound_sennas_end_the_assist_chain(self):
+        b = self.fight()
+        first, second = b.a[:2]
+        second['skillB'] = first['skillB']
+        second['pos'] = b.b[0]['pos'] + 10
+        first['_senna_partner'], second['_senna_partner'] = second, first
+        with patch.object(b, '_roll_attack', return_value=1):
+            b._basic_attack(first, b.b[0])
+        self.assertEqual([u['_senna_shots'] for u in (first, second)], [2, 1])
+        self.assertTrue(all(not u.get('_senna_assisting') and not u.get('_senna_used')
+                            for u in (first, second)))
+
     def test_eighth_shot_cleanse_shield_kills_and_cooldown(self):
         b = self.fight()
         owner = b.a[0]

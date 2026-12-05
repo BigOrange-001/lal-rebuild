@@ -19,7 +19,7 @@ def try_dawn(battle, owner):
         battle._use_skill_slot(owner, battle.opponents(owner), 'leader_skill', '_skill_cd_leader')
 
 
-def basic_finished(battle, attacker, target, hit, dealt, *, focus=False):
+def basic_finished(battle, attacker, target, hit, dealt):
     if has_skill(attacker, 'skillB', 'soul'):
         if hit:
             attacker['_senna_souls'] = attacker.get('_senna_souls', 0) + 1
@@ -30,8 +30,7 @@ def basic_finished(battle, attacker, target, hit, dealt, *, focus=False):
                 if unit['hp'] > 0:
                     battle._injured(unit, int(dealt * .8), 4, source=attacker, fixed_recovery=True)
         try_dawn(battle, attacker)
-    if not focus:
-        assist(battle, attacker, target, hit)
+    assist(battle, attacker, target, hit)
 
 
 def assist(battle, attacker, target, hit):

@@ -160,18 +160,7 @@ def idol_response(battle, owner, target):
 
 
 def lane_focus(battle, owner, target):
-    previous = getattr(battle, '_dj_focus', False)
-    battle._dj_focus = True
-    try:
-        for ally in allies(battle, owner, True):
-            if target['hp'] <= 0:
-                break
-            if has_passive(ally,'dec_idol_p'):
-                idol_response(battle, ally, target)
-            elif abs(ally['pos']-target['pos']) <= battle._get_range(ally):
-                battle._basic_attack(ally, target, focus=True)
-    finally:
-        battle._dj_focus = previous
+    battle._focus_fire(allies(battle, owner, True), target)
 
 
 def hunter_knock(battle, owner, target):

@@ -1,6 +1,6 @@
 {
   "schema": "lal-client-build-v2",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "stage_count": 184,
   "unique_class_count": 157,
   "stages": [
@@ -831,7 +831,7 @@
       "index": 138,
       "class": "MainLLOL",
       "source": "client/src/stages/136_MainLLOL.as",
-      "source_sha256": "90ba751435023fe5428e6d2391f1593228c7233bdcf2bd56c354131c3f51f3a2"
+      "source_sha256": "4ff2bd2d57406037863a4ac8616437b8c7b0e0a3977e00de6918c79e4658d757"
     },
     {
       "index": 139,
@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "0289e00e4b6559d5902fac83aa7a4f61cda4ba2ef349db4f53addcba0ddecdf6"
+      "source_sha256": "85d0c419d424f71efbf56ac363cc7794fb9a8a47ce0c5f9932b94ecd8468e0ce"
     },
     {
       "index": 141,
@@ -1121,7 +1121,7 @@
   },
   "descriptor": {
     "path": "client/air/application.xml",
-    "sha256": "eedde410360adfab9ef00dba077f15b82ea1bd79c9101b439ade4958feddb073"
+    "sha256": "8963b2a79e122288b5cf0e915ecf4fb94a6990ccac247d6bf145d81b91218bd5"
   },
   "assets_manifest": {
     "path": "client/resources/assets-manifest.json",

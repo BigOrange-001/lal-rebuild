@@ -3396,31 +3396,24 @@ class ReferenceBattle:
             return
         target = candidates[0]
         context["targets"][index] = target
-        for ally in sorted(allies, key=lambda u: str(u.get("aid", ""))):
-            if int(target.get("hp", 0)) <= 0:
-                break
-            if int(ally.get("hp", 0)) <= 0:
-                continue
-            if int(ally.get("line", -1)) != int(target.get("line", -2)):
-                continue
-            if hasattr(self, 'state') and ally.get('skillB') and (ally['skillB'].get('skills') or [[]])[0][:2]==['manual_ability','dec_idol_p']:
-                from winter_skin_battle_106 import idol_response
-                idol_response(self, ally, target)
-                continue
-            if abs(_to_int(ally.get("pos", 0)) - _to_int(target.get("pos", 0))) > self._get_range(ally):
-                continue
-            before = int(target.get('hp', 0))
-            from senna_battle import has_skill as has_senna_skill
-            if hasattr(self, 'context') and has_senna_skill(ally, 'skillB', 'soul'):
-                self._basic_attack(ally, target, focus=True)
-                continue
-            from empyrean_varus_battle import has_passive, basic
-            if hasattr(self, 'context') and has_passive(ally):
-                with self.context(ally, 'basic'):
-                    basic(self, ally, target, focus=True)
-                continue
-            self._injured_absolute(target, self._get_damage(ally), 1, source=ally)
-            self._book_attack_effects(ally, target, max(0, before - int(target.get('hp', 0))))
+        self._focus_fire(sorted(allies, key=lambda u: str(u.get("aid", ""))), target)
+
+    def _focus_fire(self, allies, target):
+        from winter_skin_battle_106 import has_passive, idol_response
+        previous = getattr(self, '_dj_focus', False)
+        self._dj_focus = True
+        try:
+            for ally in allies:
+                if target['hp'] <= 0:
+                    break
+                if ally['hp'] <= 0 or ally['line'] != target['line']:
+                    continue
+                if hasattr(self, 'state') and has_passive(ally, 'dec_idol_p'):
+                    idol_response(self, ally, target)
+                elif abs(ally['pos'] - target['pos']) <= self._get_range(ally):
+                    self._basic_attack(ally, target, focus=True)
+        finally:
+            self._dj_focus = previous
 
     def _act_dash_group_strike(self, attacker, enemies, allies, skill, action, index, context):
         """dash_group_strike (139_SkillSet.as:899): reline and strike each target."""
@@ -3912,7 +3905,7 @@ class ReferenceBattle:
             return False
         return trigger in names
 
-    def _basic_attack(self, attacker, target):
+    def _basic_attack(self, attacker, target, *, focus=False):
         """A physical auto-attack, routed through the native damage pipeline."""
         damage = max(1, _to_int(self._get_damage(attacker)))
         before = int(target.get('hp', 0))

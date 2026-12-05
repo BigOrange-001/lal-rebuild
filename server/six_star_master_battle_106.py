@@ -297,22 +297,27 @@ class MasterRangedKits(MasterPromotedKits):
                     for enemy in self.ranged_foes(caster, soldier, 320, forward=True):
                         if self.ranged_hit(caster, enemy, .45*(1 if i == 0 else .5)):
                             self.ranged_state(enemy, ('master_hitdown', state['index']), 1, debuff=True, amount=2000)
-        elif kind == 'lucian' and state.pop('master_double_shot', False):
-            stacks = state.pop('master_vigilance', 0)
-            for field in ('_skill_cd', '_skill_cd_leader'):
-                self.ranged_cd(caster, field, int(landed))
-            if target['hp'] <= 0:
-                target = next(iter(self.ranged_foes(caster)), None)
-            with self.context(caster, 'response'):
-                second = self.ranged_hit(caster, target, .75, 1)
-                if stacks and target is not None and target['hp'] > 0 and (landed or second):
-                    self.ranged_hit(caster, target, .95*stacks)
-            if second:
-                for field in ('_skill_cd', '_skill_cd_leader'):
-                    self.ranged_cd(caster, field, 1)
         elif kind == 'super_ezreal' and state.get('master_overdrive') and landed:
             with self.context(caster, 'response'):
                 self.ranged_hit(caster, target, caster['skillB']['skills'][0][4], 3, sure=True)
+
+    def lucian_second_shot(self, owner, target, first_hit, vigilance):
+        if first_hit:
+            for field in ('_skill_cd', '_skill_cd_leader'):
+                self.ranged_cd(owner, field, 1)
+        if owner['hp'] <= 0 or self.state(owner).get('ranged_disarm') or self._buff(owner, 'camille_wild'):
+            return
+        if target['hp'] <= 0:
+            target = next(iter(self.ranged_foes(owner)), None)
+        if target is None:
+            return
+        second_hit = self._basic_attack(owner, target, lucian_second=True)
+        if second_hit:
+            for field in ('_skill_cd', '_skill_cd_leader'):
+                self.ranged_cd(owner, field, 1)
+        if vigilance and (first_hit or second_hit) and target['hp'] > 0 and owner['hp'] > 0:
+            with self.context(owner, 'response'):
+                self.ranged_hit(owner, target, .95 * vigilance)
 
     def master_event(self, owner, event, source, target, amount, overheal):
         self.promoted_event(owner,event,source,target,amount,overheal)

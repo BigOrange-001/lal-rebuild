@@ -400,35 +400,38 @@
                finally {endAbilityAttack(attack);}
             }
          }
-         else if(kind == "lucian" && abilityState.masterDoubleShot)
-         {
-            delete abilityState.masterDoubleShot;
-            var stacks:int = int(abilityState.masterVigilance);
-            delete abilityState.masterVigilance;
-            if(landed)
-            {
-               rangedReduce106(skill0,1);
-               rangedReduce106(skill1,1);
-            }
-            if(!target || target.hp <= 0) target = rangedFoes106()[0] as Avatar;
-            attack = beginAbilityAttack(this,"response");
-            try
-            {
-               if(target) heroFx106("e:gspray",target);
-               var second:Boolean = rangedHit106(target,.75,1,"FX_A_1136_PHYSICAL");
-               if(second)
-               {
-                  rangedReduce106(skill0,1);
-                  rangedReduce106(skill1,1);
-               }
-               if(stacks && (landed || second)) rangedHit106(target,.95*stacks,2,"FX_A_1136_PHYSICAL");
-            }
-            finally {endAbilityAttack(attack);}
-         }
          else if(kind == "super_ezreal" && landed && abilityState.masterOverdrive)
          {
             attack = beginAbilityAttack(this,"response");
             try {rangedHit106(target,Number(skillB.skills[0][4]),3,"FX_S9004_ARC",0,-1,-1,true);}
+            finally {endAbilityAttack(attack);}
+         }
+      }
+
+      private function lucianSecondShot106(target:Avatar,firstHit:Boolean,vigilance:int) : void
+      {
+         if(firstHit)
+         {
+            rangedReduce106(skill0,1);
+            rangedReduce106(skill1,1);
+         }
+         if(hp<=0 || camilleWild || abilityState.rangedDisarm) return;
+         if(!target || target.hp<=0) target=rangedFoes106()[0] as Avatar;
+         if(!target) return;
+         heroFx106("e:gspray",target);
+         var one:Vector.<Avatar> =new Vector.<Avatar>();
+         one.push(target);
+         var shot:Object={hit:false};
+         attackAimList(one,-1,.75,0,"FX_A_1136_PHYSICAL",false,null,-1,1,null,-1,-1,false,shot);
+         if(shot.hit)
+         {
+            rangedReduce106(skill0,1);
+            rangedReduce106(skill1,1);
+         }
+         if(vigilance && (firstHit || shot.hit) && hp>0 && target.hp>0)
+         {
+            var attack:Object=beginAbilityAttack(this,"response");
+            try {rangedHit106(target,.95*vigilance,2,"FX_A_1136_PHYSICAL");}
             finally {endAbilityAttack(attack);}
          }
       }

@@ -164,6 +164,57 @@ class SennaTests(unittest.TestCase):
         self.assertTrue(all(not u.get('_senna_assisting') and not u.get('_senna_used')
                             for u in (first, second)))
 
+    def test_lucian_counts_each_pistol_as_a_basic_even_on_focus_fire(self):
+        for focus in (False, True):
+            for rolls, linked, expected_assists in (([1, 1], False, 2), ([1, 0], False, 1),
+                                                    ([0, 1], False, 1), ([0, 0], False, 0),
+                                                    ([0, 0], True, 2)):
+                with self.subTest(focus=focus, rolls=rolls, linked=linked):
+                    b = self.fight()
+                    senna, ally = b.a[:2]
+                    target = b.b[0]
+                    lucian = base_unit(self.cfg, 'A_1136_6', 1, 1, 0, .5, False, 1)
+                    ally.update(aid=lucian['aid'], skillB=lucian['skillB'], tpl=lucian['tpl'],
+                               pos=target['pos']+10, _skill_cd=5, _skill_cd_leader=5)
+                    if linked:
+                        senna['_senna_partner'] = ally
+                    b._emit_mod_event(ally, 'skill_cast', ally)
+                    b.state(ally)['master_vigilance'] = 3
+                    shots = iter(rolls)
+                    def roll(source, victim, **kwargs):
+                        if source is ally and b._context(ally)['kind'] == 'basic':
+                            return next(shots)
+                        return 1
+                    with patch.object(b, '_roll_attack', side_effect=roll), patch.object(
+                            b, '_emit_mod_event', wraps=b._emit_mod_event) as events:
+                        if focus:
+                            b._focus_fire([ally], target)
+                        else:
+                            b._basic_attack(ally, target)
+                    basic = [c for c in events.call_args_list if c.args[0] is ally and c.args[1]=='basic_attack']
+                    self.assertEqual(len(basic), 2)
+                    self.assertEqual(senna.get('_senna_shots', 0), expected_assists)
+                    self.assertEqual(senna.get('_senna_used', 0), 0 if linked else expected_assists)
+                    self.assertEqual((ally['_skill_cd'], ally['_skill_cd_leader']), (5-sum(rolls),)*2)
+                    self.assertNotIn('master_double_shot', b.state(ally))
+
+    def test_lucian_retargets_second_shot_and_resolves_vigilance_once(self):
+        b = self.fight()
+        ally = b.a[1]
+        first, next_target = b.b
+        lucian = base_unit(self.cfg, 'A_1136_6', 1, 1, 0, .5, False, 1)
+        ally.update(aid=lucian['aid'], skillB=lucian['skillB'], tpl=lucian['tpl'])
+        first['hp'] = 1
+        next_target['line'] = first['line']
+        b.state(ally).update(master_double_shot=True, master_vigilance=2)
+        with patch.object(b, '_roll_attack', return_value=1), patch.object(
+                b, '_native_damage', wraps=b._native_damage) as hits:
+            b._basic_attack(ally, first)
+            b._basic_attack(ally, next_target)
+        shots = [(id(c.args[1]), *c.args[2:4]) for c in hits.call_args_list if c.args[0] is ally]
+        self.assertEqual(shots, [(id(first), 1, 1), (id(next_target), .75, 1),
+                                 (id(next_target), 1.9, 2), (id(next_target), 1, 1)])
+
     def test_eighth_shot_cleanse_shield_kills_and_cooldown(self):
         b = self.fight()
         owner = b.a[0]

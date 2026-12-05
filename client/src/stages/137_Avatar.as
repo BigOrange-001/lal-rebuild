@@ -156,7 +156,9 @@ package com.meng52.game.module.avatar
          for each(var bond:Object in getBondRows104())
          {
             var benefit:Object = bond.benefits[family];
-            if(benefit.stats && benefit.stats[stat] != null) value = Tools.toInt(value*(1+Number(benefit.stats[stat])));
+            var rates:Object = benefit.stats_by_quality ? benefit.stats_by_quality[quality] : null;
+            var rate:Object = rates && rates[stat] != null ? rates[stat] : (benefit.stats ? benefit.stats[stat] : null);
+            if(rate != null) value = Tools.toInt(value*(1+Number(rate)));
             if(benefit.flat_by_quality && benefit.flat_by_quality[quality] && benefit.flat_by_quality[quality][stat] != null) value += Number(benefit.flat_by_quality[quality][stat]);
          }
          for each(var equipmentBond:Object in getEquipmentBondRows104())
@@ -266,6 +268,16 @@ package com.meng52.game.module.avatar
          return result;
       }
 
+      private function bondStatRates104(benefit:Object, quality:String) : Object
+      {
+         var qualityRates:Object = benefit.stats_by_quality ? benefit.stats_by_quality[quality] : null;
+         if(!qualityRates) return benefit.stats || {};
+         var rates:Object = {};
+         if(benefit.stats) for(var stat:String in benefit.stats) rates[stat] = benefit.stats[stat];
+         for(stat in qualityRates) rates[stat] = qualityRates[stat];
+         return rates;
+      }
+
       public function getBondEntries104() : Array
       {
          var entries:Array = [];
@@ -289,12 +301,15 @@ package com.meng52.game.module.avatar
                if(member != family) continue;
                var benefit:Object = bond.benefits[member];
                var effects:Array = [];
-               if(benefit.stats) for(var stat:String in benefit.stats) effects.push(labels[stat]+"提高"+Math.round(Number(benefit.stats[stat])*10000)/100+"%");
+               var ownQuality:String = String(getStar());
+               var rates:Object = bondStatRates104(benefit,ownQuality);
+               for(var stat:String in rates) effects.push(labels[stat]+"提高"+Math.round(Number(rates[stat])*10000)/100+"%");
                var flats:Object = benefit.flat_by_quality ? benefit.flat_by_quality[String(quality)] : null;
                if(flats) for(stat in flats) effects.push(labels[stat]+"增加"+flats[stat]);
                if(benefit.skill_rate) effects.push(bondSkillRateCopy106(benefit,quality));
                if(benefit.passive_skill_rate && hero && hero.pl.length>13 && hero.pl[13]) effects.push("被动数值提高"+(Math.round(Number(benefit.passive_skill_rate)*10000)/100)+"%");
-               if(benefit.info) effects.push(String(benefit.info));
+               var benefitInfo:Object = benefit.info_by_quality ? benefit.info_by_quality[ownQuality] : benefit.info;
+               if(benefitInfo) effects.push(String(benefitInfo));
                if(bond.focus==member) effects=effects.concat(bondMechanismCopy106(bond,hero));
                body += "\n\n"+effects.join("；\n");
             }
@@ -335,11 +350,13 @@ package com.meng52.game.module.avatar
             }
             var description:String = bond.name+"（"+(active.indexOf(bond)>=0 ? "已激活" : "未激活")+"）\n"+names.join("、");
             var benefit:Object = bond.benefits[family];
-            if(benefit.stats) for(var stat:String in benefit.stats) description += "\n"+labels[stat]+" +"+Math.round(Number(benefit.stats[stat])*10000)/100+"%（独立乘区）";
+            var rates:Object = bondStatRates104(benefit,String(getStar()));
+            for(var stat:String in rates) description += "\n"+labels[stat]+" +"+Math.round(Number(rates[stat])*10000)/100+"%（独立乘区）";
             var flats:Object = benefit.flat_by_quality ? benefit.flat_by_quality[String(getStar())] : null;
             if(flats) for(stat in flats) description += "\n"+labels[stat]+" +"+flats[stat];
             if(benefit.skill_rate) description += "\n"+bondSkillRateCopy106(benefit,getStar());
-            if(benefit.info) description += "\n"+String(benefit.info);
+            var benefitInfo:Object = benefit.info_by_quality ? benefit.info_by_quality[String(getStar())] : benefit.info;
+            if(benefitInfo) description += "\n"+String(benefitInfo);
             if(bond.focus==family) description += "\n"+bondMechanismCopy106(bond,GlobalData.$mConfig_avatar[avatarData.id]).join("\n");
             text += "<br/>"+Tools.formatHtmlText(description.replace(/\n/g,"<br/>"),active.indexOf(bond)>=0 ? 0x00CCFF : 0x888888,false,15,"",0);
          }
@@ -24901,7 +24918,11 @@ package com.meng52.game.module.avatar
             abilityState.polarBasic = false;
          }
          var policy:Array = skillB.skills[0];
-         if(!abilityState.polarBasic) abilityState.polarCount = Math.min(int(policy[2]),int(abilityState.polarCount)+1);
+         if(!abilityState.polarBasic)
+         {
+            var cap:int = int(policy[2]) + int(skinBondNumber104("ashe_passive_cap_bonus"));
+            abilityState.polarCount = Math.min(cap,int(abilityState.polarCount)+1);
+         }
          abilityState.polarBasic = true;
          var targets:Array = abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS,-1);
          if(targets.length == 0) return;

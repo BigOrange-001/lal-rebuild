@@ -111,6 +111,29 @@ class DemonbladeTryndamereTests(unittest.TestCase):
         b.demon_gain(o, 100)
         self.assertEqual(b.demon_rage(o), 100)
 
+    def test_ashe_and_ryze_receive_their_own_bond_benefits(self):
+        from bonds_104 import active_bonds, apply_stats
+
+        ashe, ryze = 'A_1202_6', 'A_1203_6'
+        allies = [AID, ashe, ryze]
+        b, owner, _, _ = self.battle(aid=ashe)
+        owner['bonds_104'] = [row['id'] for row in active_bonds(self.cfg, ashe, allies)]
+        for turn in range(8):
+            b.round_index = turn
+            b.polar_basic_attack(owner)
+        self.assertEqual(b.state(owner)['polar_count'], 6)
+        passive = 'S_471202_6'
+        variants = self.cfg['system_simple']['equipment_skill_variants_104'][ashe][passive]
+        for sid in {passive, *variants.values()}:
+            self.assertIn('叠层上限增加2层', self.cfg['skill'][sid]['rankInfoTemplate'])
+        purple = 'A_1202_5'
+        stats = {'ap': 1000, 'hp': 10000}
+        apply_stats(stats, purple, active_bonds(self.cfg, purple, [purple, FIVE_STAR_AID]))
+        self.assertEqual(stats, {'ap': 1140, 'hp': 11400})
+        stats = {'ap': 1000, 'hp': 10000}
+        apply_stats(stats, ryze, active_bonds(self.cfg, ryze, allies))
+        self.assertEqual(stats, {'ap': 1140, 'hp': 11400})
+
     def test_normal_dashes_to_front_hits_three_sunders_and_primes_crit(self):
         b, o, _, en = self.battle(5)
         en[4]['line'] = 1

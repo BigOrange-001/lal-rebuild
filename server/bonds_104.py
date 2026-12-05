@@ -73,12 +73,13 @@ def profile_bonds(cfg, profile, iid, *, hero_only=False):
 
 
 def apply_stats(stats, aid, bonds):
-    family = aid.rsplit('_', 1)[0]
+    family, quality = aid.rsplit('_', 1)
     for bond in bonds:
         benefit = bond['benefits'][family]
-        for key, rate in benefit.get('stats', {}).items():
+        rates = {**benefit.get('stats', {}), **benefit.get('stats_by_quality', {}).get(quality, {})}
+        for key, rate in rates.items():
             stats[key] = int(round(float(stats[key]) * (1 + rate), 5))
-        for key, amount in benefit.get('flat_by_quality', {}).get(aid.rsplit('_', 1)[1], {}).items():
+        for key, amount in benefit.get('flat_by_quality', {}).get(quality, {}).items():
             stats[key] = int(stats.get(key, 0)) + amount
 
 

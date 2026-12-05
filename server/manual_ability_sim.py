@@ -16,6 +16,7 @@ from battle_engine import ReferenceBattle, _to_int
 from demonblade_tryndamere_sim import DemonTryndBattleMixin
 from dragonmancer_kaisa_sim import KaisaBattleMixin
 from nightbringer_yasuo_sim import YasuoBattleMixin
+from new_skin_bonds_104 import mechanic_value
 from combat_math import damage_before_final, to_int
 from combat_rules import ratio_enabled
 from six_star_battle_105 import SixStarBattleMixin, passive_kind
@@ -788,7 +789,9 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             lost=elapsed-int(bool(state['polar_basic']))
             state.update(polar_count=max(0,state['polar_count']-lost),polar_round=current,polar_basic=False)
         policy=actions[0]
-        if not state['polar_basic']:state['polar_count']=min(int(policy[2]),state['polar_count']+1)
+        if not state['polar_basic']:
+            cap = int(policy[2]) + int(mechanic_value(self._config, owner, 'ashe_passive_cap_bonus'))
+            state['polar_count'] = min(cap, state['polar_count'] + 1)
         state['polar_basic']=True
         targets=self.candidates(owner,3-self._team_number(owner),owner['line'],owner['pos'],self._LINE_POS,-1)
         if not targets:return

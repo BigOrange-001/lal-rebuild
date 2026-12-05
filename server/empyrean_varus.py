@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from skin_acquisition_104 import register_orange_skin
+
 
 AID = 'A_1807_6'
 PANEL_SOURCE = 'A_1099_6'
@@ -60,22 +62,11 @@ def apply_empyrean_varus(document):
         id=AID, name='至高天韦鲁斯', res='MOD_EMPYREAN_VARUS_6', role=template['role'],
         tl=traits, pl=panel, modUnitType='hero', skillup=template['skillup'],
         love=template['love'], stat_profile=template['stat_profile'],
-        ranged_skill=True, hero_category_104='skin', voiceDisabled104=True, tipTerms105=dict(TIP_TERMS),
+        ranged_skill=True, voiceDisabled104=True, tipTerms105=dict(TIP_TERMS),
     )
     avatars[AID] = hero
 
-    cfg['system_simple']['skin_hero_ids'].append(AID)
-    calibration = cfg['summon_calibration']
-    normalization = calibration['normalization']
-    normalization['skin_hero_ids'] = sorted(set(normalization['skin_hero_ids']) | {AID})
-    for pool in ('advanced', 'vip'):
-        cards = calibration['pools'][pool]['qualities']['orange']['cards']
-        reference = next(card for card in cards if card['id'] == PANEL_SOURCE)
-        cards.append(dict(reference, id=AID, name=hero['name']))
-        if pool == 'vip':
-            cfg['ploy_system_simple']['extract_avatar']['activity_pool'].append(
-                dict(kind='avatar', aid=AID, weight=reference['weight']),
-            )
+    register_orange_skin(cfg, hero)
 
     media = json.loads((MEDIA / 'manifest.json').read_text(encoding='utf-8'))
     cfg['builtin_assets_104']['assets'].extend(copy.deepcopy(media['assets']))

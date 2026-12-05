@@ -1101,7 +1101,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 target = next((u for u in choices if not self._buff(u,'silence')),target)
         return target
 
-    def _basic_attack(self, attacker, target, *, focus=False):
+    def _basic_attack(self, attacker, target, *, focus=False, lucian_second=False):
         if self.state(attacker).get('empyrean_channel') or self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm'):
             return
         if self._buff(attacker, 'camille_wild'):
@@ -1113,6 +1113,10 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         from champion_kaisa_battle import kit_action as kaisa_action
         if kit_action(attacker, 'skill', 'rain'):
             return
+        state = self.state(attacker)
+        double_shot = (not lucian_second and self.ranged_kind(attacker) == 'lucian'
+                       and state.pop('master_double_shot', False))
+        vigilance = state.pop('master_vigilance', 0) if double_shot else 0
         riven = self.six_next_passive(attacker, 'riven')
         riven_targets = self.six_next_radius(attacker, target, 600) if riven else ()
         with self.context(attacker,'basic') as ctx:
@@ -1140,7 +1144,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                     targets=self.six_star_lane(attacker,350,forward=True) or targets
                 for victim in targets:
                     before=victim['hp']
-                    self._native_damage(attacker,victim,ratio,damage_type)
+                    self._native_damage(attacker, victim, .75 if lucian_second else ratio, 1 if lucian_second else damage_type)
                     if self._ability_last_hit:
                         self._book_attack_effects(attacker,victim,max(0,before-victim['hp']))
                         if winter.has_passive(attacker, 'dec_hunter_p'):
@@ -1160,6 +1164,9 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                         self.control(attacker, foe, 'stun', 1)
                         self._native_damage(attacker, foe, riven[4], 1)
         self._emit_mod_event(attacker,'basic_attack',attacker,target)
+        if double_shot:
+            self.lucian_second_shot(attacker, target, entry is not None, vigilance)
+        return entry is not None
 
     def _skill_motion_interrupted(self, attacker):
         return any(ctx['owner'] is attacker and ctx.get('ftc_move_interrupted')

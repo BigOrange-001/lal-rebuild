@@ -3339,35 +3339,38 @@ package com.meng52.game.module.avatar
                finally {endAbilityAttack(attack);}
             }
          }
-         else if(kind == "lucian" && abilityState.masterDoubleShot)
-         {
-            delete abilityState.masterDoubleShot;
-            var stacks:int = int(abilityState.masterVigilance);
-            delete abilityState.masterVigilance;
-            if(landed)
-            {
-               rangedReduce106(skill0,1);
-               rangedReduce106(skill1,1);
-            }
-            if(!target || target.hp <= 0) target = rangedFoes106()[0] as Avatar;
-            attack = beginAbilityAttack(this,"response");
-            try
-            {
-               if(target) heroFx106("e:gspray",target);
-               var second:Boolean = rangedHit106(target,.75,1,"FX_A_1136_PHYSICAL");
-               if(second)
-               {
-                  rangedReduce106(skill0,1);
-                  rangedReduce106(skill1,1);
-               }
-               if(stacks && (landed || second)) rangedHit106(target,.95*stacks,2,"FX_A_1136_PHYSICAL");
-            }
-            finally {endAbilityAttack(attack);}
-         }
          else if(kind == "super_ezreal" && landed && abilityState.masterOverdrive)
          {
             attack = beginAbilityAttack(this,"response");
             try {rangedHit106(target,Number(skillB.skills[0][4]),3,"FX_S9004_ARC",0,-1,-1,true);}
+            finally {endAbilityAttack(attack);}
+         }
+      }
+
+      private function lucianSecondShot106(target:Avatar,firstHit:Boolean,vigilance:int) : void
+      {
+         if(firstHit)
+         {
+            rangedReduce106(skill0,1);
+            rangedReduce106(skill1,1);
+         }
+         if(hp<=0 || camilleWild || abilityState.rangedDisarm) return;
+         if(!target || target.hp<=0) target=rangedFoes106()[0] as Avatar;
+         if(!target) return;
+         heroFx106("e:gspray",target);
+         var one:Vector.<Avatar> =new Vector.<Avatar>();
+         one.push(target);
+         var shot:Object={hit:false};
+         attackAimList(one,-1,.75,0,"FX_A_1136_PHYSICAL",false,null,-1,1,null,-1,-1,false,shot);
+         if(shot.hit)
+         {
+            rangedReduce106(skill0,1);
+            rangedReduce106(skill1,1);
+         }
+         if(vigilance && (firstHit || shot.hit) && hp>0 && target.hp>0)
+         {
+            var attack:Object=beginAbilityAttack(this,"response");
+            try {rangedHit106(target,.95*vigilance,2,"FX_A_1136_PHYSICAL");}
             finally {endAbilityAttack(attack);}
          }
       }
@@ -30427,7 +30430,7 @@ package com.meng52.game.module.avatar
          }
       }
 
-      public function attackAimList(param1:Vector.<Avatar>, param2:int = -1, param3:Number = 1, param4:int = 0, param5:String = null, param6:Boolean = false, param7:Buff = null, param8:int = -1, param9:Number = 1, effectSource:Avatar = null, defenseBase:Number = -1, rawOverride:Number = -1, focusResponse:Boolean = false) : int
+      public function attackAimList(param1:Vector.<Avatar>, param2:int = -1, param3:Number = 1, param4:int = 0, param5:String = null, param6:Boolean = false, param7:Buff = null, param8:int = -1, param9:Number = 1, effectSource:Avatar = null, defenseBase:Number = -1, rawOverride:Number = -1, focusResponse:Boolean = false, lucianShot:Object = null) : int
       {
          if(ftCastInterrupted106() || abilityState.sixBatchSand105 && (param2<0 || param2>=1 && param2<=3)) return 0;
          if(param2 == -1 && abilityState.rangedDisarm) return 0;
@@ -30478,11 +30481,20 @@ package com.meng52.game.module.avatar
          if(param1 && param1.length == 1) prepareParallelVisualTarget(aimTarget,true);
          var playBatchAttack:Boolean = param1 && param1.length ? playParallelAttackTween() : true;
          var markedBasic:Boolean = false;
-         if((skillBasic && (focusResponse || sennaSkill(skillB,"soul")) || !currentAbilityAttack()) && (param2 < 0 || param2 >= 1 && param2 <= 3))
+         var doubleShot:Boolean=false;
+         var vigilance:int=0;
+         if((skillBasic && (focusResponse || lucianShot || sennaSkill(skillB,"soul")) || !currentAbilityAttack()) && (param2 < 0 || param2 >= 1 && param2 <= 3))
          {
             basicContext = beginAbilityAttack(this,"basic");
             if(skillBasic)
             {
+               if(!lucianShot && abilityState.masterDoubleShot && rangedKind106()=="lucian")
+               {
+                  doubleShot=true;
+                  vigilance=int(abilityState.masterVigilance);
+                  delete abilityState.masterDoubleShot;
+                  delete abilityState.masterVigilance;
+               }
                if(demonTakeForceCrit105()) basicContext.sixForceCrit105=true;
                if(abilityState.sixFire105) sixStarSkillBegin105(basicContext,null);
                var shenCharge105:Object=abilityState.sixShen105;
@@ -31005,12 +31017,15 @@ package com.meng52.game.module.avatar
                 if(bookBasicAttack)
                 {
                    sixNextRivenAttack105(rivenTargets105,basicPassive105);
-                   abilityState.rangedBasicHit = basicContext.hits.indexOf(aimTarget) >= 0;
+                   var primaryHit:Boolean = basicContext.hits.indexOf(aimTarget) >= 0;
+                   if(lucianShot) lucianShot.hit=primaryHit;
+                   abilityState.rangedBasicHit=primaryHit;
                    sennaAfterBasic(aimTarget,abilityState.rangedBasicHit,basicContext.damage);
                    for each(var sennaVictim:Avatar in basicContext.hits)
                       if(sennaVictim!==aimTarget) sennaAssist(sennaVictim,true);
                    emitModEvent("basic_attack",this,aimTarget);
                    delete abilityState.rangedBasicHit;
+                   if(doubleShot) lucianSecondShot106(aimTarget,primaryHit,vigilance);
                 }
                if(skillBasic && this.skillB && this.skillB.skills && this.skillB.skills.length && this.skillB.skills[0][0] == "polar_basic") polarBasicAttack();
             }

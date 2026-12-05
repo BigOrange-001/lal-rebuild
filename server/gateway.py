@@ -205,7 +205,9 @@ def build_static_config(path):
  from laughing_batman import FAMILY as LAUGHING_BATMAN_FAMILY, apply_laughing_batman
  apply_laughing_batman(document)
  from senna import register as register_senna
+ from empyrean_varus import apply_empyrean_varus
  register_senna(document["cfg"])
+ apply_empyrean_varus(document)
  abyss_placeholders.discard(LAUGHING_BATMAN_FAMILY)
  from hero_catalog_105 import apply_hero_catalog
  apply_hero_catalog(document)
@@ -247,9 +249,6 @@ def build_static_config(path):
  apply_hero_mechanic_terms(document)
  from hero_active_quality_106 import synchronize_five_star_kits
  synchronize_five_star_kits(document)
- # Register the pending kit after the general hero and shop overlays.
- from empyrean_varus import apply_empyrean_varus
- apply_empyrean_varus(document)
  from panel_balance_106 import apply_action_types
  apply_action_types(document["cfg"])
  return document

@@ -25,8 +25,6 @@ class SennaTests(unittest.TestCase):
         hero = cfg['avatar'][AID]
         self.assertEqual(hero['name'], '赛娜')
         self.assertEqual(hero['pl'][10:14], [*SKILLS[:2], 'E_008', SKILLS[2]])
-        self.assertNotIn(AID, cfg['system_simple']['skin_hero_ids'])
-        self.assertIn(AID, cfg['system_simple']['vip_daily_pack_pools_105']['ordinary_orange'])
         for pool in ('advanced', 'vip'):
             cards = cfg['summon_calibration']['pools'][pool]['qualities']['orange']['cards']
             self.assertEqual(sum(c['id'] == AID and c['weight'] > 0 for c in cards), 1)
@@ -37,6 +35,45 @@ class SennaTests(unittest.TestCase):
         for row in assets:
             data, mime = builtin_asset(cfg, row['contentDigest'], row['path'])
             self.assertEqual((len(data), mime), (row['bytes'], 'image/png'))
+
+    def test_senna_and_varus_follow_standalone_skin_acquisition(self):
+        from empyrean_varus import AID as varus
+        from recruit_exchange import daily_orange_pool
+        from roguelite_abyss import candidates, is_skin, unlocked_pool
+        cfg = self.cfg
+        peer = 'A_1806_6'  # Champion Kai'Sa, an existing six-star-only skin.
+        simple = cfg['system_simple']
+        ploy = cfg['ploy_system_simple']['extract_avatar']
+        for aid in (AID, varus):
+            with self.subTest(aid=aid):
+                self.assertEqual(cfg['avatar'][aid]['hero_category_104'], 'skin')
+                self.assertIn(aid, simple['skin_hero_ids'])
+                self.assertIn(aid, cfg['summon_calibration']['normalization']['skin_hero_ids'])
+                self.assertIn(aid, simple['vip_daily_pack_pools_105']['skin_orange'])
+                self.assertNotIn(aid, simple['vip_daily_pack_pools_105']['ordinary_orange'])
+                self.assertNotIn(aid, daily_orange_pool(cfg))
+                for pool in ('normal', 'advanced', 'vip'):
+                    rows = cfg['summon_calibration']['pools'][pool]['qualities']['orange']['cards']
+                    weights = lambda key: [row['weight'] for row in rows if row['id'] == key]
+                    self.assertEqual(weights(aid), weights(peer))
+                self.assertEqual([r['weight'] for r in ploy['activity_pool'] if r.get('aid') == aid],
+                                 [r['weight'] for r in ploy['activity_pool'] if r.get('aid') == peer])
+                self.assertTrue(is_skin(aid, cfg))
+                self.assertIn(aid, simple['roguelite_abyss']['enemy_skin_orange'])
+                self.assertNotIn(aid, unlocked_pool({}, cfg)[2])
+                old_save = {'avatars': {'owned-card': {'aid': aid}}}
+                self.assertIn(aid, unlocked_pool(old_save, cfg)[2])
+                run = {'difficulty': 3, 'pool': {}, 'seed': 0}
+                node = {'type': 'boss', 'act': 2, 'id': '2-1'}
+                offered = set()
+                for seed in range(100):
+                    run['seed'] = seed
+                    offered.update(r['aid'] for r in candidates(old_save, run, node, cfg)['options'])
+                    if aid in offered:
+                        break
+                self.assertIn(aid, offered)
+                old_save['avatars'].clear()
+                self.assertIn(aid, unlocked_pool(old_save, cfg)[2])
 
     def test_legacy_pack_keeps_its_existing_hero_id(self):
         directory = Path(__file__).resolve().parents[1] / 'examples/mods/senna'

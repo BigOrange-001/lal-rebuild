@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from skin_acquisition_104 import register_orange_skin
+
 AID = "A_1144_6"
 MEDIA = Path(__file__).resolve().parents[1] / "config/reconstruction/senna-media"
 NORMAL = "S_9863500_6"
@@ -69,13 +71,7 @@ def register(cfg):
                 ranged_skill=True, modUnitType="hero", voiceDisabled104=True,
                 tipTerms105=dict(cfg["skill"][PASSIVE]["tipTerms105"]))
     cfg["avatar"][AID] = hero
-    for pool in ("advanced", "vip"):
-        cards = cfg["summon_calibration"]["pools"][pool]["qualities"]["orange"]["cards"]
-        ordinary = next(card for card in cards if card["id"] == reference["id"])
-        cards.append(dict(ordinary, id=AID, name=hero["name"]))
-        if pool == "vip":
-            cfg["ploy_system_simple"]["extract_avatar"]["activity_pool"].append(
-                dict(kind="avatar", aid=AID, weight=ordinary["weight"]))
+    register_orange_skin(cfg, hero)
 
     media = json.loads((MEDIA / "manifest.json").read_text("utf8"))
     cfg["builtin_assets_104"]["assets"].extend(copy.deepcopy(media["assets"]))

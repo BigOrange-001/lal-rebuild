@@ -6,6 +6,23 @@ from pathlib import Path
 PLAN = Path(__file__).resolve().parents[1] / 'config/reconstruction/skin-orange-acquisition-1.0.4.json'
 
 
+def register_orange_skin(cfg, hero):
+    """Match the existing six-star-only skins in recruitment, shops and the Abyss."""
+    aid = hero['id']
+    hero['hero_category_104'] = 'skin'
+    cfg['system_simple']['skin_hero_ids'].append(aid)
+    calibration = cfg['summon_calibration']
+    normalization = calibration['normalization']
+    normalization['skin_hero_ids'] = sorted(set(normalization['skin_hero_ids']) | {aid})
+    for name in ('advanced', 'vip'):
+        cards = calibration['pools'][name]['qualities']['orange']['cards']
+        peer = next(card for card in cards if card['id'] == 'A_1806_6')  # Champion Kai'Sa
+        cards.append(dict(peer, id=aid, name=hero['name']))
+        if name == 'vip':
+            cfg['ploy_system_simple']['extract_avatar']['activity_pool'].append(
+                {'kind': 'avatar', 'aid': aid, 'weight': peer['weight']})
+
+
 def apply_skin_acquisition_104(document):
     cfg = document.get('cfg', document)
     policy = json.loads(PLAN.read_text(encoding='utf8'))

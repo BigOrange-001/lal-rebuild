@@ -204,8 +204,10 @@ def build_static_config(path):
  apply_laughing_batman(document)
  from senna import register as register_senna
  from empyrean_varus import apply_empyrean_varus
+ from corporate_mundo import apply_corporate_mundo
  register_senna(document["cfg"])
  apply_empyrean_varus(document)
+ apply_corporate_mundo(document)
  from new_skin_bonds_104 import apply_new_skin_bonds_104
  apply_new_skin_bonds_104(document)
  abyss_placeholders.discard(LAUGHING_BATMAN_FAMILY)

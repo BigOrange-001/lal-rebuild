@@ -1,0 +1,240 @@
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from battle_engine import base_unit
+from corporate_mundo import AID, CAPTAIN, NORMAL, PASSIVE, builtin_asset
+from corporate_mundo_battle import attack_bonus, scale_factor, stacks
+from gateway import load_game_config
+from manual_ability_sim import SkillCompleteBattle
+
+
+class CorporateMundoTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        cls.cfg = load_game_config(root / 'config/reconstruction/full-config.json')['cfg']
+
+    def battle(self, rank=1, allies=None, foes=None):
+        if allies is None:
+            allies = [
+                base_unit(self.cfg, AID, 60, rank, 0, .5, True, 1),
+                base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .2, False, 1),
+            ]
+        if foes is None:
+            foes = [base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2)]
+        return SkillCompleteBattle(allies, foes, config=self.cfg, trace_abilities=True)
+
+    def test_registration_panel_skills_media_and_pools(self):
+        cfg = self.cfg
+        hero = cfg['avatar'][AID]
+        self.assertEqual(hero['name'], '律政大亨蒙多')
+        self.assertEqual(hero['role'], '坦克')
+        self.assertFalse(hero['ranged_skill'])
+        self.assertEqual(hero['tl'][:3], [3, 1, 1])
+        self.assertEqual(hero['pl'][0:14:2], [31500, 1520, 1180, 1180, 245, NORMAL, 'E_008'])
+        self.assertEqual(hero['pl'][9], 350)
+        self.assertEqual(hero['pl'][10:14], [NORMAL, CAPTAIN, 'E_008', PASSIVE])
+        self.assertEqual(cfg['skill'][NORMAL]['pl'][:2], [0, 1])
+        self.assertEqual(cfg['skill'][CAPTAIN]['pl'][:2], [1, 3])
+        self.assertEqual(cfg['skill'][PASSIVE]['pl'][:2], [0, 0])
+
+        terms = hero['tipTerms105']
+        self.assertIn('心之钢', terms)
+        self.assertIn('彻底上市', terms)
+        for sid in (NORMAL, PASSIVE):
+            row = cfg['skill'][sid]
+            keywords = {term for term in terms if term in row['info']}
+            self.assertEqual({name for name, note in row['tipNotes105'] if note}, keywords)
+
+        for rank, expected_heal, expected_atk, expected_hp in (
+            (1, 0.08, 1.20, 0.12),
+            (10, 0.14, 2.00, 0.22),
+        ):
+            unit = base_unit(cfg, AID, 60, rank, 0, .5, True, 1)
+            action = unit['skill']['skills'][0]
+            self.assertAlmostEqual(action[4], expected_heal)
+            self.assertAlmostEqual(action[7], expected_atk)
+            self.assertAlmostEqual(action[8], expected_hp)
+
+        self.assertIn(AID, cfg['system_simple']['skin_hero_ids'])
+        self.assertIn(AID, cfg['system_simple']['roguelite_abyss']['enemy_skin_orange'])
+        for pool in ('advanced', 'vip'):
+            cards = cfg['summon_calibration']['pools'][pool]['qualities']['orange']['cards']
+            self.assertEqual(sum(card['id'] == AID and card['weight'] > 0 for card in cards), 1)
+        assets = [row for row in cfg['mod_runtime']['assets'] if row['packageId'] == 'builtin.corporate_mundo']
+        self.assertEqual({row['alias'] for row in assets}, {hero['res'], hero['res'] + '_icon0000'})
+        for row in assets:
+            data, mime = builtin_asset(cfg, row['contentDigest'], row['path'])
+            self.assertEqual((len(data), mime), (row['bytes'], 'image/png'))
+        with self.assertRaises(ValueError):
+            builtin_asset(cfg, assets[0]['contentDigest'], 'missing.png')
+
+    def test_hp_to_attack_and_heartsteel_growth_and_scale(self):
+        b = self.battle(
+            allies=[base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)],
+            foes=[
+                base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2),
+                base_unit(self.cfg, 'A_2001_4', 60, 1, 0, .5, False, 2),
+            ],
+        )
+        mundo, = b.a
+        hero_foe, summon_foe = b.b
+        mundo.update(hp=100000, hp_max=100000, ap=5000, pos=1500)
+        hero_foe.update(hp=300000, hp_max=300000, de_ph=0, pos=1300)
+        summon_foe.update(hp=100000, hp_max=100000, de_ph=0, pos=1300)
+
+        self.assertEqual(attack_bonus(b, mundo), 5000)
+        self.assertEqual(b._get_damage(mundo), 10000)
+        self.assertAlmostEqual(scale_factor(b, mundo), 1.12)
+
+        with patch.object(b, '_roll_attack', return_value=1):
+            # Summons never trigger Heartsteel.
+            b._basic_attack(mundo, summon_foe)
+            self.assertEqual(stacks(mundo), 0)
+
+            # First hit on hero triggers Heartsteel: +5% entry HP_max, +1 stack, 2-round CD.
+            b._basic_attack(mundo, hero_foe)
+            self.assertEqual(stacks(mundo), 1)
+            self.assertEqual(mundo['hp_max'], 105000)
+            self.assertEqual(mundo['hp'], 105000)
+            self.assertAlmostEqual(scale_factor(b, mundo), 1.16)
+            self.assertEqual(attack_bonus(b, mundo), int(105000 * 0.05))
+
+            # Same hero within 2 rounds does not trigger.
+            b.round_index += 1
+            b._basic_attack(mundo, hero_foe)
+            self.assertEqual(stacks(mundo), 1)
+
+            # After 2 rounds, triggers again.
+            b.round_index += 1
+            b._basic_attack(mundo, hero_foe)
+            self.assertEqual(stacks(mundo), 2)
+
+            # Reach 5 stacks -> Listed (7% HP-to-ATK, scale 1.32), then verify scale caps at 1.55 while HP grows.
+            for _ in range(10):
+                b.round_index += 2
+                b._basic_attack(mundo, hero_foe)
+        self.assertEqual(stacks(mundo), 12)
+        self.assertEqual(mundo['hp_max'], 160000)
+        self.assertEqual(attack_bonus(b, mundo), int(160000 * 0.07))
+        self.assertAlmostEqual(scale_factor(b, mundo), 1.55)
+
+    def test_displacement_and_control_immunity_cost(self):
+        b = self.battle(allies=[base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)])
+        mundo, = b.a
+        foe, = b.b
+        mundo.update(hp=10000, hp_max=10000, pos=1500)
+
+        # Displacement immunity.
+        self.assertEqual(b._check_move(mundo, False, 400, forced=True), 0)
+        self.assertFalse(b._reline(mundo, 1, 500, forced=True))
+        self.assertEqual((mundo['line'], mundo['pos']), (0, 1500))
+
+        # Shield does not absorb control immunity cost; control() does not double-charge.
+        b._add_buff(mundo, 'shield', 2, 5000)
+        b.control(foe, mundo, 'stun', 2)
+        self.assertIsNone(b._buff(mundo, 'stun'))
+        self.assertEqual(mundo['hp'], 9000)
+        self.assertEqual(b._buff_value(mundo, 'shield'), 5000)
+
+        for kind in ('silence', 'root', 'camille_wild'):
+            before = mundo['hp']
+            b._add_buff(mundo, kind, 2)
+            self.assertIsNone(b._buff(mundo, kind))
+            self.assertEqual(mundo['hp'], before - int(before * 0.10))
+
+        # Non-lethal at 1 HP.
+        mundo['hp'] = 1
+        b.control(foe, mundo, 'stun', 1)
+        self.assertEqual(mundo['hp'], 1)
+
+        # At 5 stacks (彻底上市), immunity has zero HP cost.
+        mundo['hp'] = 8000
+        mundo['_mundo_stacks'] = 5
+        for kind in ('stun', 'silence', 'root', 'camille_wild'):
+            b.control(foe, mundo, kind, 2)
+            self.assertIsNone(b._buff(mundo, kind))
+        self.assertEqual(mundo['hp'], 8000)
+
+    def test_slam_heal_ramp_and_listed_knockback_aoe(self):
+        b = self.battle(
+            rank=10,
+            allies=[base_unit(self.cfg, AID, 60, 10, 0, .5, True, 1)],
+            foes=[base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2) for _ in range(3)],
+        )
+        mundo, = b.a
+        front, mid, far = b.b
+        mundo.update(hp=50000, hp_max=100000, ap=5000, pos=1500)
+        front.update(hp=200000, hp_max=200000, de_ph=0, pos=1400)
+        mid.update(hp=200000, hp_max=200000, de_ph=0, pos=1000)
+        far.update(hp=200000, hp_max=200000, de_ph=0, pos=200)
+
+        with patch.object(b, '_roll_attack', return_value=1):
+            self.assertTrue(b._apply_native_skill(mundo, b.b, 'skill'))
+        # 3 enemies in lane -> heal = 14% * (1 + 0.6) = 22.4% of 100000 = 22400 -> hp 72400 + Heartsteel 5000 = 77400
+        self.assertEqual(mundo['hp'], 77400)
+        self.assertEqual(stacks(mundo), 1)
+        self.assertEqual(front['pos'], 1400)
+        self.assertLess(front['hp'], 200000)
+        self.assertEqual(mid['hp'], 200000)
+        self.assertEqual(far['hp'], 200000)
+
+        # Post-5 stacks: knocks front back 600 (1400 -> 800) and splashes mid (pos 1000 in [800, 1400]), not far (pos 200).
+        mundo['_mundo_stacks'] = 5
+        b.round_index += 3
+        mid_before = mid['hp']
+        far_before = far['hp']
+        with patch.object(b, '_roll_attack', return_value=1):
+            self.assertTrue(b._apply_native_skill(mundo, b.b, 'skill'))
+        self.assertEqual(front['pos'], 800)
+        self.assertLess(mid['hp'], mid_before)
+        self.assertEqual(far['hp'], far_before)
+
+    def test_ult_temp_missing_hp_regen_burn_basic_and_expiry(self):
+        b = self.battle(
+            foes=[base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2) for _ in range(2)],
+        )
+        mundo, ally = b.a
+        near_foe, far_foe = b.b
+        mundo.update(hp=40000, hp_max=100000, ap=5000, pos=1500)
+        ally.update(hp=10000, hp_max=50000, pos=1700)
+        near_foe.update(hp=300000, hp_max=300000, de_ph=0, de_ma=0, pos=1300)
+        far_foe.update(hp=300000, hp_max=300000, de_ph=0, de_ma=0, pos=400)
+
+        # Cast ult: missing = 60000 -> temp_hp = +30000 (hp_max=130000, hp=70000).
+        # 2 enemies in lane -> mult = 1.5 -> instant heal = (60000*0.16 + 130000*0.10)*1.5 = 33900 -> hp=103900.
+        self.assertTrue(b._apply_native_skill(mundo, b.b, 'leader_skill'))
+        self.assertEqual(mundo['hp_max'], 130000)
+        self.assertEqual(mundo['hp'], 103900)
+        # Ally receives zero buffs or heals.
+        self.assertEqual(ally['hp'], 10000)
+        self.assertEqual(ally.get('_buffs', {}), {})
+        self.assertAlmostEqual(scale_factor(b, mundo), 1.22)
+
+        # Basic attack during ult deals extra 6% hp_max physical + Heartsteel 8% hp_max physical.
+        with patch.object(b, '_roll_attack', return_value=1), patch.object(
+                b, '_native_damage', wraps=b._native_damage) as dmg:
+            b._basic_attack(mundo, near_foe)
+        raw_overrides = [c.kwargs.get('raw_override') for c in dmg.call_args_list if c.kwargs.get('raw_override')]
+        self.assertEqual(raw_overrides, [int(130000 * 0.06), int(130000 * 0.08)])
+        # Heartsteel grew hp_max by 5% of entry 100000 -> 135000.
+        self.assertEqual(mundo['hp_max'], 135000)
+
+        # 3 turn starts tick regen + 350-range burn on near_foe only.
+        mundo['hp'] = 50000
+        with patch.object(b, '_roll_attack', return_value=1):
+            for _ in range(3):
+                far_before = far_foe['hp']
+                near_before = near_foe['hp']
+                b.turn_start(mundo)
+                self.assertLess(near_foe['hp'], near_before)
+                self.assertEqual(far_foe['hp'], far_before)
+        self.assertEqual(mundo['hp'], 122900)
+
+        # 4th turn start expires ult: removes temp_hp (30000) and clamps hp <= 105000.
+        b.turn_start(mundo)
+        self.assertNotIn('_mundo_ult', mundo)
+        self.assertEqual(mundo['hp_max'], 105000)
+        self.assertEqual(mundo['hp'], 105000)
+        self.assertAlmostEqual(scale_factor(b, mundo), 1.16)

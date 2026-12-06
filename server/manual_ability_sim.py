@@ -5,6 +5,7 @@ the underlying ReferenceBattle remains an offline model, not the AIR runtime.
 """
 from __future__ import annotations
 
+import corporate_mundo_battle as mundo
 import empyrean_varus_battle as empyrean
 import senna_battle as senna
 import math
@@ -52,7 +53,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             for unit in roster:
                 # Combat-only Kai'Sa counters never survive a fresh battle.
                 for key in tuple(unit):
-                    if key.startswith(('_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_')):unit.pop(key,None)
+                    if key.startswith(('_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_', '_mundo_')):unit.pop(key,None)
                 for key in tuple(unit.get('_buffs',{})):
                     if key.startswith('yasuoShield104_'):unit['_buffs'].pop(key,None)
                 unit['_team']=roster
@@ -228,6 +229,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def control(self, owner, target, kind, duration, value=0):
         if not target or target.get('hp',0)<=0:return
+        if mundo.intercept_control(self, target, kind):return
         if self.six_batch_kayle_immune(target, kind):return
         if self.state(target).get('channel') and kind in ('stun','silence','root','pull','push'):return
         if kind=='root':
@@ -276,7 +278,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         passive=(unit.get('skillB') or {}).get('skills',[])
         stack_rate=float(passive[0][3]) if passive and passive[0][0]=='santa_kill' else .05
         value = self.yasuo_attack(unit, _to_int(value*(1+stack_rate*state.get('santa_stacks',0))))
-        return self.six_ftc_attack(unit, value)
+        return self.six_ftc_attack(unit, value) + mundo.attack_bonus(self, unit)
 
     def _get_de_ph(self, unit, ignore_sunder=False):
         base=dict(unit,de_ph=self.six_reaction_defense(unit,'de_ph'))
@@ -313,6 +315,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return senna.cast(self, owner, kind, skill['skills'][0])
         if kind.startswith('empyrean_'):
             return empyrean.execute(self, owner, kind, skill['skills'][0])
+        if kind.startswith('corporate_mundo_'):
+            return mundo.execute(self, owner, kind, skill['skills'][0])
         if kind.startswith('laughing_batman_'):
             from laughing_batman_battle import execute
             return execute(self, owner, kind.removeprefix('laughing_batman_'), skill['skills'][0])
@@ -853,6 +857,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
 
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1):
         if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
+        if mundo.intercept_control(self, unit, kind):return
         if self.six_batch_kayle_immune(unit, kind):return
         state=self.state(unit)
         if self.yasuo_immune(unit,kind) or kind=='weak' and state.get('highlander'):return
@@ -1159,6 +1164,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                         if winter.has_passive(attacker, 'dec_hunter_p'):
                             winter.hunter_knock(self, attacker, victim)
         entry = ctx['targets'].get(id(target))
+        for victim, _ in list(ctx['targets'].values()):
+            mundo.basic_hit(self, attacker, victim)
         senna.basic_finished(self, attacker, target, entry is not None, entry[1] if entry else 0)
         for victim, _ in ctx['targets'].values():
             if victim is not target:
@@ -1201,6 +1208,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return False
         if unit.get("aid") == "A_1218_6" and not forced:return False
         if unit.get("_six_star_turret") or forced and self.state(unit).get("channel"):return False
+        if forced and mundo.blocks_forced_move(self, unit):return 0
         cast = self._context()
         if forced and cast and active_number(cast['owner']) == 1009 and cast.get('six_slot') == 'leader_skill':
             if self.state(unit).get(('master_duel', self.state(cast['owner'])['index'])):
@@ -1217,6 +1225,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if not forced and self.state(unit).get('empyrean_channel'):
             return False
         if unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
+            return False
+        if forced and mundo.blocks_forced_move(self, unit):
             return False
         previous = (unit['line'], unit['pos'])
         cross_lane = previous[0] != int(line)
@@ -1382,6 +1392,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         state=self.state(owner);state['serial']+=1;serial=state['serial']
         if state.get('empyrean_channel') or state.get('empyrean_chains'):
             empyrean.turn_start(self, owner)
+        mundo.turn_start(self, owner)
         self.six_fta_pre_control(owner)
         self.ranged_owner_turn(owner)
         for key,entry in list(state.items()):

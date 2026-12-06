@@ -54,7 +54,7 @@ FRONTLINE_FAMILIES = frozenset((1802, 1805, 1806))
 
 def apply_action_types(cfg):
     avatars = cfg['avatar']
-    playable = ROLES.keys() | {1807}
+    playable = ROLES.keys() | {1807, 1808}
     cfg['msg']['20166'] = '勇猛型|策略型|坚守型|狡诈型'
     for row in avatars.values():
         family, _, star = row['id'].rpartition('_')

@@ -1,0 +1,62 @@
+      private static function mundoLife(id:String) : Number
+      {
+         if(id=="ult") return .75;
+         if(id=="slam") return .45;
+         return .36;
+      }
+
+      private static function mundoPaint(id:String) : flash.display.BitmapData
+      {
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         if(id=="ring")
+         {
+            g.lineStyle(5,0xFFFFFF,.95);
+            g.drawCircle(64,64,46);
+            g.lineStyle(2,0xFFFFFF,.65);
+            g.drawCircle(64,64,34);
+         }
+         else if(id=="slam")
+         {
+            g.beginFill(0xFFFFFF,.9);
+            g.moveTo(16,64);g.lineTo(54,32);g.lineTo(114,64);g.lineTo(54,96);g.lineTo(16,64);
+            g.endFill();
+         }
+         else
+         {
+            g.beginFill(0xFFFFFF,.85);
+            g.drawCircle(64,64,44);
+            g.endFill();
+         }
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
+         bmp.draw(shape);
+         return bmp;
+      }
+
+      private static function mundoSprites(id:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array) : void
+      {
+         var span:Number=mundoLife(id);
+         var q:Number=hfxClamp106(t/span);
+         var fade:Number=Math.min(1,q*10,(1-q)*3.5);
+         if(id=="steel")
+         {
+            hfxPut106(out,"ring",tx,ty-10,.45+.85*hfxOut106(q),.45+.85*hfxOut106(q),q*.8,fade,0xFF7A59);
+            hfxPut106(out,"aura",tx,ty-10,.4+.35*q,.4+.35*q,0,fade*.55,0xFFD86B);
+            return;
+         }
+         if(id=="cc")
+         {
+            hfxPut106(out,"ring",sx,sy-12,.5+.55*hfxOut106(q),.5+.55*hfxOut106(q),0,fade,0x9C7CFF);
+            return;
+         }
+         if(id=="ult" || id=="burn")
+         {
+            var scale:Number=id=="ult" ? .75+.9*hfxOut106(q) : .6+.7*hfxOut106(q);
+            hfxPut106(out,"ring",sx,sy+14,scale,scale*.45,q*.4,fade,id=="ult" ? 0xFFD86B : 0xA855F7);
+            hfxPut106(out,"aura",sx,sy-10,.55+.45*q,.55+.45*q,0,fade*.45,0xFF5A5A);
+            return;
+         }
+         var angle:Number=Math.atan2(ty-sy,tx-sx);
+         hfxPut106(out,"slam",tx,ty-10,.65+.7*hfxOut106(q),.65+.7*hfxOut106(q),angle,fade,0xFFD86B);
+         hfxPut106(out,"ring",tx,ty-10,.5+.95*hfxOut106(q),.5+.95*hfxOut106(q),0,fade*.85,0xFF7A59);
+      }

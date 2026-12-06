@@ -47,6 +47,7 @@ const owner = {
     line: scenario.origin, hp: 100, lv: 60, pos: 1500, team, otherTeam: 3 - team,
     camilleWild: false, buffs: {}, abilityState: {}, offset: 0,
     heroFx106() {}, addBuff() {}, dead() {},
+    skinBondNumber104(k, fallback = 0) { return fallback; },
     abilityDash(foe) { assert.equal(foe, foes[1]); },
     abilityHit(foe, coefficient, damageType) {
         if (scenario.closeOnHit) {

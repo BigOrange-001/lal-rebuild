@@ -190,8 +190,6 @@ def build_static_config(path):
  apply_skill_tips(document)
  from shyvana_dragon_media_105 import apply_dragon_media
  apply_dragon_media(document)
- from new_skin_bonds_104 import apply_new_skin_bonds_104
- apply_new_skin_bonds_104(document)
  from skin_acquisition_104 import apply_skin_acquisition_104
  apply_skin_acquisition_104(document)
  from loot_rates_104 import apply_loot_rates_104
@@ -208,6 +206,8 @@ def build_static_config(path):
  from empyrean_varus import apply_empyrean_varus
  register_senna(document["cfg"])
  apply_empyrean_varus(document)
+ from new_skin_bonds_104 import apply_new_skin_bonds_104
+ apply_new_skin_bonds_104(document)
  abyss_placeholders.discard(LAUGHING_BATMAN_FAMILY)
  from hero_catalog_105 import apply_hero_catalog
  apply_hero_catalog(document)

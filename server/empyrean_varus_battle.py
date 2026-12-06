@@ -1,6 +1,7 @@
 """Empyrean Varus's combat state. A chain cast owns its frontier and visited set."""
 
 from champion_kaisa_battle import _add_purify
+from new_skin_bonds_104 import equipment_mechanic_value, mechanic_value
 
 
 def has_passive(unit):
@@ -51,7 +52,8 @@ def after_damage(battle, source, target, taken, killed):
         for owner in state.pop('empyrean_contributors', {}).values():
             if owner['hp'] > 0:
                 st = battle.state(owner)
-                st['empyrean_awake'] = st['serial'] + 2
+                awake_turns = int(mechanic_value(battle._config, owner, 'varus_awake_turns', 2))
+                st['empyrean_awake'] = st['serial'] + awake_turns
         state.pop('empyrean_marks', None)
         state.pop('empyrean_channel', None)
         state.pop('empyrean_chains', None)
@@ -96,7 +98,8 @@ def execute(battle, owner, kind, action):
         if st.get('empyrean_channel') or not any(u['line'] == owner['line'] for u in pool):
             return False
         st['empyrean_channel'] = action[4]
-        _add_purify(battle, owner, 1)
+        charges = int(mechanic_value(battle._config, owner, 'varus_pierce_purify', 1))
+        _add_purify(battle, owner, charges)
         return True
     if kind == 'empyrean_chains' and pool:
         target = nearest(battle, pool, owner)[0]
@@ -123,7 +126,8 @@ def turn_start(battle, owner):
                 if battle._ability_last_hit and target['hp'] > 0:
                     stacks = len(battle.state(target).pop('empyrean_marks', []))
                     if stacks:
-                        battle._injured(target, int((target['hp_max'] - target['hp']) * .12 * stacks), 3, source=owner)
+                        mark_ratio = equipment_mechanic_value(battle._config, owner, 'varus_mark_detonate_ratio', .12)
+                        battle._injured(target, int((target['hp_max'] - target['hp']) * mark_ratio * stacks), 3, source=owner)
     for visited, wave in st.pop('empyrean_chains', []):
         upcoming = []
         attempted = set(visited)

@@ -43,12 +43,12 @@ class EquipmentRebindingTests(unittest.TestCase):
         demonblade_items = {'E_1004_5', 'E_5001_5'}
         self.assertEqual({eid for eid, families in owners.items() if 'A_1803' in families}, demonblade_items)
         for eid, families in owners.items():
-            extra_owners = {'A_1803'} if eid in demonblade_items else set()
-            self.assertLessEqual(len(families - extra_owners), 3, eid)
+            self.assertLessEqual(len(families), 4, eid)
         for row in load_plan()['pinned_assignments']:
             self.assertTrue(equipped_bonds(c, row['hero'], [row['equipment']]), row)
+        mechanic_stat_heroes = {'A_1803_5', 'A_1803_6', 'A_1144_6', 'A_1225_6', 'A_1804_6', 'A_1805_6', 'A_1806_6', 'A_1807_6'}
         for aid, rows in definitions.items():
-            affinity_kinds = ('mechanic', 'stats') if aid in ('A_1803_5', 'A_1803_6') else ('ordinary', 'stats')
+            affinity_kinds = ('mechanic', 'stats') if aid in mechanic_stat_heroes else ('ordinary', 'stats')
             ordinary = [r for r in rows if r['kind'] in affinity_kinds]
             self.assertEqual(len(ordinary), 2, aid)
             self.assertEqual(len({c['equip'][r['equipment']]['slot'] for r in ordinary}), 2, aid)

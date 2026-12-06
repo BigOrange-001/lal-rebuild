@@ -191,9 +191,6 @@ def validate_bindings(cfg):
             raise ValueError('Duplicate personal equipment affinity: ' + aid)
         for eid in ids:
             owners[eid].add(aid.rsplit('_', 1)[0])
-    demonblade_items = {'E_1004_5', 'E_5001_5'}
-    if set(owners) != gear or any(
-            len(families - ({'A_1803'} if eid in demonblade_items else set())) > 3
-            for eid, families in owners.items()):
+    if set(owners) != gear or any(len(families) > 4 for families in owners.values()):
         raise ValueError('Equipment exceeds the reviewed affinity owner limit')
     cfg['system_simple']['equipment_binding_schema_105'] = load_plan()['schema']

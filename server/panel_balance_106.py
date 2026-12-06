@@ -24,7 +24,7 @@ HEROES = {
     'skirmisher': (1008, 1010, 1012, 1015, 1023, 1024, 1026, 1028, 1033, 1036, 1041, 1056, 1086,
                    1119, 1123, 1128, 1129, 1130, 1132, 1134, 1135, 1140, 1208, 1210, 1215, 1219, 1802, 1803, 1805),
     'battle_mage': (1003, 1079, 1103, 1109, 1124, 1133, 1203, 1218, 1998),
-    'juggernaut': (1001, 1005, 1007, 1009, 1017, 1019, 1054, 1101, 1113, 1137, 1143, 1201),
+    'juggernaut': (1001, 1005, 1007, 1009, 1017, 1019, 1054, 1101, 1113, 1137, 1143, 1201, 1225),
     'tank': (1013, 1018, 1020, 1085, 1093, 1106, 1108, 1138, 1204),
     'armor_tank': (1077, 1090),
     'health_tank': (1049, 1073, 1074, 1112, 1205),
@@ -38,7 +38,7 @@ REACH = {
     1124: 700, 1134: 350, 1136: 700, 1142: 700, 1222: 750,
 }
 # The form, shotgun, sniper and special-mode kits define their own reach.
-SPECIAL_REACH = frozenset((1025, 1036, 1041, 1053, 1120, 1123, 1801, 1802, 1804, 1805, 1806))
+SPECIAL_REACH = frozenset((1025, 1036, 1041, 1053, 1120, 1123, 1225, 1801, 1802, 1804, 1805, 1806))
 MELEE = frozenset((1005, 1056, 1086, 1140, 1208, 1215))
 SLOTS = (0, 2, 4, 6)
 
@@ -54,7 +54,7 @@ FRONTLINE_FAMILIES = frozenset((1802, 1805, 1806))
 
 def apply_action_types(cfg):
     avatars = cfg['avatar']
-    playable = ROLES.keys() | {1225, 1807}
+    playable = ROLES.keys() | {1807}
     cfg['msg']['20166'] = '勇猛型|策略型|坚守型|狡诈型'
     for row in avatars.values():
         family, _, star = row['id'].rpartition('_')
@@ -117,7 +117,7 @@ def apply_panel_balance(document, authored_avatars):
             panel[i:i+2] = [value, round(value/24.5, 9)]
         if number in REACH:
             panel[9] = REACH[number]
-        elif number in MELEE or role in ('juggernaut', 'tank', 'armor_tank', 'health_tank'):
+        elif number not in SPECIAL_REACH and (number in MELEE or role in ('juggernaut', 'tank', 'armor_tank', 'health_tank')):
             panel[9] = 350
         elif number not in SPECIAL_REACH and panel[9] >= 500:
             panel[9] = min(750 if role in ('support', 'battle_mage') else 800, max(700, panel[9]))

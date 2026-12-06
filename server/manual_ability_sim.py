@@ -69,6 +69,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                     december.BUILD_FIELDS if k in unit})
         self.six_ftb_battle_start()
         self.ranged_opening()
+        senna.opening_bond(self)
 
     def state(self, unit):
         if '_ability' not in unit:
@@ -1121,6 +1122,13 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         riven_targets = self.six_next_radius(attacker, target, 600) if riven else ()
         with self.context(attacker,'basic') as ctx:
             self.six_star_begin(attacker,ctx,None)
+            if double_shot or lucian_second:
+                crit_bonus = int(mechanic_value(self._config, attacker, 'lucian_senna_double_crit', 0))
+                if crit_bonus > 0 and any(
+                        u is not attacker and u['hp'] > 0 and u['line'] == attacker['line']
+                        and str(u.get('aid', '')).startswith('A_1144_')
+                        for u in (self.a if self._team_number(attacker) == 1 else self.b)):
+                    ctx['lucian_senna_crit'] = crit_bonus
             before=target['hp'];damage_type=(attacker.get('tpl') or [0,1,1])[2]
             ratio=attacker['skillB']['skills'][0][4] if passive_kind(attacker)=='six_caitlyn_p' else 1
             if (demon_ratio:=self.demon_basic_ratio(attacker)) is not None:
@@ -1144,7 +1152,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                     targets=self.six_star_lane(attacker,350,forward=True) or targets
                 for victim in targets:
                     before=victim['hp']
-                    self._native_damage(attacker, victim, .75 if lucian_second else ratio, 1 if lucian_second else damage_type)
+                    shot_ratio = mechanic_value(self._config, attacker, 'lucian_second_shot_ratio', .75) if lucian_second else ratio
+                    self._native_damage(attacker, victim, shot_ratio, 1 if lucian_second else damage_type)
                     if self._ability_last_hit:
                         self._book_attack_effects(attacker,victim,max(0,before-victim['hp']))
                         if winter.has_passive(attacker, 'dec_hunter_p'):
@@ -1250,7 +1259,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             base=value-self._buff_value(unit,'critup')
             growth=self.six_star_row(unit.get('skillB')).get('sixStarPolarGrowth105',0)
             value+=int(max(0,base)*turns*growth)
-        return secondary(self, unit, value + winter.aura(self, unit, 'crit'))
+        return secondary(self, unit, value + winter.aura(self, unit, 'crit') + (self._context(unit) or {}).get('lucian_senna_crit', 0))
 
     def _get_tough(self, unit):
         from laughing_batman_battle import secondary

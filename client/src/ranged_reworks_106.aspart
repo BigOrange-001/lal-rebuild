@@ -758,6 +758,7 @@
       {
          if(hp <= 0 || camilleWild) return;
          rangedOpening106();
+         sennaOpening();
          var kind:String = rangedKind106();
          masterTurn106(kind);
          var round:int = rangedRound106();
@@ -929,7 +930,7 @@
 
       private function rangedFizzWound106(target:Avatar) : void
       {
-         rangedDot106(target,"rangedTrident","bleed",.60,2);
+         rangedDot106(target,"rangedTrident","bleed",skinBondNumber104("fizz_trident_dot_ratio",.60),2);
          rangedState106(target,"rangedWound_"+abilityIndex,2,{reduction:.35},true);
       }
 

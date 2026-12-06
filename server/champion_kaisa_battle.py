@@ -1,7 +1,7 @@
 """Reference and full-simulator execution for Champion Kai'Sa."""
 
 from combat_math import to_int
-from new_skin_bonds_104 import mechanic_value
+from new_skin_bonds_104 import equipment_mechanic_value, mechanic_value
 
 
 def kit_action(unit, slot, ability):
@@ -176,10 +176,12 @@ def detonate_beacon(battle, owner, target, p_action=None):
         return False
     beacons.pop(owner_key, None)
     heal_hp, heal_ap, stun_turns, curse_layers = p_action[19:23]
+    heal_hp = equipment_mechanic_value(battle._config, owner, 'kaisa_beacon_heal_hp', float(heal_hp))
+    heal_ap = equipment_mechanic_value(battle._config, owner, 'kaisa_beacon_heal_ap', float(heal_ap))
     team_num = battle._team_number(owner)
     roster = battle.a if team_num == 1 else battle.b
     foes = battle.b if team_num == 1 else battle.a
-    heal_amt = to_int(owner['hp_max'] * float(heal_hp) + battle._get_damage(owner) * float(heal_ap))
+    heal_amt = to_int(owner['hp_max'] * heal_hp + battle._get_damage(owner) * heal_ap)
     for ally in list(roster):
         if ally.get('hp', 0) > 0 and ally.get('line') == target.get('line'):
             battle._injured(ally, heal_amt, 4, source=owner)

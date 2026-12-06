@@ -61,6 +61,15 @@ package com.meng52.game.module.avatar
          }
          return value;
       }
+
+      public function equipBondNumber104(key:String, fallback:Number = 0) : Number
+      {
+         var value:Number = fallback;
+         for each(var row:Object in getEquipmentBondRows104())
+            if(row && row.mechanics && row.mechanics[key]!=null)
+               value = Math.max(value,Number(row.mechanics[key]));
+         return value;
+      }
       // END NEW SKIN BONDS 104
 
       private static var bondDefinitionSource104:Array;
@@ -955,7 +964,7 @@ package com.meng52.game.module.avatar
          {
             delete abilityState.sixTahmGrey105;
             var tahm:Array=sixFollowupPassive105("tahm");
-            if(tahm) sixFollowupHeal105(this,grey*Number(tahm[4]));
+            if(tahm) sixFollowupHeal105(this,grey*skinBondNumber104("tahm_grey_heal_ratio",Number(tahm[4])));
          }
          var link:Object=abilityState.sixMorganaLinks105;
          if(link && --link.turns<=0)
@@ -1565,10 +1574,25 @@ package com.meng52.game.module.avatar
                var launch:Number=GameMap.actionDelay;
                response.shacoDaggerSound106=true;
                heroQueueSound106("e:sdagger",launch);
-               if(observer.sixFollowupHit105(this,Number(passive[4]),2,String(passive[3])))
+               if(observer.sixFollowupHit105(this,observer.skinBondNumber104("shaco_curse_dagger_ratio",Number(passive[4])),2,String(passive[3])))
                {
                   heroQueueSound106("proc:shaco_poison",launch+HFX_E_HIT106);
                   if(hp>0) addBuff("poison",2,observer.getDamage()*Number(passive[5]),0,-1,observer);
+               }
+               var shieldRate:Number = observer.skinBondNumber104("shaco_curse_shield_ratio");
+               if(shieldRate > 0 && observer.hp > 0)
+               {
+                  var shacoRound:int = GameMap.currentMap ? GameMap.currentMap.roundNum : 0;
+                  if(observer.abilityState.shacoBondShieldRound107 !== shacoRound)
+                  {
+                     observer.abilityState.shacoBondShieldRound107 = shacoRound;
+                     observer.abilityState.shacoBondShieldCount107 = 0;
+                  }
+                  if(int(observer.abilityState.shacoBondShieldCount107) < 2)
+                  {
+                     observer.abilityState.shacoBondShieldCount107 = int(observer.abilityState.shacoBondShieldCount107) + 1;
+                     observer.addBuff("shield",1,Tools.toInt(observer.hpMax * shieldRate),0,-1,observer);
+                  }
                }
             }
             finally { endAbilityAttack(response); }
@@ -2473,6 +2497,7 @@ package com.meng52.game.module.avatar
       {
          if(hp <= 0 || camilleWild) return;
          rangedOpening106();
+         sennaOpening();
          var kind:String = rangedKind106();
          masterTurn106(kind);
          var round:int = rangedRound106();
@@ -2644,7 +2669,7 @@ package com.meng52.game.module.avatar
 
       private function rangedFizzWound106(target:Avatar) : void
       {
-         rangedDot106(target,"rangedTrident","bleed",.60,2);
+         rangedDot106(target,"rangedTrident","bleed",skinBondNumber104("fizz_trident_dot_ratio",.60),2);
          rangedState106(target,"rangedWound_"+abilityIndex,2,{reduction:.35},true);
       }
 
@@ -2870,7 +2895,7 @@ package com.meng52.game.module.avatar
          var removed:Number = 0;
          for(var key:String in abilityState)
             if(key.indexOf("rangedGround_") == 0) removed = Math.max(removed,abilityState[key].removed);
-         return Math.max(0,value+laughingBatmanSecondary(rangedWind106() ? 3000 : 0)-removed);
+         return Math.max(0,value+(rangedWind106() ? 3000 : 0)-removed);
       }
 
       private function rangedGrowth106() : int
@@ -3347,6 +3372,16 @@ package com.meng52.game.module.avatar
          }
       }
 
+      private function lucianSennaCrit107() : int
+      {
+         var bonus:int = int(skinBondNumber104("lucian_senna_double_crit"));
+         if(bonus <= 0 || !GameMap.currentMap) return 0;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            if(ally && ally !== this && ally.hp > 0 && ally.line == line && String(ally.avatarData.id).indexOf("A_1144_") == 0)
+               return bonus;
+         return 0;
+      }
+
       private function lucianSecondShot106(target:Avatar,firstHit:Boolean,vigilance:int) : void
       {
          if(firstHit)
@@ -3361,7 +3396,7 @@ package com.meng52.game.module.avatar
          var one:Vector.<Avatar> =new Vector.<Avatar>();
          one.push(target);
          var shot:Object={hit:false};
-         attackAimList(one,-1,.75,0,"FX_A_1136_PHYSICAL",false,null,-1,1,null,-1,-1,false,shot);
+         attackAimList(one,-1,skinBondNumber104("lucian_second_shot_ratio",.75),0,"FX_A_1136_PHYSICAL",false,null,-1,1,null,-1,-1,false,shot);
          if(shot.hit)
          {
             rangedReduce106(skill0,1);
@@ -4331,7 +4366,8 @@ package com.meng52.game.module.avatar
                else if(!abilityState.ftaBladeReady)
                {
                   abilityState.ftaBladeStacks = int(abilityState.ftaBladeStacks) + 1;
-                  if(int(abilityState.ftaBladeStacks) >= 3)
+                  var aatroxPeriod:int = Math.max(1, 3 - int(skinBondNumber104("aatrox_blade_period_reduction")));
+                  if(int(abilityState.ftaBladeStacks) >= aatroxPeriod)
                   {
                      abilityState.ftaBladeReady = true;
                      abilityState.ftaBladeStacks = 0;
@@ -21584,9 +21620,38 @@ package com.meng52.game.module.avatar
          return skill && skill.skills && skill.skills.length && skill.skills[0][1]=="senna_"+kind;
       }
 
+      private function sennaDawnNeed() : int
+      {
+         return Math.max(1,8-int(skinBondNumber104("senna_dawn_shot_reduction")));
+      }
+
+      private function sennaOpening() : void
+      {
+         if(abilityState.sennaOpened || !GameMap.currentMap || hp<=0 || !sennaSkill(skillB,"soul")) return;
+         abilityState.sennaOpened=true;
+         if(skinBondNumber104("senna_opening_bond")<=0) return;
+         var best:Avatar=null;
+         var bestLucian:Boolean=false;
+         var bestDist:int=int.MAX_VALUE;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+         {
+            if(!ally || ally===this || ally.hp<=0 || ally.line!=line) continue;
+            var isLucian:Boolean=String(ally.avatarData.id).indexOf("A_1136_")==0;
+            var dist:int=Math.abs(ally.pos-pos);
+            if(!best || (isLucian && !bestLucian) ||
+               (isLucian==bestLucian && (dist<bestDist || (dist==bestDist && ally.abilityIndex<best.abilityIndex))))
+            {
+               best=ally;
+               bestLucian=isLucian;
+               bestDist=dist;
+            }
+         }
+         if(best) abilityState.sennaPartner=best;
+      }
+
       private function sennaTryDawn() : void
       {
-         if(hp>0 && isLeader && int(abilityState.sennaShots)>=8 && sennaSkill(skill1,"dawn") && skill1.m_cooldownNum<0)
+         if(hp>0 && isLeader && int(abilityState.sennaShots)>=sennaDawnNeed() && sennaSkill(skill1,"dawn") && skill1.m_cooldownNum<0)
             skill1.checkUse();
       }
 
@@ -21616,6 +21681,7 @@ package com.meng52.game.module.avatar
             if(!owner || target.hp<=0 || owner===this || owner.hp<=0 ||
                owner.camilleWild || owner.abilityState.rangedDisarm || owner.abilityState.sennaAssisting ||
                !owner.sennaSkill(owner.skillB,"soul")) continue;
+            owner.sennaOpening();
             var state:Object=owner.abilityState;
             var linked:Boolean=state.sennaPartner===this && target.line==owner.line && Math.abs(target.pos-owner.pos)<=owner.getRange();
             if(!linked)
@@ -21656,12 +21722,13 @@ package com.meng52.game.module.avatar
             }
             heroFx106("s:beam",null,{lane:line,pos:team==1 ? 0 : GameMapConfig.LINE_POS});
             if(abilityState.sennaPartner) heroFx106("s:bond",abilityState.sennaPartner,{soundHandled:true});
+            var beamScale:Number=equipBondNumber104("senna_beam_scale",1);
             for each(unit in s2Lane(true))
-               if(unit===this || (team==1 ? unit.pos<pos : unit.pos>pos)) rangedHeal106(unit,attack*action[4]);
-            for each(unit in s2Lane()) abilityHit(unit,Number(action[5]),1,"");
+               if(unit===this || (team==1 ? unit.pos<pos : unit.pos>pos)) rangedHeal106(unit,attack*action[4]*beamScale);
+            for each(unit in s2Lane()) abilityHit(unit,Number(action[5])*beamScale,1,"");
             return true;
          }
-         if(kind!="senna_dawn" || int(abilityState.sennaShots)<8) return false;
+         if(kind!="senna_dawn" || int(abilityState.sennaShots)<sennaDawnNeed()) return false;
          abilityState.sennaShots=0;
          removeAllDebuff();
          addPurifyCharges(1);
@@ -21700,7 +21767,8 @@ package com.meng52.game.module.avatar
          var action:Array = laughingBatmanAction(skillB,"armor");
          if(!action || camilleWild) return;
          if(buffs.evil) { removeBuff("evil"); return; }
-         var shield:Buff = new Buff("shield",1,int(hpMax * Number(action[5])));
+         var shieldRatio:Number = equipBondNumber104("batman_shield_ratio",Number(action[5]));
+         var shield:Buff = new Buff("shield",1,int(hpMax * shieldRatio));
          shield.source = this;
          buffs["laughingBatmanShield"] = shield;
          queueVitalBar104();
@@ -21781,7 +21849,7 @@ package com.meng52.game.module.avatar
             {
                target = rear[laneId] as Avatar;
                if(!target || !abilityHit(target,Number(action[4]),3,"") || target.hp <= 0) continue;
-               target.abilityState.laughingBatmanHealUntil = target.manualOwnerActionSerial + int(action[8]);
+               target.abilityState.laughingBatmanHealUntil = target.manualOwnerActionSerial + int(skinBondNumber104("batman_heal_cut_turns",int(action[8])));
                target.abilityState.laughingBatmanHealCut = Number(action[5]);
                abilityControl(target,"sunder",int(action[8]),Number(action[6]));
                target.addManualSkillDot("laughingBatmanGrenade","poison",getDamage() * Number(action[7]),0,int(action[9]),this,6,true);
@@ -21808,7 +21876,7 @@ package com.meng52.game.module.avatar
             if(openLanes.length == 0) return true;
             var fillLane:int = map.isEnd(line) ? map.getNaerestFightLine(line) : line;
             for(laneId = 0; laneId < 3; laneId++)
-               laughingBatmanSpawn(String(action[7]),laneId < openLanes.length ? int(openLanes[laneId]) : fillLane,Number(action[5]),int(action[6]));
+               laughingBatmanSpawn(String(action[7]),laneId < openLanes.length ? int(openLanes[laneId]) : fillLane,skinBondNumber104("batman_bat_scale",Number(action[5])),int(action[6]));
             return true;
          }
          for each(foe in foes)
@@ -21940,6 +22008,11 @@ package com.meng52.game.module.avatar
                if(target!==this) fxPulse104("champ_camille_bathe",target);
                target.injured(Tools.toInt(target.hpMax*Number(action[5])),1,null,4,this,false,this,null,"",false,true);
                target.addPurifyCharges(int(action[6]));
+               if(target!==this)
+               {
+                  var rainStrong:Number=target.skinBondNumber104("camille_rain_strong");
+                  if(rainStrong>0) target.addBuff("strong",1,rainStrong,0,-1,this);
+               }
             }
             addBuff("bless",0);
             fxPulse104("champ_camille_rain",this);
@@ -21967,7 +22040,7 @@ package com.meng52.game.module.avatar
             target.injured(Tools.toInt(target.hpMax*Number(action[4])),1,null,3,this,false,this);
             return true;
          }
-         if(!camilleTrophy(String(action[4]),int(action[12]))) return false;
+         if(!camilleTrophy(String(action[4]),int(skinBondNumber104("camille_trophy_lifetime",int(action[12]))))) return false;
          var direction:int=team==1 ? 1 : -1;
          var front:Avatar=target;
          for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
@@ -22010,7 +22083,8 @@ package com.meng52.game.module.avatar
          skillB.m_cooldownNum=skillB.skillSetData.cooldown;
          addPurifyCharges(int(action[7]));
          addBuff("bless",int(action[6]),1);
-         addBuff("shield",int(action[6]),Tools.toInt(hpMax*Number(action[5])),0,-1,this);
+         var shieldRatio:Number=equipBondNumber104("camille_fmvp_shield_ratio",Number(action[5]));
+         addBuff("shield",int(action[6]),Tools.toInt(hpMax*shieldRatio),0,-1,this);
          fxPulse104("champ_camille_fmvp",this);
          abilityFeedback("FMVP","",0xFFD568);
       }
@@ -22151,7 +22225,9 @@ package com.meng52.game.module.avatar
          if(!pAction || hp<=0 || camilleWild || !GameMap.currentMap) return false;
          delete beacons[ownerKey];
          fxPulse104("champ_kaisa_detonate",target);
-         var healAmt:int=Tools.toInt(hpMax*Number(pAction[19])+getDamage()*Number(pAction[20]));
+         var healHp:Number=equipBondNumber104("kaisa_beacon_heal_hp",Number(pAction[19]));
+         var healAp:Number=equipBondNumber104("kaisa_beacon_heal_ap",Number(pAction[20]));
+         var healAmt:int=Tools.toInt(hpMax*healHp+getDamage()*healAp);
          for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
             if(ally && ally.hp>0 && ally.line==target.line)
             {
@@ -22401,7 +22477,7 @@ package com.meng52.game.module.avatar
          if(killed)
          {
             if(contributors) for each(var owner:Avatar in contributors)
-               if(owner.hp>0) {owner.abilityState.empyreanAwake=owner.abilitySerial+2;owner.abilityFeedback("虹烬觉醒");}
+               if(owner.hp>0) {owner.abilityState.empyreanAwake=owner.abilitySerial+int(owner.skinBondNumber104("varus_awake_turns",2));owner.abilityFeedback("虹烬觉醒");}
             if(abilityState.empyreanMarks) heroFxStop106("x:mark"+abilityState.empyreanMarks.length);
             delete abilityState.empyreanMarks;
             delete abilityState.empyreanContributors;
@@ -22500,7 +22576,7 @@ package com.meng52.game.module.avatar
          if(kind=="empyrean_pierce")
          {
             abilityState.empyreanChannel=Number(skill.skills[0][4]);
-            addPurifyCharges(1);
+            addPurifyCharges(int(skinBondNumber104("varus_pierce_purify",1)));
             heroFx106("x:charge",this,{soundKey:"empyrean:draw"});
             return true;
          }
@@ -22538,7 +22614,8 @@ package com.meng52.game.module.avatar
                   victim.heroFxStop106("x:mark"+marks.length);
                   delete victim.abilityState.empyreanMarks;
                   victim.heroFx106("x:burst",victim,{soundKey:"empyrean:burst"});
-                  victim.injured(int((victim.hpMax-victim.hp)*.12*marks.length),1,null,3,this,false,this);
+                  var markRatio:Number=equipBondNumber104("varus_mark_detonate_ratio",.12);
+                  victim.injured(int((victim.hpMax-victim.hp)*markRatio*marks.length),1,null,3,this,false,this);
                }
             }
             latest=Math.max(latest,GameMap.actionDelay);
@@ -23321,7 +23398,7 @@ package com.meng52.game.module.avatar
          }
          if(kind=="senna_beam") return hp>0;
          if(kind=="senna_soul") return false;
-         if(kind=="senna_dawn") return hp>0 && isLeader && int(abilityState.sennaShots)>=8;
+         if(kind=="senna_dawn") return hp>0 && isLeader && int(abilityState.sennaShots)>=sennaDawnNeed();
          if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCanCast(kind.substr(16));
          if(kind.indexOf("champion_camille_")==0) return camilleCanCast(kind.substr(17));
          if(kind.indexOf("empyrean_")==0) return empyreanCan(kind);
@@ -28855,7 +28932,7 @@ package com.meng52.game.module.avatar
          }
          if(GameMap.currentMap && !initializingFightAttributes)
             _loc2_ += 180*int(abilityState.masterEvil)+800*int(abilityState.masterCharge);
-         return laughingBatmanSecondary(_loc2_ + yasuoCritBonus104 + (initializingFightAttributes ? 0 : teamTalentFlat("team_crit") + ftaCrit106()+djAura106(1)+200*int(abilityState.sennaSouls)));
+         return laughingBatmanSecondary(_loc2_ + yasuoCritBonus104 + (initializingFightAttributes ? 0 : teamTalentFlat("team_crit") + ftaCrit106()+djAura106(1)+200*int(abilityState.sennaSouls)+int(abilityState.lucianSennaCrit107)));
       }
 
       public function getTough() : int
@@ -30487,6 +30564,7 @@ package com.meng52.game.module.avatar
          var markedBasic:Boolean = false;
          var doubleShot:Boolean=false;
          var vigilance:int=0;
+         var lucianCritApplied:Boolean=false;
          if((skillBasic && (focusResponse || lucianShot || sennaSkill(skillB,"soul")) || !currentAbilityAttack()) && (param2 < 0 || param2 >= 1 && param2 <= 3))
          {
             basicContext = beginAbilityAttack(this,"basic");
@@ -30498,6 +30576,15 @@ package com.meng52.game.module.avatar
                   vigilance=int(abilityState.masterVigilance);
                   delete abilityState.masterDoubleShot;
                   delete abilityState.masterVigilance;
+               }
+               if(doubleShot || lucianShot)
+               {
+                  var lucianCrit107:int = lucianSennaCrit107();
+                  if(lucianCrit107 > 0)
+                  {
+                     abilityState.lucianSennaCrit107 = lucianCrit107;
+                     lucianCritApplied = true;
+                  }
                }
                if(demonTakeForceCrit105()) basicContext.sixForceCrit105=true;
                if(abilityState.sixFire105) sixStarSkillBegin105(basicContext,null);
@@ -31013,6 +31100,7 @@ package com.meng52.game.module.avatar
          }
          finally
          {
+            if(lucianCritApplied) delete abilityState.lucianSennaCrit107;
             if(volleyMode) GameMap.actionDelay=Math.max(volleyEnd,GameMap.actionDelay);
             if(basicContext)
             {

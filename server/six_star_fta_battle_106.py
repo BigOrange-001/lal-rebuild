@@ -1,6 +1,7 @@
 """Battle simulation for six-star fighter/juggernaut reworks (Batch A)."""
 
 from battle_engine import _to_int
+from new_skin_bonds_104 import mechanic_value
 from six_star_followup_battle_105 import percent_debuff
 
 FTA_ACTIONS = frozenset((
@@ -75,7 +76,8 @@ class SixStarFtaBattle:
         if st.get('aatrox_blade_ready'):
             return
         stacks = st.get('aatrox_stacks', 0) + 1
-        if stacks >= 3:
+        period = max(1, 3 - int(mechanic_value(self._config, owner, 'aatrox_blade_period_reduction', 0)))
+        if stacks >= period:
             st['aatrox_stacks'] = 0
             st['aatrox_blade_ready'] = True
         else:

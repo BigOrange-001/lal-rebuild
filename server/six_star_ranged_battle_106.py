@@ -1,6 +1,7 @@
 """State and skill resolution for the seventeen six-star reworks."""
 
 from combat_math import level_stats
+from new_skin_bonds_104 import mechanic_value
 from six_star_master_battle_106 import MasterRangedKits
 from six_star_followup_battle_105 import percent_debuff
 
@@ -836,7 +837,8 @@ class SixStarRangedBattle(MasterRangedKits):
         self.ranged_heal(owner, owner, owner['hp_max']*.10)
 
     def ranged_fizz_wound(self, owner, target):
-        self.ranged_dot(owner, target, 'ranged_trident', 'bleed', .60, 2)
+        ratio = mechanic_value(self._config, owner, 'fizz_trident_dot_ratio', .60)
+        self.ranged_dot(owner, target, 'ranged_trident', 'bleed', ratio, 2)
         self.ranged_state(target, ('ranged_wound', owner['_owner_token']), 2, debuff=True, reduction=.35)
 
     def ranged_on_hit(self, owner, target, kind, ctx):

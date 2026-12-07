@@ -18,6 +18,8 @@ def init_unit(battle, unit):
     for key in tuple(unit):
         if key.startswith('_mundo_'):
             unit.pop(key, None)
+    if has_passive(unit):
+        unit['_mundo_entry_hp'] = max(1, int(unit.get('hp_max', 1)))
 
 
 def stacks(unit):
@@ -82,6 +84,8 @@ def try_heartsteel(battle, owner, target):
     raw_dmg = int(owner['hp_max'] * float(action[10]))
     if raw_dmg > 0 and target.get('hp', 0) > 0:
         battle._native_damage(owner, target, 0, 1, raw_override=raw_dmg, no_crit=True, guaranteed=True)
+    if owner.get('hp', 0) <= 0:
+        return True
 
     entry_hp = owner.setdefault('_mundo_entry_hp', max(1, int(owner.get('hp_max', 1))))
     gain = int(entry_hp * float(action[11]))

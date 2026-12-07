@@ -71,19 +71,17 @@ class CorporateMundoTests(unittest.TestCase):
             builtin_asset(cfg, assets[0]['contentDigest'], 'missing.png')
 
     def test_hp_to_attack_and_heartsteel_growth_and_scale(self):
-        b = self.battle(
-            allies=[base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)],
-            foes=[
-                base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2),
-                base_unit(self.cfg, 'A_2001_4', 60, 1, 0, .5, False, 2),
-            ],
-        )
+        mundo_tpl = base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)
+        mundo_tpl.update(hp=100000, hp_max=100000, ap=5000, pos=1500)
+        hero_tpl = base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2)
+        hero_tpl.update(hp=300000, hp_max=300000, de_ph=0, pos=1300)
+        summon_tpl = base_unit(self.cfg, 'A_2001_4', 60, 1, 0, .5, False, 2)
+        summon_tpl.update(hp=100000, hp_max=100000, de_ph=0, pos=1300)
+        b = self.battle(allies=[mundo_tpl], foes=[hero_tpl, summon_tpl])
         mundo, = b.a
         hero_foe, summon_foe = b.b
-        mundo.update(hp=100000, hp_max=100000, ap=5000, pos=1500)
-        hero_foe.update(hp=300000, hp_max=300000, de_ph=0, pos=1300)
-        summon_foe.update(hp=100000, hp_max=100000, de_ph=0, pos=1300)
 
+        self.assertEqual(mundo['_mundo_entry_hp'], 100000)
         self.assertEqual(attack_bonus(b, mundo), 5000)
         self.assertEqual(b._get_damage(mundo), 10000)
         self.assertAlmostEqual(scale_factor(b, mundo), 1.12)
@@ -120,11 +118,46 @@ class CorporateMundoTests(unittest.TestCase):
         self.assertEqual(attack_bonus(b, mundo), int(160000 * 0.07))
         self.assertAlmostEqual(scale_factor(b, mundo), 1.55)
 
-    def test_displacement_and_control_immunity_cost(self):
-        b = self.battle(allies=[base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)])
+    def test_entry_hp_snapshot_ignores_temporary_hp_buffs_and_reflect_death_stops_growth(self):
+        mundo_tpl = base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)
+        mundo_tpl.update(hp=100000, hp_max=100000, ap=5000, pos=1500)
+        foe_tpl = base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2)
+        foe_tpl.update(hp=300000, hp_max=300000, de_ph=0, pos=1300)
+        b = self.battle(allies=[mundo_tpl], foes=[foe_tpl])
         mundo, = b.a
         foe, = b.b
-        mundo.update(hp=10000, hp_max=10000, pos=1500)
+
+        # Simulate a temporary max-HP buff (like Lulu captain) before first Heartsteel proc.
+        mundo['hp_max'] = 120000
+        mundo['hp'] = 120000
+        with patch.object(b, '_roll_attack', return_value=1):
+            b._basic_attack(mundo, foe)
+        # Permanent growth must use entry_hp (100000 * 5% = 5000), not boosted 120000.
+        self.assertEqual(stacks(mundo), 1)
+        self.assertEqual(mundo['hp_max'], 125000)
+
+        # Simulate reflect-kill occurring inside Heartsteel's _native_damage call: must not resurrect Mundo.
+        b.round_index += 2
+        orig_native = b._native_damage
+
+        def reflect_kill(attacker, target, *args, **kwargs):
+            res = orig_native(attacker, target, *args, **kwargs)
+            if kwargs.get('raw_override'):
+                attacker['hp'] = 0
+            return res
+
+        with patch.object(b, '_roll_attack', return_value=1), patch.object(b, '_native_damage', side_effect=reflect_kill):
+            b._basic_attack(mundo, foe)
+        self.assertEqual(mundo['hp'], 0)
+        self.assertEqual(stacks(mundo), 1)
+        self.assertEqual(mundo['hp_max'], 125000)
+
+    def test_displacement_and_control_immunity_cost(self):
+        mundo_tpl = base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)
+        mundo_tpl.update(hp=10000, hp_max=10000, pos=1500)
+        b = self.battle(allies=[mundo_tpl])
+        mundo, = b.a
+        foe, = b.b
 
         # Displacement immunity.
         self.assertEqual(b._check_move(mundo, False, 400, forced=True), 0)
@@ -153,22 +186,19 @@ class CorporateMundoTests(unittest.TestCase):
         mundo['hp'] = 8000
         mundo['_mundo_stacks'] = 5
         for kind in ('stun', 'silence', 'root', 'camille_wild'):
-            b.control(foe, mundo, kind, 2)
+            b.control(foe, mundo, 'stun' if kind == 'stun' else kind, 2)
             self.assertIsNone(b._buff(mundo, kind))
         self.assertEqual(mundo['hp'], 8000)
 
     def test_slam_heal_ramp_and_listed_knockback_aoe(self):
-        b = self.battle(
-            rank=10,
-            allies=[base_unit(self.cfg, AID, 60, 10, 0, .5, True, 1)],
-            foes=[base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2) for _ in range(3)],
-        )
+        mundo_tpl = base_unit(self.cfg, AID, 60, 10, 0, .5, True, 1)
+        mundo_tpl.update(hp=50000, hp_max=100000, ap=5000, pos=1500)
+        foe_tpls = [base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2) for _ in range(3)]
+        for foe_tpl, pos in zip(foe_tpls, (1400, 1000, 200)):
+            foe_tpl.update(hp=200000, hp_max=200000, de_ph=0, pos=pos)
+        b = self.battle(rank=10, allies=[mundo_tpl], foes=foe_tpls)
         mundo, = b.a
         front, mid, far = b.b
-        mundo.update(hp=50000, hp_max=100000, ap=5000, pos=1500)
-        front.update(hp=200000, hp_max=200000, de_ph=0, pos=1400)
-        mid.update(hp=200000, hp_max=200000, de_ph=0, pos=1000)
-        far.update(hp=200000, hp_max=200000, de_ph=0, pos=200)
 
         with patch.object(b, '_roll_attack', return_value=1):
             self.assertTrue(b._apply_native_skill(mundo, b.b, 'skill'))
@@ -192,15 +222,16 @@ class CorporateMundoTests(unittest.TestCase):
         self.assertEqual(far['hp'], far_before)
 
     def test_ult_temp_missing_hp_regen_burn_basic_and_expiry(self):
-        b = self.battle(
-            foes=[base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2) for _ in range(2)],
-        )
+        mundo_tpl = base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)
+        mundo_tpl.update(hp=40000, hp_max=100000, ap=5000, pos=1500)
+        ally_tpl = base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .2, False, 1)
+        ally_tpl.update(hp=10000, hp_max=50000, pos=1700)
+        foe_tpls = [base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2) for _ in range(2)]
+        for foe_tpl, pos in zip(foe_tpls, (1300, 400)):
+            foe_tpl.update(hp=300000, hp_max=300000, de_ph=0, de_ma=0, pos=pos)
+        b = self.battle(allies=[mundo_tpl, ally_tpl], foes=foe_tpls)
         mundo, ally = b.a
         near_foe, far_foe = b.b
-        mundo.update(hp=40000, hp_max=100000, ap=5000, pos=1500)
-        ally.update(hp=10000, hp_max=50000, pos=1700)
-        near_foe.update(hp=300000, hp_max=300000, de_ph=0, de_ma=0, pos=1300)
-        far_foe.update(hp=300000, hp_max=300000, de_ph=0, de_ma=0, pos=400)
 
         # Cast ult: missing = 60000 -> temp_hp = +30000 (hp_max=130000, hp=70000).
         # 2 enemies in lane -> mult = 1.5 -> instant heal = (60000*0.16 + 130000*0.10)*1.5 = 33900 -> hp=103900.

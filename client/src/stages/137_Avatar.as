@@ -1729,7 +1729,6 @@ package com.meng52.game.module.avatar
             endParallelVisualBatch(batch);
             endAbilityAttack(attack);
             sennaAfterBasic(aim,attack.hits.indexOf(aim)>=0,attack.damage);
-            mundoAfterBasic(aim,attack.hits.indexOf(aim)>=0);
             for each(var hitVictim:Avatar in attack.hits)
                if(hitVictim!==aim) sennaAssist(hitVictim,true);
             emitModEvent("basic_attack",this,aim);
@@ -21921,6 +21920,7 @@ package com.meng52.game.module.avatar
             heroFx106("u:steel",target,{soundHandled:true});
             ftHit106(target,0,1,"",0,rawDmg,-1,true,true);
          }
+         if(hp <= 0) return true;
 
          var entryHp:int = abilityState.mundoEntryHp > 0 ? int(abilityState.mundoEntryHp) : Math.max(1,int(hpMax));
          abilityState.mundoEntryHp = entryHp;
@@ -31469,6 +31469,8 @@ package com.meng52.game.module.avatar
                    sennaAfterBasic(aimTarget,abilityState.rangedBasicHit,basicContext.damage);
                    for each(var sennaVictim:Avatar in basicContext.hits)
                       if(sennaVictim!==aimTarget) sennaAssist(sennaVictim,true);
+                   for each(var mundoVictim:Avatar in basicContext.hits)
+                      mundoAfterBasic(mundoVictim,true);
                    emitModEvent("basic_attack",this,aimTarget);
                    delete abilityState.rangedBasicHit;
                    if(doubleShot) lucianSecondShot106(aimTarget,primaryHit,vigilance);

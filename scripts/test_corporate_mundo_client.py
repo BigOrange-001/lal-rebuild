@@ -125,6 +125,14 @@ for (let i = 0; i < 4; i++) {
 assert.equal(mundo.abilityState.mundoUlt, undefined);
 assert.equal(mundo.hpMax, 115000);
 assert.equal(mundo.hp, 115000);
+
+// 6. Reflect-kill inside Heartsteel must not resurrect Mundo or grant a stack
+battle.roundNum = 10;
+mundo.ftHit106 = () => { mundo.hp = 0; return true; };
+assert.equal(mundo.mundoTryHeartsteel(front), true);
+assert.equal(mundo.hp, 0);
+assert.equal(mundo.abilityState.mundoStacks, 7);
+assert.equal(mundo.hpMax, 115000);
 '''
 
 
@@ -168,6 +176,9 @@ class CorporateMundoClientTests(unittest.TestCase):
         )
 
     def test_client_mundo_methods_in_node(self):
+        avatar_src = (ROOT / 'client/src/stages/137_Avatar.as').read_text(encoding='utf-8')
+        self.assertEqual(avatar_src.count('mundoAfterBasic('), 2)  # Definition + attackAimList normal basic path.
+        self.assertIn('for each(var mundoVictim:Avatar in basicContext.hits)\n                      mundoAfterBasic(mundoVictim,true);', avatar_src)
         result = subprocess.run(
             [NODE, '-e', HARNESS],
             input=json.dumps(self.methods),

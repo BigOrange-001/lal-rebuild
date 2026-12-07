@@ -61,6 +61,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 if len(tpl)>3:unit.setdefault('speed',tpl[3])
                 self.state(unit)
                 self.six_fta_init_unit(unit)
+                mundo.init_unit(self, unit)
                 if self.yasuo_passive(unit):unit['_yasuo_crit_bonus']=self._get_crit(unit)
         if any(u.get('aid') in ('A_1137_5','A_1137_6') or winter.has_skill(u,'leader_skill','dec_morde_c') for u in self.a + self.b):
             from copy import deepcopy

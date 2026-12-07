@@ -3888,6 +3888,7 @@ package com.meng52.game.module.avatar
          ftaOpening106();
          ftbOpening106();
          rangedOpening106();
+         sennaOpening();
       }
 
       public function ftCastInterrupted106() : Boolean
@@ -21902,6 +21903,55 @@ package com.meng52.game.module.avatar
          return true;
       }
 
+      private function mundoHeartsteelReady(target:Avatar) : Boolean
+      {
+         var action:Array = mundoPassive();
+         if(!action || hp <= 0 || !target || target.hp <= 0 || target.team == team) return false;
+         if(target.getType() != 1 || target.isManualSummonUnit) return false;
+         var roundNow:int = GameMap.currentMap ? int(GameMap.currentMap.roundNum) : 0;
+         var cds:Object = abilityState ? abilityState.mundoSteelCd : null;
+         var key:String = String(target.abilityIndex);
+         return !cds || cds[key] == null || roundNow >= int(cds[key]);
+      }
+
+      private function mundoPickSlamTarget(laneFoes:Array) : Avatar
+      {
+         var scoped:Avatar = ftcTauntTarget106();
+         if(scoped && laneFoes.indexOf(scoped) >= 0) return scoped;
+         var reach:int = getRange();
+         var bestTaunt:Avatar = null;
+         var bestTauntDist:int = int.MAX_VALUE;
+         var bestReady:Avatar = null;
+         var bestReadyDist:int = int.MAX_VALUE;
+         var towardOwner:int = team == 1 ? 1 : -1;
+         var front:Avatar = laneFoes[0] as Avatar;
+         for each(var candidate:Avatar in laneFoes)
+         {
+            var dist:int = Math.abs(candidate.pos - pos);
+            if(dist <= reach)
+            {
+               if(candidate.buffs && candidate.buffs["taunt"] &&
+                  (!bestTaunt || dist < bestTauntDist || (dist == bestTauntDist && candidate.abilityIndex < bestTaunt.abilityIndex)))
+               {
+                  bestTaunt = candidate;
+                  bestTauntDist = dist;
+               }
+               if(mundoHeartsteelReady(candidate) &&
+                  (!bestReady || dist < bestReadyDist || (dist == bestReadyDist && candidate.abilityIndex < bestReady.abilityIndex)))
+               {
+                  bestReady = candidate;
+                  bestReadyDist = dist;
+               }
+            }
+            if(candidate.pos * towardOwner > front.pos * towardOwner ||
+               (candidate.pos == front.pos && candidate.abilityIndex < front.abilityIndex))
+               front = candidate;
+         }
+         if(bestTaunt) return bestTaunt;
+         if(bestReady) return bestReady;
+         return front;
+      }
+
       private function mundoTryHeartsteel(target:Avatar) : Boolean
       {
          var action:Array = mundoPassive();
@@ -21939,13 +21989,21 @@ package com.meng52.game.module.avatar
       private function mundoAfterBasic(target:Avatar, hit:Boolean) : void
       {
          if(!hit || hp <= 0 || !target || !mundoPassive()) return;
-         var ult:Object = abilityState.mundoUlt;
-         if(ult && abilitySerial <= int(ult.endSerial) && target.hp > 0)
+         var ctx:Object = beginAbilityAttack(this,"passive");
+         try
          {
-            var bonus:int = int(hpMax * Number(ult.basicHpRatio));
-            if(bonus > 0) ftHit106(target,0,1,"",0,bonus,-1,true,true);
+            var ult:Object = abilityState.mundoUlt;
+            if(ult && abilitySerial <= int(ult.endSerial) && target.hp > 0)
+            {
+               var bonus:int = int(hpMax * Number(ult.basicHpRatio));
+               if(bonus > 0) ftHit106(target,0,1,"",0,bonus,-1,true,true);
+            }
+            mundoTryHeartsteel(target);
          }
-         mundoTryHeartsteel(target);
+         finally
+         {
+            endAbilityAttack(ctx);
+         }
       }
 
       private function mundoCanCast(kind:String) : Boolean
@@ -21966,14 +22024,7 @@ package com.meng52.game.module.avatar
             var healAmt:int = int(hpMax * Number(action[4]) * (1 + Number(action[5]) * count));
             if(healAmt > 0) rangedHeal106(this,healAmt);
 
-            var towardOwner:int = team == 1 ? 1 : -1;
-            var primary:Avatar = laneFoes[0] as Avatar;
-            for each(var candidate:Avatar in laneFoes)
-            {
-               if(candidate.pos * towardOwner > primary.pos * towardOwner ||
-                  (candidate.pos == primary.pos && candidate.abilityIndex < primary.abilityIndex))
-                  primary = candidate;
-            }
+            var primary:Avatar = mundoPickSlamTarget(laneFoes);
             if(Math.abs(primary.pos - pos) > 125 && !abilityState.root)
             {
                if(!abilityDash(primary)) return true;
@@ -22016,6 +22067,7 @@ package com.meng52.game.module.avatar
                      var splashHit:Boolean = ftHit106(victim,splashAtk,1,"");
                      if(splashHit && hp > 0 && victim.hp > 0 && splashHp > 0)
                         ftHit106(victim,0,1,"",0,splashHp,-1,true,true);
+                     if(splashHit && hp > 0) mundoTryHeartsteel(victim);
                   }
                }
             }
@@ -22088,11 +22140,19 @@ package com.meng52.game.module.avatar
          if(burnDmg > 0 && hp > 0)
          {
             heroFx106("u:burn",this,{soundHandled:true});
-            for each(var foe:Avatar in laneFoes)
+            var burnCtx:Object = beginAbilityAttack(this,"passive");
+            try
             {
-               if(hp <= 0) break;
-               if(foe.hp > 0 && Math.abs(foe.pos - pos) <= radius)
-                  ftHit106(foe,0,2,"",0,burnDmg,-1,true,false);
+               for each(var foe:Avatar in laneFoes)
+               {
+                  if(hp <= 0) break;
+                  if(foe.hp > 0 && Math.abs(foe.pos - pos) <= radius)
+                     ftHit106(foe,0,2,"",0,burnDmg,-1,true,false);
+               }
+            }
+            finally
+            {
+               endAbilityAttack(burnCtx);
             }
          }
       }
@@ -30670,13 +30730,32 @@ package com.meng52.game.module.avatar
          var _loc11_:* = undefined;
          _loc11_ = findAimList(param1,param2,param3,param4);
          if(param5<0 && skillB && !manualFocusTarget && _loc11_.length>1 &&
-            (avatarData.id=="A_1103_6" || avatarData.id=="A_1206_6"))
+            (avatarData.id=="A_1103_6" || avatarData.id=="A_1206_6" ||
+             (skillB.skills && skillB.skills.length && skillB.skills[0][1]=="corporate_mundo_passive")))
          {
             var best:Avatar=_loc11_[0];
-            for each(var candidate:Avatar in _loc11_)
+            if(avatarData.id=="A_1103_6" || avatarData.id=="A_1206_6")
             {
-               if(avatarData.id=="A_1206_6" && (team==1 ? candidate.pos<best.pos : candidate.pos>best.pos)) best=candidate;
-               else if(avatarData.id=="A_1103_6" && !candidate.hasModBuff("silence")) {best=candidate;break;}
+               for each(var candidate:Avatar in _loc11_)
+               {
+                  if(avatarData.id=="A_1206_6" && (team==1 ? candidate.pos<best.pos : candidate.pos>best.pos)) best=candidate;
+                  else if(avatarData.id=="A_1103_6" && !candidate.hasModBuff("silence")) {best=candidate;break;}
+               }
+            }
+            else if(!best.buffs["taunt"])
+            {
+               var hasTaunt:Boolean = false;
+               for each(var steelCandidate:Avatar in _loc11_)
+               {
+                  if(steelCandidate.buffs["taunt"]) {hasTaunt = true; break;}
+               }
+               if(!hasTaunt)
+               {
+                  for each(var readyCandidate:Avatar in _loc11_)
+                  {
+                     if(mundoHeartsteelReady(readyCandidate)) {best=readyCandidate;break;}
+                  }
+               }
             }
             _loc11_.splice(_loc11_.indexOf(best),1);
             _loc11_.unshift(best);

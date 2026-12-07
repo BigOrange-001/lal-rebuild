@@ -1106,6 +1106,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 target = choices[-1]
             elif attacker['aid'] == 'A_1103_6':
                 target = next((u for u in choices if not self._buff(u,'silence')),target)
+        elif mundo.has_passive(attacker):
+            return mundo.pick_basic_target(self, attacker, target)
         return target
 
     def _basic_attack(self, attacker, target, *, focus=False, lucian_second=False):

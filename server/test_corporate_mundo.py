@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from battle_engine import base_unit
-from corporate_mundo import AID, CAPTAIN, NORMAL, PASSIVE, builtin_asset
+from corporate_mundo import AID, CAPTAIN, NORMAL, PASSIVE, SKILLS, builtin_asset
 from corporate_mundo_battle import attack_bonus, scale_factor, stacks
 from gateway import load_game_config
 from manual_ability_sim import SkillCompleteBattle
@@ -39,13 +39,22 @@ class CorporateMundoTests(unittest.TestCase):
         self.assertEqual(cfg['skill'][CAPTAIN]['pl'][:2], [1, 3])
         self.assertEqual(cfg['skill'][PASSIVE]['pl'][:2], [0, 0])
 
+        self.assertEqual(cfg['skill'][PASSIVE]['skill'][0][9], 4)
+
         terms = hero['tipTerms105']
         self.assertIn('心之钢', terms)
         self.assertIn('彻底上市', terms)
+        for sid in SKILLS:
+            row = cfg['skill'][sid]
+            for forbidden in ('不对友军', '仅对单人', '仅作用于自身', '不致死', '无代价'):
+                self.assertNotIn(forbidden, row['info'])
+                self.assertNotIn(forbidden, row['rankInfoTemplate'])
         for sid in (NORMAL, PASSIVE):
             row = cfg['skill'][sid]
             keywords = {term for term in terms if term in row['info']}
             self.assertEqual({name for name, note in row['tipNotes105'] if note}, keywords)
+            for _, note in row['tipNotes105']:
+                self.assertNotIn('无代价', note)
 
         for rank, expected_heal, expected_atk, expected_hp in (
             (1, 0.08, 1.20, 0.12),
@@ -109,8 +118,21 @@ class CorporateMundoTests(unittest.TestCase):
             b._basic_attack(mundo, hero_foe)
             self.assertEqual(stacks(mundo), 2)
 
-            # Reach 5 stacks -> Listed (7% HP-to-ATK, scale 1.32), then verify scale caps at 1.55 while HP grows.
-            for _ in range(10):
+            # Stack 3 is not yet listed (5% HP-to-ATK); stack 4 unlocks 彻底上市 (7% HP-to-ATK).
+            b.round_index += 2
+            b._basic_attack(mundo, hero_foe)
+            self.assertEqual(stacks(mundo), 3)
+            self.assertEqual(attack_bonus(b, mundo), int(115000 * 0.05))
+            self.assertAlmostEqual(scale_factor(b, mundo), 1.24)
+
+            b.round_index += 2
+            b._basic_attack(mundo, hero_foe)
+            self.assertEqual(stacks(mundo), 4)
+            self.assertEqual(attack_bonus(b, mundo), int(120000 * 0.07))
+            self.assertAlmostEqual(scale_factor(b, mundo), 1.28)
+
+            # Verify scale caps at 1.55 while HP grows.
+            for _ in range(8):
                 b.round_index += 2
                 b._basic_attack(mundo, hero_foe)
         self.assertEqual(stacks(mundo), 12)
@@ -182,9 +204,15 @@ class CorporateMundoTests(unittest.TestCase):
         b.control(foe, mundo, 'stun', 1)
         self.assertEqual(mundo['hp'], 1)
 
-        # At 5 stacks (彻底上市), immunity has zero HP cost.
+        # At 3 stacks, immunity still charges 10% current HP.
         mundo['hp'] = 8000
-        mundo['_mundo_stacks'] = 5
+        mundo['_mundo_stacks'] = 3
+        b.control(foe, mundo, 'stun', 2)
+        self.assertEqual(mundo['hp'], 7200)
+
+        # At 4 stacks (彻底上市), immunity has zero HP cost.
+        mundo['hp'] = 8000
+        mundo['_mundo_stacks'] = 4
         for kind in ('stun', 'silence', 'root', 'camille_wild'):
             b.control(foe, mundo, 'stun' if kind == 'stun' else kind, 2)
             self.assertIsNone(b._buff(mundo, kind))
@@ -210,8 +238,9 @@ class CorporateMundoTests(unittest.TestCase):
         self.assertEqual(mid['hp'], 200000)
         self.assertEqual(far['hp'], 200000)
 
-        # Post-5 stacks: knocks front back 600 (1400 -> 800) and splashes mid (pos 1000 in [800, 1400]), not far (pos 200).
-        mundo['_mundo_stacks'] = 5
+        # Post-4 stacks: knocks front back 600 (1400 -> 800) and splashes mid (pos 1000 in [800, 1400]), not far (pos 200).
+        # Listed slam splash also triggers Heartsteel on each hit enemy hero (front + mid -> +2 stacks).
+        mundo['_mundo_stacks'] = 4
         b.round_index += 3
         mid_before = mid['hp']
         far_before = far['hp']
@@ -220,6 +249,53 @@ class CorporateMundoTests(unittest.TestCase):
         self.assertEqual(front['pos'], 800)
         self.assertLess(mid['hp'], mid_before)
         self.assertEqual(far['hp'], far_before)
+        self.assertEqual(stacks(mundo), 6)
+        self.assertIn(id(front), mundo.get('_mundo_steel_cd', {}))
+        self.assertIn(id(mid), mundo.get('_mundo_steel_cd', {}))
+
+    def test_heartsteel_target_prioritization_and_taunt(self):
+        mundo_tpl = base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)
+        mundo_tpl.update(hp=100000, hp_max=100000, ap=5000, pos=1500)
+        near_tpl = base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2)
+        near_tpl.update(hp=300000, hp_max=300000, de_ph=0, pos=1350)
+        ready_tpl = base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2)
+        ready_tpl.update(hp=300000, hp_max=300000, de_ph=0, pos=1200)
+        far_tpl = base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 2)
+        far_tpl.update(hp=300000, hp_max=300000, de_ph=0, pos=800)
+        b = self.battle(allies=[mundo_tpl], foes=[near_tpl, ready_tpl, far_tpl])
+        mundo, = b.a
+        near_foe, ready_foe, far_foe = b.b
+
+        # Put near_foe on Heartsteel CD via an opening hit, leaving ready_foe eligible within 350 range.
+        with patch.object(b, '_roll_attack', return_value=1):
+            b._basic_attack(mundo, near_foe)
+        self.assertEqual(stacks(mundo), 1)
+        self.assertIs(b._autonomous_target(mundo, near_foe), ready_foe)
+
+        # Small skill also prioritizes the in-range Heartsteel-ready hero over nearer CD enemy.
+        with patch.object(b, '_roll_attack', return_value=1):
+            self.assertTrue(b._apply_native_skill(mundo, b.b, 'skill'))
+        self.assertEqual(stacks(mundo), 2)
+
+        # Now both in-range heroes are on CD; far_foe is out of range (dist 700 > 350),
+        # so basic falls back to nearest and slam falls back to front-most (near_foe).
+        self.assertIs(b._autonomous_target(mundo, near_foe), near_foe)
+        near_before, far_before = near_foe['hp'], far_foe['hp']
+        b._skill_cd = {}
+        with patch.object(b, '_roll_attack', return_value=1):
+            self.assertTrue(b._apply_native_skill(mundo, b.b, 'skill'))
+        self.assertLess(near_foe['hp'], near_before)
+        self.assertEqual(far_foe['hp'], far_before)
+
+        # Normal taunt overrides Heartsteel prioritization on both basic attack and slam.
+        b.round_index += 3
+        b._add_buff(near_foe, 'taunt', 2)
+        self.assertIs(b._autonomous_target(mundo, near_foe), near_foe)
+        near_before, ready_before = near_foe['hp'], ready_foe['hp']
+        with patch.object(b, '_roll_attack', return_value=1):
+            self.assertTrue(b._apply_native_skill(mundo, b.b, 'skill'))
+        self.assertLess(near_foe['hp'], near_before)
+        self.assertEqual(ready_foe['hp'], ready_before)
 
     def test_ult_temp_missing_hp_regen_burn_basic_and_expiry(self):
         mundo_tpl = base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)

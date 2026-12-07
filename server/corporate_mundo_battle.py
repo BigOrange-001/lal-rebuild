@@ -69,6 +69,48 @@ def intercept_control(battle, unit, kind):
     return True
 
 
+def heartsteel_ready(battle, owner, target):
+    action = passive_action(owner)
+    if not action or owner.get('hp', 0) <= 0 or target is None or target.get('hp', 0) <= 0:
+        return False
+    if not battle.hero(target) or battle._team_number(owner) == battle._team_number(target):
+        return False
+    cd_map = owner.get('_mundo_steel_cd') or {}
+    round_now = int(getattr(battle, 'round_index', 0))
+    return round_now >= cd_map.get(id(target), -1)
+
+
+def pick_basic_target(battle, owner, target):
+    if not has_passive(owner) or owner.get('_ability_focus') is target:
+        return target
+    if target is not None and battle._buff(target, 'taunt') is not None:
+        return target
+    choices = battle.six_star_lane(owner, battle._get_range(owner), front=False)
+    for unit in choices:
+        if battle._buff(unit, 'taunt') is not None:
+            return unit
+    for unit in choices:
+        if heartsteel_ready(battle, owner, unit):
+            return unit
+    return target
+
+
+def pick_slam_target(battle, owner, lane_foes):
+    scoped = battle._scoped_taunt_target(owner)
+    if scoped is not None and any(unit is scoped for unit in lane_foes):
+        return scoped
+    reach = battle._get_range(owner)
+    in_range = [unit for unit in lane_foes if abs(unit['pos'] - owner['pos']) <= reach]
+    taunting = [unit for unit in in_range if battle._buff(unit, 'taunt') is not None]
+    if taunting:
+        return min(taunting, key=lambda unit: (abs(unit['pos'] - owner['pos']), battle.state(unit)['index']))
+    ready = [unit for unit in in_range if heartsteel_ready(battle, owner, unit)]
+    if ready:
+        return min(ready, key=lambda unit: (abs(unit['pos'] - owner['pos']), battle.state(unit)['index']))
+    toward_owner = 1 if battle._team_number(owner) == 1 else -1
+    return max(lane_foes, key=lambda unit: (unit['pos'] * toward_owner, -battle.state(unit)['index']))
+
+
 def try_heartsteel(battle, owner, target):
     action = passive_action(owner)
     if not action or owner.get('hp', 0) <= 0 or target is None:
@@ -158,8 +200,7 @@ def execute(battle, owner, kind, action):
         if heal_amt > 0:
             battle._injured(owner, heal_amt, 4, source=owner)
 
-        toward_owner = 1 if battle._team_number(owner) == 1 else -1
-        primary = max(lane_foes, key=lambda unit: (unit['pos'] * toward_owner, -battle.state(unit)['index']))
+        primary = pick_slam_target(battle, owner, lane_foes)
         if abs(primary['pos'] - owner['pos']) > 125 and not battle._rooted(owner):
             battle.dash(owner, primary)
             if owner['hp'] <= 0 or battle._skill_motion_interrupted(owner):
@@ -201,6 +242,8 @@ def execute(battle, owner, kind, action):
                     splash_hit = battle.hit(owner, victim, splash_atk, 1)
                     if splash_hit and owner['hp'] > 0 and victim.get('hp', 0) > 0 and splash_hp > 0:
                         battle._native_damage(owner, victim, 0, 1, raw_override=splash_hp, no_crit=True, guaranteed=True)
+                    if splash_hit and owner['hp'] > 0:
+                        try_heartsteel(battle, owner, victim)
         return True
 
     if kind == 'corporate_mundo_ult':

@@ -182,6 +182,13 @@ def turn_start(battle, owner):
                     battle._native_damage(owner, foe, 0, 2, raw_override=burn_dmg, no_crit=True)
 
 
+def _slam_hit(battle, owner, target, coeff):
+    if not target or target.get('hp', 0) <= 0 or owner.get('hp', 0) <= 0:
+        return False
+    battle._native_damage(owner, target, coeff, 1)
+    return bool(battle._ability_last_hit)
+
+
 def execute(battle, owner, kind, action):
     if owner.get('hp', 0) <= 0:
         return False
@@ -213,7 +220,7 @@ def execute(battle, owner, kind, action):
 
         start_pos = int(primary['pos'])
         target_team = battle._team_number(primary)
-        landed = battle.hit(owner, primary, atk_coeff, 1)
+        landed = _slam_hit(battle, owner, primary, atk_coeff)
         if landed and owner['hp'] > 0 and primary.get('hp', 0) > 0 and hp_raw > 0:
             battle._native_damage(owner, primary, 0, 1, raw_override=hp_raw, no_crit=True, guaranteed=True)
         if landed and owner['hp'] > 0:
@@ -239,7 +246,7 @@ def execute(battle, owner, kind, action):
                     continue
                 vpos = int(victim['pos'])
                 if lo <= vpos <= hi or abs(vpos - end_pos) <= area:
-                    splash_hit = battle.hit(owner, victim, splash_atk, 1)
+                    splash_hit = _slam_hit(battle, owner, victim, splash_atk)
                     if splash_hit and owner['hp'] > 0 and victim.get('hp', 0) > 0 and splash_hp > 0:
                         battle._native_damage(owner, victim, 0, 1, raw_override=splash_hp, no_crit=True, guaranteed=True)
                     if splash_hit and owner['hp'] > 0:

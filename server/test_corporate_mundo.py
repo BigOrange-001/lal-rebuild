@@ -268,8 +268,15 @@ class CorporateMundoTests(unittest.TestCase):
         b.round_index += 3
         mid_before = mid['hp']
         far_before = far['hp']
-        with patch.object(b, '_roll_attack', return_value=1):
+        with patch.object(b, '_roll_attack', return_value=1), patch.object(
+                b, '_native_damage', wraps=b._native_damage) as dmg:
             self.assertTrue(b._apply_native_skill(mundo, b.b, 'skill'))
+        # Rank-10 slam at full HP uses exact 2.00 attack coeff (not attenuated by hero_skill_output_rate_104=0.8)
+        # and exact 1.50 (2.00 * 0.75) splash attack coeff.
+        direct_mults = [c.args[2] for c in dmg.call_args_list if c.kwargs.get('raw_override') is None]
+        self.assertEqual(len(direct_mults), 2)
+        self.assertAlmostEqual(direct_mults[0], 2.00)
+        self.assertAlmostEqual(direct_mults[1], 1.50)
         self.assertEqual(front['pos'], 800)
         self.assertLess(mid['hp'], mid_before)
         self.assertEqual(far['hp'], far_before)

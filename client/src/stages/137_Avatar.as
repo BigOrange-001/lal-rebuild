@@ -2896,7 +2896,7 @@ package com.meng52.game.module.avatar
          var removed:Number = 0;
          for(var key:String in abilityState)
             if(key.indexOf("rangedGround_") == 0) removed = Math.max(removed,abilityState[key].removed);
-         return Math.max(0,value+(rangedWind106() ? 3000 : 0)-removed);
+         return Math.max(0,value+(rangedWind106() ? laughingBatmanSecondary(3000) : 0)-removed);
       }
 
       private function rangedGrowth106() : int

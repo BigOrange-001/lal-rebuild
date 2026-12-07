@@ -121,3 +121,45 @@ class LaughingBatmanClientTests(unittest.TestCase):
                                        foes=[(1, 1500 + direction * 420), (1, 1500),
                                              (1, 1500 + direction * 421), (0, 1500)],
                                        expected=[80, 80, 100, 100]))
+
+    def test_janna_dodge_aura_doubles_once_for_batman(self):
+        avatar_src = (ROOT / 'client/src/stages/137_Avatar.as').read_text(encoding='utf-8')
+        methods = {
+            name: (params, translated(avatar_src, name))
+            for name, params in (
+                ('laughingBatmanAction', ['skill', 'ability']),
+                ('laughingBatmanSecondary', ['value']),
+                ('rangedFlee106', ['value']),
+                ('getFlee', []),
+            )
+        }
+        script = r'''
+const assert = require('node:assert/strict');
+const methods = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const int = Math.trunc;
+const Tools = {toInt: v => int(Number(Number(v).toFixed(5)))};
+const GameMap = {currentMap: {}};
+const Buff = {};
+const batman = {
+  flee: 1000, hpMax: 100000, initializingFightAttributes: false, camilleWild: false,
+  buffs: {}, abilityState: {},
+  skillB: {skills: [['manual_ability', 'laughing_batman_armor', 1, '', 2.0]]},
+  getManualBattleStack() { return 0; },
+  teamTalentFlat() { return 0; },
+  ftbFleeStat106(v) { return v; },
+  ftcFlee106(v) { return v; },
+  djAura106() { return 0; },
+  rangedWind106() { return true; },
+};
+for (const [name, [params, body]] of Object.entries(methods)) {
+  batman[name] = new Function(...params, `with (this) { ${body} }`);
+}
+// 1000 * 2 (batman base) + 3000 * 2 (Janna aura) = 8000 (not 4000 or 10000).
+assert.equal(batman.getFlee(), 8000);
+batman.camilleWild = true;
+// Wild suppresses secondary multiplier -> 1000 + 3000 = 4000.
+assert.equal(batman.getFlee(), 4000);
+'''
+        result = subprocess.run([NODE, '-e', script], input=json.dumps(methods),
+                                capture_output=True, text=True, encoding='utf-8', timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)

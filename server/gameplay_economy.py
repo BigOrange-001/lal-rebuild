@@ -1096,6 +1096,9 @@ class GameplayEconomy:
             raise GameplayFault("InvalidConfig", "Tower completion reward does not match its configured floor count")
         key = self._op_key("user.get_pass_battle_gift", params)
         def mutate(p):
+            if is_activity and chapter and chapter.get('activity_kind') == 'weekly_dungeon':
+                from weekly_dungeon import refresh
+                refresh(p, self._now())
             mode = "normal" if diff == 0 else "hard" if diff == 1 else "ploy"
             score_bucket = p.setdefault("combat_score", {}).setdefault(mode, {})
             score_entry = score_bucket.get(bid)

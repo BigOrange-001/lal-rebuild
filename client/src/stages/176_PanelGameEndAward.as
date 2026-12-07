@@ -2227,6 +2227,9 @@ package com.meng52.game.ui.panel
          var _loc2_:GameMapData = null;
          var _loc5_:int = 0;
          var _loc9_:LOL_Scale9Button = null;
+         var weeklyStage:Object = GlobalData.$tempPVE_type == "status_pve_activities" ? GlobalData.$mConfig_combat_ploy[GlobalData.$tempPVE_combatID] : null;
+         var weeklyWin:Boolean = weeklyStage && weeklyStage.activity_kind == "weekly_dungeon" && GlobalData.$gameEndAwardObj.data.sign == 1;
+         if(weeklyWin && GameMapLayer.isAuto) GameMapLayer.setAuto(false);
          var _loc7_:Boolean = false;
          var _loc3_:Boolean = false;
          var _loc6_:int = 0;
@@ -2331,7 +2334,7 @@ package com.meng52.game.ui.panel
                         }
                      }
                   }
-                  if(_loc3_)
+                  if(_loc3_ && !weeklyWin)
                   {
                      _loc9_ = new LOL_Scale9Button(GlobalLanguageStr.getLanguageStr(20295),150,70,"UI_btn_normalFun_0000");
                      _loc9_.x = _loc1_;

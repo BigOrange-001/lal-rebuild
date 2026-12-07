@@ -17,6 +17,7 @@ package com.meng52.game.ui.screen
    import com.meng52.game.ui.stage.GuideTools;
    import com.meng52.game.ui.stage.LayoutUIAnimation;
    import com.meng52.net.SendServiceAMFFun;
+   import com.meng52.net.SendAndSelect;
    import com.meng52.sound.SoundManager;
    import com.meng52.utils.StarlingTools;
    import com.meng52.utils.Tools;
@@ -50,6 +51,9 @@ package com.meng52.game.ui.screen
 
       // Remembers the tab across center_pve rebuilds (e.g. back from an Abyss battle).
       public static var $abyssTab104:Boolean = false;
+
+      private static const WEEKLY_TAB:int = 4;
+      private static var weeklySelected:Boolean = false;
 
       private var mAbyss104:Sprite;
 
@@ -98,6 +102,7 @@ package com.meng52.game.ui.screen
       
       override public function onREMOVED_FROM_STAGE(param1:Event) : void
       {
+         removeEventListener("enterFrame",onWeeklyClock);
          GlobalData.$mEventDispatcher.removeEventListener("update_pve_combat_list",onUPDATE_PVE_COMBAT_LIST);
          GlobalData.$mStarling.juggler.removeTweens(this);
          this.clearAvatar();
@@ -142,7 +147,7 @@ package com.meng52.game.ui.screen
          this.removeEventListener("addedToStage",initializeHandler);
          mImg_head = getImg_headBg();
          addChild(mImg_head);
-         this.setTabBar([{
+         var tabs:Array = [{
             "label":GlobalLanguageStr.getLanguageStr(20253),
             "indexID":0
          },{
@@ -154,7 +159,12 @@ package com.meng52.game.ui.screen
          },{
             "label":"深渊回廊",
             "indexID":ABYSS_TAB_104
-         }],tabBar_changeHandler,tabBar_CREATION_COMPLETE);
+         }];
+         if(GlobalData.$mConfig_battle_ploy && GlobalData.$mConfig_battle_ploy.P_401)
+         {
+            tabs.push({"label":"周本","indexID":WEEKLY_TAB});
+         }
+         this.setTabBar(tabs,tabBar_changeHandler,tabBar_CREATION_COMPLETE);
          mTabBar.y = 20;
          mImg3_info = getImg3_info();
          mImg3_info.y = mTabBar.y + 55;
@@ -197,7 +207,7 @@ package com.meng52.game.ui.screen
          }
          if(GlobalData.$tempPVE_type_id > 0)
          {
-            mTabBar.selectedIndex = GlobalData.$tempPVE_type_id;
+            mTabBar.selectedIndex = GlobalData.$tempPVE_type_id == 2 && weeklySelected && GlobalData.$mConfig_battle_ploy.P_401 ? WEEKLY_TAB : GlobalData.$tempPVE_type_id;
          }
          else
          {
@@ -215,6 +225,29 @@ package com.meng52.game.ui.screen
             }
             tabBar_changeHandler(null);
          }
+      }
+
+      private function onWeeklyClock(event:Event) : void
+      {
+         if(refreshWeeklyView()) activeUpdate();
+      }
+
+      private function refreshWeeklyView() : Boolean
+      {
+         var now:Number = SendAndSelect.$systemTimer_nowSecond;
+         var monday:Number = Math.floor((now - 316800) / 604800) * 604800 + 316800;
+         var user:Object = GlobalData.$userData;
+         if(now <= 0 || Number(user.records.weekly_dungeon) == monday) return false;
+         for each(var chapter:Object in GlobalData.$mConfig_battle_ploy)
+         {
+            if(chapter.activity_kind == "weekly_dungeon")
+            {
+               delete user.combat_score.ploy[chapter.id];
+               delete user.ploy_cids[chapter.id];
+            }
+         }
+         user.records.weekly_dungeon = monday;
+         return true;
       }
 
       private function showAbyss104() : void
@@ -245,6 +278,7 @@ package com.meng52.game.ui.screen
       
       override public function tabBar_changeHandler(param1:Event) : void
       {
+         removeEventListener("enterFrame",onWeeklyClock);
          if(mTabBar && mTabBar.selectedIndex == ABYSS_TAB_104)
          {
             $abyssTab104 = true;
@@ -255,7 +289,13 @@ package com.meng52.game.ui.screen
          hideAbyss104();
          if(mTabBar)
          {
-            GlobalData.$tempPVE_type_id = this.mTabBar.selectedIndex;
+            weeklySelected = mTabBar.selectedIndex == WEEKLY_TAB;
+            GlobalData.$tempPVE_type_id = weeklySelected ? 2 : this.mTabBar.selectedIndex;
+            if(weeklySelected)
+            {
+               refreshWeeklyView();
+               addEventListener("enterFrame",onWeeklyClock);
+            }
             GlobalData.$tempPVE_type = GlobalFunction.getPveTypeById(GlobalData.$tempPVE_type_id);
             if(mTabBar.selectedIndex == 0 || mTabBar.selectedIndex == 1 || mTabBar.selectedIndex == 3)
             {
@@ -888,6 +928,7 @@ package com.meng52.game.ui.screen
             {
                _loc12_ = _loc9_.toString();
                _loc18_ = _loc15_[_loc12_];
+               if((_loc18_.activity_kind == "weekly_dungeon") != weeklySelected) continue;
                if(_loc18_.ulv <= GlobalData.$userData.lv + 3)
                {
                   _loc5_ = GlobalData.$mConfig_battle_ploy[_loc12_];
@@ -1043,7 +1084,7 @@ package com.meng52.game.ui.screen
          {
             GlobalData.$tempPVE_battleID_GUILD = GlobalData.$tempPVE_battleID = _loc2_[_loc7_].id;
          }
-         if(mTabBar.selectedIndex == 3 || mTabBar.selectedIndex == 2)
+         if(mTabBar.selectedIndex == 3 || mTabBar.selectedIndex == 2 || mTabBar.selectedIndex == WEEKLY_TAB)
          {
             mBtn_ran.visible = false;
             if(mTabBar.selectedIndex == 3)
@@ -1058,7 +1099,7 @@ package com.meng52.game.ui.screen
             mList_h.width = 490;
             mImg_right.x = 520;
          }
-         if(mTabBar.selectedIndex == 2)
+         if(mTabBar.selectedIndex == 2 || mTabBar.selectedIndex == WEEKLY_TAB)
          {
             mImg3_info.visible = false;
             mImg9_info.visible = true;
@@ -1213,12 +1254,12 @@ package com.meng52.game.ui.screen
          if(!_awardSprite)
          {
             _loc17_ = 230;
-            if(mTabBar.selectedIndex == 2)
+            if(mTabBar.selectedIndex == 2 || mTabBar.selectedIndex == WEEKLY_TAB)
             {
                _loc17_ = mImg9_info.y + mImg9_info.height + 45;
             }
          }
-         else if(mTabBar.selectedIndex == 2)
+         else if(mTabBar.selectedIndex == 2 || mTabBar.selectedIndex == WEEKLY_TAB)
          {
             _awardSprite.y = mImg9_info.y + mImg9_info.height;
             _loc17_ = mImg9_info.y + mImg9_info.height + 35 + _awardSprite.height;
@@ -1280,6 +1321,8 @@ package com.meng52.game.ui.screen
                      // The tower uses the normal activity list, but only the
                      // persisted frontier is selectable. Older floors remain
                      // visible for repeat runs after they are unlocked.
+                     if(_loc16_.activity_kind == "weekly_dungeon" && _loc4_ > 1 &&
+                        GlobalFunction.check_pass_combat(_loc15_ + "_" + (_loc4_ - 1),2) != 1) continue;
                      if(_loc15_ != "P_200" ||
                         _loc4_ <= Math.max(1,int(GlobalData.$userData.records.tower_floor)))
                      {

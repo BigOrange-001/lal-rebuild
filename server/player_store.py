@@ -411,6 +411,8 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
   p.setdefault('combat_score',{'normal':{},'hard':{},'ploy':{}})
   if not isinstance(p['combat_score'],dict):p['combat_score']={'normal':{},'hard':{},'ploy':{}}
   for difficulty in ('normal','hard','ploy'):p['combat_score'].setdefault(difficulty,{})
+  from weekly_dungeon import refresh
+  refresh(p,now)
   p.setdefault('task',{})
   p['records'].setdefault('everyday_gift',[])
   normalize_energy_purchase_day(p,now)

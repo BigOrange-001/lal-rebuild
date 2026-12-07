@@ -1106,7 +1106,8 @@ package com.meng52.game.module.skill
             }
             var shadowPolicy:Object=summonSkill105 ? summonSkill105.sixStarZedShadow105 : null;
             if(shadowPolicy) avatar.zedShadowConfigure105(unit,shadowPolicy);
-            unit.addBuff("summon",int(step[13]));
+            var summonTurns:int = String(step[11]) == "A_2906001_6" ? int(avatar.skinBondNumber104("dafeiyu_whale_lifetime",int(step[13]))) : int(step[13]);
+            unit.addBuff("summon",summonTurns);
             while(!shadowPolicy && retained.length >= int(step[14]))
             {
                expired = retained.shift(); expiredUnits.push(expired); expired.hp = 0;

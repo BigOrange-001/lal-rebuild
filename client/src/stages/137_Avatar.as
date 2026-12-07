@@ -61,6 +61,15 @@ package com.meng52.game.module.avatar
          }
          return value;
       }
+
+      public function equipBondNumber104(key:String, fallback:Number = 0) : Number
+      {
+         var value:Number = fallback;
+         for each(var row:Object in getEquipmentBondRows104())
+            if(row && row.mechanics && row.mechanics[key]!=null)
+               value = Math.max(value,Number(row.mechanics[key]));
+         return value;
+      }
       // END NEW SKIN BONDS 104
 
       private static var bondDefinitionSource104:Array;
@@ -955,7 +964,7 @@ package com.meng52.game.module.avatar
          {
             delete abilityState.sixTahmGrey105;
             var tahm:Array=sixFollowupPassive105("tahm");
-            if(tahm) sixFollowupHeal105(this,grey*Number(tahm[4]));
+            if(tahm) sixFollowupHeal105(this,grey*skinBondNumber104("tahm_grey_heal_ratio",Number(tahm[4])));
          }
          var link:Object=abilityState.sixMorganaLinks105;
          if(link && --link.turns<=0)
@@ -1565,10 +1574,25 @@ package com.meng52.game.module.avatar
                var launch:Number=GameMap.actionDelay;
                response.shacoDaggerSound106=true;
                heroQueueSound106("e:sdagger",launch);
-               if(observer.sixFollowupHit105(this,Number(passive[4]),2,String(passive[3])))
+               if(observer.sixFollowupHit105(this,observer.skinBondNumber104("shaco_curse_dagger_ratio",Number(passive[4])),2,String(passive[3])))
                {
                   heroQueueSound106("proc:shaco_poison",launch+HFX_E_HIT106);
                   if(hp>0) addBuff("poison",2,observer.getDamage()*Number(passive[5]),0,-1,observer);
+               }
+               var shieldRate:Number = observer.skinBondNumber104("shaco_curse_shield_ratio");
+               if(shieldRate > 0 && observer.hp > 0)
+               {
+                  var shacoRound:int = GameMap.currentMap ? GameMap.currentMap.roundNum : 0;
+                  if(observer.abilityState.shacoBondShieldRound107 !== shacoRound)
+                  {
+                     observer.abilityState.shacoBondShieldRound107 = shacoRound;
+                     observer.abilityState.shacoBondShieldCount107 = 0;
+                  }
+                  if(int(observer.abilityState.shacoBondShieldCount107) < 2)
+                  {
+                     observer.abilityState.shacoBondShieldCount107 = int(observer.abilityState.shacoBondShieldCount107) + 1;
+                     observer.addBuff("shield",1,Tools.toInt(observer.hpMax * shieldRate),0,-1,observer);
+                  }
                }
             }
             finally { endAbilityAttack(response); }
@@ -1788,6 +1812,7 @@ package com.meng52.game.module.avatar
          if(debuff)
          {
             if(target.hp <= 0 || target.s2AnnieImmune()) return false;
+            if(target.mundoInterceptControl(key)) return false;
             if(target.buffs["purify"])
             {
                target.removeBuff("purify",true);
@@ -2473,6 +2498,7 @@ package com.meng52.game.module.avatar
       {
          if(hp <= 0 || camilleWild) return;
          rangedOpening106();
+         sennaOpening();
          var kind:String = rangedKind106();
          masterTurn106(kind);
          var round:int = rangedRound106();
@@ -2644,7 +2670,7 @@ package com.meng52.game.module.avatar
 
       private function rangedFizzWound106(target:Avatar) : void
       {
-         rangedDot106(target,"rangedTrident","bleed",.60,2);
+         rangedDot106(target,"rangedTrident","bleed",skinBondNumber104("fizz_trident_dot_ratio",.60),2);
          rangedState106(target,"rangedWound_"+abilityIndex,2,{reduction:.35},true);
       }
 
@@ -2870,7 +2896,7 @@ package com.meng52.game.module.avatar
          var removed:Number = 0;
          for(var key:String in abilityState)
             if(key.indexOf("rangedGround_") == 0) removed = Math.max(removed,abilityState[key].removed);
-         return Math.max(0,value+laughingBatmanSecondary(rangedWind106() ? 3000 : 0)-removed);
+         return Math.max(0,value+(rangedWind106() ? laughingBatmanSecondary(3000) : 0)-removed);
       }
 
       private function rangedGrowth106() : int
@@ -3347,6 +3373,16 @@ package com.meng52.game.module.avatar
          }
       }
 
+      private function lucianSennaCrit107() : int
+      {
+         var bonus:int = int(skinBondNumber104("lucian_senna_double_crit"));
+         if(bonus <= 0 || !GameMap.currentMap) return 0;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            if(ally && ally !== this && ally.hp > 0 && ally.line == line && String(ally.avatarData.id).indexOf("A_1144_") == 0)
+               return bonus;
+         return 0;
+      }
+
       private function lucianSecondShot106(target:Avatar,firstHit:Boolean,vigilance:int) : void
       {
          if(firstHit)
@@ -3361,7 +3397,7 @@ package com.meng52.game.module.avatar
          var one:Vector.<Avatar> =new Vector.<Avatar>();
          one.push(target);
          var shot:Object={hit:false};
-         attackAimList(one,-1,.75,0,"FX_A_1136_PHYSICAL",false,null,-1,1,null,-1,-1,false,shot);
+         attackAimList(one,-1,skinBondNumber104("lucian_second_shot_ratio",.75),0,"FX_A_1136_PHYSICAL",false,null,-1,1,null,-1,-1,false,shot);
          if(shot.hit)
          {
             rangedReduce106(skill0,1);
@@ -3853,6 +3889,7 @@ package com.meng52.game.module.avatar
          ftaOpening106();
          ftbOpening106();
          rangedOpening106();
+         sennaOpening();
       }
 
       public function ftCastInterrupted106() : Boolean
@@ -4331,7 +4368,8 @@ package com.meng52.game.module.avatar
                else if(!abilityState.ftaBladeReady)
                {
                   abilityState.ftaBladeStacks = int(abilityState.ftaBladeStacks) + 1;
-                  if(int(abilityState.ftaBladeStacks) >= 3)
+                  var aatroxPeriod:int = Math.max(1, 3 - int(skinBondNumber104("aatrox_blade_period_reduction")));
+                  if(int(abilityState.ftaBladeStacks) >= aatroxPeriod)
                   {
                      abilityState.ftaBladeReady = true;
                      abilityState.ftaBladeStacks = 0;
@@ -6384,6 +6422,7 @@ package com.meng52.game.module.avatar
       private function abilityControl(target:Avatar, kind:String, duration:int, value:Number = 0) : void
       {
          if(!target || target.hp <= 0) return;
+         if(target.mundoInterceptControl(kind)) return;
          if(target.sixBatchKayleImmune105(kind)) return;
          if(target.s2AnnieImmune()) return;
          if(target.abilityState.channel && ["stun","silence","root","pull","push"].indexOf(kind)>=0) return;
@@ -6560,6 +6599,7 @@ package com.meng52.game.module.avatar
       private function abilityTurnStart() : Boolean
       {
          ++abilitySerial;
+         mundoTurn();
          if(abilityState.empyreanChains || abilityState.empyreanChannel) empyreanTurn();
          rangedExpire106();
          if(hp <= 0) {dead(); return true;}
@@ -8510,6 +8550,7 @@ package com.meng52.game.module.avatar
          if(group=="k") return heroFxLifeK106(local,p);
          if(group=="x") return empyreanLife(local,p);
          if(group=="s") return local=="dawn" || local=="ward" ? .82 : local=="shot" ? .26 : .54;
+         if(group=="u") return mundoLife(local);
          if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
@@ -8529,6 +8570,7 @@ package com.meng52.game.module.avatar
          else if(group=="k") heroFxSpritesK106(local,t,sx,sy,tx,ty,seed,out,p);
          else if(group=="x") empyreanSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="s") sennaSprites(local,t,sx,sy,tx,ty,out);
+         else if(group=="u") mundoSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
@@ -8549,6 +8591,7 @@ package com.meng52.game.module.avatar
          if(group=="k") return heroFxPaintK106(local);
          if(group=="x") return empyreanPaint(local);
          if(group=="s") return sennaPaint(local);
+         if(group=="u") return mundoPaint(local);
          if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
@@ -21571,6 +21614,68 @@ package com.meng52.game.module.avatar
          hfxPut106(out,"ray",cx,cy,length,width*.13,angle,fade,0xFFFFFF);
          hfxPut106(out,"sigil",sx+dx*reach,sy+dy*reach,.19+width*.12*q,.19+width*.12*q,q,fade,0xB2FFE4);
       }
+      private static function mundoLife(id:String) : Number
+      {
+         if(id=="ult") return .75;
+         if(id=="slam") return .45;
+         return .36;
+      }
+
+      private static function mundoPaint(id:String) : flash.display.BitmapData
+      {
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         if(id=="ring")
+         {
+            g.lineStyle(5,0xFFFFFF,.95);
+            g.drawCircle(64,64,46);
+            g.lineStyle(2,0xFFFFFF,.65);
+            g.drawCircle(64,64,34);
+         }
+         else if(id=="slam")
+         {
+            g.beginFill(0xFFFFFF,.9);
+            g.moveTo(16,64);g.lineTo(54,32);g.lineTo(114,64);g.lineTo(54,96);g.lineTo(16,64);
+            g.endFill();
+         }
+         else
+         {
+            g.beginFill(0xFFFFFF,.85);
+            g.drawCircle(64,64,44);
+            g.endFill();
+         }
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
+         bmp.draw(shape);
+         return bmp;
+      }
+
+      private static function mundoSprites(id:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array) : void
+      {
+         var span:Number=mundoLife(id);
+         var q:Number=hfxClamp106(t/span);
+         var fade:Number=Math.min(1,q*10,(1-q)*3.5);
+         if(id=="steel")
+         {
+            hfxPut106(out,"ring",tx,ty-10,.45+.85*hfxOut106(q),.45+.85*hfxOut106(q),q*.8,fade,0xFF7A59);
+            hfxPut106(out,"aura",tx,ty-10,.4+.35*q,.4+.35*q,0,fade*.55,0xFFD86B);
+            return;
+         }
+         if(id=="cc")
+         {
+            hfxPut106(out,"ring",sx,sy-12,.5+.55*hfxOut106(q),.5+.55*hfxOut106(q),0,fade,0x9C7CFF);
+            return;
+         }
+         if(id=="ult" || id=="burn")
+         {
+            var scale:Number=id=="ult" ? .75+.9*hfxOut106(q) : .6+.7*hfxOut106(q);
+            hfxPut106(out,"ring",sx,sy+14,scale,scale*.45,q*.4,fade,id=="ult" ? 0xFFD86B : 0xA855F7);
+            hfxPut106(out,"aura",sx,sy-10,.55+.45*q,.55+.45*q,0,fade*.45,0xFF5A5A);
+            return;
+         }
+         var angle:Number=Math.atan2(ty-sy,tx-sx);
+         hfxPut106(out,"slam",tx,ty-10,.65+.7*hfxOut106(q),.65+.7*hfxOut106(q),angle,fade,0xFFD86B);
+         hfxPut106(out,"ring",tx,ty-10,.5+.95*hfxOut106(q),.5+.95*hfxOut106(q),0,fade*.85,0xFF7A59);
+      }
       // END HERO CODE FX 106
 
       // The native Champion Camille kit uses the authored unit definitions.
@@ -21584,9 +21689,38 @@ package com.meng52.game.module.avatar
          return skill && skill.skills && skill.skills.length && skill.skills[0][1]=="senna_"+kind;
       }
 
+      private function sennaDawnNeed() : int
+      {
+         return Math.max(1,8-int(skinBondNumber104("senna_dawn_shot_reduction")));
+      }
+
+      private function sennaOpening() : void
+      {
+         if(abilityState.sennaOpened || !GameMap.currentMap || hp<=0 || !sennaSkill(skillB,"soul")) return;
+         abilityState.sennaOpened=true;
+         if(skinBondNumber104("senna_opening_bond")<=0) return;
+         var best:Avatar=null;
+         var bestLucian:Boolean=false;
+         var bestDist:int=int.MAX_VALUE;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+         {
+            if(!ally || ally===this || ally.hp<=0 || ally.line!=line) continue;
+            var isLucian:Boolean=String(ally.avatarData.id).indexOf("A_1136_")==0;
+            var dist:int=Math.abs(ally.pos-pos);
+            if(!best || (isLucian && !bestLucian) ||
+               (isLucian==bestLucian && (dist<bestDist || (dist==bestDist && ally.abilityIndex<best.abilityIndex))))
+            {
+               best=ally;
+               bestLucian=isLucian;
+               bestDist=dist;
+            }
+         }
+         if(best) abilityState.sennaPartner=best;
+      }
+
       private function sennaTryDawn() : void
       {
-         if(hp>0 && isLeader && int(abilityState.sennaShots)>=8 && sennaSkill(skill1,"dawn") && skill1.m_cooldownNum<0)
+         if(hp>0 && isLeader && int(abilityState.sennaShots)>=sennaDawnNeed() && sennaSkill(skill1,"dawn") && skill1.m_cooldownNum<0)
             skill1.checkUse();
       }
 
@@ -21616,6 +21750,7 @@ package com.meng52.game.module.avatar
             if(!owner || target.hp<=0 || owner===this || owner.hp<=0 ||
                owner.camilleWild || owner.abilityState.rangedDisarm || owner.abilityState.sennaAssisting ||
                !owner.sennaSkill(owner.skillB,"soul")) continue;
+            owner.sennaOpening();
             var state:Object=owner.abilityState;
             var linked:Boolean=state.sennaPartner===this && target.line==owner.line && Math.abs(target.pos-owner.pos)<=owner.getRange();
             if(!linked)
@@ -21656,12 +21791,13 @@ package com.meng52.game.module.avatar
             }
             heroFx106("s:beam",null,{lane:line,pos:team==1 ? 0 : GameMapConfig.LINE_POS});
             if(abilityState.sennaPartner) heroFx106("s:bond",abilityState.sennaPartner,{soundHandled:true});
+            var beamScale:Number=equipBondNumber104("senna_beam_scale",1);
             for each(unit in s2Lane(true))
-               if(unit===this || (team==1 ? unit.pos<pos : unit.pos>pos)) rangedHeal106(unit,attack*action[4]);
-            for each(unit in s2Lane()) abilityHit(unit,Number(action[5]),1,"");
+               if(unit===this || (team==1 ? unit.pos<pos : unit.pos>pos)) rangedHeal106(unit,attack*action[4]*beamScale);
+            for each(unit in s2Lane()) abilityHit(unit,Number(action[5])*beamScale,1,"");
             return true;
          }
-         if(kind!="senna_dawn" || int(abilityState.sennaShots)<8) return false;
+         if(kind!="senna_dawn" || int(abilityState.sennaShots)<sennaDawnNeed()) return false;
          abilityState.sennaShots=0;
          removeAllDebuff();
          addPurifyCharges(1);
@@ -21683,6 +21819,345 @@ package com.meng52.game.module.avatar
          return true;
       }
 
+      private function mundoSkill(skill:SkillSet, kind:String) : Boolean
+      {
+         return skill && skill.skills && skill.skills.length && skill.skills[0][1] == "corporate_mundo_" + kind;
+      }
+
+      private function mundoPassive() : Array
+      {
+         return mundoSkill(skillB,"passive") ? skillB.skills[0] as Array : null;
+      }
+
+      private function mundoStacks() : int
+      {
+         return abilityState ? int(abilityState.mundoStacks) : 0;
+      }
+
+      private function mundoListed() : Boolean
+      {
+         var action:Array = mundoPassive();
+         return action != null && mundoStacks() >= int(action[9]);
+      }
+
+      private function mundoScaleFactor() : Number
+      {
+         if(!abilityState) return 1;
+         var action:Array = mundoPassive();
+         if(!action) return 1;
+         var ult:Object = abilityState.mundoUlt;
+         var ultBonus:Number = ult && abilitySerial <= int(ult.endSerial) ? Number(ult.scaleBonus) : 0;
+         return Math.min(Number(action[6]),Number(action[4]) + Number(action[5]) * mundoStacks() + ultBonus);
+      }
+
+      private function mundoSyncScale() : void
+      {
+         if(!fightRes) return;
+         var targetScale:Number = getScale();
+         if(GameMapLayer.isFastest || !GameMapLayer.gl)
+         {
+            fightRes.scaleX = fightRes.scaleY = targetScale;
+            return;
+         }
+         GameMapLayer.gl.delayCall(function(view:DisplayObject, nextScale:Number):void {
+            if(!view || !view.parent) return;
+            var tween:Tween = new Tween(view,0.22,"easeOutBack");
+            tween.animate("scaleX",nextScale);
+            tween.animate("scaleY",nextScale);
+            GameMapLayer.gl.addTween(tween);
+         },GameMap.actionDelay,fightRes,targetScale);
+      }
+
+      private function mundoStart() : void
+      {
+         if(!mundoPassive()) return;
+         abilityState.mundoEntryHp = Math.max(1,int(hpMax));
+         abilityState.mundoStacks = 0;
+         abilityState.mundoSteelCd = {};
+         if(fightRes) fightRes.scaleX = fightRes.scaleY = getScale();
+      }
+
+      private function mundoAttackBonus() : int
+      {
+         var action:Array = mundoPassive();
+         if(!action || hpMax <= 0) return 0;
+         var ratio:Number = mundoStacks() >= int(action[9]) ? Number(action[8]) : Number(action[7]);
+         return int(hpMax * ratio);
+      }
+
+      private function mundoInterceptControl(kind:String) : Boolean
+      {
+         if(kind != "stun" && kind != "silence" && kind != "root" && kind != "camille_wild" && kind != "rangedPolymorph") return false;
+         var action:Array = mundoPassive();
+         if(!action) return false;
+         if(hp <= 0) return true;
+         if(mundoStacks() < int(action[9]) && hp > 1)
+         {
+            var cost:int = int(hp * Number(action[13]));
+            if(cost > 0)
+            {
+               hp = Math.max(1,hp - cost);
+               queueVitalBar104();
+            }
+            heroFx106("u:cc",this,{soundHandled:true});
+         }
+         return true;
+      }
+
+      private function mundoHeartsteelReady(target:Avatar) : Boolean
+      {
+         var action:Array = mundoPassive();
+         if(!action || hp <= 0 || !target || target.hp <= 0 || target.team == team) return false;
+         if(target.getType() != 1 || target.isManualSummonUnit) return false;
+         var roundNow:int = GameMap.currentMap ? int(GameMap.currentMap.roundNum) : 0;
+         var cds:Object = abilityState ? abilityState.mundoSteelCd : null;
+         var key:String = String(target.abilityIndex);
+         return !cds || cds[key] == null || roundNow >= int(cds[key]);
+      }
+
+      private function mundoPickSlamTarget(laneFoes:Array) : Avatar
+      {
+         var scoped:Avatar = ftcTauntTarget106();
+         if(scoped && laneFoes.indexOf(scoped) >= 0) return scoped;
+         var reach:int = getRange();
+         var bestTaunt:Avatar = null;
+         var bestTauntDist:int = int.MAX_VALUE;
+         var bestReady:Avatar = null;
+         var bestReadyDist:int = int.MAX_VALUE;
+         var towardOwner:int = team == 1 ? 1 : -1;
+         var front:Avatar = laneFoes[0] as Avatar;
+         for each(var candidate:Avatar in laneFoes)
+         {
+            var dist:int = Math.abs(candidate.pos - pos);
+            if(dist <= reach)
+            {
+               if(candidate.buffs && candidate.buffs["taunt"] &&
+                  (!bestTaunt || dist < bestTauntDist || (dist == bestTauntDist && candidate.abilityIndex < bestTaunt.abilityIndex)))
+               {
+                  bestTaunt = candidate;
+                  bestTauntDist = dist;
+               }
+               if(mundoHeartsteelReady(candidate) &&
+                  (!bestReady || dist < bestReadyDist || (dist == bestReadyDist && candidate.abilityIndex < bestReady.abilityIndex)))
+               {
+                  bestReady = candidate;
+                  bestReadyDist = dist;
+               }
+            }
+            if(candidate.pos * towardOwner > front.pos * towardOwner ||
+               (candidate.pos == front.pos && candidate.abilityIndex < front.abilityIndex))
+               front = candidate;
+         }
+         if(bestTaunt) return bestTaunt;
+         if(bestReady) return bestReady;
+         return front;
+      }
+
+      private function mundoTryHeartsteel(target:Avatar) : Boolean
+      {
+         var action:Array = mundoPassive();
+         if(!action || hp <= 0 || !target || target.team == team) return false;
+         if(target.getType() != 1 || target.isManualSummonUnit) return false;
+         var roundNow:int = GameMap.currentMap ? int(GameMap.currentMap.roundNum) : 0;
+         var cds:Object = abilityState.mundoSteelCd;
+         if(!cds) { cds = {}; abilityState.mundoSteelCd = cds; }
+         var key:String = String(target.abilityIndex);
+         if(cds[key] != null && roundNow < int(cds[key])) return false;
+         cds[key] = roundNow + int(action[12]);
+
+         var rawDmg:int = int(hpMax * Number(action[10]));
+         if(rawDmg > 0 && target.hp > 0)
+         {
+            heroFx106("u:steel",target,{soundHandled:true});
+            ftHit106(target,0,1,"",0,rawDmg,-1,true,true);
+         }
+         if(hp <= 0) return true;
+
+         var entryHp:int = abilityState.mundoEntryHp > 0 ? int(abilityState.mundoEntryHp) : Math.max(1,int(hpMax));
+         abilityState.mundoEntryHp = entryHp;
+         var gain:int = int(entryHp * Number(action[11]));
+         abilityState.mundoStacks = mundoStacks() + 1;
+         if(gain > 0)
+         {
+            hpMax += gain;
+            hp = Math.min(hpMax,hp + gain);
+            queueVitalBar104();
+         }
+         mundoSyncScale();
+         return true;
+      }
+
+      private function mundoAfterBasic(target:Avatar, hit:Boolean) : void
+      {
+         if(!hit || hp <= 0 || !target || !mundoPassive()) return;
+         var ctx:Object = beginAbilityAttack(this,"passive");
+         try
+         {
+            var ult:Object = abilityState.mundoUlt;
+            if(ult && abilitySerial <= int(ult.endSerial) && target.hp > 0)
+            {
+               var bonus:int = int(hpMax * Number(ult.basicHpRatio));
+               if(bonus > 0) ftHit106(target,0,1,"",0,bonus,-1,true,true);
+            }
+            mundoTryHeartsteel(target);
+         }
+         finally
+         {
+            endAbilityAttack(ctx);
+         }
+      }
+
+      private function mundoCanCast(kind:String) : Boolean
+      {
+         if(hp <= 0 || !GameMap.currentMap) return false;
+         if(kind == "corporate_mundo_slam") return s2Lane().length > 0;
+         return kind == "corporate_mundo_ult";
+      }
+
+      private function mundoCast(kind:String, skill:SkillSet) : Boolean
+      {
+         if(!mundoCanCast(kind) || !skill || !skill.skills || !skill.skills.length) return false;
+         var action:Array = skill.skills[0] as Array;
+         var laneFoes:Array = s2Lane();
+         if(kind == "corporate_mundo_slam")
+         {
+            var count:int = Math.min(int(action[6]),laneFoes.length);
+            var healAmt:int = int(hpMax * Number(action[4]) * (1 + Number(action[5]) * count));
+            if(healAmt > 0) rangedHeal106(this,healAmt);
+
+            var primary:Avatar = mundoPickSlamTarget(laneFoes);
+            if(Math.abs(primary.pos - pos) > 125 && !abilityState.root)
+            {
+               if(!abilityDash(primary)) return true;
+               if(hp <= 0) return true;
+            }
+
+            var missingPct:Number = Math.max(0,(hpMax - hp) / Math.max(1,hpMax));
+            var dmgMult:Number = 1 + Math.min(Number(action[10]),int(missingPct * 10) * Number(action[9]));
+            var atkCoeff:Number = Number(action[7]) * dmgMult;
+            var hpRaw:int = int(hpMax * Number(action[8]) * dmgMult);
+            var startPos:int = primary.pos;
+            var targetTeam:int = primary.team;
+
+            heroFx106("u:slam",primary,{soundHandled:true});
+            var landed:Boolean = ftHit106(primary,atkCoeff,1,"");
+            if(landed && hp > 0 && primary.hp > 0 && hpRaw > 0)
+               ftHit106(primary,0,1,"",0,hpRaw,-1,true,true);
+            if(landed && hp > 0) mundoTryHeartsteel(primary);
+
+            if(mundoListed() && hp > 0)
+            {
+               var pushDist:int = int(action[11]);
+               var moved:Boolean = false;
+               if(primary.hp > 0 && !primary.buffs["purify"])
+                  moved = primary.checkMove(false,pushDist,this,-1,true) > 0;
+               var endPos:int = moved ? primary.pos :
+                  Math.max(0,Math.min(GameMapConfig.LINE_POS,startPos + (targetTeam == 1 ? pushDist : -pushDist)));
+               var lo:int = Math.min(startPos,endPos);
+               var hi:int = Math.max(startPos,endPos);
+               var area:Number = skillAreaRadius(Number(action[12]));
+               var splashAtk:Number = atkCoeff * Number(action[13]);
+               var splashHp:int = int(hpRaw * Number(action[13]));
+               for each(var victim:Avatar in s2Lane())
+               {
+                  if(hp <= 0) break;
+                  if(victim === primary || victim.hp <= 0) continue;
+                  var vpos:int = victim.pos;
+                  if((vpos >= lo && vpos <= hi) || Math.abs(vpos - endPos) <= area)
+                  {
+                     var splashHit:Boolean = ftHit106(victim,splashAtk,1,"");
+                     if(splashHit && hp > 0 && victim.hp > 0 && splashHp > 0)
+                        ftHit106(victim,0,1,"",0,splashHp,-1,true,true);
+                     if(splashHit && hp > 0) mundoTryHeartsteel(victim);
+                  }
+               }
+            }
+            return true;
+         }
+         if(kind == "corporate_mundo_ult")
+         {
+            if(!abilityState.mundoEntryHp) abilityState.mundoEntryHp = Math.max(1,int(hpMax));
+            var old:Object = abilityState.mundoUlt;
+            if(old)
+            {
+               delete abilityState.mundoUlt;
+               hpMax = Math.max(1,hpMax - int(old.tempHp));
+               hp = Math.min(hpMax,hp);
+            }
+            var missing:int = Math.max(0,hpMax - hp);
+            var tempHp:int = int(missing * Number(action[4]));
+            if(tempHp > 0)
+            {
+               hpMax += tempHp;
+               hp = Math.min(hpMax,hp + tempHp);
+            }
+            var foeCount:int = Math.min(int(action[10]),laneFoes.length);
+            var healMult:Number = 1 + Number(action[9]) * foeCount;
+            var instantHeal:int = int((missing * Number(action[5]) + hpMax * Number(action[6])) * healMult);
+            if(instantHeal > 0) rangedHeal106(this,instantHeal);
+            abilityState.mundoUlt = {
+               endSerial:abilitySerial + int(action[7]),
+               tempHp:tempHp,
+               regen:Number(action[8]),
+               enemyBonus:Number(action[9]),
+               enemyCap:int(action[10]),
+               scaleBonus:Number(action[11]),
+               burnRadius:Number(action[12]),
+               burnRatio:Number(action[13]),
+               basicHpRatio:Number(action[14])
+            };
+            queueVitalBar104();
+            mundoSyncScale();
+            heroFx106("u:ult",this,{soundHandled:true});
+            return true;
+         }
+         return false;
+      }
+
+      private function mundoTurn() : void
+      {
+         var ult:Object = abilityState ? abilityState.mundoUlt : null;
+         if(!ult) return;
+         if(abilitySerial > int(ult.endSerial))
+         {
+            delete abilityState.mundoUlt;
+            var tempHp:int = int(ult.tempHp);
+            if(tempHp > 0)
+            {
+               hpMax = Math.max(1,hpMax - tempHp);
+               hp = Math.min(hpMax,hp);
+               queueVitalBar104();
+            }
+            mundoSyncScale();
+            return;
+         }
+         if(hp <= 0) return;
+         var laneFoes:Array = s2Lane();
+         var count:int = Math.min(int(ult.enemyCap),laneFoes.length);
+         var healAmt:int = int(hpMax * Number(ult.regen) * (1 + Number(ult.enemyBonus) * count));
+         if(healAmt > 0) rangedHeal106(this,healAmt);
+         var radius:Number = skillAreaRadius(Number(ult.burnRadius));
+         var burnDmg:int = int(hpMax * Number(ult.burnRatio));
+         if(burnDmg > 0 && hp > 0)
+         {
+            heroFx106("u:burn",this,{soundHandled:true});
+            var burnCtx:Object = beginAbilityAttack(this,"passive");
+            try
+            {
+               for each(var foe:Avatar in laneFoes)
+               {
+                  if(hp <= 0) break;
+                  if(foe.hp > 0 && Math.abs(foe.pos - pos) <= radius)
+                     ftHit106(foe,0,2,"",0,burnDmg,-1,true,false);
+               }
+            }
+            finally
+            {
+               endAbilityAttack(burnCtx);
+            }
+         }
+      }
+
       private function laughingBatmanAction(skill:SkillSet, ability:String) : Array
       {
          var action:Array = skill && skill.skills && skill.skills.length ? skill.skills[0] as Array : null;
@@ -21700,7 +22175,8 @@ package com.meng52.game.module.avatar
          var action:Array = laughingBatmanAction(skillB,"armor");
          if(!action || camilleWild) return;
          if(buffs.evil) { removeBuff("evil"); return; }
-         var shield:Buff = new Buff("shield",1,int(hpMax * Number(action[5])));
+         var shieldRatio:Number = equipBondNumber104("batman_shield_ratio",Number(action[5]));
+         var shield:Buff = new Buff("shield",1,int(hpMax * shieldRatio));
          shield.source = this;
          buffs["laughingBatmanShield"] = shield;
          queueVitalBar104();
@@ -21781,7 +22257,7 @@ package com.meng52.game.module.avatar
             {
                target = rear[laneId] as Avatar;
                if(!target || !abilityHit(target,Number(action[4]),3,"") || target.hp <= 0) continue;
-               target.abilityState.laughingBatmanHealUntil = target.manualOwnerActionSerial + int(action[8]);
+               target.abilityState.laughingBatmanHealUntil = target.manualOwnerActionSerial + int(skinBondNumber104("batman_heal_cut_turns",int(action[8])));
                target.abilityState.laughingBatmanHealCut = Number(action[5]);
                abilityControl(target,"sunder",int(action[8]),Number(action[6]));
                target.addManualSkillDot("laughingBatmanGrenade","poison",getDamage() * Number(action[7]),0,int(action[9]),this,6,true);
@@ -21808,7 +22284,7 @@ package com.meng52.game.module.avatar
             if(openLanes.length == 0) return true;
             var fillLane:int = map.isEnd(line) ? map.getNaerestFightLine(line) : line;
             for(laneId = 0; laneId < 3; laneId++)
-               laughingBatmanSpawn(String(action[7]),laneId < openLanes.length ? int(openLanes[laneId]) : fillLane,Number(action[5]),int(action[6]));
+               laughingBatmanSpawn(String(action[7]),laneId < openLanes.length ? int(openLanes[laneId]) : fillLane,skinBondNumber104("batman_bat_scale",Number(action[5])),int(action[6]));
             return true;
          }
          for each(foe in foes)
@@ -21940,6 +22416,11 @@ package com.meng52.game.module.avatar
                if(target!==this) fxPulse104("champ_camille_bathe",target);
                target.injured(Tools.toInt(target.hpMax*Number(action[5])),1,null,4,this,false,this,null,"",false,true);
                target.addPurifyCharges(int(action[6]));
+               if(target!==this)
+               {
+                  var rainStrong:Number=target.skinBondNumber104("camille_rain_strong");
+                  if(rainStrong>0) target.addBuff("strong",1,rainStrong,0,-1,this);
+               }
             }
             addBuff("bless",0);
             fxPulse104("champ_camille_rain",this);
@@ -21967,7 +22448,7 @@ package com.meng52.game.module.avatar
             target.injured(Tools.toInt(target.hpMax*Number(action[4])),1,null,3,this,false,this);
             return true;
          }
-         if(!camilleTrophy(String(action[4]),int(action[12]))) return false;
+         if(!camilleTrophy(String(action[4]),int(skinBondNumber104("camille_trophy_lifetime",int(action[12]))))) return false;
          var direction:int=team==1 ? 1 : -1;
          var front:Avatar=target;
          for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
@@ -22010,7 +22491,8 @@ package com.meng52.game.module.avatar
          skillB.m_cooldownNum=skillB.skillSetData.cooldown;
          addPurifyCharges(int(action[7]));
          addBuff("bless",int(action[6]),1);
-         addBuff("shield",int(action[6]),Tools.toInt(hpMax*Number(action[5])),0,-1,this);
+         var shieldRatio:Number=equipBondNumber104("camille_fmvp_shield_ratio",Number(action[5]));
+         addBuff("shield",int(action[6]),Tools.toInt(hpMax*shieldRatio),0,-1,this);
          fxPulse104("champ_camille_fmvp",this);
          abilityFeedback("FMVP","",0xFFD568);
       }
@@ -22151,7 +22633,9 @@ package com.meng52.game.module.avatar
          if(!pAction || hp<=0 || camilleWild || !GameMap.currentMap) return false;
          delete beacons[ownerKey];
          fxPulse104("champ_kaisa_detonate",target);
-         var healAmt:int=Tools.toInt(hpMax*Number(pAction[19])+getDamage()*Number(pAction[20]));
+         var healHp:Number=equipBondNumber104("kaisa_beacon_heal_hp",Number(pAction[19]));
+         var healAp:Number=equipBondNumber104("kaisa_beacon_heal_ap",Number(pAction[20]));
+         var healAmt:int=Tools.toInt(hpMax*healHp+getDamage()*healAp);
          for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
             if(ally && ally.hp>0 && ally.line==target.line)
             {
@@ -22401,7 +22885,7 @@ package com.meng52.game.module.avatar
          if(killed)
          {
             if(contributors) for each(var owner:Avatar in contributors)
-               if(owner.hp>0) {owner.abilityState.empyreanAwake=owner.abilitySerial+2;owner.abilityFeedback("虹烬觉醒");}
+               if(owner.hp>0) {owner.abilityState.empyreanAwake=owner.abilitySerial+int(owner.skinBondNumber104("varus_awake_turns",2));owner.abilityFeedback("虹烬觉醒");}
             if(abilityState.empyreanMarks) heroFxStop106("x:mark"+abilityState.empyreanMarks.length);
             delete abilityState.empyreanMarks;
             delete abilityState.empyreanContributors;
@@ -22500,7 +22984,7 @@ package com.meng52.game.module.avatar
          if(kind=="empyrean_pierce")
          {
             abilityState.empyreanChannel=Number(skill.skills[0][4]);
-            addPurifyCharges(1);
+            addPurifyCharges(int(skinBondNumber104("varus_pierce_purify",1)));
             heroFx106("x:charge",this,{soundKey:"empyrean:draw"});
             return true;
          }
@@ -22538,7 +23022,8 @@ package com.meng52.game.module.avatar
                   victim.heroFxStop106("x:mark"+marks.length);
                   delete victim.abilityState.empyreanMarks;
                   victim.heroFx106("x:burst",victim,{soundKey:"empyrean:burst"});
-                  victim.injured(int((victim.hpMax-victim.hp)*.12*marks.length),1,null,3,this,false,this);
+                  var markRatio:Number=equipBondNumber104("varus_mark_detonate_ratio",.12);
+                  victim.injured(int((victim.hpMax-victim.hp)*markRatio*marks.length),1,null,3,this,false,this);
                }
             }
             latest=Math.max(latest,GameMap.actionDelay);
@@ -23321,10 +23806,11 @@ package com.meng52.game.module.avatar
          }
          if(kind=="senna_beam") return hp>0;
          if(kind=="senna_soul") return false;
-         if(kind=="senna_dawn") return hp>0 && isLeader && int(abilityState.sennaShots)>=8;
+         if(kind=="senna_dawn") return hp>0 && isLeader && int(abilityState.sennaShots)>=sennaDawnNeed();
          if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCanCast(kind.substr(16));
          if(kind.indexOf("champion_camille_")==0) return camilleCanCast(kind.substr(17));
          if(kind.indexOf("empyrean_")==0) return empyreanCan(kind);
+         if(kind.indexOf("corporate_mundo_")==0) return mundoCanCast(kind);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaCanCast106(kind.substr(15));
          if(hp <= 0 || !GameMap.currentMap) return false;
          if(kind.indexOf("six_")==0) return sixStarCanCast105(kind,distance);
@@ -24535,6 +25021,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCast(kind.substr(16),sourceSkill as SkillSet);
          if(kind.indexOf("champion_camille_")==0) return camilleExecute(kind.substr(17),sourceSkill as SkillSet);
          if(kind.indexOf("empyrean_")==0) return empyreanCast(kind,sourceSkill as SkillSet);
+         if(kind.indexOf("corporate_mundo_")==0) return mundoCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaExecute106(kind.substr(15),sourceSkill as SkillSet);
          if(kind.indexOf("six_")==0) return sixStarExecute105(kind,effect,sourceSkill);
          if(kind.indexOf("demon_trynd_")==0) return demonExecute105(kind,sourceSkill);
@@ -27263,6 +27750,7 @@ package com.meng52.game.module.avatar
 
       public function addBuff(param1:String, param2:int, param3:Number = 0, param4:Number = 0, param5:int = -1, param6:Avatar = null) : void
       {
+         if(mundoInterceptControl(param1)) return;
          if(sixBatchKayleImmune105(param1)) return;
          if(yasuoImmune104(param1)) return;
          if(demonImmune105(param1)) return;
@@ -28047,19 +28535,20 @@ package com.meng52.game.module.avatar
 
       public function getScale() : Number
       {
+         var factor:Number = mundoScaleFactor();
          if(isBoss)
          {
-            return 1.3;
+            return 1.3 * factor;
          }
          if(!buffs)
          {
-            return 0.8;
+            return 0.8 * factor;
          }
          if(buffs["summon"])
          {
-            return 0.8;
+            return 0.8 * factor;
          }
-         return 1;
+         return factor;
       }
 
       public function getBookSkill() : SkillSet
@@ -28414,7 +28903,7 @@ package com.meng52.game.module.avatar
          if(hpMax && !initializingFightAttributes)
          {
             _loc6_ = int(ftcAttack106(ftaAttack106(_loc6_)));
-            if(GameMap.currentMap) _loc6_ = int(rangedAttack106(_loc6_));
+            if(GameMap.currentMap) _loc6_ = int(rangedAttack106(_loc6_) + mundoAttackBonus());
          }
          return Math.max(_loc6_,0);
       }
@@ -28855,7 +29344,7 @@ package com.meng52.game.module.avatar
          }
          if(GameMap.currentMap && !initializingFightAttributes)
             _loc2_ += 180*int(abilityState.masterEvil)+800*int(abilityState.masterCharge);
-         return laughingBatmanSecondary(_loc2_ + yasuoCritBonus104 + (initializingFightAttributes ? 0 : teamTalentFlat("team_crit") + ftaCrit106()+djAura106(1)+200*int(abilityState.sennaSouls)));
+         return laughingBatmanSecondary(_loc2_ + yasuoCritBonus104 + (initializingFightAttributes ? 0 : teamTalentFlat("team_crit") + ftaCrit106()+djAura106(1)+200*int(abilityState.sennaSouls)+int(abilityState.lucianSennaCrit107)));
       }
 
       public function getTough() : int
@@ -29461,6 +29950,7 @@ package com.meng52.game.module.avatar
          yasuoStart104();
          demonStart105();
          champKaisaStart106();
+         mundoStart();
          abilityState.decemberEntry=getSummonPanelSnapshot();
          ready();
          if(statisticsOwner104 && statisticsOwner104!==this) statisticsOwner104.heroFxClaim106("summon","summon",this);
@@ -29918,6 +30408,7 @@ package com.meng52.game.module.avatar
       public function checkMove(param1:Boolean, param2:int = 0, param3:Avatar = null, param4:Number = -1, param5:Boolean = false, param6:String = null) : Number
       {
          if(abilityState.sixTurret105 || param5 && abilityState.channel) return 0;
+         if(param5 && mundoPassive()) return 0;
          if(!param5 && (abilityState.empyreanChannel || avatarData.id=="A_1218_6")) return 0;
          if(abilityState.nextStorm && !param5 && param2==0) return 0;
          if(!param5 && s2LiveMark(this,"cold") && param2>0) param2=Math.round(param2*s2ColdMoveFactor());
@@ -30140,6 +30631,7 @@ package com.meng52.game.module.avatar
       {
          if(abilityState && (abilityState.sixTurret105 || !forced && abilityState.empyreanChannel)) return;
          if(forced && abilityState.channel && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
+         if(forced && mundoPassive() && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(!forced && s2LiveMark(this,"cold") && param2!=-2147483648) param2=pos+Math.round((param2-pos)*s2ColdMoveFactor());
          if(abilityState.root && !forced) return;
          var fighterMove:Boolean = !forced && isResolvingSkill();
@@ -30239,13 +30731,32 @@ package com.meng52.game.module.avatar
          var _loc11_:* = undefined;
          _loc11_ = findAimList(param1,param2,param3,param4);
          if(param5<0 && skillB && !manualFocusTarget && _loc11_.length>1 &&
-            (avatarData.id=="A_1103_6" || avatarData.id=="A_1206_6"))
+            (avatarData.id=="A_1103_6" || avatarData.id=="A_1206_6" ||
+             (skillB.skills && skillB.skills.length && skillB.skills[0][1]=="corporate_mundo_passive")))
          {
             var best:Avatar=_loc11_[0];
-            for each(var candidate:Avatar in _loc11_)
+            if(avatarData.id=="A_1103_6" || avatarData.id=="A_1206_6")
             {
-               if(avatarData.id=="A_1206_6" && (team==1 ? candidate.pos<best.pos : candidate.pos>best.pos)) best=candidate;
-               else if(avatarData.id=="A_1103_6" && !candidate.hasModBuff("silence")) {best=candidate;break;}
+               for each(var candidate:Avatar in _loc11_)
+               {
+                  if(avatarData.id=="A_1206_6" && (team==1 ? candidate.pos<best.pos : candidate.pos>best.pos)) best=candidate;
+                  else if(avatarData.id=="A_1103_6" && !candidate.hasModBuff("silence")) {best=candidate;break;}
+               }
+            }
+            else if(!best.buffs["taunt"])
+            {
+               var hasTaunt:Boolean = false;
+               for each(var steelCandidate:Avatar in _loc11_)
+               {
+                  if(steelCandidate.buffs["taunt"]) {hasTaunt = true; break;}
+               }
+               if(!hasTaunt)
+               {
+                  for each(var readyCandidate:Avatar in _loc11_)
+                  {
+                     if(mundoHeartsteelReady(readyCandidate)) {best=readyCandidate;break;}
+                  }
+               }
             }
             _loc11_.splice(_loc11_.indexOf(best),1);
             _loc11_.unshift(best);
@@ -30487,6 +30998,7 @@ package com.meng52.game.module.avatar
          var markedBasic:Boolean = false;
          var doubleShot:Boolean=false;
          var vigilance:int=0;
+         var lucianCritApplied:Boolean=false;
          if((skillBasic && (focusResponse || lucianShot || sennaSkill(skillB,"soul")) || !currentAbilityAttack()) && (param2 < 0 || param2 >= 1 && param2 <= 3))
          {
             basicContext = beginAbilityAttack(this,"basic");
@@ -30498,6 +31010,15 @@ package com.meng52.game.module.avatar
                   vigilance=int(abilityState.masterVigilance);
                   delete abilityState.masterDoubleShot;
                   delete abilityState.masterVigilance;
+               }
+               if(doubleShot || lucianShot)
+               {
+                  var lucianCrit107:int = lucianSennaCrit107();
+                  if(lucianCrit107 > 0)
+                  {
+                     abilityState.lucianSennaCrit107 = lucianCrit107;
+                     lucianCritApplied = true;
+                  }
                }
                if(demonTakeForceCrit105()) basicContext.sixForceCrit105=true;
                if(abilityState.sixFire105) sixStarSkillBegin105(basicContext,null);
@@ -31013,6 +31534,7 @@ package com.meng52.game.module.avatar
          }
          finally
          {
+            if(lucianCritApplied) delete abilityState.lucianSennaCrit107;
             if(volleyMode) GameMap.actionDelay=Math.max(volleyEnd,GameMap.actionDelay);
             if(basicContext)
             {
@@ -31027,6 +31549,8 @@ package com.meng52.game.module.avatar
                    sennaAfterBasic(aimTarget,abilityState.rangedBasicHit,basicContext.damage);
                    for each(var sennaVictim:Avatar in basicContext.hits)
                       if(sennaVictim!==aimTarget) sennaAssist(sennaVictim,true);
+                   for each(var mundoVictim:Avatar in basicContext.hits)
+                      mundoAfterBasic(mundoVictim,true);
                    emitModEvent("basic_attack",this,aimTarget);
                    delete abilityState.rangedBasicHit;
                    if(doubleShot) lucianSecondShot106(aimTarget,primaryHit,vigilance);

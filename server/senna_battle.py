@@ -1,5 +1,7 @@
 """Senna's basic-hit, ally-assist and eight-shot captain triggers."""
 
+from new_skin_bonds_104 import equipment_mechanic_value, mechanic_value
+
 
 def has_skill(unit, slot, kind):
     actions = (unit.get(slot) or {}).get('skills') or ()
@@ -10,12 +12,34 @@ def team(battle, owner):
     return battle.a if battle._team_number(owner) == 1 else battle.b
 
 
-def ready(owner):
-    return owner.get('_senna_shots', 0) >= 8 and has_skill(owner, 'leader_skill', 'dawn')
+def dawn_threshold(battle, owner):
+    reduction = int(mechanic_value(battle._config, owner, 'senna_dawn_shot_reduction', 0)) if battle is not None else 0
+    return max(1, 8 - reduction)
+
+
+def ready(owner, battle=None):
+    return owner.get('_senna_shots', 0) >= dawn_threshold(battle, owner) and has_skill(owner, 'leader_skill', 'dawn')
+
+
+def opening_bond(battle):
+    for unit in (*battle.a, *battle.b):
+        if unit['hp'] <= 0 or not has_skill(unit, 'skillB', 'soul'):
+            continue
+        if mechanic_value(battle._config, unit, 'senna_opening_bond', 0) <= 0:
+            continue
+        allies = [u for u in team(battle, unit) if u is not unit and u['hp'] > 0 and u['line'] == unit['line']]
+        if not allies:
+            continue
+        partner = min(
+            allies,
+            key=lambda u: (0 if str(u.get('aid', '')).startswith('A_1136_') else 1,
+                           abs(u['pos'] - unit['pos']), battle.state(u)['index']),
+        )
+        unit['_senna_partner'] = partner
 
 
 def try_dawn(battle, owner):
-    if owner['hp'] > 0 and ready(owner):
+    if owner['hp'] > 0 and ready(owner, battle):
         battle._use_skill_slot(owner, battle.opponents(owner), 'leader_skill', '_skill_cd_leader')
 
 
@@ -71,15 +95,16 @@ def cast(battle, owner, kind, action):
         def distance(unit):
             return (unit['pos'] - owner['pos'])**2 + ((unit['line'] - owner['line']) * spacing)**2
         owner['_senna_partner'] = min((u for u in allies if u is not owner), key=distance, default=None)
+        beam_scale = equipment_mechanic_value(battle._config, owner, 'senna_beam_scale', 1)
         forward = -1 if battle._team_number(owner) == 1 else 1
         for unit in lane:
             if unit is owner or (unit['pos'] - owner['pos']) * forward > 0:
-                battle._injured(unit, int(attack * action[4]), 4, source=owner)
+                battle._injured(unit, int(attack * action[4] * beam_scale), 4, source=owner)
         for unit in foes:
             if unit['line'] == owner['line']:
-                battle.hit(owner, unit, action[5], 1)
+                battle.hit(owner, unit, action[5] * beam_scale, 1)
         return True
-    if kind != 'senna_dawn' or not ready(owner) or not foes:
+    if kind != 'senna_dawn' or not ready(owner, battle) or not foes:
         return False
     owner['_senna_shots'] = 0
     battle._remove_all_debuff(owner)

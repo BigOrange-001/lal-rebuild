@@ -408,6 +408,16 @@
          }
       }
 
+      private function lucianSennaCrit107() : int
+      {
+         var bonus:int = int(skinBondNumber104("lucian_senna_double_crit"));
+         if(bonus <= 0 || !GameMap.currentMap) return 0;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            if(ally && ally !== this && ally.hp > 0 && ally.line == line && String(ally.avatarData.id).indexOf("A_1144_") == 0)
+               return bonus;
+         return 0;
+      }
+
       private function lucianSecondShot106(target:Avatar,firstHit:Boolean,vigilance:int) : void
       {
          if(firstHit)
@@ -422,7 +432,7 @@
          var one:Vector.<Avatar> =new Vector.<Avatar>();
          one.push(target);
          var shot:Object={hit:false};
-         attackAimList(one,-1,.75,0,"FX_A_1136_PHYSICAL",false,null,-1,1,null,-1,-1,false,shot);
+         attackAimList(one,-1,skinBondNumber104("lucian_second_shot_ratio",.75),0,"FX_A_1136_PHYSICAL",false,null,-1,1,null,-1,-1,false,shot);
          if(shot.hit)
          {
             rangedReduce106(skill0,1);

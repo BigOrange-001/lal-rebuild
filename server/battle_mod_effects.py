@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 
 from combat_rules import ratio_enabled
+from new_skin_bonds_104 import mechanic_value
 
 
 def zed_shadow_policy(battle, owner):
@@ -83,7 +84,8 @@ def execute(battle,owner,enemies,allies,skill,action,index,context):
         family=str(skill.get('skid',''))+':'+str(index)
         existing=[u for u in allies if u.get('_effect_summon_owner')==owner.get('_owner_token')
                   and u.get('_effect_summon_family')==family]
-        unit=battle._spawn_summon(owner,action[11],action[12],action[13],bounded=True,skill_level=1)
+        lifetime = int(mechanic_value(battle._config, owner, 'dafeiyu_whale_lifetime', action[13])) if action[11] == 'A_2906001_6' else action[13]
+        unit=battle._spawn_summon(owner,action[11],action[12],lifetime,bounded=True,skill_level=1)
         if unit:
             shadow = zed_shadow_policy(battle, owner)
             if shadow:

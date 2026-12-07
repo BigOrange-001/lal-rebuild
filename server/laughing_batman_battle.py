@@ -1,5 +1,7 @@
 """Ranked attacks, damage ledger and summon behavior for Laughing Batman."""
 
+from new_skin_bonds_104 import equipment_mechanic_value, mechanic_value
+
 
 def armor(unit):
     actions = ((unit or {}).get('skillB') or {}).get('skills') or ()
@@ -18,8 +20,9 @@ def shield_at_turn_start(battle, owner):
         battle._remove_buff(owner, 'evil')
         return
     from battle_engine import _Buff
+    shield_ratio = equipment_mechanic_value(battle._config, owner, 'batman_shield_ratio', action[5])
     owner.setdefault('_buffs', {})['laughing_batman_shield'] = _Buff(
-        'shield', 1, int(owner['hp_max'] * action[5]), owner)
+        'shield', 1, int(owner['hp_max'] * shield_ratio), owner)
 
 
 def record_damage(battle, source, target, taken):
@@ -68,13 +71,15 @@ def execute(battle, owner, kind, action):
                 rear[target['line']] = target
         for target in (rear[line_id] for line_id in sorted(rear)):
             if battle.hit(owner, target, coefficient, 3) and target['hp'] > 0:
-                target['_laughing_batman_heal_cut'] = target.get('_mod_owner_turn', 0) + duration, reduction
+                heal_turns = int(mechanic_value(battle._config, owner, 'batman_heal_cut_turns', duration))
+                target['_laughing_batman_heal_cut'] = target.get('_mod_owner_turn', 0) + heal_turns, reduction
                 battle._add_buff(target, 'sunder', duration, sunder, source=owner)
                 battle._add_manual_skill_dot(target, 'laughing_batman_grenade', 'poison',
                                              battle._get_damage(owner) * poison, 0, ticks, owner, 6, True)
         return bool(rear)
     if kind == 'car':
         coefficient, scale, lifetime, aid = action[4:8]
+        bat_scale = mechanic_value(battle._config, owner, 'batman_bat_scale', scale)
         for target in lane:
             battle.hit(owner, target, coefficient, 1)
         lanes = sorted({target['line'] for target in battle.opponents(owner)})[:3]
@@ -84,7 +89,7 @@ def execute(battle, owner, kind, action):
         fill_lane = min(lanes, key=lambda line_id: abs(line_id - owner['line']))
         lanes.extend([fill_lane] * (3 - len(lanes)))
         for line_id in lanes:
-            bat = battle._spawn_summon(owner, aid, scale, lifetime, skill_level=1,
+            bat = battle._spawn_summon(owner, aid, bat_scale, lifetime, skill_level=1,
                                        position_anchor={'line': line_id, 'pos': owner['pos']})
             if bat is not None:
                 bat['_skill_cd'] = bat['skill']['pl'][0]

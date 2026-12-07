@@ -1,6 +1,7 @@
 """Reference execution for Champion Camille and Golden Rain."""
 
 from mod_policy import base_aid
+from new_skin_bonds_104 import equipment_mechanic_value, mechanic_value
 
 WILD = 'camille_wild'
 
@@ -26,7 +27,8 @@ def trigger_fmvp(battle, unit, before):
     unit['_skill_cd_b'] = unit['skillB']['pl'][1]
     battle._add_buff(unit, 'purify', 0, charges)
     battle._add_buff(unit, 'bless', turns, 1)
-    battle._add_buff(unit, 'shield', turns, int(health * shield), source=unit)
+    shield_ratio = equipment_mechanic_value(battle._config, unit, 'camille_fmvp_shield_ratio', shield)
+    battle._add_buff(unit, 'shield', turns, int(health * shield_ratio), source=unit)
 
 
 def execute(battle, owner, ability, action):
@@ -40,6 +42,10 @@ def execute(battle, owner, ability, action):
             if target['hp'] > 0:
                 battle._injured(target, int(target['hp_max'] * ratio), 4, source=owner, fixed_recovery=True)
                 battle._add_buff(target, 'purify', 0, charges)
+                if target is not owner:
+                    strong = mechanic_value(battle._config, target, 'camille_rain_strong', 0)
+                    if strong > 0:
+                        battle._add_buff(target, 'strong', 1, strong, source=owner)
         battle._add_buff(owner, 'bless', 0)
         return True
 
@@ -71,7 +77,8 @@ def execute(battle, owner, ability, action):
     heroes = [unit for unit in foes if battle._get_type(unit) == 1 and not battle._buff(unit, 'summon')]
     target = max(heroes or foes, key=battle._get_damage)
     original_pos = owner['pos']
-    trophy = battle._spawn_summon(owner, trophy_aid, 1, lifetime, bounded=True, skill_level=1)
+    trophy_life = int(mechanic_value(battle._config, owner, 'camille_trophy_lifetime', lifetime))
+    trophy = battle._spawn_summon(owner, trophy_aid, 1, trophy_life, bounded=True, skill_level=1)
     if trophy is None:
         return False
     trophy['_skill_cd'] = trophy['skill']['pl'][0]

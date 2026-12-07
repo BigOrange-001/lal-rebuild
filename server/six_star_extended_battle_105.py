@@ -1,6 +1,7 @@
 """Combat rules for the latest six-star balance batch."""
 
 from battle_engine import _DEBUFFS
+from new_skin_bonds_104 import mechanic_value
 from six_star_followup_battle_105 import percent_debuff
 
 STEALABLE = ('strong', 'steel', 'armor', 'hitup', 'fleeup', 'critup',
@@ -176,9 +177,18 @@ class SixStarExtendedBattle:
         for observer in list(roster):
             shaco = self.six_batch_passive(observer, 'shaco')
             if shaco and observer['hp'] > 0 and target['hp'] > 0 and not self._buff(observer, 'camille_wild'):
+                dagger_ratio = mechanic_value(self._config, observer, 'shaco_curse_dagger_ratio', shaco[4])
+                shield_rate = mechanic_value(self._config, observer, 'shaco_curse_shield_ratio', 0)
                 with self.context(observer, 'passive'):
-                    if self.six_followup_hit(observer, target, shaco[4], 2) and target['hp'] > 0:
+                    if self.six_followup_hit(observer, target, dagger_ratio, 2) and target['hp'] > 0:
                         self._add_buff(target, 'poison', 2, self._get_damage(observer)*shaco[5], source=observer)
+                    if shield_rate > 0 and observer['hp'] > 0:
+                        st = self.state(observer)
+                        if st.get('shaco_bond_shield_round') != self.round_index:
+                            st['shaco_bond_shield_round'], st['shaco_bond_shield_count'] = self.round_index, 0
+                        if st['shaco_bond_shield_count'] < 2:
+                            st['shaco_bond_shield_count'] += 1
+                            self._add_buff(observer, 'shield', 1, int(observer['hp_max'] * shield_rate), source=observer)
 
     def six_batch_damage_received(self, target, amount, damage_type, source, dot_kind):
         state = self.state(target)

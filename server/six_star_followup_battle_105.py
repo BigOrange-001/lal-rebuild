@@ -1,5 +1,7 @@
 """Follow-up battle actions shared by the six-star reference simulation."""
 
+from new_skin_bonds_104 import mechanic_value
+
 
 IRELIA_IMMUNITIES = frozenset(('weak', 'silence', 'sunder', 'curse', 'stun'))
 def percent_debuff(ratio):
@@ -138,6 +140,7 @@ class SixStarFollowupBattle:
         grey=state.pop('six_tahm_grey',0)
         if grey and owner['hp']>0:
             factor,=self.six_followup_passive(owner,'tahm')
+            factor=mechanic_value(self._config,owner,'tahm_grey_heal_ratio',factor)
             self._injured(owner,int(grey*factor),4,source=owner)
         link=state.get('six_morgana_links')
         if link:

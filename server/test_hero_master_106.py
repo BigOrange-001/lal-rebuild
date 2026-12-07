@@ -26,7 +26,7 @@ class MasterHeroBalanceTests(TestCase):
 
     def test_panel_roster_has_131_non_abandoned_orange_heroes(self):
         applied = self.cfg['panel_balance_106']
-        self.assertEqual(len(applied), 131)
+        self.assertEqual(len(applied), 132)
         for aid, role in applied.items():
             with self.subTest(aid=aid):
                 panel = self.cfg['avatar'][aid]['pl']
@@ -34,8 +34,10 @@ class MasterHeroBalanceTests(TestCase):
                 self.assertIn(role, PANELS)
                 for i in (0, 2, 4, 6):
                     self.assertAlmostEqual(panel[i+1], panel[i]/24.5)
-        for family in ('A_1224', 'A_1225', 'A_1997', 'A_1999', 'A_4001'):
+        for family in ('A_1224', 'A_1997', 'A_1999', 'A_4001'):
             self.assertNotIn(family+'_6', applied)
+        self.assertEqual(applied['A_1225_6'], 'juggernaut')
+        self.assertEqual(self.cfg['avatar']['A_1225_6']['pl'][9], 700)
         for aid, value in (('A_1005_6',350), ('A_1027_6',750), ('A_1105_6',650)):
             self.assertEqual(self.cfg['avatar'][aid]['pl'][9], value)
 

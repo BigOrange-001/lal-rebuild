@@ -443,7 +443,8 @@
                else if(!abilityState.ftaBladeReady)
                {
                   abilityState.ftaBladeStacks = int(abilityState.ftaBladeStacks) + 1;
-                  if(int(abilityState.ftaBladeStacks) >= 3)
+                  var aatroxPeriod:int = Math.max(1, 3 - int(skinBondNumber104("aatrox_blade_period_reduction")));
+                  if(int(abilityState.ftaBladeStacks) >= aatroxPeriod)
                   {
                      abilityState.ftaBladeReady = true;
                      abilityState.ftaBladeStacks = 0;

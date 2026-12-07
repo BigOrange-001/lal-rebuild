@@ -10,3 +10,12 @@
          }
          return value;
       }
+
+      public function equipBondNumber104(key:String, fallback:Number = 0) : Number
+      {
+         var value:Number = fallback;
+         for each(var row:Object in getEquipmentBondRows104())
+            if(row && row.mechanics && row.mechanics[key]!=null)
+               value = Math.max(value,Number(row.mechanics[key]));
+         return value;
+      }

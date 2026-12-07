@@ -137,6 +137,142 @@
           }
         }
       }
+    },
+    {
+      "id": "senna_lucian_107",
+      "name": "涤魂双枪",
+      "relation": "skin",
+      "families": ["A_1144", "A_1136"],
+      "benefits": {
+        "A_1144": {
+          "mechanics": {"senna_opening_bond": 1, "senna_dawn_shot_reduction": 2},
+          "info": "开战时与本路最近友军结成初始魂契（优先卢锡安）；《破晓天光》所需普攻次数由8次降至6次。"
+        },
+        "A_1136": {
+          "mechanics": {"lucian_second_shot_ratio": 1.0, "lucian_senna_double_crit": 1500},
+          "info": "《圣光银弹》第二枪伤害由75%提高至100%攻击力；同路存在友方赛娜时，双枪两发均额外获得1500点暴击。"
+        }
+      }
+    },
+    {
+      "id": "senna_sentinels_107",
+      "name": "哨兵圣光",
+      "relation": "skin",
+      "families": ["A_1144", "A_1223", "A_1139"],
+      "benefits": {
+        "A_1144": {"stats": {"ap": 0.2, "hp": 0.2}},
+        "A_1223": {"stats": {"ap": 0.2, "hp": 0.2}},
+        "A_1139": {"stats": {"hp": 0.13333333333333333, "de_ph": 0.13333333333333333, "de_ma": 0.13333333333333333}}
+      }
+    },
+    {
+      "id": "batman_gotham_107",
+      "name": "哥谭狂宴",
+      "relation": "skin",
+      "families": ["A_1225", "A_1128", "A_1129"],
+      "benefits": {
+        "A_1225": {
+          "mechanics": {"batman_bat_scale": 0.65, "batman_heal_cut_turns": 2},
+          "info": "自爆蝙蝠继承自身面板属性由50%提高至65%；《氪石脉冲手雷》的不可驱散受疗降低持续时间由1回合延长至2回合。"
+        },
+        "A_1128": {
+          "mechanics": {"shaco_curse_dagger_ratio": 2.1, "shaco_curse_shield_ratio": 0.1},
+          "info": "《诅咒匕首》的魔法伤害由175%提高至210%攻击力；因诅咒触发匕首时，自身获得10%最大生命护盾（持续1回合，每回合最多2次）。"
+        },
+        "A_1129": {"stats": {"ap": 0.2, "hp": 0.2}}
+      }
+    },
+    {
+      "id": "batman_heroes_107",
+      "name": "超英异闻",
+      "relation": "skin",
+      "families": ["A_1225", "A_1309", "A_1311"],
+      "benefits": {
+        "A_1225": {"stats": {"hp": 0.13333333333333333, "de_ph": 0.13333333333333333, "de_ma": 0.13333333333333333}},
+        "A_1309": {"stats": {"ap": 0.2, "hp": 0.2}},
+        "A_1311": {"stats": {"ap": 0.2, "hp": 0.2}}
+      }
+    },
+    {
+      "id": "varus_darkin_107",
+      "name": "暗裔裂界",
+      "relation": "skin",
+      "families": ["A_1807", "A_1113", "A_1133"],
+      "benefits": {
+        "A_1807": {
+          "mechanics": {"varus_awake_turns": 3, "varus_pierce_purify": 2},
+          "info": "《虹烬觉醒》持续时间由2回合延长至3回合；《裂界贯星》引导开始时额外获得1层净化（共2层）。"
+        },
+        "A_1113": {
+          "mechanics": {"aatrox_blade_period_reduction": 1},
+          "info": "《赐死剑气》备好周期由每第3次普攻或施放主动技能缩短为每第2次。"
+        },
+        "A_1133": {"stats": {"ap": 0.2, "hp": 0.2}}
+      }
+    },
+    {
+      "id": "varus_prism_107",
+      "name": "次元虹光",
+      "relation": "skin",
+      "families": ["A_1807", "A_1140"],
+      "benefits": {
+        "A_1807": {"stats": {"ap": 0.14, "hp": 0.14}},
+        "A_1140": {"stats": {"ap": 0.14, "hp": 0.14}}
+      }
+    },
+    {
+      "id": "camille_junglers_107",
+      "name": "冠军野王",
+      "relation": "skin",
+      "families": ["A_1805", "A_1215"],
+      "benefits": {
+        "A_1805": {
+          "mechanics": {"camille_trophy_lifetime": 6, "camille_rain_strong": 0.15},
+          "info": "《强势开团》召唤的奖杯存续由5回合延长至6回合；奖杯释放《金色的雨》时，额外使全场友方冠军-卡密尔获得15%力量，持续1回合。"
+        },
+        "A_1215": {"stats": {"ap": 0.14, "hp": 0.14}}
+      }
+    },
+    {
+      "id": "kaisa_ig_107",
+      "name": "巅峰赛场",
+      "relation": "skin",
+      "families": ["A_1806", "A_1024", "A_1127"],
+      "benefits": {
+        "A_1806": {"stats": {"ap": 0.2, "hp": 0.2}},
+        "A_1024": {"stats": {"ap": 0.2, "hp": 0.2}},
+        "A_1127": {"stats": {"ap": 0.2, "hp": 0.2}}
+      }
+    },
+    {
+      "id": "dafeiyu_feast_107",
+      "name": "深海鲸宴",
+      "relation": "skin",
+      "families": ["A_1804", "A_1052", "A_1138"],
+      "benefits": {
+        "A_1804": {
+          "mechanics": {"dafeiyu_whale_lifetime": 4},
+          "info": "《哦鲸鲸！》召唤的鲸鲸行动存续次数由3次延长至4次。"
+        },
+        "A_1052": {
+          "mechanics": {"fizz_trident_dot_ratio": 0.8},
+          "info": "《海石三叉戟》的持续伤害由每回合60%提高至80%攻击力。"
+        },
+        "A_1138": {
+          "mechanics": {"tahm_grey_heal_ratio": 0.65},
+          "info": "《厚实表皮》的灰血回复转化率由50%提高至65%。"
+        }
+      }
+    },
+    {
+      "id": "dafeiyu_lulu_107",
+      "name": "海韵萌友",
+      "relation": "skin",
+      "families": ["A_1804", "A_1045"],
+      "benefits": {
+        "A_1804": {"stats": {"hp": 0.09333333333333334, "de_ph": 0.09333333333333334, "de_ma": 0.09333333333333334}},
+        "A_1045": {"stats": {"hp": 0.09333333333333334, "de_ph": 0.09333333333333334, "de_ma": 0.09333333333333334}}
+      }
     }
   ],
   "equipment": {
@@ -188,6 +324,102 @@
           "hp": 0.14
         },
         "info": "本人穿戴紫色狂战士胫甲时，攻击力和生命值各提高14%。"
+      }
+    ],
+    "A_1144_6": [
+      {
+        "equipment": "E_1020_6",
+        "kind": "mechanic",
+        "name": "圣枪贯光",
+        "mechanics": {"senna_beam_scale": 1.15},
+        "info": "本人穿戴圣光双枪时，《透魂圣光》的治疗与物理伤害系数各提高15%。"
+      },
+      {
+        "equipment": "E_5002_6",
+        "kind": "stats",
+        "name": "圣光疾行",
+        "stats": {"hp": 0.2},
+        "info": "本人穿戴明神靴，生命值提高20%。"
+      }
+    ],
+    "A_1225_6": [
+      {
+        "equipment": "E_4021_6",
+        "kind": "mechanic",
+        "name": "狂笑假面",
+        "mechanics": {"batman_shield_ratio": 0.26},
+        "info": "本人穿戴小丑面具时，《绝密克敌战甲》回合开始获得的护盾量由20%提高至26%最大生命。"
+      },
+      {
+        "equipment": "E_3007_6",
+        "kind": "stats",
+        "name": "暗夜披风",
+        "stats": {"hp": 0.2},
+        "info": "本人穿戴暗影羽翼，生命值提高20%。"
+      }
+    ],
+    "A_1807_6": [
+      {
+        "equipment": "E_4024_6",
+        "kind": "mechanic",
+        "name": "裂界棱心",
+        "mechanics": {"varus_mark_detonate_ratio": 0.15},
+        "info": "本人穿戴虚空吊坠时，《裂界贯星》引爆每层至高裁决印记造成的已损生命真实伤害由12%提高至15%。"
+      },
+      {
+        "equipment": "E_1032_6",
+        "kind": "stats",
+        "name": "夜陨裁决",
+        "stats": {"ap": 0.2},
+        "info": "本人穿戴夜陨，攻击力提高20%。"
+      }
+    ],
+    "A_1805_6": [
+      {
+        "equipment": "E_3003_6",
+        "kind": "mechanic",
+        "name": "冠军荣甲",
+        "mechanics": {"camille_fmvp_shield_ratio": 0.65},
+        "info": "本人穿戴王者战衣时，《FMVP》触发的护盾量由50%提高至65%最大生命。"
+      },
+      {
+        "equipment": "E_1061_6",
+        "kind": "stats",
+        "name": "绝境刃锋",
+        "stats": {"ap": 0.2},
+        "info": "本人穿戴不祥之刃，攻击力提高20%。"
+      }
+    ],
+    "A_1806_6": [
+      {
+        "equipment": "E_5006_6",
+        "kind": "mechanic",
+        "name": "猎空疾步",
+        "mechanics": {"kaisa_beacon_heal_hp": 0.1, "kaisa_beacon_heal_ap": 0.55},
+        "info": "本人穿戴影刃战靴时，《猎空信标》引爆的同路友军回复量由8%最大生命＋40%攻击提高至10%最大生命＋55%攻击。"
+      },
+      {
+        "equipment": "E_3004_6",
+        "kind": "stats",
+        "name": "冠军翼甲",
+        "stats": {"hp": 0.14, "ap": 0.14},
+        "info": "本人穿戴虚空战甲，生命值和攻击力各提高14%。"
+      }
+    ],
+    "A_1804_6": [
+      {
+        "equipment": "E_4002_6",
+        "kind": "stats",
+        "name": "深海明珠",
+        "stats": {"hp": 0.2},
+        "info": "本人穿戴碧海宝珠，生命值提高20%。"
+      },
+      {
+        "equipment": "E_5016_6",
+        "kind": "stats",
+        "name": "乘风踏浪",
+        "stats": {"ap": 0.2},
+        "info": "本人穿戴御风战靴，攻击力提高20%。"
       }
     ]
   }

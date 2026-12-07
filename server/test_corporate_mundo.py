@@ -199,6 +199,14 @@ class CorporateMundoTests(unittest.TestCase):
             self.assertIsNone(b._buff(mundo, kind))
             self.assertEqual(mundo['hp'], before - int(before * 0.10))
 
+        # Lulu polymorph via ranged_state respects transformation immunity without spending purify.
+        b._add_buff(mundo, 'purify', 2)
+        before_poly = mundo['hp']
+        self.assertFalse(b.ranged_state(mundo, 'ranged_polymorph', 2, debuff=True, attack=0.35))
+        self.assertNotIn('ranged_polymorph', b.state(mundo))
+        self.assertEqual(mundo['hp'], before_poly - int(before_poly * 0.10))
+        self.assertIsNotNone(b._buff(mundo, 'purify'))
+
         # Non-lethal at 1 HP.
         mundo['hp'] = 1
         b.control(foe, mundo, 'stun', 1)
@@ -210,13 +218,29 @@ class CorporateMundoTests(unittest.TestCase):
         b.control(foe, mundo, 'stun', 2)
         self.assertEqual(mundo['hp'], 7200)
 
-        # At 4 stacks (彻底上市), immunity has zero HP cost.
+        # At 4 stacks (彻底上市), immunity has zero HP cost (including Lulu polymorph).
         mundo['hp'] = 8000
         mundo['_mundo_stacks'] = 4
         for kind in ('stun', 'silence', 'root', 'camille_wild'):
             b.control(foe, mundo, 'stun' if kind == 'stun' else kind, 2)
             self.assertIsNone(b._buff(mundo, kind))
+        self.assertFalse(b.ranged_state(mundo, 'ranged_polymorph', 2, debuff=True, attack=0.35))
+        self.assertNotIn('ranged_polymorph', b.state(mundo))
         self.assertEqual(mundo['hp'], 8000)
+
+        # Full six-star Lulu (A_1045_6) normal skill cannot polymorph a 4-stack Mundo.
+        lulu_tpl = base_unit(self.cfg, 'A_1045_6', 60, 1, 0, .8, False, 2)
+        mundo_tpl2 = base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)
+        mundo_tpl2.update(hp=100000, hp_max=100000, ap=5000, _mundo_stacks=4)
+        b_lulu = self.battle(allies=[mundo_tpl2], foes=[lulu_tpl])
+        m2, = b_lulu.a
+        lulu, = b_lulu.b
+        m2['_mundo_stacks'] = 4
+        dmg_before = b_lulu._get_damage(m2)
+        with patch.object(b_lulu, '_roll_attack', return_value=1):
+            self.assertTrue(b_lulu._apply_native_skill(lulu, b_lulu.a, 'skill'))
+        self.assertNotIn('ranged_polymorph', b_lulu.state(m2))
+        self.assertEqual(b_lulu._get_damage(m2), dmg_before)
 
     def test_slam_heal_ramp_and_listed_knockback_aoe(self):
         mundo_tpl = base_unit(self.cfg, AID, 60, 10, 0, .5, True, 1)

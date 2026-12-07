@@ -1812,6 +1812,7 @@ package com.meng52.game.module.avatar
          if(debuff)
          {
             if(target.hp <= 0 || target.s2AnnieImmune()) return false;
+            if(target.mundoInterceptControl(key)) return false;
             if(target.buffs["purify"])
             {
                target.removeBuff("purify",true);
@@ -21886,7 +21887,7 @@ package com.meng52.game.module.avatar
 
       private function mundoInterceptControl(kind:String) : Boolean
       {
-         if(kind != "stun" && kind != "silence" && kind != "root" && kind != "camille_wild") return false;
+         if(kind != "stun" && kind != "silence" && kind != "root" && kind != "camille_wild" && kind != "rangedPolymorph") return false;
          var action:Array = mundoPassive();
          if(!action) return false;
          if(hp <= 0) return true;

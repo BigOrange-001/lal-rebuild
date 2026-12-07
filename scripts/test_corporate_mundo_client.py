@@ -44,6 +44,7 @@ function mkUnit(props) {
     fightRes: {scaleX: 1, scaleY: 1},
     heroFx106() {}, queueVitalBar104() {}, removeBuff() {}, queueRangePreview() {},
     ftcTauntTarget106() { return null; },
+    s2AnnieImmune() { return false; },
     getRange() { return this.range; },
     getType() { return 1; },
     getEffectiveActionType() { return 1; },
@@ -108,9 +109,13 @@ assert.ok(Math.abs(mundo.getScale() - 1.12) < 1e-6);
 assert.equal(mundo.mundoAttackBonus(), 5000);
 assert.equal(mundo.getDamage(), 10000);
 
-// 2. Control cost pre-4 stacks
+// 2. Control cost pre-4 stacks (including Lulu rangedPolymorph)
 assert.equal(mundo.mundoInterceptControl('stun'), true);
 assert.equal(mundo.hp, 90000);
+assert.equal(mundo.rangedState106(mundo, 'rangedPolymorph', 2, {attack: 0.35}, true), false);
+assert.equal(mundo.abilityState.rangedPolymorph, undefined);
+assert.equal(mundo.hp, 81000);
+mundo.hp = 90000;
 
 // 3. Slam pre-4 stacks: heals, single target only, triggers Heartsteel (+5000 hpMax -> 105000)
 assert.equal(mundo.mundoCast('corporate_mundo_slam', mundo.skill0), true);
@@ -130,6 +135,8 @@ battle.roundNum = 3;
 assert.equal(mundo.mundoAttackBonus(), int(105000 * 0.07));
 const preHp = mundo.hp;
 assert.equal(mundo.mundoInterceptControl('root'), true);
+assert.equal(mundo.rangedState106(mundo, 'rangedPolymorph', 2, {attack: 0.35}, true), false);
+assert.equal(mundo.abilityState.rangedPolymorph, undefined);
 assert.equal(mundo.hp, preHp);
 assert.equal(mundo.mundoCast('corporate_mundo_slam', mundo.skill0), true);
 assert.equal(front.pos, 800);
@@ -236,6 +243,7 @@ class CorporateMundoClientTests(unittest.TestCase):
             'mundoStart': [],
             'mundoAttackBonus': [],
             'mundoInterceptControl': ['kind'],
+            'rangedState106': ['target', 'key', 'rounds', 'data', 'debuff = false'],
             'mundoHeartsteelReady': ['target'],
             'mundoPickSlamTarget': ['laneFoes'],
             'mundoTryHeartsteel': ['target'],

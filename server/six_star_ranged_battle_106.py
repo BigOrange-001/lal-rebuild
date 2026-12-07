@@ -63,8 +63,15 @@ class SixStarRangedBattle(MasterRangedKits):
         unit['hp'] = min(unit['hp'], unit['hp_max'])
 
     def ranged_state(self, unit, key, rounds, *, debuff=False, **data):
-        if debuff and (unit['hp'] <= 0 or self._status_immune(unit) or self._ranged_spend_purify(unit)):
-            return False
+        if debuff:
+            if unit['hp'] <= 0 or self._status_immune(unit):
+                return False
+            if key == 'ranged_polymorph':
+                import corporate_mundo_battle as mundo
+                if mundo.intercept_control(self, unit, key):
+                    return False
+            if self._ranged_spend_purify(unit):
+                return False
         state = self.state(unit)
         state[key] = dict(until=state['serial'] + rounds, debuff=debuff, **data)
         return True

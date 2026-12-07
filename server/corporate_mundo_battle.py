@@ -1,6 +1,6 @@
 """Combat execution for Corporate Mundo (A_1808_6)."""
 
-CC_KINDS = frozenset(('stun', 'silence', 'root', 'camille_wild'))
+CC_KINDS = frozenset(('stun', 'silence', 'root', 'camille_wild', 'ranged_polymorph'))
 
 
 def passive_action(unit):
@@ -54,7 +54,7 @@ def blocks_forced_move(battle, unit):
 
 
 def intercept_control(battle, unit, kind):
-    if kind not in CC_KINDS:
+    if not isinstance(kind, str) or kind not in CC_KINDS:
         return False
     action = passive_action(unit)
     if not action:

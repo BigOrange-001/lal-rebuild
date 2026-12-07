@@ -89,6 +89,10 @@ def apply_orange_ascension_104(document):
 
 
 def builtin_asset(cfg, content_digest, path):
+    from rune_wars_volibear import builtin_asset as volibear_asset
+    custom = volibear_asset(cfg, content_digest, path)
+    if custom is not None:
+        return custom
     from corporate_mundo import builtin_asset as mundo_asset
     custom = mundo_asset(cfg, content_digest, path)
     if custom is not None:

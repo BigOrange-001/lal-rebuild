@@ -1,25 +1,25 @@
 {
-  "digest": "793a0dd35d21aa46e32a3807ddf3a90950c885d490382964224135d7f99d6bf0",
+  "digest": "10c9ad11fd99cd471736512d0fc97d40eb82764c9e3084c6f0b714f2f7b323c7",
   "assets": [
     {
       "alias": "MOD_CORPORATE_MUNDO_6",
       "kind": "image",
       "path": "corporate_mundo_portrait.png",
-      "sha256": "bb39758ce1388a2591e3298b7d331081e87155bdc9db01012e8face6a0a2100c",
-      "bytes": 6337,
+      "sha256": "12dc9a0b150f97090e937d98b847e3489d34dd1e812882b5a227e92147e99492",
+      "bytes": 326926,
       "width": 600,
       "height": 300,
       "role": "portrait",
       "packageId": "builtin.corporate_mundo",
       "version": "1.0.7",
-      "contentDigest": "793a0dd35d21aa46e32a3807ddf3a90950c885d490382964224135d7f99d6bf0"
+      "contentDigest": "10c9ad11fd99cd471736512d0fc97d40eb82764c9e3084c6f0b714f2f7b323c7"
     },
     {
       "alias": "MOD_CORPORATE_MUNDO_6_icon0000",
       "kind": "image",
       "path": "corporate_mundo_card.png",
-      "sha256": "d0bb6f1b12c2bc1190e4f25777d949ea36fa99d1e8cee5a62b4606d7037599cb",
-      "bytes": 1658,
+      "sha256": "0a2db07b261370a0f1889113520f6baf6c6ef44b73ada055991a633ffa524473",
+      "bytes": 31483,
       "width": 160,
       "height": 160,
       "role": "icon",
@@ -31,7 +31,7 @@
         112,
         128
       ],
-      "contentDigest": "793a0dd35d21aa46e32a3807ddf3a90950c885d490382964224135d7f99d6bf0"
+      "contentDigest": "10c9ad11fd99cd471736512d0fc97d40eb82764c9e3084c6f0b714f2f7b323c7"
     }
   ]
 }

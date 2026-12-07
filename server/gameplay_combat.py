@@ -21,6 +21,7 @@ from tower_rewards_103 import roll_tower_reward, roll_tower_encounter, validate_
 from material_attempts_103 import remaining as material_remaining, consume_win as consume_material_win, daily_state as material_daily, BUY_COST
 import stage_sweep
 import hero_challenge
+import weekly_dungeon
 
 
 class GameplayCombat:
@@ -227,6 +228,8 @@ class GameplayCombat:
                            "reward_seed": secrets.token_hex(32),
                            "kind":"activity" if is_activity else "main","stage": stage_copy, "created": int(self.store.clock.now()), "expires": int(self.store.clock.now())+3600,
                            "team_a": client_team_a, "team_b": enemy, "assist": copy.deepcopy(assist), "settled": False}
+                if activity_kind == weekly_dungeon.KIND:
+                    pending['weekly_period'] = profile['records'][weekly_dungeon.KIND]
                 if effective_digest(self.config):
                     pending["mod_digest"] = effective_digest(self.config)
                 profile.setdefault("pending_pve", {})[fight_id] = pending
@@ -269,6 +272,8 @@ class GameplayCombat:
         elif activity_kind == "material":
             if material_remaining(profile,cid.rsplit('_',1)[0],self.store.clock.now())<=0:
                 raise GameplayFault("ActivityAttemptsExhausted", "This material activity has no shared attempts remaining today")
+        elif activity_kind == weekly_dungeon.KIND:
+            weekly_dungeon.check_entry(profile, cid, self.store.clock.now())
         elif activity_kind == hero_challenge.KIND:
             if hero_challenge.remaining(profile, stage, self.store.clock.now()) <= 0:
                 raise stage_sweep.fault("ActivityAttemptsExhausted", "今日该英雄挑战次数已用完。")
@@ -651,6 +656,14 @@ class GameplayCombat:
         score_key = "ploy" if is_activity else "hard" if diff else "normal"
         scores = profile["combat_score"].setdefault(score_key, {})
         chapter_key = cid.rsplit("_", 1)[0]
+        weekly = is_activity and stage.get('activity_kind') == weekly_dungeon.KIND
+        if weekly:
+            now = self.store.clock.now()
+            if pending['weekly_period'] != weekly_dungeon.week_key(now):
+                raise GameplayFault('WeeklyPeriodEnded', '周本已重置，请重新进入。')
+            weekly_dungeon.check_entry(profile, cid, now)
+            if sign == 1 and not score:
+                raise GameplayFault('InvalidResult', '周本胜利至少需要一星。')
         if sign==1 and is_activity and stage.get('activity_kind')=='material':
             consume_material_win(profile,chapter_key,self.store.clock.now())
         if sign==1 and is_activity and stage.get('activity_kind')==hero_challenge.KIND:
@@ -679,6 +692,7 @@ class GameplayCombat:
                 ploy_cids=profile.setdefault("ploy_cids",{}).setdefault(activity_key,[])
                 first_clear=cid not in ploy_cids
                 if first_clear: ploy_cids.append(cid)
+                if weekly: first_clear = False
                 next_cid=cid
                 counter_key="combat_ploy"
             else:
@@ -713,6 +727,12 @@ class GameplayCombat:
             exp_gain = max(0, int(int(stage.get("exp", 0)) * first_rate * exp_factor))
             authored_reward = stage.get("reward", {})
             reward = copy.deepcopy({k:v for k,v in authored_reward.items() if k in {"gold","coin","score","medal","mark","attrs","avatar_exp","items","heroes"}})
+            if weekly:
+                rng = self._reward_rng(uid, fight_id, pending, 'weekly-equipment')
+                reward['items'] = [
+                    {'eid': rng.choice(stage['weekly_equips']), 'num': 1}
+                    for _ in range(stage.get('weekly_equip_count', 1))
+                ]
             reward["gold"] = amount_gold
             reward["exp"] = exp_gain
             if is_activity and stage.get("activity_kind") == "material" and stage.get("activity_avatar_exp"):

@@ -349,6 +349,10 @@ package com.meng52.game.ui.element
          {
             this.mLimit = int(GlobalFunction.getMaterialChallenge(String(this.data.id)).remaining);
          }
+         if(this.data.activity_kind == "weekly_dungeon")
+         {
+            this.mLimit = GlobalFunction.check_pass_combat(String(data.id),2) == 1 ? 0 : 1;
+         }
          var _loc37_:Number = 140;
          this.mTxt_str0 = GlobalTextStyle.getTextField(GlobalLanguageStr.getLanguageStr(20032,_loc13_.getEnergy(diff)),20,_loc27_,"left",_loc37_,35);
          this.mTxt_str0.touchable = false;
@@ -356,6 +360,7 @@ package com.meng52.game.ui.element
          this.mTxt_str0.y = this.mTxt_title.y + 35 + 10;
          mBaseSpr.addChild(this.mTxt_str0);
          this.mTxt_num = GlobalTextStyle.getTextField(GlobalLanguageStr.getLanguageStr(20031,mLimit),20,_loc27_,"left",200,35);
+         if(this.data.activity_kind == "weekly_dungeon") this.mTxt_num.text = mLimit > 0 ? "本周可挑战" : "本周已通关";
          this.mTxt_num.touchable = false;
          this.mTxt_num.x = this.mTxt_str0.x + _loc37_ + 5;
          this.mTxt_num.y = this.mTxt_str0.y;
@@ -437,7 +442,7 @@ package com.meng52.game.ui.element
             mBaseSpr.addChild(_loc12_);
             mColumnBottom = Math.max(mColumnBottom,_loc22_.y + _loc22_.height,_loc31_.y + _loc31_.height);
          }
-         var _loc9_:Number = _loc13_.getUserPower(diff);
+         var _loc9_:Number = this.data.activity_kind == "weekly_dungeon" ? Number(this.data.recommended_power) : _loc13_.getUserPower(diff);
          var _loc14_:Array = [_loc10_,_loc10_,_loc10_,_loc10_];
          if(rndList)
          {
@@ -732,7 +737,8 @@ package com.meng52.game.ui.element
                }
                else
                {
-                  if(this.data.activity_kind == "material") onMaterialBuy(param1);
+                  if(this.data.activity_kind == "weekly_dungeon") GlobalFunction.popError("本周已经通关该关卡。");
+                  else if(this.data.activity_kind == "material") onMaterialBuy(param1);
                   else GlobalFunction.popError(GlobalLanguageStr.getLanguageStr(90031));
                }
             }

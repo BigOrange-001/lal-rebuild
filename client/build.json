@@ -338,7 +338,7 @@
       "index": 56,
       "class": "com.meng52.game.ui.screen.PanelCenterPVE",
       "source": "client/src/stages/054_PanelCenterPVE.as",
-      "source_sha256": "dd5e52a8cd9fad406e67528cd0baad521bcf116b19822d9fbe6307f700ca80d3"
+      "source_sha256": "68d98fe0ce31a1cb0cc45b73223ed03bbae1cb3f18213f8019da2224bb744bcb"
     },
     {
       "index": 57,
@@ -350,7 +350,7 @@
       "index": 58,
       "class": "com.meng52.game.ui.element.ItemPVEcombat",
       "source": "client/src/stages/056_ItemPVEcombat.as",
-      "source_sha256": "04cc17f2b764e8527357592c4b1481db4c1a1defcd5fe8a3326bdfb43f9d8a97"
+      "source_sha256": "e0e819fd68546f95bdc7a0a792edb20868d069876a0db5376ba6ee0238f791e5"
     },
     {
       "index": 59,
@@ -1070,7 +1070,7 @@
       "index": 177,
       "class": "com.meng52.game.ui.panel.PanelGameEndAward",
       "source": "client/src/stages/176_PanelGameEndAward.as",
-      "source_sha256": "cad6a644b2820515ffc6569f021894b7cde192dc64196fc4a391f1586947eb9e"
+      "source_sha256": "7ebc49c573b7a8531063ba98f67cc72b65eacb9a2fa5a81327d4ab3479688003"
     },
     {
       "index": 178,

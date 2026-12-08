@@ -235,12 +235,11 @@
 
       private function ftcRammusQuake106(action:Array, effect:String) : Boolean
       {
-         for each(var target:Avatar in ftcArea106(350))
-         {
-            if(!ftcStrike106(target,action[4],2,"FX_FT_RAMMUS_QUAKE_HIT") || target.hp<=0 || target.s2AnnieImmune()) continue;
-            if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
+         resolveAreaImpact106(ftcArea106(350),function(target:Avatar):void {
+            if(!ftcStrike106(target,action[4],2,"FX_FT_RAMMUS_QUAKE_HIT") || target.hp<=0 || target.s2AnnieImmune()) return;
+            if(target.buffs.purify) { target.removeBuff("purify",true); return; }
             target.abilityState.ftcRammusFlee={amount:action[5],until:target.abilitySerial+2,debuff:true};
-         }
+         });
          fxPulse104("ft_rammus_quake");
          abilityState.ftcRammusQuake={until:abilitySerial+2,charges:4,ratio:action[6],effect:effect};
          return true;
@@ -272,8 +271,9 @@
             owner.fxPulse104("ft_rammus_after");
             try
             {
-               for each(var target:Avatar in owner.ftcArea106(350))
+               owner.resolveAreaImpact106(owner.ftcArea106(350),function(target:Avatar):void {
                   owner.ftcStrike106(target,1,2,"FX_FT_RAMMUS_AFTER_HIT",0,defense*Number(quake.ratio),defense);
+               });
             }
             finally { endAbilityAttack(response); }
          }
@@ -307,8 +307,9 @@
             var previous:int=target.pos;
             target.checkMove(false,800,this,-1,true);
             if(target.pos==previous) continue;
-            for each(var foe:Avatar in ftcArea106(250,target,false,[target]))
+            resolveAreaImpact106(ftcArea106(250,target,false,[target]),function(foe:Avatar):void {
                ftcStrike106(foe,0,1,"FX_FT_POPPY_LAND",action[5],-1,-1,true);
+            });
          }
          return true;
       }
@@ -380,9 +381,10 @@
             fxPulse104("ft_nunu_burst");
             try
             {
-               for each(target in ftcArea106(350))
+               resolveAreaImpact106(ftcArea106(350),function(target:Avatar):void {
                   if(ftcStrike106(target,Number(pending.ratio)*(1+sated*Number(pending.bonus)),2,"FX_FT_NUNU_BLAST") && sated>=3)
                      abilityControl(target,"stun",1);
+               });
             }
             finally { endAbilityAttack(ctx); }
          }

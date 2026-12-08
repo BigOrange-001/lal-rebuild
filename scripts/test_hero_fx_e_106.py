@@ -284,7 +284,7 @@ class HeroFxGroupETests(unittest.TestCase):
         avatar = (ROOT / AVATAR).read_text('utf8')
         script = r"""const assert=require("node:assert/strict"), int=Math.trunc;
 const HFX_E_HIT106=.47,TIMED_HIT_FX106="timed_hit106",GameMap={actionDelay:0},GameMapLayer={isFastest:true};
-const parallelVisualBatches=[],attack={}, currentAbilityAttack=()=>attack;
+const parallelVisualBatches=[],attack={hits:[],damage:0}, currentAbilityAttack=()=>attack;
 function beginParallelVisualBatch(){BEGIN}
 function setParallelVisualWave(batch,wave,step=.15){WAVE}
 function prepareParallelVisualTarget(target,hit){TARGET}
@@ -292,6 +292,8 @@ function endParallelVisualBatch(batch){END}
 const targets=[{pos:100},{pos:200},{pos:650}], fx=[], hits=[];
 function sixStarLane105(){return targets}
 function sixBatchPassive105(){return [0,0,0,"FX_A_1120_MAGIC",1,2,.5]}
+function sennaAfterBasic(){}
+function sennaAssist(){}
 function trueSkillCoefficient104(n){return n}
 function beginAbilityAttack(){return attack}
 function endAbilityAttack(){}

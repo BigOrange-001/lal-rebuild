@@ -152,6 +152,12 @@ def main():
                 encode(key, render(key, layers, profiles))
     for key in december_sound_106.SCORE:
         encode(key, december_sound_106.render(key, RATE))
+    recordings = DESIGN / "recordings"
+    for key in json.loads((recordings / "events.json").read_text("utf-8")):
+        if key in index:
+            raise ValueError("duplicate sampled cue " + key)
+        clip = (recordings / (key.replace(":", "_") + ".mp3")).read_bytes()
+        append(key, clip)
     header = json.dumps(index,separators=(",",":")).encode()
     DEST.write_bytes(struct.pack(">I",len(header))+header+payload)
     print(f"{len(index)} cues, {DEST.stat().st_size} bytes")

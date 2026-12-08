@@ -57,8 +57,8 @@ class CorporateMundoTests(unittest.TestCase):
                 self.assertNotIn('无代价', note)
 
         for rank, expected_heal, expected_atk, expected_hp in (
-            (1, 0.08, 1.20, 0.12),
-            (10, 0.14, 2.00, 0.22),
+            (1, 0.08, 1.20, 0.168),
+            (10, 0.16, 2.40, 0.336),
         ):
             unit = base_unit(cfg, AID, 60, rank, 0, .5, True, 1)
             action = unit['skill']['skills'][0]
@@ -91,8 +91,8 @@ class CorporateMundoTests(unittest.TestCase):
         hero_foe, summon_foe = b.b
 
         self.assertEqual(mundo['_mundo_entry_hp'], 100000)
-        self.assertEqual(attack_bonus(b, mundo), 5000)
-        self.assertEqual(b._get_damage(mundo), 10000)
+        self.assertEqual(attack_bonus(b, mundo), 7000)
+        self.assertEqual(b._get_damage(mundo), 12000)
         self.assertAlmostEqual(scale_factor(b, mundo), 1.12)
 
         with patch.object(b, '_roll_attack', return_value=1):
@@ -106,7 +106,7 @@ class CorporateMundoTests(unittest.TestCase):
             self.assertEqual(mundo['hp_max'], 105000)
             self.assertEqual(mundo['hp'], 105000)
             self.assertAlmostEqual(scale_factor(b, mundo), 1.16)
-            self.assertEqual(attack_bonus(b, mundo), int(105000 * 0.05))
+            self.assertEqual(attack_bonus(b, mundo), int(105000 * 0.07))
 
             # Same hero within 2 rounds does not trigger.
             b.round_index += 1
@@ -118,17 +118,17 @@ class CorporateMundoTests(unittest.TestCase):
             b._basic_attack(mundo, hero_foe)
             self.assertEqual(stacks(mundo), 2)
 
-            # Stack 3 is not yet listed (5% HP-to-ATK); stack 4 unlocks 彻底上市 (7% HP-to-ATK).
+            # Stack 3 is not yet listed (7% HP-to-ATK); stack 4 unlocks 彻底上市 (9.8% HP-to-ATK).
             b.round_index += 2
             b._basic_attack(mundo, hero_foe)
             self.assertEqual(stacks(mundo), 3)
-            self.assertEqual(attack_bonus(b, mundo), int(115000 * 0.05))
+            self.assertEqual(attack_bonus(b, mundo), int(115000 * 0.07))
             self.assertAlmostEqual(scale_factor(b, mundo), 1.24)
 
             b.round_index += 2
             b._basic_attack(mundo, hero_foe)
             self.assertEqual(stacks(mundo), 4)
-            self.assertEqual(attack_bonus(b, mundo), int(120000 * 0.07))
+            self.assertEqual(attack_bonus(b, mundo), int(120000 * 0.098))
             self.assertAlmostEqual(scale_factor(b, mundo), 1.28)
 
             # Verify scale caps at 1.55 while HP grows.
@@ -137,7 +137,7 @@ class CorporateMundoTests(unittest.TestCase):
                 b._basic_attack(mundo, hero_foe)
         self.assertEqual(stacks(mundo), 12)
         self.assertEqual(mundo['hp_max'], 160000)
-        self.assertEqual(attack_bonus(b, mundo), int(160000 * 0.07))
+        self.assertEqual(attack_bonus(b, mundo), int(160000 * 0.098))
         self.assertAlmostEqual(scale_factor(b, mundo), 1.55)
 
     def test_entry_hp_snapshot_ignores_temporary_hp_buffs_and_reflect_death_stops_growth(self):
@@ -254,8 +254,8 @@ class CorporateMundoTests(unittest.TestCase):
 
         with patch.object(b, '_roll_attack', return_value=1):
             self.assertTrue(b._apply_native_skill(mundo, b.b, 'skill'))
-        # 3 enemies in lane -> heal = 14% * (1 + 0.6) = 22.4% of 100000 = 22400 -> hp 72400 + Heartsteel 5000 = 77400
-        self.assertEqual(mundo['hp'], 77400)
+        # 3 enemies in lane -> heal = 16% * (1 + 0.6) = 25.6% of 100000 = 25600 -> hp 75600 + Heartsteel 5000 = 80600
+        self.assertEqual(mundo['hp'], 80600)
         self.assertEqual(stacks(mundo), 1)
         self.assertEqual(front['pos'], 1400)
         self.assertLess(front['hp'], 200000)
@@ -271,12 +271,12 @@ class CorporateMundoTests(unittest.TestCase):
         with patch.object(b, '_roll_attack', return_value=1), patch.object(
                 b, '_native_damage', wraps=b._native_damage) as dmg:
             self.assertTrue(b._apply_native_skill(mundo, b.b, 'skill'))
-        # Rank-10 slam at full HP uses exact 2.00 attack coeff (not attenuated by hero_skill_output_rate_104=0.8)
-        # and exact 1.50 (2.00 * 0.75) splash attack coeff.
+        # Rank-10 slam at full HP uses exact 2.40 attack coeff (not attenuated by hero_skill_output_rate_104=0.8)
+        # and exact 1.80 (2.40 * 0.75) splash attack coeff.
         direct_mults = [c.args[2] for c in dmg.call_args_list if c.kwargs.get('raw_override') is None]
         self.assertEqual(len(direct_mults), 2)
-        self.assertAlmostEqual(direct_mults[0], 2.00)
-        self.assertAlmostEqual(direct_mults[1], 1.50)
+        self.assertAlmostEqual(direct_mults[0], 2.40)
+        self.assertAlmostEqual(direct_mults[1], 1.80)
         self.assertEqual(front['pos'], 800)
         self.assertLess(mid['hp'], mid_before)
         self.assertEqual(far['hp'], far_before)
@@ -350,12 +350,12 @@ class CorporateMundoTests(unittest.TestCase):
         self.assertEqual(ally.get('_buffs', {}), {})
         self.assertAlmostEqual(scale_factor(b, mundo), 1.22)
 
-        # Basic attack during ult deals extra 6% hp_max physical + Heartsteel 8% hp_max physical.
+        # Basic attack during ult deals extra 8.4% hp_max physical + Heartsteel 11.2% hp_max physical.
         with patch.object(b, '_roll_attack', return_value=1), patch.object(
                 b, '_native_damage', wraps=b._native_damage) as dmg:
             b._basic_attack(mundo, near_foe)
         raw_overrides = [c.kwargs.get('raw_override') for c in dmg.call_args_list if c.kwargs.get('raw_override')]
-        self.assertEqual(raw_overrides, [int(130000 * 0.06), int(130000 * 0.08)])
+        self.assertEqual(raw_overrides, [int(130000 * 0.084), int(130000 * 0.112)])
         # Heartsteel grew hp_max by 5% of entry 100000 -> 135000.
         self.assertEqual(mundo['hp_max'], 135000)
 

@@ -32,6 +32,7 @@ def method_body(source, name):
                 body = source[start:token.start()]
                 body = re.sub(r'\s+as\s+(?:Vector\.<\w+>|\w+)', '', body)
                 body = re.sub(r'(\bfunction\s*(?:\w+)?\s*\([^)]*\))\s*:\s*\w+', r'\1', body)
+                body = re.sub(r'(function\s*\(\s*\w+)\s*:\s*Avatar(\s*\))', r'\1\2', body)
                 # Only declarations carry types. A broad colon matcher also
                 # erases the else arm of ordinary ternary expressions.
                 return re.sub(r'(\bvar\s+\w+)\s*:\s*(?:Vector\.<\w+>|\w+|\*)', r'\1', body)

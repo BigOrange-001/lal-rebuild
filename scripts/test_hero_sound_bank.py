@@ -27,6 +27,22 @@ class HeroSoundBank(unittest.TestCase):
             offset += size
         self.assertEqual(offset, len(self.payload))
 
+    def test_sampled_hero_cues_match_shipped_recordings(self):
+        directory = ROOT / "config/reconstruction/hero-sound/recordings"
+        cues = json.loads((directory / "events.json").read_text("utf-8"))
+        avatar = (ROOT / "client/src/stages/137_Avatar.as").read_text("utf-8")
+        for key in cues:
+            with self.subTest(key=key):
+                offset, size = self.index[key]
+                source = directory / (key.replace(":", "_") + ".mp3")
+                self.assertEqual(self.payload[offset:offset+size], source.read_bytes())
+                self.assertIn('"' + key + '"', avatar)
+        for art, sound in (("bolt", "bolt"), ("charge", "draw"), ("arrow", "pierce"),
+                           ("chain", "chain"), ("burst", "burst")):
+            call = re.search(r'heroFx106\("x:' + art + r'",([^;]+)\);', avatar)
+            self.assertIsNotNone(call, art)
+            self.assertIn('soundKey:"empyrean:' + sound + '"', call[1])
+
     def test_visual_timeline_coverage(self):
         avatar = (ROOT / "client/src/stages/137_Avatar.as").read_text("utf8")
         for path in (ROOT / "client/src").glob("*.aspart"):
@@ -157,6 +173,7 @@ let events=[],poison=0,connected=true,finished=0,passive=true,observerHp=100;
 let target={hp:100};
 function heroQueueSound106(key,at){events.push([key,at]);heroSound106(key)}
 function abilityAllEnemies(){return [{hp:observerHp,skillB:{},sixBatchPassive105:()=>passive?[0,0,0,"FX60_MAGIC",1.75,.8]:null,
+    skinBondNumber104:(key,value)=>value,
     sixFollowupHit105:(victim)=>{assert.equal(victim,target);return connected},getDamage:()=>100}]}
 function beginAbilityAttack(){return {}}
 function endAbilityAttack(response){assert.equal(response.shacoDaggerSound106,true);finished++}
@@ -169,6 +186,10 @@ events=[];connected=false;curse.call(target);
 assert.deepEqual(events,[["e:sdagger",.38]]);assert.equal(poison,1);
 events=[];passive=false;curse.call(target);passive=true;observerHp=0;curse.call(target);
 assert.deepEqual(events,[]);assert.equal(finished,2);
+heroSound106("u:steel");
+assert.equal(stopped,4);
+heroSound106("u:steel");
+assert.equal(stopped,4);
 '''
         mixer = method(avatar,"heroSound106").replace("catch(error:Error)","catch(error)")
         script = script.replace("MIXER",mixer).replace("CURSE",method(avatar,"sixBatchCurse105"))

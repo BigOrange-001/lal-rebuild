@@ -459,6 +459,20 @@ package com.meng52.game.module.skill
       {
          var id:String = avatar && avatar.avatarData ? String(avatar.avatarData.id) : null;
          var row:Object = id && GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[id] : null;
+         var sid:String = skillSetData.id;
+         var skillRow:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[sid] : null;
+         // A standalone skill preview has the skill ID but may have no Avatar.
+         if((!row || !row.tipTerms105) && skillRow && skillRow.tipNotes105 && GlobalData.$mConfig_avatar)
+         {
+            for each(var hero:Object in GlobalData.$mConfig_avatar)
+            {
+               if(hero && hero.tipTerms105 && hero.pl && (hero.pl[10]==sid || hero.pl[11]==sid || hero.pl[13]==sid))
+               {
+                  row=hero;
+                  break;
+               }
+            }
+         }
          var terms:Array = [];
          if(row && row.tipTerms105)
             for(var key:String in row.tipTerms105) terms.push([key,uint(row.tipTerms105[key])]);
@@ -1177,6 +1191,7 @@ package com.meng52.game.module.skill
       {
          var total:Number = 0;
          var presentation:Object = avatar.beginParallelVisualBatch();
+         presentation.areaImpact = targets.length > 1 && targetCap != 1;
          try
          {
             var targetIndex:int = 0;

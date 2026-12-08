@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import corporate_mundo_battle as mundo
 import empyrean_varus_battle as empyrean
+import rune_wars_volibear_battle as voli
 import senna_battle as senna
 import math
 from hero_active_quality_106 import active_kit_quality
@@ -53,7 +54,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             for unit in roster:
                 # Combat-only Kai'Sa counters never survive a fresh battle.
                 for key in tuple(unit):
-                    if key.startswith(('_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_', '_mundo_')):unit.pop(key,None)
+                    if key.startswith(('_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_', '_mundo_', '_voli_')):unit.pop(key,None)
                 for key in tuple(unit.get('_buffs',{})):
                     if key.startswith('yasuoShield104_'):unit['_buffs'].pop(key,None)
                 unit['_team']=roster
@@ -62,6 +63,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 self.state(unit)
                 self.six_fta_init_unit(unit)
                 mundo.init_unit(self, unit)
+                voli.init_unit(self, unit)
                 if self.yasuo_passive(unit):unit['_yasuo_crit_bonus']=self._get_crit(unit)
         if any(u.get('aid') in ('A_1137_5','A_1137_6') or winter.has_skill(u,'leader_skill','dec_morde_c') for u in self.a + self.b):
             from copy import deepcopy
@@ -71,6 +73,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                     december.BUILD_FIELDS if k in unit})
         self.six_ftb_battle_start()
         self.ranged_opening()
+        voli.opening(self)
         senna.opening_bond(self)
 
     def state(self, unit):
@@ -231,6 +234,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
     def control(self, owner, target, kind, duration, value=0):
         if not target or target.get('hp',0)<=0:return
         if mundo.intercept_control(self, target, kind):return
+        if voli.intercept_control(self, target, kind):return
         if self.six_batch_kayle_immune(target, kind):return
         if self.state(target).get('channel') and kind in ('stun','silence','root','pull','push'):return
         if kind=='root':
@@ -279,17 +283,19 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         passive=(unit.get('skillB') or {}).get('skills',[])
         stack_rate=float(passive[0][3]) if passive and passive[0][0]=='santa_kill' else .05
         value = self.yasuo_attack(unit, _to_int(value*(1+stack_rate*state.get('santa_stacks',0))))
-        return self.six_ftc_attack(unit, value) + mundo.attack_bonus(self, unit)
+        return self.six_ftc_attack(unit, value) + mundo.attack_bonus(self, unit) + voli.attack_bonus(self, unit)
 
     def _get_de_ph(self, unit, ignore_sunder=False):
         base=dict(unit,de_ph=self.six_reaction_defense(unit,'de_ph'))
         value = self.six_ftb_defense_ph(unit, super()._get_de_ph(base, ignore_sunder))
-        return empyrean.defense(self, unit, self.six_ftc_defense(unit, value, 'de_ph'), False)
+        value = empyrean.defense(self, unit, self.six_ftc_defense(unit, value, 'de_ph'), False)
+        return voli.defense_value(self, unit, value)
 
     def _get_de_ma(self, unit, ignore_sunder=False):
         base=dict(unit,de_ma=self.six_reaction_defense(unit,'de_ma'))
         value = self.six_ftc_defense(unit, super()._get_de_ma(base, ignore_sunder), 'de_ma')
-        return empyrean.defense(self, unit, value, True)
+        value = empyrean.defense(self, unit, value, True)
+        return voli.defense_value(self, unit, value)
 
     def _summon_panel_snapshot(self, owner):
         from laughing_batman_battle import armor
@@ -318,6 +324,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return empyrean.execute(self, owner, kind, skill['skills'][0])
         if kind.startswith('corporate_mundo_'):
             return mundo.execute(self, owner, kind, skill['skills'][0])
+        if kind.startswith('rune_wars_volibear_'):
+            return voli.execute(self, owner, kind, skill['skills'][0])
         if kind.startswith('laughing_batman_'):
             from laughing_batman_battle import execute
             return execute(self, owner, kind.removeprefix('laughing_batman_'), skill['skills'][0])
@@ -859,6 +867,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1):
         if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
         if mundo.intercept_control(self, unit, kind):return
+        if voli.intercept_control(self, unit, kind):return
+        if (kind == 'shield' or str(kind).startswith('yasuoShield104_')) and voli.blocks_shield(self, unit):return
         if self.six_batch_kayle_immune(unit, kind):return
         state=self.state(unit)
         if self.yasuo_immune(unit,kind) or kind=='weak' and state.get('highlander'):return
@@ -981,6 +991,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         amount = self.six_ftb_incoming(target, amount, damage_type, source, dot_kind)
         amount = self.six_ftc_incoming(target, amount, damage_type)
         amount = self.ranged_incoming(target, amount, damage_type, source, dot_kind)
+        amount = voli.incoming_damage(self, target, amount, damage_type, dot_kind)
         before=target.get('hp',0);shield_before=self._buff_value(target,'shield')
         source_can_trigger = source is not None and not self._buff(source, 'camille_wild')
         sustain = source_can_trigger and damage_type in (1, 2, 3, 6, 7, 8) and self.six_reaction_passive(source, 'mf')
@@ -1169,6 +1180,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         entry = ctx['targets'].get(id(target))
         for victim, _ in list(ctx['targets'].values()):
             mundo.basic_hit(self, attacker, victim)
+            voli.basic_hit(self, attacker, victim)
         senna.basic_finished(self, attacker, target, entry is not None, entry[1] if entry else 0)
         for victim, _ in ctx['targets'].values():
             if victim is not target:
@@ -1211,7 +1223,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return False
         if unit.get("aid") == "A_1218_6" and not forced:return False
         if unit.get("_six_star_turret") or forced and self.state(unit).get("channel"):return False
-        if forced and mundo.blocks_forced_move(self, unit):return 0
+        if forced and (mundo.blocks_forced_move(self, unit) or voli.blocks_forced_move(self, unit)):return 0
         cast = self._context()
         if forced and cast and active_number(cast['owner']) == 1009 and cast.get('six_slot') == 'leader_skill':
             if self.state(unit).get(('master_duel', self.state(cast['owner'])['index'])):
@@ -1229,7 +1241,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return False
         if unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
             return False
-        if forced and mundo.blocks_forced_move(self, unit):
+        if forced and (mundo.blocks_forced_move(self, unit) or voli.blocks_forced_move(self, unit)):
             return False
         previous = (unit['line'], unit['pos'])
         cross_lane = previous[0] != int(line)
@@ -1257,6 +1269,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         return _to_int(value*(1+self._buff_value(unit,'strong'))/(1+self._buff_value(unit,'weak'))*self.six_followup_speed(unit)*self.six_batch_speed(unit))
 
     def _get_range(self, unit):
+        if voli.infinite_range(self, unit):return self._LINE_POS
         if self.six_next_passive(unit,'graves'):return 500
         return 3000 if self.six_batch_kayle_stage(unit) else super()._get_range(unit) + 25 * unit.get('_senna_souls', 0)
 
@@ -1396,6 +1409,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if state.get('empyrean_channel') or state.get('empyrean_chains'):
             empyrean.turn_start(self, owner)
         mundo.turn_start(self, owner)
+        voli.turn_start(self, owner)
         self.six_fta_pre_control(owner)
         self.ranged_owner_turn(owner)
         for key,entry in list(state.items()):
@@ -1523,8 +1537,29 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                     return True
                 acted=self._use_skill_slot(attacker,enemies,slot,cd) or acted
         if attacker['hp'] <= 0 or self._buff(attacker, 'stun'):
+            attacker.pop('_voli_infinite_range', None)
             return True
         if attacker.get('leader'):acted=self._use_skill_slot(attacker,enemies,'leader_skill','_skill_cd_leader') or acted
+        if voli.has_passive(attacker):
+            try:
+                if attacker['hp'] <= 0 or self._buff(attacker, 'stun'):
+                    return True
+                reach = self._get_range(attacker)
+                live_foes = [u for u in self.opponents(attacker) if u.get('hp', 0) > 0]
+                if focus and focus.get('hp', 0) > 0:
+                    target = focus
+                else:
+                    target = min(live_foes, key=lambda u: (u['line'] != attacker['line'],
+                                                         abs(u['pos'] - attacker['pos']), self.state(u)['index']),
+                                 default=None)
+                scoped_target = self._scoped_taunt_target(attacker)
+                if scoped_target is not None:
+                    target = scoped_target
+                if target and target.get('hp', 0) > 0 and target['line'] == attacker['line'] and abs(target['pos'] - attacker['pos']) <= reach:
+                    self._basic_attack(attacker, target if scoped_target is not None else self._autonomous_target(attacker, target))
+                return True
+            finally:
+                attacker.pop('_voli_infinite_range', None)
         if not acted:
             reach=self._get_range(attacker)
             if summoned:

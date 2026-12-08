@@ -1,0 +1,143 @@
+      private static function voliLife(id:String) : Number
+      {
+         if(id=="ult") return .84;
+         if(id=="shield" || id=="noshield") return .54;
+         return .40;
+      }
+
+      private static function voliPaint(id:String) : flash.display.BitmapData
+      {
+         if(id=="glow") return heroFxPaintE106("glow");
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         g.lineStyle(4,0xFFFFFF,.95);
+         if(id=="bolt")
+         {
+            g.moveTo(6,64); g.lineTo(34,55); g.lineTo(47,70); g.lineTo(72,46);
+            g.lineTo(81,67); g.lineTo(122,64);
+            g.lineStyle(2,0xFFFFFF,.83); g.moveTo(47,70); g.lineTo(55,80); g.lineTo(67,77);
+         }
+         else if(id=="jaw")
+         {
+            g.lineStyle(2,0xC2F4FF);g.beginFill(0x355D92);
+            g.moveTo(20,43); g.curveTo(64,20,108,43);
+            g.lineTo(91,74); g.lineTo(92,48); g.lineTo(74,53); g.lineTo(70,65);
+            g.lineTo(65,52); g.lineTo(40,49); g.lineTo(38,75); g.lineTo(20,43);
+            g.endFill();
+         }
+         else if(id=="bear")
+         {
+            g.lineStyle(3,0x89DFFF);g.beginFill(0x22395B);
+            g.moveTo(29,47);g.lineTo(21,30);g.curveTo(25,16,43,29);g.lineTo(56,24);
+            g.lineTo(72,24);g.lineTo(85,29);g.curveTo(103,16,107,30);g.lineTo(99,47);
+            g.lineTo(109,70);g.lineTo(96,68);g.lineTo(91,84);g.lineTo(78,95);g.lineTo(64,107);
+            g.lineTo(50,95);g.lineTo(37,84);g.lineTo(32,68);g.lineTo(19,70);g.lineTo(29,47);g.endFill();
+            g.lineStyle(2,0xCAEFFF);g.beginFill(0x477EA1);g.moveTo(41,52);g.lineTo(59,57);
+            g.lineTo(66,78);g.lineTo(49,77);g.lineTo(41,52);g.endFill();
+            g.beginFill(0x61A1BC);g.moveTo(87,52);g.lineTo(69,57);g.lineTo(62,78);g.lineTo(79,77);g.lineTo(87,52);g.endFill();
+            g.lineStyle(3,0xF4FFFF);g.moveTo(36,49);g.lineTo(52,55);g.moveTo(92,49);g.lineTo(76,55);
+            g.lineStyle(2,0xACCFE2);g.beginFill(0x14283E);g.moveTo(53,75);g.lineTo(75,75);g.lineTo(64,87);g.lineTo(53,75);g.endFill();
+            g.moveTo(64,33);g.lineTo(58,43);g.lineTo(67,41);g.lineTo(62,52);
+         }
+         else if(id=="shard")
+         {
+            g.lineStyle(1,0xCDEAFF);g.beginFill(0x427BA6);g.moveTo(63,16);g.lineTo(77,68);g.lineTo(62,109);
+            g.lineTo(51,70);g.lineTo(63,16);g.endFill();
+            g.beginFill(0xD3FFFF);g.moveTo(63,16);g.lineTo(67,70);g.lineTo(62,109);g.lineTo(75,68);g.lineTo(63,16);g.endFill();
+         }
+         else if(id=="scar")
+         {
+            for(var i:int=0;i<3;i++) {
+               g.moveTo(43+i*14,32); g.curveTo(39+i*14,62,23+i*16,90);
+            }
+         }
+         else if(id=="rune" || id=="broken")
+         {
+            g.lineStyle(3,0xCEEDFF);g.beginFill(0x274268,.72);
+            g.moveTo(29,35); g.lineTo(64,26); g.lineTo(99,35); g.lineTo(96,65);
+            g.curveTo(89,86,64,102); g.curveTo(38,83,32,64); g.lineTo(29,35);
+            g.endFill();
+            if(id=="broken") {
+               g.moveTo(86,20); g.lineTo(55,59); g.lineTo(72,60); g.lineTo(40,108);
+            } else {
+               g.moveTo(64,40); g.lineTo(64,82); g.moveTo(47,49); g.lineTo(64,63); g.lineTo(81,49);
+            }
+         }
+         else g.drawCircle(64,64,50);
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
+         bmp.draw(shape);
+         return bmp;
+      }
+
+      private static function voliSprites(id:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array) : void
+      {
+         var q:Number=hfxClamp106(t/voliLife(id));
+         var travel:Number=hfxOut106(q);
+         var fade:Number=Math.min(1,q*14,(1-q)*4);
+         var size:Number;
+         var a:Number;
+         var i:int;
+         if(id=="bite" || id=="wound")
+         {
+            if(id=="bite") {
+               var snap:Number=hfxClamp106(t/.08);
+               var gap:Number=22*(1-snap);
+               var biteX:Number=sx+(tx-sx)*snap;
+               var biteY:Number=sy+(ty-sy)*snap-21;
+               hfxPut106(out,"jaw",biteX,biteY-gap,.68,.68,0,fade*(1-q),0xFFFFFF,false);
+               hfxPut106(out,"jaw",biteX,biteY+gap,.68,.68,Math.PI,fade*(1-q),0xA8D9FF,false);
+            }
+            if(id=="wound" || t>=.08){
+               var tear:Number=hfxOut106(id=="wound" ? q : (t-.08)/.32);
+               hfxPut106(out,"scar",tx+4*tear,ty-18+6*tear,.48+tear*.16,.22+.59*tear,-.36,1-q*q,0xFF754E);
+               if(id=="wound") for(i=0;i<5;i++){
+                  a=i*1.27-.8;
+                  hfxPut106(out,"shard",tx+Math.cos(a)*(9+26*tear),ty-22+Math.sin(a)*(7+18*tear),.17,.30*(1-q),a+1.57,1-q,0xFF9576);
+               }
+            }
+         }
+         else if(id=="shield" || id=="noshield")
+         {
+            if(id=="noshield"){tx+=21;ty-=11;}
+            size=id=="shield" ? .50+.22*travel : .39+.08*travel;
+            hfxPut106(out,"glow",tx,ty-23,size*1.9,size*1.7,0,fade*.54,id=="shield" ? 0x53C9FF : 0xF67D5E);
+            hfxPut106(out,id=="shield" ? "rune" : "broken",tx,ty-24,size,size,0,fade,
+                      id=="shield" ? 0x99F7FE : 0xFF8353);
+            if(id=="shield") hfxPut106(out,"ring",tx,ty+2,.75*size,.28*size,0,fade*.8,0x78B7FE);
+            for(i=0;i<4;i++){
+               a=(i+.5)*Math.PI/2;
+               var orbit:Number=id=="shield" ? 38-17*travel : 13+23*travel;
+               hfxPut106(out,"shard",tx+Math.cos(a)*orbit,ty-23+Math.sin(a)*orbit*.75,
+                  .19,.30,a+1.57+(id=="shield" ? 0 : q),fade*(1-q*.4),id=="shield" ? 0xAEF9FF : 0xFFAD85);
+            }
+         }
+         else
+         {
+            var leap:Number=hfxClamp106(t/.23);
+            var px:Number=sx+(tx-sx)*leap;
+            var py:Number=sy+(ty-sy)*leap-47*Math.sin(Math.PI*leap)-16;
+            if(leap<1){
+               hfxPut106(out,"ring",tx,ty+3,.97-.24*leap,.30-.07*leap,0,leap*.72,0x65BFFF);
+               hfxPut106(out,"bear",px,py,.62+.19*leap,.62+.19*leap,0,fade,0xFFFFFF,false);
+               for(i=0;i<3;i++)
+                  hfxPut106(out,"shard",px+(i-1)*15,py-16-i*4,.15,.31,-.22+i*.2,fade*.75,0xB8E7FF);
+            }
+            var impact:Number=hfxClamp106((t-.23)/(.84-.23));
+            if(impact>0) {
+               size=.36+1.45*hfxOut106(impact);
+               hfxPut106(out,"ring",tx,ty+4,size,size*.43,0,fade,0x77DEFF);
+               var flash:Number=Math.max(0,1-impact*4);
+               hfxPut106(out,"glow",tx,ty,.63+1.28*impact,.68+.24*impact,0,(1-impact)*.85,0x65AEFF);
+               hfxPut106(out,"bolt",tx,ty-65,.99,.90,1.57,flash,0xB8F8FF);
+               hfxPut106(out,"bear",tx,ty-31-impact*16,.88,.88,0,flash*.7,0xB4F1FF,false);
+               for(i=0;i<7;i++) {
+                  a=i*Math.PI*2/7;
+                  hfxPut106(out,"bolt",tx+Math.cos(a)*size*27,ty+4+Math.sin(a)*size*12,
+                            size*.46,.29,a,fade,0x69BBFF,true,.45);
+                  var lift:Number=(16+(i%3)*8)*Math.sin(Math.PI*impact);
+                  hfxPut106(out,"shard",tx+Math.cos(a)*size*40,ty+5+Math.sin(a)*size*15-lift,
+                            .20*(1-impact),.38*(1-impact),a+impact*.8,1-impact,0xC8F4FF,false);
+               }
+            }
+         }
+      }

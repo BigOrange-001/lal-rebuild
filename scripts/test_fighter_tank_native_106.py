@@ -19,6 +19,7 @@ def method(source, name):
     body = re.sub(r'(\bvar \w+):(?:Vector\.<\w+>|\w+|\*)', r'\1', body)
     body = re.sub(r'new Vector\.<\w+>\(\)', '[]', body)
     body = re.sub(r'\s+as\s+Avatar', '', body)
+    body = re.sub(r'function\((\w+):Avatar\):void', r'function(\1)', body)
     body = body.replace('for each(', 'for(')
     body = re.sub(r'\b(attack|foe|target) in ', r'\1 of ', body)
     return f'function {name}({args}) {{\n{body}\n}}'

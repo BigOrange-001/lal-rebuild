@@ -11,6 +11,7 @@ HARNESS = r'''
 const assert = require('node:assert/strict');
 const {avatar, map} = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
 const int = Math.trunc;
+const TIMED_HIT_FX106 = "timed_hit106";
 const Tools = {
   toInt: v => int(Number(Number(v).toFixed(5))),
   sortVector: (vec, fn) => typeof fn === 'function' ? vec.slice().sort(fn) : vec.slice(),
@@ -19,6 +20,7 @@ const GameMapLayer = {isFastest: true, gl: {delayCall: () => {}, addTween: () =>
 const GameMapConfig = {LINE_POS: 3000};
 const GlobalData = {$mConfig_simple: {skill_effect_radius_scale: 1}};
 const activeContexts = [];
+const steelSounds = [];
 const recordedContextKinds = [];
 const attach = (target, methods) => {
   for (const [name, [params, body]] of Object.entries(methods)) {
@@ -42,7 +44,9 @@ function mkUnit(props) {
     isBoss: false, isManualSummonUnit: false, camilleWild: false,
     initializingFightAttributes: false, manualFocusTarget: null,
     fightRes: {scaleX: 1, scaleY: 1},
+    resolveAreaImpact106(targets, impact) { targets.forEach(impact, this); },
     heroFx106() {}, queueVitalBar104() {}, removeBuff() {}, queueRangePreview() {},
+    heroQueueSound106(key, at) { assert.equal(key, 'u:steel'); steelSounds.push(at); },
     ftcTauntTarget106() { return null; },
     s2AnnieImmune() { return false; },
     getRange() { return this.range; },
@@ -62,13 +66,14 @@ function mkUnit(props) {
   u.ftaOpening106 = () => {};
   u.ftbOpening106 = () => {};
   u.rangedOpening106 = () => {};
+  u.voliOpening = () => {};
   attach(u, avatar);
   return u;
 }
 
-const passiveAction = ['manual_ability', 'corporate_mundo_passive', 1, '', 1.12, 0.04, 1.55, 0.05, 0.07, 4, 0.08, 0.05, 2, 0.10];
-const slamAction = ['manual_ability', 'corporate_mundo_slam', 1, '', 0.08, 0.20, 5, 1.20, 0.12, 0.05, 0.40, 600, 300, 0.75];
-const ultAction = ['manual_ability', 'corporate_mundo_ult', 1, '', 0.50, 0.16, 0.10, 3, 0.12, 0.25, 5, 0.10, 350, 0.08, 0.06];
+const passiveAction = ['manual_ability', 'corporate_mundo_passive', 1, '', 1.12, 0.04, 1.55, 0.07, 0.098, 4, 0.112, 0.05, 2, 0.10];
+const slamAction = ['manual_ability', 'corporate_mundo_slam', 1, '', 0.08, 0.20, 5, 1.20, 0.168, 0.05, 0.40, 600, 300, 0.75];
+const ultAction = ['manual_ability', 'corporate_mundo_ult', 1, '', 0.50, 0.16, 0.10, 3, 0.12, 0.25, 5, 0.10, 350, 0.112, 0.084];
 
 const mundo = mkUnit({
   team: 1, otherTeam: 2, pos: 1500, range: 350,
@@ -103,11 +108,11 @@ front.checkMove = (forward, dist) => {
 };
 let foes = [front, mid, far];
 
-// 1. Opening scale & 5% HP->ATK
+// 1. Opening scale & 7% HP->ATK
 mundo.mundoStart();
 assert.ok(Math.abs(mundo.getScale() - 1.12) < 1e-6);
-assert.equal(mundo.mundoAttackBonus(), 5000);
-assert.equal(mundo.getDamage(), 10000);
+assert.equal(mundo.mundoAttackBonus(), 7000);
+assert.equal(mundo.getDamage(), 12000);
 
 // 2. Control cost pre-4 stacks (including Lulu rangedPolymorph)
 assert.equal(mundo.mundoInterceptControl('stun'), true);
@@ -121,18 +126,22 @@ mundo.hp = 90000;
 assert.equal(mundo.mundoCast('corporate_mundo_slam', mundo.skill0), true);
 assert.equal(mundo.abilityState.mundoStacks, 1);
 assert.equal(mundo.hpMax, 105000);
+assert.deepEqual(steelSounds, [GameMap.actionDelay]);
+mundo.mundoAfterBasic(front, true);
+mundo.mundoAfterBasic(mid, false);
+assert.equal(steelSounds.length, 1);
 assert.equal(front.pos, 1400);
 assert.equal(mid.hp, 300000);
 assert.ok(Math.abs(mundo.getScale() - 1.16) < 1e-6);
 
-// 4. Stack 3 is still not Listed; 4 stacks -> Listed: 7% HP->ATK, zero CC cost, slam knocks back & splashes mid + procs Heartsteel on mid!
+// 4. Stack 3 is still not Listed; 4 stacks -> Listed: 9.8% HP->ATK, zero CC cost, slam knocks back & splashes mid + procs Heartsteel on mid!
 mundo.abilityState.mundoStacks = 3;
 assert.equal(mundo.mundoListed(), false);
-assert.equal(mundo.mundoAttackBonus(), int(105000 * 0.05));
+assert.equal(mundo.mundoAttackBonus(), int(105000 * 0.07));
 mundo.abilityState.mundoStacks = 4;
 assert.equal(mundo.mundoListed(), true);
 battle.roundNum = 3;
-assert.equal(mundo.mundoAttackBonus(), int(105000 * 0.07));
+assert.equal(mundo.mundoAttackBonus(), int(105000 * 0.098));
 const preHp = mundo.hp;
 assert.equal(mundo.mundoInterceptControl('root'), true);
 assert.equal(mundo.rangedState106(mundo, 'rangedPolymorph', 2, {attack: 0.35}, true), false);
@@ -144,6 +153,7 @@ assert.ok(mid.hp < 300000);
 assert.equal(far.hp, 300000);
 // Front + mid both proc Heartsteel (+2 stacks: 4 -> 6, +10000 hpMax -> 115000)
 assert.equal(mundo.abilityState.mundoStacks, 6);
+assert.equal(steelSounds.length, 3);
 assert.equal(mundo.hpMax, 115000);
 
 // 5. Ult temp missing HP, basic hit bonus (inside passive ctx), & burn (inside passive ctx) + expiry
@@ -200,6 +210,10 @@ mundo.abilityState.mundoSteelCd = {'10': 12, '11': 12};
 assert.strictEqual(mundo.mundoPickSlamTarget(foes), cdNear);
 
 // 7. Reflect-kill inside Heartsteel must not resurrect Mundo or grant a stack
+const beforeLethal = steelSounds.length;
+battle.roundNum = 14;
+mundo.mundoAfterBasic({...readyMid, hp:0}, true);
+assert.equal(steelSounds.length, beforeLethal+1);
 mundo.abilityState.mundoStacks = 7;
 mundo.hpMax = 120000;
 mundo.hp = 120000;
@@ -301,10 +315,11 @@ class CorporateMundoClientTests(unittest.TestCase):
         native = (ROOT / 'client/src/stages/139_SkillSet.as').read_text('utf-8')
         script = FIXTURE.replace('/*METHODS*/', translate()) + '''
 const [aid,terms,rows,casesToCheck,q,r,p]=DATA;
-GlobalData.$mConfig_avatar[aid]={tipTerms105:terms};
+const pl=[]; pl[10]=q; pl[11]=r; pl[13]=p;
+GlobalData.$mConfig_avatar[aid]={tipTerms105:terms,pl};
 Object.assign(GlobalData.$mConfig_skill,rows);
 for(const [sid,lv,skills] of casesToCheck){
- const row=rows[sid], panel=skill(sid,row.info,row.pl[0],row.pl[1],aid);
+ const row=rows[sid], panel=skill(sid,row.info,row.pl[0],row.pl[1],lv===1?null:aid);
  Object.assign(panel,{lv,skills,isSuper:false});
  panel.getInfo=function(){with(this){RANK_BODY}};
  const text=panel.getInfoDetails(), html=methods.formatTip105(text);
@@ -313,7 +328,7 @@ for(const [sid,lv,skills] of casesToCheck){
  assert.ok(!text.includes('AOE') && !text.includes('《') && !text.includes('》'));
  assert.ok(methods.tipLineCount105(text)<=methods.TIP_LINE_BUDGET105, text);
  if(sid===q){
-  const [heal,atk,hp]=lv===1?['8%','120%','12%']:['14%','200%','22%'];
+  const [heal,atk,hp]=lv===1?['8%','120%','16.8%']:['16%','240%','33.6%'];
   assert.ok(text.includes('回复自身'+heal+'最大生命'));
   assert.ok(text.includes(atk+'攻击力＋'+hp+'自身最大生命'));
   assert.ok(html.includes('<font color="#ff7a59">心之钢</font>'));

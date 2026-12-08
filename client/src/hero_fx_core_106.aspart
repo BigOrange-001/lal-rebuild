@@ -75,6 +75,7 @@
          if(group=="x") return empyreanLife(local,p);
          if(group=="s") return local=="dawn" || local=="ward" ? .82 : local=="shot" ? .26 : .54;
          if(group=="u") return mundoLife(local);
+         if(group=="r") return voliLife(local);
          if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
@@ -95,6 +96,7 @@
          else if(group=="x") empyreanSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="s") sennaSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="u") mundoSprites(local,t,sx,sy,tx,ty,out);
+         else if(group=="r") voliSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
@@ -116,6 +118,7 @@
          if(group=="x") return empyreanPaint(local);
          if(group=="s") return sennaPaint(local);
          if(group=="u") return mundoPaint(local);
+         if(group=="r") return voliPaint(local);
          if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);

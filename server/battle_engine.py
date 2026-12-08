@@ -939,6 +939,9 @@ class ReferenceBattle:
             factor = (1 + self._book_bonus(source, 'shield_damage') if source is not None else 1)*shield_multiplier(source)
             if dot_kind in ('bleed', 'phantasm'):
                 factor *= 3
+            ctx = self.ability_contexts[-1] if getattr(self, 'ability_contexts', None) else None
+            if not dot_kind and isinstance(ctx, dict) and (source is None or ctx.get('owner') is source) and ctx.get('voli_shield_mult'):
+                factor *= float(ctx['voli_shield_mult'])
             budget = _to_int(amount * factor)
             spent = 0
             for key, shield in sorted(shields,key=lambda pair:(pair[1].round,pair[0])):

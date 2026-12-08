@@ -775,7 +775,7 @@ class ReferenceBattle:
             return 1.0
         return precision_recovery(self._effective_secondary(source, self._get_hit, 4))
 
-    def _roll_attack(self, attacker, target, *, crit_rate=1, force_crit=False, crit_bonus=0, no_crit=False):
+    def _roll_attack(self, attacker, target, *, crit_rate=1, force_crit=False, crit_bonus=0, no_crit=False, guaranteed_hit=False):
         """Zero means evaded. Otherwise return the hit's critical multiplier."""
         rules, attack = self._combat_rules, self._attack
         if ratio_enabled(rules):
@@ -789,7 +789,7 @@ class ReferenceBattle:
         ctx = self._context(attacker) if hasattr(self, '_context') else None
         blind = ctx and ctx['kind'] == 'basic' and self.state(attacker).get('ranged_blind')
         sure_hit = attacker.get('_champ_kaisa_sure_hit') or ctx and ctx.get('ranged_sure')
-        if blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(self.rng, min(100, miss_chance(hit, flee, attack, rules) + (15 if target.pop('_dj_dodge', False) else 0)), rules):
+        if not guaranteed_hit and (blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(self.rng, min(100, miss_chance(hit, flee, attack, rules) + (15 if target.pop('_dj_dodge', False) else 0)), rules)):
             self._emit_mod_event(attacker, 'miss', attacker, target)
             self._emit_mod_event(target, 'dodge', attacker, target)
             return 0
@@ -939,6 +939,9 @@ class ReferenceBattle:
             factor = (1 + self._book_bonus(source, 'shield_damage') if source is not None else 1)*shield_multiplier(source)
             if dot_kind in ('bleed', 'phantasm'):
                 factor *= 3
+            ctx = self.ability_contexts[-1] if getattr(self, 'ability_contexts', None) else None
+            if not dot_kind and isinstance(ctx, dict) and (source is None or ctx.get('owner') is source) and ctx.get('voli_shield_mult'):
+                factor *= float(ctx['voli_shield_mult'])
             budget = _to_int(amount * factor)
             spent = 0
             for key, shield in sorted(shields,key=lambda pair:(pair[1].round,pair[0])):

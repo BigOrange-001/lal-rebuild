@@ -1,5 +1,6 @@
 """Ranked attacks, damage ledger and summon behavior for Laughing Batman."""
 
+from rune_wars_volibear_battle import blocks_shield
 from new_skin_bonds_104 import equipment_mechanic_value, mechanic_value
 
 
@@ -14,7 +15,7 @@ def secondary(battle, owner, amount):
 
 
 def shield_at_turn_start(battle, owner):
-    if not (action := armor(owner)) or battle._buff(owner, 'camille_wild'):
+    if not (action := armor(owner)) or battle._buff(owner, 'camille_wild') or blocks_shield(battle, owner):
         return
     if battle._buff(owner, 'evil'):
         battle._remove_buff(owner, 'evil')

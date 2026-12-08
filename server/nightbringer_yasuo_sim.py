@@ -1,5 +1,6 @@
 """Offline counterpart of the maintained Yasuo client methods; no rendering."""
 from battle_engine import _Buff, _to_int
+from rune_wars_volibear_battle import blocks_shield
 from new_skin_bonds_104 import mechanic_value
 
 
@@ -104,7 +105,7 @@ class YasuoBattleMixin:
         if event == 'hit' and owner.get('_yasuo_vamp_rounds', -1) >= 0 and amount > 0:
             # Settled HP damage is already the heal amount; no precision formula.
             self._injured(owner, _to_int(amount), 4, source=owner, fixed_recovery=True)
-        if event != 'crit' or not self.yasuo_passive(owner):
+        if event != 'crit' or not self.yasuo_passive(owner) or blocks_shield(self, owner):
             return
         if self._buff(owner, 'evil'):
             self._remove_buff(owner, 'evil', consume=True)

@@ -11,7 +11,7 @@ class ParallelAoeTests(unittest.TestCase):
 const GameMap={actionDelay:1};let active={};const currentAbilityAttack=()=>active;
 const unit={parallelVisualBatches:[]};const targets=Array.from({length:6},(_,id)=>({id}));'''
         for name,args in {'beginParallelVisualBatch':'','setParallelVisualWave':'batch,wave,step=.15',
-                          'prepareParallelVisualTarget':'target,hit','endParallelVisualBatch':'batch',
+                          'resolveAreaImpact106':'targets,resolve','prepareParallelVisualTarget':'target,hit','endParallelVisualBatch':'batch',
                           'playParallelAttackTween':'','flushParallelVisualBatch':''}.items():
             script+=method('137_Avatar.as',name,args)
         return self.run_js(script+code)
@@ -37,6 +37,31 @@ unit.endParallelVisualBatch(batch);console.log(JSON.stringify({starts,poses,orde
         self.assertEqual(r['order'],[[t,w] for t in range(6) for w in range(6)])
         self.assertEqual(r['poses'],6);self.assertAlmostEqual(r['end'],2.3)
 
+    def test_senna_beam_and_dawn_schedule_one_impact_for_all_recipients(self):
+        cast = method('137_Avatar.as', 'sennaCast', 'kind,skill')
+        result = self.run_case(cast + '''
+const GameMapLayer={isFastest:false},GameMapConfig={LINE_POS:3000,lineOffset:100};
+const ally={team:1,hp:70,line:0,pos:400};
+Object.assign(unit,{team:1,line:0,pos:500,hp:100,abilityState:{sennaShots:10},getDamage:()=>100,
+ sennaDawnNeed:()=>5,removeAllDebuff(){},addPurifyCharges(){},equipBondNumber104:(k,v)=>v,
+ heroQueueSound106(){},heroFx106(key){if(key==="s:dawn")rays++},
+ s2Lane(friendly){return friendly?[this,ally]:targets},abilityAllEnemies:()=>targets,
+ rangedShield106:record,rangedHeal106:record,abilityHit(victim){record(victim);return true}});
+GameMap.currentMap={getLaneCount:()=>3,getAliveList:()=>[unit,ally]};
+for(const target of targets)Object.assign(target,{team:2,hp:50});
+let starts=[],rays=0;
+function record(victim){starts.push(GameMap.actionDelay);GameMap.actionDelay+=.4;}
+unit.sennaCast("senna_beam",{skills:[[0,0,0,0,.9,1.35]]});
+const beam=starts.slice();starts=[];GameMap.actionDelay=3;
+unit.sennaCast("senna_dawn",{});
+console.log(JSON.stringify({beam,dawn:starts,rays,end:GameMap.actionDelay,open:unit.parallelVisualBatches.length}));
+''')
+        self.assertEqual(result['beam'], [1.09]*8)
+        self.assertEqual(result['dawn'], [3.13]*8)
+        self.assertEqual(result['rays'], 3)
+        self.assertAlmostEqual(result['end'], 3.53)
+        self.assertEqual(result['open'], 0)
+
     def test_reactions_do_not_rewind_and_the_longest_animation_is_preserved(self):
         r=self.run_case('''const original=active,batch=unit.beginParallelVisualBatch();
 unit.prepareParallelVisualTarget(targets[0],true);GameMap.actionDelay+=.4;
@@ -45,6 +70,39 @@ GameMap.actionDelay+=1;active=original;unit.prepareParallelVisualTarget(targets[
 const secondStart=GameMap.actionDelay;GameMap.actionDelay+=.4;unit.endParallelVisualBatch(batch);
 console.log(JSON.stringify([reactionStart,secondStart,GameMap.actionDelay]));''')
         for actual,expected in zip(r,[1.4,1,2.4]):self.assertAlmostEqual(actual,expected)
+
+    def test_radius_splash_reuses_primary_contact_through_reactions(self):
+        attack = method('137_Avatar.as', 'attackAimList')
+        start = attack.index('var splashEnd106')
+        stop = 'GameMap.actionDelay = splashEnd106;'
+        splash = attack[start:attack.index(stop, start) + len(stop)]
+        result = self.run_case('''
+const primaryContact106=1, _loc10_=targets[0], _loc15_=targets;
+const _loc42_=false, sixDirect105=false, sixCritical105=false, bookBasicAttack=false;
+let _loc34_, _loc12_, _loc46_, _loc20_, bookHPBefore, _loc21_=0, _loc33_=0;
+const _loc14_=10, _loc25_={}, param2=2, param7=null, times=[];
+GameMap.actionDelay=1.2;
+for(const victim of targets)victim.injured=function(){
+ times.push(GameMap.actionDelay); GameMap.actionDelay+=this.id*.1; return 10;
+};
+''' + splash + '''
+console.log(JSON.stringify([times,GameMap.actionDelay,_loc21_]));
+''')
+        self.assertEqual(result, [[1]*5, 1.5, 50])
+
+    def test_mundo_burn_pulse_has_one_impact_time_for_in_range_enemies(self):
+        turn = method('137_Avatar.as', 'mundoTurn')
+        result = self.run_case(turn + '''
+let times=[],effects=[];
+Object.assign(unit,{pos:0,hp:100,hpMax:100,abilitySerial:1,
+ abilityState:{mundoUlt:{endSerial:3,regen:0,enemyCap:5,enemyBonus:0,burnRadius:350,burnRatio:.08}},
+ s2Lane:()=>targets, skillAreaRadius:value=>value, beginAbilityAttack:()=>active, endAbilityAttack(){},
+ heroFx106(key){effects.push(key)},ftHit106(foe){times.push([foe.id,GameMap.actionDelay]);GameMap.actionDelay+=.4}});
+for(const foe of targets)Object.assign(foe,{hp:100,pos:100*foe.id});
+unit.mundoTurn();
+console.log(JSON.stringify([times,effects,GameMap.actionDelay]));
+''')
+        self.assertEqual(result, [[[0,1],[1,1],[2,1],[3,1]], ['u:burn'], 1.4])
 
     def test_unbatched_chain_and_error_cleanup_keep_their_original_cursor(self):
         r=self.run_case('''unit.prepareParallelVisualTarget(targets[0],true);GameMap.actionDelay+=.4;
@@ -61,6 +119,7 @@ console.log(JSON.stringify([chainEnd,GameMap.actionDelay,unit.parallelVisualBatc
         r=self.run_case('''const avatar=unit,damageShareTotal=(i,c)=>c*2,damageShareWeight=(c,s)=>c/s;
 let calls=[];for(const target of targets)target.hp=10000;
 unit.attackAimList=function(one,type,shared,aoe,fx,ban,buff,range,weight){
+if(!this.parallelVisualBatches.at(-1).areaImpact)throw Error('separate missile per target');
 this.prepareParallelVisualTarget(one[0],true);calls.push([one[0].id,GameMap.actionDelay,shared*weight]);
 GameMap.actionDelay+=.4;return shared*weight*100;};'''+body+'''
 const total=unit.executeParallelHits(targets,6,[.3],3,'FX',0,3000,false,[],[],.15,3);

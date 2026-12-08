@@ -182,6 +182,7 @@ class SkillSet {
    /*RICOCHET*/
 }
 class Avatar {
+   private static const TIMED_HIT_FX106:String="timed_hit106";
    public var pos:int,line:int,team:int,abilityIndex:int,offset:int;public var events:Array,foes:Array,abilityState:Object={},avatarData:Object={};
    public var fightRes:Sprite=null;
    public var id:String,hp:int=100,otherTeam:int=2,castContext:Object,dropOnLaunch:Avatar;

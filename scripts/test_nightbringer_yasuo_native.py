@@ -15,6 +15,8 @@ from test_dragonmancer_kaisa_native import strip_as_comments
 def translate():
     source=(ROOT/'client/src/nightbringer_yasuo.aspart').read_text('utf-8')
     avatar=(ROOT/'client/src/stages/137_Avatar.as').read_text('utf-8')
+    source+=avatar[avatar.index('      private function voliBlocksShield('):avatar.index('      private function voliGrantShield(')]
+    source+=avatar[avatar.index('      public function clearManualSkillDots('):avatar.index('      private function tickManualLethalFloors(')]
     start=avatar.index('      private function absorbShieldDamage(')
     source+=avatar[start:avatar.index('      public function injured(',start)]
     start=avatar.index('      public function addPurifyCharges(')

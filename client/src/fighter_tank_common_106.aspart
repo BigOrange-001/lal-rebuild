@@ -26,7 +26,9 @@
          var local:Object = null;
          if(!attack || attack.owner !== this)
          {
+            var outerBatch:Object = parallelVisualBatches.length ? parallelVisualBatches[parallelVisualBatches.length-1] : null;
             local = beginAbilityAttack(this,"active");
+            if(outerBatch && outerBatch.areaImpact && outerBatch.context === attack) local.areaImpactBatch = outerBatch;
             attack = local;
          }
          var savedCrit:* = attack.noCrit106;
@@ -80,6 +82,8 @@
          ftaOpening106();
          ftbOpening106();
          rangedOpening106();
+         sennaOpening();
+         voliOpening();
       }
 
       public function ftCastInterrupted106() : Boolean
@@ -100,7 +104,8 @@
       {
          amount = ftaIncoming106(amount,source,kind,dotKind);
          amount = ftbIncoming106(amount,source,kind,dotKind);
-         return rangedIncoming106(ftcIncoming106(amount,source,kind,dotKind),source,kind,dotKind);
+         amount = rangedIncoming106(ftcIncoming106(amount,source,kind,dotKind),source,kind,dotKind);
+         return voliIncoming(amount,kind,dotKind);
       }
 
       private function ftDeath106() : void

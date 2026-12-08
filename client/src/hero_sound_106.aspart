@@ -8,7 +8,7 @@
       private static var hSoundChannels106:Array = [];
 
       private static const heroFinisherAudio106:Object = {
-         "s:dawn":true,"a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
+         "r:ult":true,"u:ult":true,"empyrean:pierce":true,"s:dawn":true,"a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
          "b:cait_snipe":true,"b:lee_kick":true,"c:yult2":true,"c:wflood":true,"c:estar4":true,
          "b:zed_burst":true,"b:morde_rise":true,"b:kayle_ascend":true,"d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
          "e:anova":true,"e:kjudge":true,"e:gshell":true,"m:fmvp":true,"f:crash":true,
@@ -69,8 +69,9 @@
       {
          if(GameMapLayer.isFastest || !SoundManager.isSoundPlay) return;
          var now:Number = new Date().getTime();
-         var priority:int = quiet ? 0 : key=="e:sdagger" || key.indexOf("proc:")==0 ? 3 : (key.indexOf("cast:")==0 || key.indexOf("t:master_")==0 || heroFinisherAudio106[key]) ? 2 : 1;
-         if(priority<3 && hSoundLast106[key]!=undefined && now-Number(hSoundLast106[key])<(quiet ? 170 : 65)) return;
+         var steel:Boolean = key=="u:steel";
+         var priority:int = quiet ? 0 : steel || key=="e:sdagger" || key.indexOf("proc:")==0 ? 3 : (key.indexOf("cast:")==0 || key.indexOf("t:master_")==0 || heroFinisherAudio106[key]) ? 2 : 1;
+         if((priority<3 || steel) && hSoundLast106[key]!=undefined && now-Number(hSoundLast106[key])<(quiet ? 170 : 65)) return;
          for(var i:int=hSoundChannels106.length-1;i>=0;i--)
             if(hSoundChannels106[i].end<=now) hSoundChannels106.splice(i,1);
          if(quiet && hSoundChannels106.length>=3) return;

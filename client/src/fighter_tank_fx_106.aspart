@@ -1503,7 +1503,11 @@
          }
          else return false;
          if(heroFxLifeT106(look)>0) heroFx106("t:"+look,target);
-         if(extra) extra.sp=HFX_T_FAST106;
+         if(extra)
+         {
+            extra.sp=HFX_T_FAST106;
+            extra.areaContactDelay=HFX_T_HIT106;
+         }
          return true;
       }
       // END FIGHTER TANK FX 106

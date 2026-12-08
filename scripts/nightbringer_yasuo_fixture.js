@@ -23,6 +23,8 @@ function make(team=1,pos=2400,yasuo=true){
  u.skill0=skill(data.normal);u.skill1=skill(data.captain);u.skillB=yasuo?skill(data.passive):null;
  u.getCrit=()=>u.baseCrit+u.yasuoCritBonus104;
  u.getHpMax=()=>u.hpMax;u.getRecoveryTalentMultiplier=()=>1;
+ u.camilleWild=false;u.abilitySerial=0;u.initializingFightAttributes=false;
+ u.ftcAttack106=u.ftaAttack106=u.rangedAttack106=value=>value;u.mundoAttackBonus=u.voliAttackBonus=()=>0;
  u.abilityEntryAttack=0;u.manualAttackStack=0;u.timedAttackStack=0;
  u.getManualBattleStack=()=>u.manualAttackStack;u.getManualTimedStack=()=>u.timedAttackStack;
  u.yasuoEffect104=()=>{};u.demonAttack105=v=>v;u.fxPulse104=()=>{};u.abilityFeedback=()=>{};u.queueVitalBar104=()=>{};
@@ -116,14 +118,16 @@ for(const team of [1,2]){
  assert.deepEqual(t.receipts.map(r=>r.crit),[2,1]);assert.equal(t.receipts[1].kind,3);cases++;
 }
 {
- const {a,en}=fresh();a.yasuoEvent104('crit',a,en[0],10);a.tick();a.yasuoEvent104('crit',a,en[0],10);
+ const {a,en}=fresh();a.abilityState.voliNoShieldUntil=2;
+ a.yasuoEvent104('crit',a,en[0],10);assert.equal(a.shieldValue104(),0);
+ a.abilitySerial=3;a.yasuoEvent104('crit',a,en[0],10);a.tick();a.yasuoEvent104('crit',a,en[0],10);
  assert.deepEqual(Object.values(a.buffs).map(b=>b.round),[1,2]);
  assert.equal(a.absorbShieldDamage(100,1),0);assert.equal(a.buffs.yasuoShield104_1.value,4925);
  a.tick();a.tick();assert.equal(a.shieldValue104(),5025);a.tick();assert.equal(a.shieldValue104(),0);cases++;
 }
 {
  const {a,en}=fresh();for(const key of ['stun','curse','poison','burn','silence','weak'])a.addBuff(key,3,1);
- a.manualSkillDots={p:{kind:'poison'},b:{kind:'burn'},bleed:{kind:'bleed'}};
+ a.manualSkillDots={p:{kind:'poison',bookRemaining:1},b:{kind:'burn',bookRemaining:1},bleed:{kind:'bleed'}};
  a.yasuoExecute104('night_yasuo_c',a.skill1);
  for(const key of ['stun','silence','curse','poison','burn']){assert(!a.buffs[key]);a.addBuff(key,3,9);a.addBuff(key,3,9);assert(!a.buffs[key])}
  assert(a.buffs.weak);assert.deepEqual(Object.keys(a.manualSkillDots),['bleed']);

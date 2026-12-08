@@ -1,5 +1,6 @@
 """Persistent and reactive combat mechanics for the six-star balance."""
 
+from rune_wars_volibear_battle import blocks_shield
 from six_star_reactions_105 import PLANT_SKILL
 
 MF_SHIELD = 'sixReactionMfShield105'
@@ -156,7 +157,7 @@ class SixStarReactionBattle:
             receipt = {}
             self._injured(owner, taken*passive[4], 4, source=owner, receipt=receipt, fixed_recovery=True)
         overflow = receipt.get('healing_overflow', 0)
-        if overflow <= 0:
+        if overflow <= 0 or blocks_shield(self, owner):
             return
         if self._buff(owner, 'evil'):
             self._remove_buff(owner, 'evil')

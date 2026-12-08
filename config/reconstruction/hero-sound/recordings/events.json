@@ -1,0 +1,155 @@
+{
+  "u:slam": {
+    "bank": "DrMundo_Skin03",
+    "events": [
+      "DrMundoEAttack_cast",
+      "DrMundoEAttack_OnHit"
+    ],
+    "accent_seconds": 0.09,
+    "duration_seconds": 0.5
+  },
+  "u:steel": {
+    "bank": "ITEMS_Global",
+    "events": [
+      "Play_sfx_3084_hit"
+    ],
+    "media_id": 30036669,
+    "playback_rate": 0.975057,
+    "eq": {
+      "hz": 3300,
+      "q": 1.1,
+      "db": -1.6
+    },
+    "fade_out_seconds": [
+      0.83,
+      1.22
+    ],
+    "duration_seconds": 1.22
+  },
+  "u:ult": {
+    "bank": "DrMundo_Skin03",
+    "events": [
+      "DrMundoW_heal_buffactivate",
+      "DrMundoR_OnCast"
+    ],
+    "accent_seconds": 0.14,
+    "duration_seconds": 0.83
+  },
+  "u:burn": {
+    "bank": "DrMundo_Skin03",
+    "events": [
+      "DrMundoW_OnCast",
+      "DrMundoW_hit"
+    ],
+    "accent_seconds": 0.07,
+    "duration_seconds": 0.34
+  },
+  "u:cc": {
+    "bank": "DrMundo_Skin03",
+    "events": [
+      "DrMundoPObject_break",
+      "DrMundoPImmunity_OnBuffDeactivate"
+    ],
+    "accent_seconds": 0.05,
+    "duration_seconds": 0.29
+  },
+  "r:bite": {
+    "bank": "Volibear_Base",
+    "events": [
+      "VolibearW_cast",
+      "VolibearW_hit"
+    ],
+    "accent_seconds": 0.08,
+    "duration_seconds": 0.43
+  },
+  "r:wound": {
+    "bank": "Volibear_Base",
+    "events": [
+      "VolibearWEmp_hit",
+      "VolibearW_hit"
+    ],
+    "accent_seconds": 0.05,
+    "duration_seconds": 0.28
+  },
+  "r:chain": {
+    "bank": "Volibear_Base",
+    "events": [
+      "VolibearPChain_hit",
+      "VolibearE_hit"
+    ],
+    "accent_seconds": 0.045,
+    "duration_seconds": 0.27
+  },
+  "r:ult": {
+    "bank": "Volibear_Base",
+    "events": [
+      "VolibearR_jump",
+      "VolibearR_hit_ground"
+    ],
+    "accent_seconds": 0.18,
+    "duration_seconds": 0.85
+  },
+  "r:shield": {
+    "bank": "Volibear_Base",
+    "events": [
+      "VolibearEShield_OnBuffActivate",
+      "VolibearPApplicator_OnBuffDeactivate"
+    ],
+    "accent_seconds": 0.07,
+    "duration_seconds": 0.42
+  },
+  "r:noshield": {
+    "bank": "Volibear_Base",
+    "events": [
+      "VolibearRTowerDisable_hit",
+      "VolibearEShield_OnBuffDeactivate"
+    ],
+    "accent_seconds": 0.055,
+    "duration_seconds": 0.31
+  },
+  "empyrean:bolt": {
+    "bank": "Varus_Skin53",
+    "events": [
+      "VarusBasicAttack_cast_draw",
+      "VarusBasicAttack_OnMissileLaunch"
+    ],
+    "accent_seconds": 0.05,
+    "duration_seconds": 0.26
+  },
+  "empyrean:draw": {
+    "bank": "Varus_Skin53",
+    "events": [
+      "VarusQEmpoweredWChargeSFX_OnBuffActivate",
+      "VarusQ_OnCast_anim"
+    ],
+    "accent_seconds": 0.11,
+    "duration_seconds": 0.68
+  },
+  "empyrean:pierce": {
+    "bank": "Varus_Skin53",
+    "events": [
+      "VarusQEmpoweredFired_OnBuffCast",
+      "VarusQMissile_OnMissileLaunch"
+    ],
+    "accent_seconds": 0.06,
+    "duration_seconds": 0.48
+  },
+  "empyrean:chain": {
+    "bank": "Varus_Skin53",
+    "events": [
+      "VarusRMissile_OnMissileLaunch",
+      "VarusRMissile_hit"
+    ],
+    "accent_seconds": 0.09,
+    "duration_seconds": 0.37
+  },
+  "empyrean:burst": {
+    "bank": "Varus_Skin53",
+    "events": [
+      "VarusW_hit",
+      "VarusW_detonate"
+    ],
+    "accent_seconds": 0.04,
+    "duration_seconds": 0.38
+  }
+}

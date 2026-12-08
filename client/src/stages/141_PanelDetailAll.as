@@ -994,7 +994,7 @@ package com.meng52.game.ui.panel
                {
                   return;
                }
-               _loc6_ = new SkillSet(_loc4_,null);
+               _loc6_ = new SkillSet(_loc4_,_avatar,_avatar.skill0 && _avatar.skill0.skillSetData.id == _loc4_ ? _avatar.slv : 1,_avatar.skill1 && _avatar.skill1.skillSetData.id == _loc4_);
                _loc5_ = _loc6_.skillSetData.name;
                _loc2_ = getSkillDetailsOrFallback(_loc6_) + "\n";
                _loc2_ = SkillSet.formatTip105(_loc2_);

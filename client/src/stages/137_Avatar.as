@@ -513,6 +513,22 @@ package com.meng52.game.module.avatar
          return batch;
       }
 
+      // Run the receipts of one area impact in combat order, with a shared display time.
+      private function resolveAreaImpact106(targets:*, resolve:Function) : void
+      {
+         var batch:Object = beginParallelVisualBatch();
+         batch.areaImpact = true;
+         try
+         {
+            for each(var recipient:Avatar in targets)
+            {
+               setParallelVisualWave(batch,0);
+               resolve.call(this,recipient);
+            }
+         }
+         finally { endParallelVisualBatch(batch); }
+      }
+
       public function setParallelVisualWave(batch:Object, wave:int, step:Number = 0.15) : void
       {
          if(!batch || parallelVisualBatches[parallelVisualBatches.length-1] !== batch) return;
@@ -1294,7 +1310,7 @@ package com.meng52.game.module.avatar
          try { sixFollowupHeal105(this,amount*Number(passive[4]),true); }
          finally { endAbilityAttack(cast); }
          var surplus:Number=Number(cast.sixReactionMfOverflow105 || 0);
-         if(surplus<=0) return;
+         if(surplus<=0 || voliBlocksShield()) return;
          if(buffs.evil) { removeBuff("evil"); return; }
          var shield:Buff=buffs.sixReactionMfShield105 as Buff;
          if(!shield)
@@ -1813,6 +1829,7 @@ package com.meng52.game.module.avatar
          {
             if(target.hp <= 0 || target.s2AnnieImmune()) return false;
             if(target.mundoInterceptControl(key)) return false;
+            if(target.voliInterceptControl(key)) return false;
             if(target.buffs["purify"])
             {
                target.removeBuff("purify",true);
@@ -3835,7 +3852,9 @@ package com.meng52.game.module.avatar
          var local:Object = null;
          if(!attack || attack.owner !== this)
          {
+            var outerBatch:Object = parallelVisualBatches.length ? parallelVisualBatches[parallelVisualBatches.length-1] : null;
             local = beginAbilityAttack(this,"active");
+            if(outerBatch && outerBatch.areaImpact && outerBatch.context === attack) local.areaImpactBatch = outerBatch;
             attack = local;
          }
          var savedCrit:* = attack.noCrit106;
@@ -3890,6 +3909,7 @@ package com.meng52.game.module.avatar
          ftbOpening106();
          rangedOpening106();
          sennaOpening();
+         voliOpening();
       }
 
       public function ftCastInterrupted106() : Boolean
@@ -3910,7 +3930,8 @@ package com.meng52.game.module.avatar
       {
          amount = ftaIncoming106(amount,source,kind,dotKind);
          amount = ftbIncoming106(amount,source,kind,dotKind);
-         return rangedIncoming106(ftcIncoming106(amount,source,kind,dotKind),source,kind,dotKind);
+         amount = rangedIncoming106(ftcIncoming106(amount,source,kind,dotKind),source,kind,dotKind);
+         return voliIncoming(amount,kind,dotKind);
       }
 
       private function ftDeath106() : void
@@ -3972,9 +3993,10 @@ package com.meng52.game.module.avatar
       private function ftaSlam106(targets:Array, ratio:Number, effect:String) : void
       {
          var heroHit:Boolean = false;
-         for each(var foe:Avatar in targets)
+         resolveAreaImpact106(targets,function(foe:Avatar):void {
             if(ftHit106(foe,ratio,1,effect) && foe.getType() == 1 && !foe.isManualSummonUnit)
                heroHit = true;
+         });
          var attack:Object = currentAbilityAttack();
          var passive:Array = ftPassive106("six_fta_illaoi_p");
          if(heroHit && passive && (!attack || int(attack.ftaHealProcs) < 3))
@@ -3986,16 +4008,20 @@ package com.meng52.game.module.avatar
 
       private function ftaCannon106(primary:Avatar, action:Array, effect:String) : void
       {
-         for each(var foe:Avatar in ftGroup106(primary,280))
-            if(ftHit106(foe,Number(action[4]),1,"FX_FT_JAYCE_SHOCK"))
+         heroFx106("t:jayce_shock",primary);
+         if(!GameMapLayer.isFastest) GameMap.actionDelay += HFX_T_HIT106;
+         resolveAreaImpact106(ftGroup106(primary,280),function(foe:Avatar):void {
+            if(ftHit106(foe,Number(action[4]),1,TIMED_HIT_FX106))
                abilityControl(foe,"sunder",2,sixFollowupDebuff105(Number(action[5])));
+         });
       }
 
       private function ftaHammer106(primary:Avatar, action:Array, effect:String) : void
       {
-         for each(var foe:Avatar in ftGroup106(primary,250))
+         resolveAreaImpact106(ftGroup106(primary,250),function(foe:Avatar):void {
             if(ftHit106(foe,Number(action[6]),1,"FX_FT_JAYCE_SMASH",hpMax * Number(action[7])) && foe.hp > 0)
                foe.checkMove(false,250,this,-1,true);
+         });
       }
 
       private function ftaRage106(amount:int) : void
@@ -4052,8 +4078,9 @@ package com.meng52.game.module.avatar
                }
                try
                {
-                  for each(foe in ftGroup106(primary,250))
+                  resolveAreaImpact106(ftGroup106(primary,250),function(foe:Avatar):void {
                      ftHit106(foe,Number(action[4]),1,"FX_FT_TRYND_CUT");
+                  });
                }
                finally
                {
@@ -4177,13 +4204,13 @@ package com.meng52.game.module.avatar
                var before:Number = attack ? Number(attack.damage) : 0;
                for(pulse = 0; pulse < 3 && hp > 0; ++pulse)
                {
+                  if(pulse>0 && !GameMapLayer.isFastest) GameMap.actionDelay += .18;
                   targets = sixStarLane105(300,false,true).slice(0,3);
-                  for each(foe in targets)
-                  {
-                     if(!ftHit106(foe,Number(action[pulse < 2 ? 4 : 5]),1,pulse < 2 ? "FX_FT_AATROX_SWEEP" : "FX_FT_AATROX_SLAM") || foe.hp <= 0) continue;
+                  resolveAreaImpact106(targets,function(foe:Avatar):void {
+                     if(!ftHit106(foe,Number(action[pulse < 2 ? 4 : 5]),1,pulse < 2 ? "FX_FT_AATROX_SWEEP" : "FX_FT_AATROX_SLAM") || foe.hp <= 0) return;
                      if(pulse < 2) foe.checkMove(true,100,this,-1,true);
                      else if(foe === primary) abilityControl(foe,"stun",1);
-                  }
+                  });
                }
                if(attack) ftFixedHeal106(Math.max(0,Number(attack.damage) - before) * Number(action[6]));
                return true;
@@ -4209,8 +4236,9 @@ package com.meng52.game.module.avatar
                primary = sixStarLane105(reach,true)[0] as Avatar;
                if(!abilityDash(primary)) return false;
                hitCount = 0;
-               for each(foe in sixStarLane105(300,false,true).slice(0,3))
+               resolveAreaImpact106(sixStarLane105(300,false,true).slice(0,3),function(foe:Avatar):void {
                   if(ftHit106(foe,Number(action[4]),1,"FX_FT_ILLAOI_LEAP") && foe.getType() == 1 && !foe.isManualSummonUnit) ++hitCount;
+               });
                if(hitCount)
                {
                   if(!abilityState.ftaTemporary) abilityState.ftaTemporary = {};
@@ -4252,7 +4280,9 @@ package com.meng52.game.module.avatar
             {
                var slash:Number = Number(state.base) + Number(state.stack) * int(state.stacks);
                fxPulse104("ft_trynd_finale");
-               for each(foe in sixStarLane105(300,false,true)) ftHit106(foe,slash,1,"FX_FT_TRYND_END");
+               resolveAreaImpact106(sixStarLane105(300,false,true),function(foe:Avatar):void {
+                  ftHit106(foe,slash,1,"FX_FT_TRYND_END");
+               });
                ftFixedHeal106(hpMax * Number(state.heal));
             }
          }
@@ -4269,7 +4299,9 @@ package com.meng52.game.module.avatar
             else if(!camilleWild && hp > 0)
             {
                fxPulse104("ft_renekton_aura");
-               for each(foe in sixStarLane105(300)) ftHit106(foe,Number(state.burn),2,"FX_FT_RENEKTON_BURN");
+               resolveAreaImpact106(sixStarLane105(300),function(foe:Avatar):void {
+                  ftHit106(foe,Number(state.burn),2,"FX_FT_RENEKTON_BURN");
+               });
                ftaRage106(15);
             }
          }
@@ -4656,11 +4688,10 @@ package com.meng52.game.module.avatar
                primary = ftbCharge106(reach);
                if(!primary) return false;
                passive = ftPassive106("six_ftb_sejuani_p");
-               for each(target in ftGroup106(primary,300))
-               {
+               resolveAreaImpact106(ftGroup106(primary,300),function(target:Avatar):void {
                   if(ftbMagicHit106(target,Number(action[4]),"FX_FT_SEJUANI_CHARGE",hpMax*Number(action[5])) && passive)
                      ftbFrost106(target,int(action[6]));
-               }
+               });
                if(hp > 0) {fxPulse104("ft_sejuani_shield");addBuff("shield",2,hpMax*Number(action[7]),0,-1,this);}
                return true;
             case "six_ftb_sejuani_c":
@@ -4677,27 +4708,25 @@ package com.meng52.game.module.avatar
                if(!primary) return false;
                passive = ftPassive106("six_ftb_amumu_p");
                fxPulse104("ft_amumu_tantrum",primary);
-               for each(target in sixStarLane105(300))
-               {
-                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_AMUMU_DUST")) continue;
+               resolveAreaImpact106(sixStarLane105(300),function(target:Avatar):void {
+                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_AMUMU_DUST")) return;
                   hitCount++;
                   abilityControl(target,"weak",2,sixFollowupDebuff105(Number(action[5])));
                   if(passive) target.ftbApplyStatus106("ftbDespair106",Number(passive[4]));
-               }
+               });
                ftFixedHeal106(hpMax*Number(action[6])*hitCount);
                return true;
             case "six_ftb_amumu_c":
                targets = sixStarLane105(reach);
                passive = ftPassive106("six_ftb_amumu_p");
                if(targets.length) fxPulse104("ft_amumu_cry");
-               for each(target in targets)
-               {
+               resolveAreaImpact106(targets,function(target:Avatar):void {
                   bonus = target.ftbStatus106("ftbDespair106") ? hpMax*Number(action[5]) : 0;
-                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_AMUMU_CURSE",bonus)) continue;
+                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_AMUMU_CURSE",bonus)) return;
                   abilityControl(target,"stun",1);
                   abilityControl(target,"curse",1);
                   if(passive) target.ftbApplyStatus106("ftbDespair106",Number(passive[4]));
-               }
+               });
                return targets.length > 0;
             case "six_ftb_malphite_n":
                target = ftbCurrentTarget106(reach);
@@ -4721,19 +4750,19 @@ package com.meng52.game.module.avatar
                fxPulse104("ft_malphite_quake",primary);
                var shield:Number = shieldValue104();
                raw = getDamage()*Number(action[4])+shield*Number(action[5]);
-               for each(target in sixStarLane105(450,false,true).slice(0,3))
-               {
-                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_MALPHITE_SLAM",0,raw,ap+shield)) continue;
+               resolveAreaImpact106(sixStarLane105(450,false,true).slice(0,3),function(target:Avatar):void {
+                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_MALPHITE_SLAM",0,raw,ap+shield)) return;
                   abilityControl(target,"stun",2);
                   abilityControl(target,"sunder",2,sixFollowupDebuff105(Number(action[6])));
-               }
+               });
                return true;
             case "six_ftb_alistar_n":
                primary = ftbCharge106(reach);
                if(!primary) return false;
                primary.checkMove(false,150,this,-1,true);
-               for each(target in ftGroup106(primary,300))
+               resolveAreaImpact106(ftGroup106(primary,300),function(target:Avatar):void {
                   if(ftbMagicHit106(target,Number(action[4]),"FX_FT_ALISTAR_SMASH",hpMax*Number(action[5]))) abilityControl(target,"stun",1);
+               });
                if(hp > 0)
                {
                   fxPulse104("ft_alistar_taunt");
@@ -4750,12 +4779,11 @@ package com.meng52.game.module.avatar
             case "six_ftb_gragas_n":
                primary = ftbCharge106(reach);
                if(!primary) return false;
-               for each(target in ftGroup106(primary,250))
-               {
-                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_GRAGAS_SLAM") || target.hp <= 0) continue;
+               resolveAreaImpact106(ftGroup106(primary,250),function(target:Avatar):void {
+                  if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_GRAGAS_SLAM") || target.hp <= 0) return;
                   target.checkMove(false,150,this,-1,true);
                   abilityControl(target,"weak",2,sixFollowupDebuff105(Number(action[5])));
-               }
+               });
                ftbDrink106();
                return true;
             case "six_ftb_gragas_c":
@@ -4765,12 +4793,11 @@ package com.meng52.game.module.avatar
                targets = anchors.concat();
                for each(anchor in anchors)
                   targets = targets.concat(abilityCandidates(otherTeam,anchor.line,anchor.pos,250,-1,false,"nearest",targets));
-               for each(target in targets)
-               {
-                  if(!ftbMagicHit106(target,Number(action[4]),anchors.indexOf(target) >= 0 ? "FX_FT_GRAGAS_CASK" : "FX_FT_GRAGAS_SPLASH")) continue;
+               resolveAreaImpact106(targets,function(target:Avatar):void {
+                  if(!ftbMagicHit106(target,Number(action[4]),anchors.indexOf(target) >= 0 ? "FX_FT_GRAGAS_CASK" : "FX_FT_GRAGAS_SPLASH")) return;
                   abilityControl(target,"sunder",2,sixFollowupDebuff105(Number(action[5])));
                   target.ftbApplyStatus106("ftbHitDown106",Number(action[6]));
-               }
+               });
                ftbDrink106();
                return true;
          }
@@ -5114,12 +5141,11 @@ package com.meng52.game.module.avatar
 
       private function ftcRammusQuake106(action:Array, effect:String) : Boolean
       {
-         for each(var target:Avatar in ftcArea106(350))
-         {
-            if(!ftcStrike106(target,action[4],2,"FX_FT_RAMMUS_QUAKE_HIT") || target.hp<=0 || target.s2AnnieImmune()) continue;
-            if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
+         resolveAreaImpact106(ftcArea106(350),function(target:Avatar):void {
+            if(!ftcStrike106(target,action[4],2,"FX_FT_RAMMUS_QUAKE_HIT") || target.hp<=0 || target.s2AnnieImmune()) return;
+            if(target.buffs.purify) { target.removeBuff("purify",true); return; }
             target.abilityState.ftcRammusFlee={amount:action[5],until:target.abilitySerial+2,debuff:true};
-         }
+         });
          fxPulse104("ft_rammus_quake");
          abilityState.ftcRammusQuake={until:abilitySerial+2,charges:4,ratio:action[6],effect:effect};
          return true;
@@ -5151,8 +5177,9 @@ package com.meng52.game.module.avatar
             owner.fxPulse104("ft_rammus_after");
             try
             {
-               for each(var target:Avatar in owner.ftcArea106(350))
+               owner.resolveAreaImpact106(owner.ftcArea106(350),function(target:Avatar):void {
                   owner.ftcStrike106(target,1,2,"FX_FT_RAMMUS_AFTER_HIT",0,defense*Number(quake.ratio),defense);
+               });
             }
             finally { endAbilityAttack(response); }
          }
@@ -5186,8 +5213,9 @@ package com.meng52.game.module.avatar
             var previous:int=target.pos;
             target.checkMove(false,800,this,-1,true);
             if(target.pos==previous) continue;
-            for each(var foe:Avatar in ftcArea106(250,target,false,[target]))
+            resolveAreaImpact106(ftcArea106(250,target,false,[target]),function(foe:Avatar):void {
                ftcStrike106(foe,0,1,"FX_FT_POPPY_LAND",action[5],-1,-1,true);
+            });
          }
          return true;
       }
@@ -5259,9 +5287,10 @@ package com.meng52.game.module.avatar
             fxPulse104("ft_nunu_burst");
             try
             {
-               for each(target in ftcArea106(350))
+               resolveAreaImpact106(ftcArea106(350),function(target:Avatar):void {
                   if(ftcStrike106(target,Number(pending.ratio)*(1+sated*Number(pending.bonus)),2,"FX_FT_NUNU_BLAST") && sated>=3)
                      abilityControl(target,"stun",1);
+               });
             }
             finally { endAbilityAttack(ctx); }
          }
@@ -5312,7 +5341,7 @@ package com.meng52.game.module.avatar
 
       private function sixNextStackShield105(key:String, amount:Number) : void
       {
-         if(amount<=0 || hp<=0) return;
+         if(amount<=0 || hp<=0 || voliBlocksShield()) return;
          if(buffs.evil) {removeBuff("evil");return;}
          if(ratioDamage104()) amount*=precisionRecovery105(this);
          amount=abyssAmplifyHeal104(amount*getRecoveryTalentMultiplier());
@@ -5536,11 +5565,10 @@ package com.meng52.game.module.avatar
                return true;
             case "six_next_shyvana_c":
                if(abilityState.nextDragon) foes=abilityAllEnemies();
-               for each(target in foes)
-               {
+               resolveAreaImpact106(foes,function(target:Avatar):void {
                   sixStarHit105(target,Number(a[4]),2,effect);
                   if(target.hp>0) target.addManualSkillDot("next_dragon_"+abilityIndex,"burn",getDamage()*Number(a[5]),0,3,this,2);
-               }
+               });
                return foes.length>0;
             case "six_next_riven_n":
                foes=sixStarLane105(450);
@@ -5548,17 +5576,18 @@ package com.meng52.game.module.avatar
                primary=foes[0];stage=int(abilityState.rivenStep)%3;
                abilityState.rivenStep=(stage+1)%3;
                context.sixNextLeech=Number(a[7]);
-               for each(target in [primary].concat(abilityCandidates(otherTeam,primary.line,primary.pos,200,2,false,"nearest",[primary])))
-               {
+               resolveAreaImpact106([primary].concat(abilityCandidates(otherTeam,primary.line,primary.pos,200,2,false,"nearest",[primary])),function(target:Avatar):void {
                   sixStarHit105(target,Number(a[4+stage]),1,effect);
                   if(stage==2 && target.hp>0) abilityControl(target,"stun",1);
-               }
+               });
                if(stage==1) sixNextGuard105(getDamage()*Number(a[8]));
                return true;
             case "six_next_riven_c":
                addBuff("strong",2,Number(a[6]));
                sixNextGuard105(hpMax*Number(a[7]));
-               for each(target in foes) sixStarHit105(target,Number(a[4])+(Number(a[5])-Number(a[4]))*(1-target.hp/target.hpMax),1,effect);
+               resolveAreaImpact106(foes,function(target:Avatar):void {
+                  sixStarHit105(target,Number(a[4])+(Number(a[5])-Number(a[4]))*(1-target.hp/target.hpMax),1,effect);
+               });
                abilityState.rivenStep=2;
                return foes.length>0;
             case "six_next_sivir_p":
@@ -5569,13 +5598,12 @@ package com.meng52.game.module.avatar
                amount=hpMax*Number(a[4])+defenses*Number(a[5]);
                addBuff("shield",2,amount,0,-1,this);
                hits=0;
-               for each(target in sixStarLane105(600))
-               {
+               resolveAreaImpact106(sixStarLane105(600),function(target:Avatar):void {
                   start=context ? int(context.hitSerial) : 0;
                   // Diana's damage comes from her defenses, so the target's defense is measured against them.
                   sixNextRaw105(target,amount*Number(a[6]),2,effect,defenses);
                   if(context && int(context.hitSerial)>start) ++hits;
-               }
+               });
                if(hits>=3) sixNextStackShield105("nextDianaShield",amount);
                return true;
             case "six_next_diana_c":
@@ -5590,7 +5618,12 @@ package com.meng52.game.module.avatar
                   if(Math.abs(target.pos-start)>=100) ++count;
                }
                for(var i:int=0;i<count;++i)
-                  for each(target in foes) sixNextRaw105(target,defenses*Number(a[4]),2,effect,defenses);
+               {
+                  if(i>0 && !GameMapLayer.isFastest) GameMap.actionDelay += .15;
+                  resolveAreaImpact106(foes,function(target:Avatar):void {
+                     sixNextRaw105(target,defenses*Number(a[4]),2,effect,defenses);
+                  });
+               }
                return true;
             case "six_next_karthus_c":
                abilityState.nextRequiem={ratio:a[4],effect:effect};
@@ -5678,7 +5711,9 @@ package com.meng52.game.module.avatar
             if(requiem)
             {
                delete abilityState.nextRequiem;
-               for each(var foe:Avatar in abilityAllEnemies()) sixStarHit105(foe,Number(requiem.ratio),2,String(requiem.effect));
+               resolveAreaImpact106(abilityAllEnemies(),function(foe:Avatar):void {
+                  sixStarHit105(foe,Number(requiem.ratio),2,String(requiem.effect));
+               });
             }
             else for(var i:int=0;i<3 && abilityState.nextStorm;++i) sixNextLightning105(storm);
          }
@@ -6423,6 +6458,7 @@ package com.meng52.game.module.avatar
       {
          if(!target || target.hp <= 0) return;
          if(target.mundoInterceptControl(kind)) return;
+         if(target.voliInterceptControl(kind)) return;
          if(target.sixBatchKayleImmune105(kind)) return;
          if(target.s2AnnieImmune()) return;
          if(target.abilityState.channel && ["stun","silence","root","pull","push"].indexOf(kind)>=0) return;
@@ -6599,8 +6635,9 @@ package com.meng52.game.module.avatar
       private function abilityTurnStart() : Boolean
       {
          ++abilitySerial;
-         mundoTurn();
          if(abilityState.empyreanChains || abilityState.empyreanChannel) empyreanTurn();
+         mundoTurn();
+         voliTurn();
          rangedExpire106();
          if(hp <= 0) {dead(); return true;}
          if(buffs.sixReactionMfShield105 && Number(buffs.sixReactionMfShield105.value)>0)
@@ -7123,7 +7160,7 @@ package com.meng52.game.module.avatar
          if(event=="hit" && yasuoVampRounds104>=0 && amount>0)
             // Use actual HP damage directly, bypassing AP/precision heal scaling.
             injured(Tools.toInt(amount),1,null,4,this,false,this,null,"",false,true);
-         if(event!="crit" || !yasuoPassive104()) return;
+         if(event!="crit" || !yasuoPassive104() || voliBlocksShield()) return;
          // Each entry is an ordinary shield Buff with its own native timer.
          // It never replaces or refreshes another entry, including allied shields.
          if(buffs.evil) {removeBuff("evil",true);return;}
@@ -8364,7 +8401,7 @@ package com.meng52.game.module.avatar
       private static var hSoundChannels106:Array = [];
 
       private static const heroFinisherAudio106:Object = {
-         "s:dawn":true,"a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
+         "r:ult":true,"u:ult":true,"empyrean:pierce":true,"s:dawn":true,"a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
          "b:cait_snipe":true,"b:lee_kick":true,"c:yult2":true,"c:wflood":true,"c:estar4":true,
          "b:zed_burst":true,"b:morde_rise":true,"b:kayle_ascend":true,"d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
          "e:anova":true,"e:kjudge":true,"e:gshell":true,"m:fmvp":true,"f:crash":true,
@@ -8425,8 +8462,9 @@ package com.meng52.game.module.avatar
       {
          if(GameMapLayer.isFastest || !SoundManager.isSoundPlay) return;
          var now:Number = new Date().getTime();
-         var priority:int = quiet ? 0 : key=="e:sdagger" || key.indexOf("proc:")==0 ? 3 : (key.indexOf("cast:")==0 || key.indexOf("t:master_")==0 || heroFinisherAudio106[key]) ? 2 : 1;
-         if(priority<3 && hSoundLast106[key]!=undefined && now-Number(hSoundLast106[key])<(quiet ? 170 : 65)) return;
+         var steel:Boolean = key=="u:steel";
+         var priority:int = quiet ? 0 : steel || key=="e:sdagger" || key.indexOf("proc:")==0 ? 3 : (key.indexOf("cast:")==0 || key.indexOf("t:master_")==0 || heroFinisherAudio106[key]) ? 2 : 1;
+         if((priority<3 || steel) && hSoundLast106[key]!=undefined && now-Number(hSoundLast106[key])<(quiet ? 170 : 65)) return;
          for(var i:int=hSoundChannels106.length-1;i>=0;i--)
             if(hSoundChannels106[i].end<=now) hSoundChannels106.splice(i,1);
          if(quiet && hSoundChannels106.length>=3) return;
@@ -8551,6 +8589,7 @@ package com.meng52.game.module.avatar
          if(group=="x") return empyreanLife(local,p);
          if(group=="s") return local=="dawn" || local=="ward" ? .82 : local=="shot" ? .26 : .54;
          if(group=="u") return mundoLife(local);
+         if(group=="r") return voliLife(local);
          if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
@@ -8571,6 +8610,7 @@ package com.meng52.game.module.avatar
          else if(group=="x") empyreanSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="s") sennaSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="u") mundoSprites(local,t,sx,sy,tx,ty,out);
+         else if(group=="r") voliSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
@@ -8592,6 +8632,7 @@ package com.meng52.game.module.avatar
          if(group=="x") return empyreanPaint(local);
          if(group=="s") return sennaPaint(local);
          if(group=="u") return mundoPaint(local);
+         if(group=="r") return voliPaint(local);
          if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
@@ -13098,7 +13139,11 @@ package com.meng52.game.module.avatar
          }
          else return false;
          if(heroFxLifeT106(look)>0) heroFx106("t:"+look,target);
-         if(extra) extra.sp=HFX_T_FAST106;
+         if(extra)
+         {
+            extra.sp=HFX_T_FAST106;
+            extra.areaContactDelay=HFX_T_HIT106;
+         }
          return true;
       }
       // END FIGHTER TANK FX 106
@@ -21616,34 +21661,78 @@ package com.meng52.game.module.avatar
       }
       private static function mundoLife(id:String) : Number
       {
-         if(id=="ult") return .75;
-         if(id=="slam") return .45;
-         return .36;
+         if(id=="ult" || id=="listed") return .85;
+         if(id=="slam" || id=="burn") return .55;
+         return .42;
       }
 
       private static function mundoPaint(id:String) : flash.display.BitmapData
       {
+         if(id=="glow") return heroFxPaintE106("glow");
          var shape:flash.display.Shape=new flash.display.Shape();
          var g:flash.display.Graphics=shape.graphics;
-         if(id=="ring")
+         g.lineStyle(5,0xFFFFFF,.96);
+         if(id=="case")
          {
-            g.lineStyle(5,0xFFFFFF,.95);
-            g.drawCircle(64,64,46);
-            g.lineStyle(2,0xFFFFFF,.65);
-            g.drawCircle(64,64,34);
+            g.lineStyle(3,0x331C23);g.beginFill(0x8A542E);g.drawRoundRect(46,30,36,24,9,9);g.endFill();
+            g.beginFill(0x361F22);g.drawRoundRect(51,35,26,17,5,5);g.endFill();
+            g.beginFill(0x704029);g.drawRoundRect(16,44,97,57,10,10);g.endFill();
+            g.lineStyle(2,0xDFAD62);g.beginFill(0xB57A43);g.moveTo(18,45);g.lineTo(110,45);
+            g.lineTo(104,64);g.lineTo(63,74);g.lineTo(23,65);g.lineTo(18,45);g.endFill();
+            g.beginFill(0xFFF0B8);g.drawRoundRect(58,64,13,14,3,3);g.endFill();
+            g.lineStyle(2,0xEAC391);g.moveTo(25,85);g.lineTo(25,94);g.lineTo(35,94);
+            g.moveTo(94,94);g.lineTo(104,94);g.lineTo(104,84);
          }
-         else if(id=="slam")
+         else if(id=="pulse")
          {
-            g.beginFill(0xFFFFFF,.9);
-            g.moveTo(16,64);g.lineTo(54,32);g.lineTo(114,64);g.lineTo(54,96);g.lineTo(16,64);
-            g.endFill();
+            g.moveTo(10,65); g.lineTo(39,65); g.lineTo(52,43);
+            g.lineTo(63,90); g.lineTo(76,33); g.lineTo(85,65); g.lineTo(118,65);
          }
-         else
+         else if(id=="heart")
          {
-            g.beginFill(0xFFFFFF,.85);
-            g.drawCircle(64,64,44);
-            g.endFill();
+            g.lineStyle(4,0xFFD7AB);g.beginFill(0x663D4A);
+            g.moveTo(64,99); g.curveTo(9,63,30,39); g.curveTo(45,22,64,45);
+            g.curveTo(84,20,100,39); g.curveTo(121,63,64,99);
+            g.endFill();g.lineStyle(1,0xFFD5A8);g.beginFill(0xD37B61);
+            g.moveTo(32,43);g.lineTo(55,40);g.lineTo(64,49);g.lineTo(55,66);g.lineTo(39,61);g.lineTo(32,43);g.endFill();
+            g.lineStyle(3,0xFFFFFF,.85); g.moveTo(42,60); g.lineTo(58,60);
+            g.lineTo(65,48); g.lineTo(71,74); g.lineTo(78,61); g.lineTo(90,61);
          }
+         else if(id=="paper")
+         {
+            g.lineStyle(2,0xB99063);g.beginFill(0xFFEDC5);g.moveTo(42,33);g.lineTo(77,34);g.lineTo(87,46);
+            g.lineTo(82,94);g.lineTo(40,90);g.lineTo(42,33);g.endFill();
+            g.lineStyle(2,0x71554D);g.moveTo(50,46);g.lineTo(70,47);g.moveTo(50,53);g.lineTo(76,54);
+            g.moveTo(50,64);g.lineTo(61,65);g.lineStyle(3,0x9D3B36);g.drawCircle(71,77,7);
+         }
+         else if(id=="sweep")
+         {
+            g.lineStyle(0,0,0);g.beginFill(0xFFFFFF,.85);
+            g.moveTo(5,97);g.curveTo(34,13,120,30);g.curveTo(54,38,5,97);g.endFill();
+            g.lineStyle(2,0xFFFFFF,.7);g.moveTo(15,90);g.curveTo(45,23,109,25);
+         }
+         else if(id=="spark")
+         {
+            g.lineStyle(0,0,0);g.beginFill(0xFFFFFF);g.moveTo(8,64);g.lineTo(77,59);g.lineTo(120,64);
+            g.lineTo(77,69);g.lineTo(8,64);g.endFill();
+         }
+         else if(id=="seal")
+         {
+            g.lineStyle(3,0xFFFFFF);g.drawCircle(64,64,47);g.drawCircle(64,64,40);
+            for(var tick:int=0;tick<12;tick++){
+               var rad:Number=tick*Math.PI/6;
+               g.moveTo(64+42*Math.cos(rad),64+42*Math.sin(rad));g.lineTo(64+47*Math.cos(rad),64+47*Math.sin(rad));
+            }
+            g.lineStyle(6,0xFFFFFF);g.moveTo(39,76);g.lineTo(54,61);g.lineTo(64,67);g.lineTo(84,46);
+            g.moveTo(71,46);g.lineTo(85,45);g.lineTo(84,59);
+         }
+         else if(id=="snap")
+         {
+            g.lineStyle(6,0xA8A7B9);g.drawRoundRect(24,52,44,24,20,20);
+            g.lineStyle(5,0xFFF0DF);g.moveTo(83,53);g.lineTo(68,53);g.curveTo(55,56,56,66);
+            g.curveTo(56,76,69,76);g.lineTo(83,76);
+         }
+         else g.drawCircle(64,64,49);
          var bmp:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
          bmp.draw(shape);
          return bmp;
@@ -21651,30 +21740,223 @@ package com.meng52.game.module.avatar
 
       private static function mundoSprites(id:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array) : void
       {
-         var span:Number=mundoLife(id);
-         var q:Number=hfxClamp106(t/span);
-         var fade:Number=Math.min(1,q*10,(1-q)*3.5);
-         if(id=="steel")
+         var q:Number=hfxClamp106(t/mundoLife(id));
+         var travel:Number=hfxOut106(q);
+         var fade:Number=Math.min(1,q*14,(1-q)*4);
+         var i:int;
+         var a:Number;
+         var size:Number;
+         if(id=="slam" || id=="splash")
          {
-            hfxPut106(out,"ring",tx,ty-10,.45+.85*hfxOut106(q),.45+.85*hfxOut106(q),q*.8,fade,0xFF7A59);
-            hfxPut106(out,"aura",tx,ty-10,.4+.35*q,.4+.35*q,0,fade*.55,0xFFD86B);
-            return;
+            var direct:Boolean=id=="slam";
+            var dir:int=tx>=sx ? 1 : -1;
+            var swing:Number=hfxClamp106(t/.10);
+            if(direct && t<.25){
+               var headX:Number=sx+(tx-sx)*swing;
+               var headY:Number=sy+(ty-sy)*swing-22-30*Math.sin(swing*Math.PI);
+               hfxPut106(out,"sweep",headX-dir*16,headY-4,dir*.78,.60,dir*.18,fade*.83,0xF4AA52);
+               hfxPut106(out,"case",headX,headY,.74,.74,dir*(-1.3+1.65*swing),Math.min(fade,(.25-t)/.10),0xFFFFFF,false);
+            }
+            var impact:Number=hfxClamp106((t-(direct ? .10 : 0))/(direct ? .45 : .42));
+            if(impact>0){
+               var burst:Number=hfxOut106(impact);
+               size=.22+burst*(direct ? 1.13 : .65);
+               hfxPut106(out,"glow",tx,ty-12,size*1.4,size*.76,0,(1-impact)*(1-impact)*.78,0xFFAB48);
+               hfxPut106(out,"ring",tx,ty+2,size,size*.29,0,(1-impact)*.84,0xFFB866);
+               for(i=0;i<(direct ? 7 : 3);i++){
+                  a=i*2.40;var radius:Number=(16+5*(i%3))*burst;
+                  hfxPut106(out,"spark",tx+Math.cos(a)*radius,ty-16+Math.sin(a)*radius*.7,.34*(1-impact),.23,a,1-impact,0xFFE1A4);
+               }
+               for(i=0;i<(direct ? 4 : 2);i++){
+                  a=i*2.25+.4;
+                  hfxPut106(out,"paper",tx+Math.cos(a)*(17+7*i)*burst,ty-12-(20+i*4)*Math.sin(impact*Math.PI)+i*impact,
+                     .24*Math.cos(impact*4+i),.26,a+impact*3,1-impact*impact,0xFFFFFF,false);
+               }
+            }
          }
-         if(id=="cc")
+         else if(id=="cc") {
+            for(i=-1;i<=1;i+=2)
+               hfxPut106(out,"snap",sx+i*(7+24*travel),sy-24-7*Math.sin(q*Math.PI),i*.65,.65,i*q*.6,fade,0xFFFFFF,false);
+            hfxPut106(out,"spark",sx,sy-24,.44,.42,-1.2,(1-q)*(1-q),0xFBD2FF);
+         }
+         else if(id=="steel")
          {
-            hfxPut106(out,"ring",sx,sy-12,.5+.55*hfxOut106(q),.5+.55*hfxOut106(q),0,fade,0x9C7CFF);
-            return;
+            size=.40+.38*Math.sin(Math.PI*q);
+            hfxPut106(out,"glow",tx,ty-22,size*1.7,size*1.5,0,(1-q)*.85,0xF78B54);
+            hfxPut106(out,"heart",tx,ty-22,size,size,0,1-q*q,0xFFFFFF,false);
+            hfxPut106(out,"ring",tx,ty-22,.33+.72*travel,.33+.72*travel,0,(1-q)*(1-q),0xFF9667);
+            for(i=0;i<6;i++){
+               a=i*Math.PI/3-.22;
+               hfxPut106(out,"spark",tx+Math.cos(a)*(8+33*travel),ty-22+Math.sin(a)*(8+26*travel),.32*(1-q),.30,a,1-q,0xFFEEDA);
+            }
          }
-         if(id=="ult" || id=="burn")
+         else
          {
-            var scale:Number=id=="ult" ? .75+.9*hfxOut106(q) : .6+.7*hfxOut106(q);
-            hfxPut106(out,"ring",sx,sy+14,scale,scale*.45,q*.4,fade,id=="ult" ? 0xFFD86B : 0xA855F7);
-            hfxPut106(out,"aura",sx,sy-10,.55+.45*q,.55+.45*q,0,fade*.45,0xFF5A5A);
-            return;
+            hfxPut106(out,"glow",sx,sy-7,.60+travel*.65,.26+travel*.25,0,fade*.67,id=="burn" ? 0xFF6A36 : 0x59DBAB);
+            if(id!="heal")
+            {
+               size=.35+travel*(id=="burn" ? 1.65 : 1.05);
+               hfxPut106(out,"ring",sx,sy+5,size,size*.38,0,fade,id=="burn" ? 0xFA7760 : 0xFFCB64);
+            }
+            if(id=="ult" || id=="listed"){
+               hfxPut106(out,"seal",sx,sy+5,.59+travel*.45,.27+travel*.18,0,fade*.82,id=="listed" ? 0xFFCC6B : 0x7BDEAD);
+               if(id=="listed") hfxPut106(out,"seal",sx,sy-38-q*12,.74,.74,-.24,fade,0xFFE8A4);
+               for(i=0;i<5;i++)
+               {
+                  a=i*1.257+q*.75;
+                  hfxPut106(out,"paper",sx+Math.cos(a)*30,sy-10+Math.sin(a)*12-50*q,
+                         .31*Math.cos(a+q),.31,a*.5+q,fade,0xFFFFFF,false);
+               }
+            }
+            if(id=="burn") for(i=0;i<8;i++){
+               a=i*Math.PI/4+.15;
+               hfxPut106(out,"sweep",sx+Math.cos(a)*45*travel,sy+4+Math.sin(a)*14*travel,.36,.21,a,fade*(1-q),0xFF975B);
+            }
+            hfxPut106(out,"pulse",sx,sy-18-16*q,.44+q*.35,.53,0,fade,id=="burn" ? 0xFF9561 : 0x72F1B3);
          }
-         var angle:Number=Math.atan2(ty-sy,tx-sx);
-         hfxPut106(out,"slam",tx,ty-10,.65+.7*hfxOut106(q),.65+.7*hfxOut106(q),angle,fade,0xFFD86B);
-         hfxPut106(out,"ring",tx,ty-10,.5+.95*hfxOut106(q),.5+.95*hfxOut106(q),0,fade*.85,0xFF7A59);
+      }
+      private static function voliLife(id:String) : Number
+      {
+         if(id=="ult") return .84;
+         if(id=="shield" || id=="noshield") return .54;
+         return .40;
+      }
+
+      private static function voliPaint(id:String) : flash.display.BitmapData
+      {
+         if(id=="glow") return heroFxPaintE106("glow");
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         g.lineStyle(4,0xFFFFFF,.95);
+         if(id=="bolt")
+         {
+            g.moveTo(6,64); g.lineTo(34,55); g.lineTo(47,70); g.lineTo(72,46);
+            g.lineTo(81,67); g.lineTo(122,64);
+            g.lineStyle(2,0xFFFFFF,.83); g.moveTo(47,70); g.lineTo(55,80); g.lineTo(67,77);
+         }
+         else if(id=="jaw")
+         {
+            g.lineStyle(2,0xC2F4FF);g.beginFill(0x355D92);
+            g.moveTo(20,43); g.curveTo(64,20,108,43);
+            g.lineTo(91,74); g.lineTo(92,48); g.lineTo(74,53); g.lineTo(70,65);
+            g.lineTo(65,52); g.lineTo(40,49); g.lineTo(38,75); g.lineTo(20,43);
+            g.endFill();
+         }
+         else if(id=="bear")
+         {
+            g.lineStyle(3,0x89DFFF);g.beginFill(0x22395B);
+            g.moveTo(29,47);g.lineTo(21,30);g.curveTo(25,16,43,29);g.lineTo(56,24);
+            g.lineTo(72,24);g.lineTo(85,29);g.curveTo(103,16,107,30);g.lineTo(99,47);
+            g.lineTo(109,70);g.lineTo(96,68);g.lineTo(91,84);g.lineTo(78,95);g.lineTo(64,107);
+            g.lineTo(50,95);g.lineTo(37,84);g.lineTo(32,68);g.lineTo(19,70);g.lineTo(29,47);g.endFill();
+            g.lineStyle(2,0xCAEFFF);g.beginFill(0x477EA1);g.moveTo(41,52);g.lineTo(59,57);
+            g.lineTo(66,78);g.lineTo(49,77);g.lineTo(41,52);g.endFill();
+            g.beginFill(0x61A1BC);g.moveTo(87,52);g.lineTo(69,57);g.lineTo(62,78);g.lineTo(79,77);g.lineTo(87,52);g.endFill();
+            g.lineStyle(3,0xF4FFFF);g.moveTo(36,49);g.lineTo(52,55);g.moveTo(92,49);g.lineTo(76,55);
+            g.lineStyle(2,0xACCFE2);g.beginFill(0x14283E);g.moveTo(53,75);g.lineTo(75,75);g.lineTo(64,87);g.lineTo(53,75);g.endFill();
+            g.moveTo(64,33);g.lineTo(58,43);g.lineTo(67,41);g.lineTo(62,52);
+         }
+         else if(id=="shard")
+         {
+            g.lineStyle(1,0xCDEAFF);g.beginFill(0x427BA6);g.moveTo(63,16);g.lineTo(77,68);g.lineTo(62,109);
+            g.lineTo(51,70);g.lineTo(63,16);g.endFill();
+            g.beginFill(0xD3FFFF);g.moveTo(63,16);g.lineTo(67,70);g.lineTo(62,109);g.lineTo(75,68);g.lineTo(63,16);g.endFill();
+         }
+         else if(id=="scar")
+         {
+            for(var i:int=0;i<3;i++) {
+               g.moveTo(43+i*14,32); g.curveTo(39+i*14,62,23+i*16,90);
+            }
+         }
+         else if(id=="rune" || id=="broken")
+         {
+            g.lineStyle(3,0xCEEDFF);g.beginFill(0x274268,.72);
+            g.moveTo(29,35); g.lineTo(64,26); g.lineTo(99,35); g.lineTo(96,65);
+            g.curveTo(89,86,64,102); g.curveTo(38,83,32,64); g.lineTo(29,35);
+            g.endFill();
+            if(id=="broken") {
+               g.moveTo(86,20); g.lineTo(55,59); g.lineTo(72,60); g.lineTo(40,108);
+            } else {
+               g.moveTo(64,40); g.lineTo(64,82); g.moveTo(47,49); g.lineTo(64,63); g.lineTo(81,49);
+            }
+         }
+         else g.drawCircle(64,64,50);
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
+         bmp.draw(shape);
+         return bmp;
+      }
+
+      private static function voliSprites(id:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array) : void
+      {
+         var q:Number=hfxClamp106(t/voliLife(id));
+         var travel:Number=hfxOut106(q);
+         var fade:Number=Math.min(1,q*14,(1-q)*4);
+         var size:Number;
+         var a:Number;
+         var i:int;
+         if(id=="bite" || id=="wound")
+         {
+            if(id=="bite") {
+               var snap:Number=hfxClamp106(t/.08);
+               var gap:Number=22*(1-snap);
+               var biteX:Number=sx+(tx-sx)*snap;
+               var biteY:Number=sy+(ty-sy)*snap-21;
+               hfxPut106(out,"jaw",biteX,biteY-gap,.68,.68,0,fade*(1-q),0xFFFFFF,false);
+               hfxPut106(out,"jaw",biteX,biteY+gap,.68,.68,Math.PI,fade*(1-q),0xA8D9FF,false);
+            }
+            if(id=="wound" || t>=.08){
+               var tear:Number=hfxOut106(id=="wound" ? q : (t-.08)/.32);
+               hfxPut106(out,"scar",tx+4*tear,ty-18+6*tear,.48+tear*.16,.22+.59*tear,-.36,1-q*q,0xFF754E);
+               if(id=="wound") for(i=0;i<5;i++){
+                  a=i*1.27-.8;
+                  hfxPut106(out,"shard",tx+Math.cos(a)*(9+26*tear),ty-22+Math.sin(a)*(7+18*tear),.17,.30*(1-q),a+1.57,1-q,0xFF9576);
+               }
+            }
+         }
+         else if(id=="shield" || id=="noshield")
+         {
+            if(id=="noshield"){tx+=21;ty-=11;}
+            size=id=="shield" ? .50+.22*travel : .39+.08*travel;
+            hfxPut106(out,"glow",tx,ty-23,size*1.9,size*1.7,0,fade*.54,id=="shield" ? 0x53C9FF : 0xF67D5E);
+            hfxPut106(out,id=="shield" ? "rune" : "broken",tx,ty-24,size,size,0,fade,
+                      id=="shield" ? 0x99F7FE : 0xFF8353);
+            if(id=="shield") hfxPut106(out,"ring",tx,ty+2,.75*size,.28*size,0,fade*.8,0x78B7FE);
+            for(i=0;i<4;i++){
+               a=(i+.5)*Math.PI/2;
+               var orbit:Number=id=="shield" ? 38-17*travel : 13+23*travel;
+               hfxPut106(out,"shard",tx+Math.cos(a)*orbit,ty-23+Math.sin(a)*orbit*.75,
+                  .19,.30,a+1.57+(id=="shield" ? 0 : q),fade*(1-q*.4),id=="shield" ? 0xAEF9FF : 0xFFAD85);
+            }
+         }
+         else
+         {
+            var leap:Number=hfxClamp106(t/.23);
+            var px:Number=sx+(tx-sx)*leap;
+            var py:Number=sy+(ty-sy)*leap-47*Math.sin(Math.PI*leap)-16;
+            if(leap<1){
+               hfxPut106(out,"ring",tx,ty+3,.97-.24*leap,.30-.07*leap,0,leap*.72,0x65BFFF);
+               hfxPut106(out,"bear",px,py,.62+.19*leap,.62+.19*leap,0,fade,0xFFFFFF,false);
+               for(i=0;i<3;i++)
+                  hfxPut106(out,"shard",px+(i-1)*15,py-16-i*4,.15,.31,-.22+i*.2,fade*.75,0xB8E7FF);
+            }
+            var impact:Number=hfxClamp106((t-.23)/(.84-.23));
+            if(impact>0) {
+               size=.36+1.45*hfxOut106(impact);
+               hfxPut106(out,"ring",tx,ty+4,size,size*.43,0,fade,0x77DEFF);
+               var flash:Number=Math.max(0,1-impact*4);
+               hfxPut106(out,"glow",tx,ty,.63+1.28*impact,.68+.24*impact,0,(1-impact)*.85,0x65AEFF);
+               hfxPut106(out,"bolt",tx,ty-65,.99,.90,1.57,flash,0xB8F8FF);
+               hfxPut106(out,"bear",tx,ty-31-impact*16,.88,.88,0,flash*.7,0xB4F1FF,false);
+               for(i=0;i<7;i++) {
+                  a=i*Math.PI*2/7;
+                  hfxPut106(out,"bolt",tx+Math.cos(a)*size*27,ty+4+Math.sin(a)*size*12,
+                            size*.46,.29,a,fade,0x69BBFF,true,.45);
+                  var lift:Number=(16+(i%3)*8)*Math.sin(Math.PI*impact);
+                  hfxPut106(out,"shard",tx+Math.cos(a)*size*40,ty+5+Math.sin(a)*size*15-lift,
+                            .20*(1-impact),.38*(1-impact),a+impact*.8,1-impact,0xC8F4FF,false);
+               }
+            }
+         }
       }
       // END HERO CODE FX 106
 
@@ -21792,9 +22074,12 @@ package com.meng52.game.module.avatar
             heroFx106("s:beam",null,{lane:line,pos:team==1 ? 0 : GameMapConfig.LINE_POS});
             if(abilityState.sennaPartner) heroFx106("s:bond",abilityState.sennaPartner,{soundHandled:true});
             var beamScale:Number=equipBondNumber104("senna_beam_scale",1);
-            for each(unit in s2Lane(true))
-               if(unit===this || (team==1 ? unit.pos<pos : unit.pos>pos)) rangedHeal106(unit,attack*action[4]*beamScale);
-            for each(unit in s2Lane()) abilityHit(unit,Number(action[5])*beamScale,1,"");
+            if(!GameMapLayer.isFastest) GameMap.actionDelay += .09;
+            resolveAreaImpact106(s2Lane(true).concat(s2Lane()),function(recipient:Avatar):void {
+               if(recipient.team!=team) abilityHit(recipient,Number(action[5])*beamScale,1,"");
+               else if(recipient===this || (team==1 ? recipient.pos<pos : recipient.pos>pos))
+                  rangedHeal106(recipient,attack*action[4]*beamScale);
+            });
             return true;
          }
          if(kind!="senna_dawn" || int(abilityState.sennaShots)<sennaDawnNeed()) return false;
@@ -21802,19 +22087,23 @@ package com.meng52.game.module.avatar
          removeAllDebuff();
          addPurifyCharges(1);
          var amount:int=int(attack*(125+5*int(abilityState.sennaSouls))/100);
-         for each(unit in GameMap.currentMap.getAliveList(team))
-         {
-            rangedShield106(unit,amount);
-            heroFx106("s:ward",unit,{soundHandled:true});
-         }
+         var back:int = team==1 ? GameMapConfig.LINE_POS : 0;
+         for(var laneId:int=0;laneId<GameMap.currentMap.getLaneCount();laneId++)
+            heroFx106("s:dawn",null,{fixedLaunch:true,launchLane:laneId,launchPos:back,launchOffset:0,
+               lane:laneId,pos:GameMapConfig.LINE_POS-back,soundHandled:true});
          heroQueueSound106("s:dawn",GameMap.actionDelay);
+         if(!GameMapLayer.isFastest) GameMap.actionDelay += .13;
          var kills:int=0;
-         for each(unit in abilityAllEnemies())
-         {
-            if(unit.hp<=0) continue;
-            heroFx106("s:dawn",unit,{soundHandled:true});
-            if(abilityHit(unit,2,1,"") && unit.hp<=0) kills++;
-         }
+         var recipients:Array=[];
+         for each(unit in GameMap.currentMap.getAliveList(team)) recipients.push(unit);
+         resolveAreaImpact106(recipients.concat(abilityAllEnemies()),function(recipient:Avatar):void {
+            if(recipient.team==team)
+            {
+               rangedShield106(recipient,amount);
+               heroFx106("s:ward",recipient,{soundHandled:true});
+            }
+            else if(recipient.hp>0 && abilityHit(recipient,2,1,"") && recipient.hp<=0) kills++;
+         });
          abilityState.sennaSouls=int(abilityState.sennaSouls)+kills;
          return true;
       }
@@ -21899,8 +22188,8 @@ package com.meng52.game.module.avatar
                hp = Math.max(1,hp - cost);
                queueVitalBar104();
             }
-            heroFx106("u:cc",this,{soundHandled:true});
          }
+         heroFx106("u:cc",this);
          return true;
       }
 
@@ -21965,11 +22254,12 @@ package com.meng52.game.module.avatar
          if(cds[key] != null && roundNow < int(cds[key])) return false;
          cds[key] = roundNow + int(action[12]);
 
+         heroQueueSound106("u:steel",GameMap.actionDelay);
+         heroFx106("u:steel",target,{soundHandled:true});
          var rawDmg:int = int(hpMax * Number(action[10]));
          if(rawDmg > 0 && target.hp > 0)
          {
-            heroFx106("u:steel",target,{soundHandled:true});
-            ftHit106(target,0,1,"",0,rawDmg,-1,true,true);
+            ftHit106(target,0,1,TIMED_HIT_FX106,0,rawDmg,-1,true,true);
          }
          if(hp <= 0) return true;
 
@@ -21977,6 +22267,7 @@ package com.meng52.game.module.avatar
          abilityState.mundoEntryHp = entryHp;
          var gain:int = int(entryHp * Number(action[11]));
          abilityState.mundoStacks = mundoStacks() + 1;
+         if(mundoStacks() == int(action[9])) heroFx106("u:listed",this,{soundHandled:true});
          if(gain > 0)
          {
             hpMax += gain;
@@ -21997,7 +22288,7 @@ package com.meng52.game.module.avatar
             if(ult && abilitySerial <= int(ult.endSerial) && target.hp > 0)
             {
                var bonus:int = int(hpMax * Number(ult.basicHpRatio));
-               if(bonus > 0) ftHit106(target,0,1,"",0,bonus,-1,true,true);
+               if(bonus > 0) ftHit106(target,0,1,TIMED_HIT_FX106,0,bonus,-1,true,true);
             }
             mundoTryHeartsteel(target);
          }
@@ -22023,7 +22314,11 @@ package com.meng52.game.module.avatar
          {
             var count:int = Math.min(int(action[6]),laneFoes.length);
             var healAmt:int = int(hpMax * Number(action[4]) * (1 + Number(action[5]) * count));
-            if(healAmt > 0) rangedHeal106(this,healAmt);
+            if(healAmt > 0)
+            {
+               if(hp < hpMax) heroFx106("u:heal",this,{soundHandled:true});
+               rangedHeal106(this,healAmt);
+            }
 
             var primary:Avatar = mundoPickSlamTarget(laneFoes);
             if(Math.abs(primary.pos - pos) > 125 && !abilityState.root)
@@ -22039,10 +22334,11 @@ package com.meng52.game.module.avatar
             var startPos:int = primary.pos;
             var targetTeam:int = primary.team;
 
-            heroFx106("u:slam",primary,{soundHandled:true});
-            var landed:Boolean = ftHit106(primary,atkCoeff,1,"");
+            heroFx106("u:slam",primary);
+            if(!GameMapLayer.isFastest) GameMap.actionDelay += .10;
+            var landed:Boolean = ftHit106(primary,atkCoeff,1,TIMED_HIT_FX106);
             if(landed && hp > 0 && primary.hp > 0 && hpRaw > 0)
-               ftHit106(primary,0,1,"",0,hpRaw,-1,true,true);
+               ftHit106(primary,0,1,TIMED_HIT_FX106,0,hpRaw,-1,true,true);
             if(landed && hp > 0) mundoTryHeartsteel(primary);
 
             if(mundoListed() && hp > 0)
@@ -22058,19 +22354,19 @@ package com.meng52.game.module.avatar
                var area:Number = skillAreaRadius(Number(action[12]));
                var splashAtk:Number = atkCoeff * Number(action[13]);
                var splashHp:int = int(hpRaw * Number(action[13]));
-               for each(var victim:Avatar in s2Lane())
-               {
-                  if(hp <= 0) break;
-                  if(victim === primary || victim.hp <= 0) continue;
+               resolveAreaImpact106(s2Lane(),function(victim:Avatar):void {
+                  if(hp <= 0) return;
+                  if(victim === primary || victim.hp <= 0) return;
                   var vpos:int = victim.pos;
                   if((vpos >= lo && vpos <= hi) || Math.abs(vpos - endPos) <= area)
                   {
-                     var splashHit:Boolean = ftHit106(victim,splashAtk,1,"");
+                     heroFx106("u:splash",victim,{soundHandled:true});
+                     var splashHit:Boolean = ftHit106(victim,splashAtk,1,TIMED_HIT_FX106);
                      if(splashHit && hp > 0 && victim.hp > 0 && splashHp > 0)
-                        ftHit106(victim,0,1,"",0,splashHp,-1,true,true);
+                        ftHit106(victim,0,1,TIMED_HIT_FX106,0,splashHp,-1,true,true);
                      if(splashHit && hp > 0) mundoTryHeartsteel(victim);
                   }
-               }
+               });
             }
             return true;
          }
@@ -22108,7 +22404,7 @@ package com.meng52.game.module.avatar
             };
             queueVitalBar104();
             mundoSyncScale();
-            heroFx106("u:ult",this,{soundHandled:true});
+            heroFx106("u:ult",this);
             return true;
          }
          return false;
@@ -22138,23 +22434,331 @@ package com.meng52.game.module.avatar
          if(healAmt > 0) rangedHeal106(this,healAmt);
          var radius:Number = skillAreaRadius(Number(ult.burnRadius));
          var burnDmg:int = int(hpMax * Number(ult.burnRatio));
-         if(burnDmg > 0 && hp > 0)
-         {
-            heroFx106("u:burn",this,{soundHandled:true});
-            var burnCtx:Object = beginAbilityAttack(this,"passive");
-            try
+            if(burnDmg > 0 && hp > 0)
             {
-               for each(var foe:Avatar in laneFoes)
+               heroFx106("u:burn",this);
+               var burnCtx:Object = beginAbilityAttack(this,"passive");
+               try
                {
-                  if(hp <= 0) break;
-                  if(foe.hp > 0 && Math.abs(foe.pos - pos) <= radius)
-                     ftHit106(foe,0,2,"",0,burnDmg,-1,true,false);
+                  resolveAreaImpact106(laneFoes,function(foe:Avatar):void {
+                     if(hp <= 0) return;
+                     if(foe.hp > 0 && Math.abs(foe.pos - pos) <= radius)
+                        ftHit106(foe,0,2,"",0,burnDmg,-1,true,false);
+                  });
+               }
+               finally
+               {
+                  endAbilityAttack(burnCtx);
                }
             }
-            finally
+      }
+
+      private function voliSkill(skill:SkillSet, kind:String) : Boolean
+      {
+         return skill && skill.skills && skill.skills.length && skill.skills[0][1] == "rune_wars_volibear_" + kind;
+      }
+
+      private function voliPassive() : Array
+      {
+         return voliSkill(skillB,"passive") ? skillB.skills[0] as Array : null;
+      }
+
+      private function voliSurge() : int
+      {
+         return abilityState ? int(abilityState.voliSurge) : 0;
+      }
+
+      private function voliUltActive() : Boolean
+      {
+         var ult:Object = abilityState ? abilityState.voliUlt : null;
+         return ult != null && abilitySerial <= int(ult.endSerial);
+      }
+
+      private function voliScaleFactor() : Number
+      {
+         var action:Array = voliPassive();
+         if(!action) return 1;
+         return voliUltActive() ? Number(abilityState.voliUlt.scale) : Number(action[4]);
+      }
+
+      private function voliSyncScale() : void
+      {
+         if(fightRes && !isBoss)
+         {
+            var nextScale:Number = getScale();
+            fightRes.scaleX = nextScale;
+            fightRes.scaleY = nextScale;
+         }
+      }
+
+      private function voliStart() : void
+      {
+         if(!voliPassive()) return;
+         abilityState.voliSurge = 0;
+         voliSyncScale();
+      }
+
+      private function voliOpening() : void
+      {
+         if(!voliPassive() || hp <= 0) return;
+         voliGrantShield();
+      }
+
+      private function voliBlocksShield() : Boolean
+      {
+         return abilityState && abilityState.voliNoShieldUntil != null && abilitySerial <= int(abilityState.voliNoShieldUntil);
+      }
+
+      private function voliGrantShield() : void
+      {
+         var action:Array = voliPassive();
+         if(!action || hp <= 0) return;
+         if(voliBlocksShield()) return;
+         var defSum:int = Math.max(0,getDePh() + getDeMa());
+         var amount:int = int(defSum * Number(action[5]));
+         if(amount > 0)
+         {
+            addBuff("shield",int(action[6]),amount,0,-1,this);
+            heroFx106("r:shield",this);
+         }
+      }
+
+      private function voliDefense(value:int) : int
+      {
+         var action:Array = voliPassive();
+         if(!action || hp <= 0) return value;
+         var bonus:Number = shieldValue104() > 0 ? Number(action[7]) : 0;
+         if(voliUltActive()) bonus += Number(abilityState.voliUlt.defBonus);
+         return int(value * (1 + bonus));
+      }
+
+      private function voliAttackBonus() : int
+      {
+         var action:Array = voliPassive();
+         if(!action || hp <= 0) return 0;
+         var defSum:int = Math.max(0,getDePh() + getDeMa());
+         return int(defSum * Number(action[8]));
+      }
+
+      private function voliIncoming(amount:Number, kind:int, dotKind:String) : Number
+      {
+         if(dotKind || kind < 1 || kind > 3 || abyssOrigin104 == "relic_reflect") return amount;
+         if(voliUltActive()) return int(Math.round(amount * (1 - Number(abilityState.voliUlt.dr)) * 1e8) / 1e8);
+         return amount;
+      }
+
+      private function voliUnstoppable() : Boolean
+      {
+         return voliPassive() != null && voliUltActive();
+      }
+
+      private function voliInterceptControl(kind:String) : Boolean
+      {
+         if(kind != "stun" && kind != "silence" && kind != "root" && kind != "camille_wild" && kind != "rangedPolymorph") return false;
+         return voliUnstoppable();
+      }
+
+      private function voliLightningChain(primary:Avatar) : void
+      {
+         var action:Array = voliPassive();
+         if(!action || hp <= 0 || !primary) return;
+         var stacks:int = voliSurge();
+         var maxStacks:int = int(action[9]);
+         var others:Array = [];
+         for each(var unit:Avatar in s2Lane())
+            if(unit !== primary && unit.hp > 0) others.push(unit);
+         others.sort(function(a:Avatar,b:Avatar):Number {
+            return Math.abs(a.pos - primary.pos) - Math.abs(b.pos - primary.pos) || a.abilityIndex - b.abilityIndex;
+         });
+         var chained:Array = [];
+         if(stacks >= maxStacks) chained = others;
+         else
+         {
+            var chainRadius:Number = skillAreaRadius(Number(action[11]) + Number(action[13]) * stacks);
+            var bounceCap:int = int(action[10]) + int(action[12]) * stacks;
+            for each(var other:Avatar in others)
             {
-               endAbilityAttack(burnCtx);
+               if(chained.length >= bounceCap) break;
+               if(Math.abs(other.pos - primary.pos) <= chainRadius) chained.push(other);
             }
+         }
+         var targets:Array = primary.hp > 0 ? [primary].concat(chained) : chained;
+         if(!targets.length) return;
+         var defBase:int = getDamage();
+         var defRaw:int = int((getDePh() + getDeMa()) * Number(action[15]));
+         var ctx:Object = currentAbilityAttack();
+         var localCtx:Object = ctx ? null : beginAbilityAttack(this,"passive");
+         if(!ctx) ctx = localCtx;
+         var prevMult:* = ctx ? ctx.voliShieldMult : undefined;
+         if(ctx) ctx.voliShieldMult = Number(action[16]);
+         try
+         {
+            var hopFrom:Avatar = this;
+            var hopCount:int = 0;
+            for each(var victim:Avatar in targets)
+            {
+               if(hp <= 0) break;
+               if(victim.hp <= 0) continue;
+               if(hopCount > 0 && !GameMapLayer.isFastest) GameMap.actionDelay += .08;
+               heroFx106("e:achain",victim,{from:hopFrom,delay:hopCount ? -HFX_E_HIT106 : 0,soundHandled:true,
+                  launchLane:hopFrom.line,launchPos:hopFrom.pos,launchOffset:hopFrom.offset,
+                  hitLane:victim.line,hitPos:victim.pos,hitOffset:victim.offset});
+               if(hopCount++ == 0 && !GameMapLayer.isFastest) GameMap.actionDelay += HFX_E_HIT106;
+               heroQueueSound106("r:chain",GameMap.actionDelay);
+               var hit:Boolean = ftHit106(victim,Number(action[14]),2,TIMED_HIT_FX106,0,-1,defBase,false,true);
+               if(hp > 0 && victim.hp > 0 && defRaw > 0)
+                  ftHit106(victim,0,2,TIMED_HIT_FX106,0,defRaw,defBase,true,true);
+               if(hit) hopFrom = victim;
+            }
+         }
+         finally
+         {
+            if(ctx)
+            {
+               if(prevMult === undefined) delete ctx.voliShieldMult;
+               else ctx.voliShieldMult = prevMult;
+            }
+            if(localCtx) endAbilityAttack(localCtx);
+         }
+      }
+
+      private function voliAfterBasic(target:Avatar, hit:Boolean) : void
+      {
+         if(!hit || hp <= 0 || !target || !voliPassive() || !voliUltActive()) return;
+         var ctx:Object = beginAbilityAttack(this,"passive");
+         try
+         {
+            voliLightningChain(target);
+         }
+         finally
+         {
+            endAbilityAttack(ctx);
+         }
+      }
+
+      private function voliCanCast(kind:String) : Boolean
+      {
+         if(hp <= 0 || !GameMap.currentMap) return false;
+         return s2Lane().length > 0;
+      }
+
+      private function voliCast(kind:String, skill:SkillSet) : Boolean
+      {
+         if(!voliCanCast(kind) || !skill || !skill.skills || !skill.skills.length) return false;
+         var action:Array = skill.skills[0] as Array;
+         var laneFoes:Array = s2Lane();
+         if(!laneFoes.length) return false;
+         var towardOwner:int = team == 1 ? 1 : -1;
+         var primary:Avatar = laneFoes[0] as Avatar;
+         for each(var candidate:Avatar in laneFoes)
+         {
+            if(candidate.pos * towardOwner > primary.pos * towardOwner ||
+               (candidate.pos == primary.pos && candidate.abilityIndex < primary.abilityIndex))
+               primary = candidate;
+         }
+         if(kind == "rune_wars_volibear_slam")
+         {
+            voliGrantShield();
+            var beforePos:int = pos;
+            if(Math.abs(primary.pos - beforePos) > 125)
+            {
+               pos = Math.max(0,Math.min(GameMapConfig.LINE_POS,primary.pos + (team == 1 ? 125 : -125)));
+            }
+            var chaseDist:int = Math.abs(pos - beforePos);
+            var chaseMult:Number = 1 + Math.min(Number(action[6]),int(chaseDist / 100) * Number(action[5]));
+            var stunRounds:int = chaseDist >= int(action[8]) ? 2 : (chaseDist >= int(action[7]) ? 1 : 0);
+
+            var woundKey:String = String(abilityIndex);
+            var wounded:Boolean = primary.abilityState && primary.abilityState.voliWound &&
+               primary.abilityState.voliWound[woundKey] != null &&
+               int(primary.abilityState.voliWound[woundKey]) >= primary.abilitySerial;
+
+            heroFx106("r:bite",primary);
+            if(!GameMapLayer.isFastest) GameMap.actionDelay += .08;
+            var slamBase:int = getDamage();
+            var landed:Boolean = ftHit106(primary,Number(action[4]) * chaseMult,1,TIMED_HIT_FX106,0,-1,slamBase);
+            if(landed && hp > 0)
+            {
+               if(wounded && primary.hp > 0)
+               {
+                  heroFx106("r:wound",primary);
+                  var extraLanded:Boolean = ftHit106(primary,Number(action[10]),1,TIMED_HIT_FX106,0,-1,slamBase);
+                  if(extraLanded && hp > 0 && primary.hp > 0)
+                  {
+                     var defSumW:int = getDePh() + getDeMa();
+                     var rawExtra:int = int(defSumW * Number(action[11]) + primary.hpMax * Number(action[12]));
+                     if(rawExtra > 0) ftHit106(primary,0,1,TIMED_HIT_FX106,0,rawExtra,slamBase,true,true);
+                  }
+               }
+               if(!primary.abilityState) primary.abilityState = {};
+               if(!primary.abilityState.voliWound) primary.abilityState.voliWound = {};
+               primary.abilityState.voliWound[woundKey] = primary.abilitySerial + int(action[9]);
+               if(stunRounds > 0 && primary.hp > 0) abilityControl(primary,"stun",stunRounds);
+               if(hp > 0) voliLightningChain(primary);
+            }
+            var pAction:Array = voliPassive();
+            if(pAction && hp > 0) abilityState.voliSurge = Math.min(int(pAction[9]),voliSurge() + 1);
+            return true;
+         }
+         if(kind == "rune_wars_volibear_ult")
+         {
+            abilityState.voliUlt = {
+               endSerial:abilitySerial + int(action[4]),
+               defBonus:Number(action[5]),
+               dr:Number(action[6]),
+               scale:Number(action[7])
+            };
+            var leapStart:int = pos;
+            abilityState.voliInfiniteRange = true;
+            voliSyncScale();
+            voliGrantShield();
+            if(Math.abs(primary.pos - pos) > 125)
+            {
+               pos = Math.max(0,Math.min(GameMapConfig.LINE_POS,primary.pos + (team == 1 ? 125 : -125)));
+            }
+            var noShieldRounds:int = int(action[12]);
+            for each(var nsFoe:Avatar in laneFoes)
+            {
+               if(!nsFoe.abilityState) nsFoe.abilityState = {};
+               var prevNs:int = nsFoe.abilityState.voliNoShieldUntil != null ? int(nsFoe.abilityState.voliNoShieldUntil) : -1;
+               nsFoe.abilityState.voliNoShieldUntil = Math.max(prevNs,nsFoe.abilitySerial + noShieldRounds);
+               heroFx106("r:noshield",nsFoe,{delay:.23});
+            }
+            var area:Number = skillAreaRadius(Number(action[8]));
+            var impactPos:int = primary.pos;
+            var hitFoes:Array = [];
+            for each(var foe:Avatar in laneFoes)
+            {
+               if(foe.hp > 0 && Math.abs(foe.pos - impactPos) <= area) hitFoes.push(foe);
+            }
+            var ultBase:int = getDamage();
+            var defRaw:int = int((getDePh() + getDeMa()) * Number(action[10]));
+            var pushDist:int = int(action[11]);
+            heroFx106("r:ult",primary,{fixedLaunch:true,launchLane:line,launchPos:leapStart,launchOffset:offset,lane:primary.line,pos:impactPos});
+            if(!GameMapLayer.isFastest) GameMap.actionDelay += .23;
+            resolveAreaImpact106(hitFoes,function(targetFoe:Avatar):void {
+               if(hp <= 0) return;
+               if(targetFoe.hp <= 0) return;
+               var ultHit:Boolean = ftHit106(targetFoe,Number(action[9]),2,TIMED_HIT_FX106,0,-1,ultBase);
+               if(ultHit && hp > 0 && targetFoe.hp > 0 && defRaw > 0)
+                  ftHit106(targetFoe,0,2,TIMED_HIT_FX106,0,defRaw,ultBase,true,true);
+               if(ultHit && targetFoe.hp > 0 && !targetFoe.buffs["purify"])
+                  targetFoe.checkMove(false,pushDist,this,-1,true);
+            });
+            return true;
+         }
+         return false;
+      }
+
+      private function voliTurn() : void
+      {
+         if(abilityState) delete abilityState.voliInfiniteRange;
+         var ult:Object = abilityState ? abilityState.voliUlt : null;
+         if(!ult) return;
+         if(abilitySerial > int(ult.endSerial))
+         {
+            delete abilityState.voliUlt;
+            voliSyncScale();
          }
       }
 
@@ -22173,7 +22777,7 @@ package com.meng52.game.module.avatar
       private function laughingBatmanShield() : void
       {
          var action:Array = laughingBatmanAction(skillB,"armor");
-         if(!action || camilleWild) return;
+         if(!action || camilleWild || voliBlocksShield()) return;
          if(buffs.evil) { removeBuff("evil"); return; }
          var shieldRatio:Number = equipBondNumber104("batman_shield_ratio",Number(action[5]));
          var shield:Buff = new Buff("shield",1,int(hpMax * shieldRatio));
@@ -22253,15 +22857,16 @@ package com.meng52.game.module.avatar
             }
             for each(target in rear) heroFx106("j:grenade",target);
             if(!GameMapLayer.isFastest) GameMap.actionDelay += .34;
+            var landings:Array = [];
             for(laneId = 0; laneId < GameMap.currentMap.getLaneCount(); laneId++)
-            {
-               target = rear[laneId] as Avatar;
-               if(!target || !abilityHit(target,Number(action[4]),3,"") || target.hp <= 0) continue;
+               if(rear[laneId]) landings.push(rear[laneId]);
+            resolveAreaImpact106(landings,function(target:Avatar):void {
+               if(!abilityHit(target,Number(action[4]),3,"") || target.hp <= 0) return;
                target.abilityState.laughingBatmanHealUntil = target.manualOwnerActionSerial + int(skinBondNumber104("batman_heal_cut_turns",int(action[8])));
                target.abilityState.laughingBatmanHealCut = Number(action[5]);
                abilityControl(target,"sunder",int(action[8]),Number(action[6]));
                target.addManualSkillDot("laughingBatmanGrenade","poison",getDamage() * Number(action[7]),0,int(action[9]),this,6,true);
-            }
+            });
             return true;
          }
          if(kind == "car")
@@ -22271,12 +22876,11 @@ package com.meng52.game.module.avatar
             if(target) heroFx106("j:car",target);
             else heroFx106("j:car",null,{lane:line,pos:team == 1 ? 0 : GameMapConfig.LINE_POS});
             if(!GameMapLayer.isFastest) GameMap.actionDelay += .47;
-            for each(foe in foes)
-               if(foe.line == line)
-               {
-                  heroFx106("j:impact",foe);
-                  abilityHit(foe,Number(action[4]),1,"");
-               }
+            resolveAreaImpact106(foes,function(foe:Avatar):void {
+               if(foe.line!=line) return;
+               heroFx106("j:impact",foe);
+               abilityHit(foe,Number(action[4]),1,"");
+            });
             var map:GameMap = GameMap.currentMap;
             var openLanes:Array = [];
             for(laneId = 0; laneId < map.getLaneCount() && openLanes.length < 3; laneId++)
@@ -22303,8 +22907,9 @@ package com.meng52.game.module.avatar
          GameMap.actionDelay = Math.max(GameMap.actionDelay,diveImpact);
          var center:int = target.pos;
          heroFx106("j:explode",target,{lane:line,pos:center,offset:target.offset});
-         for each(foe in abilityEnemies(Number(action[6]),target,-1))
+         resolveAreaImpact106(abilityEnemies(Number(action[6]),target,-1),function(foe:Avatar):void {
             abilityHit(foe,Number(action[7]),2,"");
+         });
          hp = 0;
          dead();
          return true;
@@ -22918,19 +23523,20 @@ package com.meng52.game.module.avatar
          {
             for(var i:int=0;i<(awake ? 2 : 1);i++)
             {
-               for each(var victim:Avatar in victims)
-               {
-                  if(hp<=0 || victim.hp<=0) continue;
+               for each(var boltTarget:Avatar in victims)
+                  if(hp>0 && boltTarget.hp>0) heroFx106("x:bolt",boltTarget,{soundKey:"empyrean:bolt"});
+               if(!GameMapLayer.isFastest) GameMap.actionDelay += .22;
+               resolveAreaImpact106(victims,function(victim:Avatar):void {
+                  if(hp<=0 || victim.hp<=0) return;
                   var before:int=victim.hp;
                   var scale:Number=victim===target ? 1 : .5;
-                  heroFx106("x:bolt",victim,{soundKey:"winter:void_bolt"});
                   if(ftHit106(victim,scale,2,"",before*.2*scale))
                   {
                      empyreanMark(victim);
                      applyBookAttackEffects(victim,Math.max(0,before-victim.hp));
                      total+=Math.max(0,before-victim.hp);
                   }
-               }
+               });
             }
          }
          finally {endAbilityAttack(ctx);}
@@ -22967,7 +23573,7 @@ package com.meng52.game.module.avatar
             launchPos:origin.pos,launchOffset:origin.offset,fixedLaunch:origin.hp<=0,
             hitLane:target.line,hitPos:target.pos,hitOffset:target.offset});
          GameMap.actionDelay+=.25;
-         if(!ftHit106(target,1.75,2,"")) return false;
+         if(!ftHit106(target,1.75,2,TIMED_HIT_FX106)) return false;
          if(target.hp>0)
          {
             if(initial) target.dispelGoodBuffsForSkill();
@@ -23014,7 +23620,7 @@ package com.meng52.game.module.avatar
             var victim:Avatar=lane[i];
             if(victim.hp<=0) continue;
             GameMap.actionDelay=launch+flight*Math.abs(victim.pos-start)/distance;
-            if(ftHit106(victim,power*(i==0 ? 1 : .6),1,"") && victim.hp>0)
+            if(ftHit106(victim,power*(i==0 ? 1 : .6),1,TIMED_HIT_FX106) && victim.hp>0)
             {
                var marks:Array=victim.abilityState.empyreanMarks as Array;
                if(marks && marks.length)
@@ -23811,6 +24417,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("champion_camille_")==0) return camilleCanCast(kind.substr(17));
          if(kind.indexOf("empyrean_")==0) return empyreanCan(kind);
          if(kind.indexOf("corporate_mundo_")==0) return mundoCanCast(kind);
+         if(kind.indexOf("rune_wars_volibear_")==0) return voliCanCast(kind);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaCanCast106(kind.substr(15));
          if(hp <= 0 || !GameMap.currentMap) return false;
          if(kind.indexOf("six_")==0) return sixStarCanCast105(kind,distance);
@@ -25022,6 +25629,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("champion_camille_")==0) return camilleExecute(kind.substr(17),sourceSkill as SkillSet);
          if(kind.indexOf("empyrean_")==0) return empyreanCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("corporate_mundo_")==0) return mundoCast(kind,sourceSkill as SkillSet);
+         if(kind.indexOf("rune_wars_volibear_")==0) return voliCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaExecute106(kind.substr(15),sourceSkill as SkillSet);
          if(kind.indexOf("six_")==0) return sixStarExecute105(kind,effect,sourceSkill);
          if(kind.indexOf("demon_trynd_")==0) return demonExecute105(kind,sourceSkill);
@@ -27751,6 +28359,8 @@ package com.meng52.game.module.avatar
       public function addBuff(param1:String, param2:int, param3:Number = 0, param4:Number = 0, param5:int = -1, param6:Avatar = null) : void
       {
          if(mundoInterceptControl(param1)) return;
+         if(voliInterceptControl(param1)) return;
+         if(param1 == "shield" && voliBlocksShield()) return;
          if(sixBatchKayleImmune105(param1)) return;
          if(yasuoImmune104(param1)) return;
          if(demonImmune105(param1)) return;
@@ -28536,6 +29146,8 @@ package com.meng52.game.module.avatar
       public function getScale() : Number
       {
          var factor:Number = mundoScaleFactor();
+         if(GameMap.currentMap && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="rune_wars_volibear_passive")
+            factor *= voliScaleFactor();
          if(isBoss)
          {
             return 1.3 * factor;
@@ -28903,7 +29515,7 @@ package com.meng52.game.module.avatar
          if(hpMax && !initializingFightAttributes)
          {
             _loc6_ = int(ftcAttack106(ftaAttack106(_loc6_)));
-            if(GameMap.currentMap) _loc6_ = int(rangedAttack106(_loc6_) + mundoAttackBonus());
+            if(GameMap.currentMap) _loc6_ = int(rangedAttack106(_loc6_) + mundoAttackBonus() + voliAttackBonus());
          }
          return Math.max(_loc6_,0);
       }
@@ -29025,7 +29637,8 @@ package com.meng52.game.module.avatar
             _loc4_ = int(ftcPhysicalDefense106(ftbPhysicalDefense106(_loc4_)));
             if(GameMap.currentMap) _loc4_ = int(rangedDefense106(_loc4_,true));
          }
-         return empyreanDefense(_loc4_,false);
+         _loc4_ = empyreanDefense(_loc4_,false);
+         return GameMap.currentMap && !initializingFightAttributes ? voliDefense(_loc4_) : _loc4_;
       }
 
       public function getDeMa(param1:int = -1, param2:int = -1, param3:Boolean = false) : int
@@ -29121,7 +29734,8 @@ package com.meng52.game.module.avatar
             _loc4_ = int(ftcMagicDefense106(_loc4_));
             if(GameMap.currentMap) _loc4_ = int(rangedDefense106(_loc4_,false));
          }
-         return empyreanDefense(Math.max(_loc4_,0),true);
+         _loc4_ = empyreanDefense(Math.max(_loc4_,0),true);
+         return GameMap.currentMap && !initializingFightAttributes ? voliDefense(_loc4_) : _loc4_;
       }
 
       public function getSpeed(param1:Boolean = false) : int
@@ -29173,6 +29787,7 @@ package com.meng52.game.module.avatar
       {
          var _loc3_:int = 0;
          var _loc2_:* = null;
+         if(GameMap.currentMap && !initializingFightAttributes && hpMax && abilityState && abilityState.voliInfiniteRange) return GameMapConfig.LINE_POS;
          if(ftPassive106("six_fta_jayce_p")) return abilityState.ftaJayceHammer ? 350 : 600;
          if(this.skillB && sixNextPassive105("graves")) return 500;
          if(GameMap.currentMap && !initializingFightAttributes && hpMax && skillB && sixBatchKayleStage105()>0) return 3000;
@@ -29951,6 +30566,7 @@ package com.meng52.game.module.avatar
          demonStart105();
          champKaisaStart106();
          mundoStart();
+         voliStart();
          abilityState.decemberEntry=getSummonPanelSnapshot();
          ready();
          if(statisticsOwner104 && statisticsOwner104!==this) statisticsOwner104.heroFxClaim106("summon","summon",this);
@@ -30168,7 +30784,25 @@ package com.meng52.game.module.avatar
             _checkList = _currentMap.getAliveList(otherTeam) as Vector.<Avatar>;
             _hasBack = false;
             GlobalData.skillBoo = false;
-            if(getEffectiveActionType() == 1)
+            if(skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="rune_wars_volibear_passive")
+            {
+               _hasBack = checkSkill();
+               checkSkillB();
+               _aimAvatar = checkAttack(_checkList,getSortOnFun());
+               checkSkillB();
+               if(!_aimAvatar)
+               {
+                  if(!_hasBack && checkMove(true))
+                  {
+                     checkSkill();
+                     checkSkillB();
+                     _aimAvatar = checkAttack(_checkList,getSortOnFun());
+                     checkSkillB();
+                  }
+               }
+               delete abilityState.voliInfiniteRange;
+            }
+            else if(getEffectiveActionType() == 1)
             {
                _aimAvatar = checkAttack(_checkList,getSortOnFun());
                checkSkillB();
@@ -30247,6 +30881,8 @@ package com.meng52.game.module.avatar
          GameMap.actionDelay = Math.max(GameMap.actionDelay,0.3);
          _fun = function():void
          {
+            // A unit can die during its own action. Let its exit animation finish.
+            if(hp <= 0) return;
             _gl.juggler.removeTweens(fightRes);
             var _loc1_:Tween = new Tween(fightRes,0.3 / 2,"easeInOut");
             _loc1_.scaleTo(getScale());
@@ -30409,6 +31045,7 @@ package com.meng52.game.module.avatar
       {
          if(abilityState.sixTurret105 || param5 && abilityState.channel) return 0;
          if(param5 && mundoPassive()) return 0;
+         if(param5 && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="rune_wars_volibear_passive" && voliUnstoppable()) return 0;
          if(!param5 && (abilityState.empyreanChannel || avatarData.id=="A_1218_6")) return 0;
          if(abilityState.nextStorm && !param5 && param2==0) return 0;
          if(!param5 && s2LiveMark(this,"cold") && param2>0) param2=Math.round(param2*s2ColdMoveFactor());
@@ -30632,6 +31269,7 @@ package com.meng52.game.module.avatar
          if(abilityState && (abilityState.sixTurret105 || !forced && abilityState.empyreanChannel)) return;
          if(forced && abilityState.channel && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(forced && mundoPassive() && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
+         if(forced && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="rune_wars_volibear_passive" && voliUnstoppable() && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(!forced && s2LiveMark(this,"cold") && param2!=-2147483648) param2=pos+Math.round((param2-pos)*s2ColdMoveFactor());
          if(abilityState.root && !forced) return;
          var fighterMove:Boolean = !forced && isResolvingSkill();
@@ -31058,7 +31696,6 @@ package com.meng52.game.module.avatar
          var _loc27_:* = undefined;
          var _loc34_:int = 0;
          var _loc43_:Number = Number(NaN);
-         var _loc36_:int = 0;
          var _loc11_:Avatar = null;
          if(!param1 || param1.length == 0)
          {
@@ -31114,6 +31751,7 @@ package com.meng52.game.module.avatar
          var _loc44_:int = 0;
          var _loc13_:Boolean = AvatarData.isAttack(param2);
          var _loc42_:Boolean = AvatarData.canMiss(param2);
+         var primaryContact106:Number = GameMap.actionDelay;
          var _loc31_:Boolean = false;
          if(!_loc13_)
          {
@@ -31142,6 +31780,15 @@ package com.meng52.game.module.avatar
          if(volleyMode) _loc41_={};
          else if(param5 && param1 && param1.length && heroFxClaim106("native",param5,param1[0],heroFxClaimed106))
             _loc41_ = {nativeContact104:_loc41_.nativeContact104,laneWave:_loc41_.laneWave,sp:heroFxClaimed106.sp};
+         // Keep authored contact art. An area receipt has no separate missile flight.
+         var areaBatch:Object = parallelVisualBatches.length ? parallelVisualBatches[parallelVisualBatches.length-1] : null;
+         if(!volleyMode && !bookBasicAttack && areaBatch && areaBatch.areaImpact &&
+            (areaBatch.context === sixAttack105 || (sixAttack105 && sixAttack105.areaImpactBatch === areaBatch)))
+         {
+            volleyMode = "control";
+            if(!GameMapLayer.isFastest && heroFxClaimed106.areaContactDelay)
+               GameMap.actionDelay += Number(heroFxClaimed106.areaContactDelay);
+         }
          // Keep the steel-impact presentation alive even when a device is
          // running an older effect table that does not know the custom marker.
          var isSteelLaneWave:Boolean = param5 == "FX_STEEL_LANE_WAVE";
@@ -31329,6 +31976,7 @@ package com.meng52.game.module.avatar
                GameMap.actionDelay += _loc28_;
                _loc47_ = _loc28_;
             }
+            primaryContact106 = GameMap.actionDelay;
             if(_loc42_ && checkMiss(this,_loc10_,_loc27_.h))
             {
                if(skillB)
@@ -31402,20 +32050,14 @@ package com.meng52.game.module.avatar
             }
             _loc15_ = GameMap.currentMap.getAliveList(_loc22_) as Vector.<Avatar>;
             _loc15_ = _loc10_.findAimList(_loc15_,null,param4,param6);
-            _loc36_ = GameMapConfig.posToPixel(param4);
-            _loc47_ = 0;
-            _loc45_ = 0;
+            var splashEnd106:Number = GameMap.actionDelay;
             _loc34_ = 0;
             while(_loc34_ < _loc15_.length)
             {
                _loc12_ = _loc15_[_loc34_];
                if(_loc10_ != _loc12_)
                {
-                  GameMap.actionDelay -= _loc47_;
-                  _loc23_ = 0.15 + _loc47_;
-                  _loc45_ = Math.max(_loc23_,_loc45_);
-                  GameMap.actionDelay += _loc23_;
-                  _loc47_ = _loc23_;
+                  GameMap.actionDelay = primaryContact106;
                   if(_loc42_ && checkMiss(this,_loc12_))
                   {
                      if(skillB)
@@ -31446,10 +32088,11 @@ package com.meng52.game.module.avatar
                      if(bookBasicAttack) applyBookAttackEffects(_loc12_,Math.max(0,bookHPBefore - _loc12_.hp));
                      _loc33_++;
                   }
+                  splashEnd106 = Math.max(splashEnd106,GameMap.actionDelay);
                }
                _loc34_++;
             }
-            GameMap.actionDelay += _loc45_ - _loc47_;
+            GameMap.actionDelay = splashEnd106;
          }
          else if(param4 < 0)
          {
@@ -31551,6 +32194,8 @@ package com.meng52.game.module.avatar
                       if(sennaVictim!==aimTarget) sennaAssist(sennaVictim,true);
                    for each(var mundoVictim:Avatar in basicContext.hits)
                       mundoAfterBasic(mundoVictim,true);
+                   for each(var voliVictim:Avatar in basicContext.hits)
+                      voliAfterBasic(voliVictim,true);
                    emitModEvent("basic_attack",this,aimTarget);
                    delete abilityState.rangedBasicHit;
                    if(doubleShot) lucianSecondShot106(aimTarget,primaryHit,vigilance);
@@ -31872,6 +32517,9 @@ package com.meng52.game.module.avatar
             {
                var bookShieldFactor:Number = (1 + (param7 ? param7.getBookCombatBonus("shield_damage") : 0)) * (param7 ? param7.abyssShieldMultiplier104() : 1);
                if(dotKind == "bleed" || dotKind == "phantasm") bookShieldFactor *= 3;
+               var shieldAttack:Object = currentAbilityAttack();
+               if(!dotKind && shieldAttack && (!param7 || shieldAttack.owner === param7) && Number(shieldAttack.voliShieldMult) > 1)
+                  bookShieldFactor *= Number(shieldAttack.voliShieldMult);
                var statisticsBeforeShield104:Number = param1;
                param1 = absorbShieldDamage(param1,bookShieldFactor);
                statisticsShield104 = Math.max(0,statisticsBeforeShield104-param1);

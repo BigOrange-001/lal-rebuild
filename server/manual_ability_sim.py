@@ -868,7 +868,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
         if mundo.intercept_control(self, unit, kind):return
         if voli.intercept_control(self, unit, kind):return
-        if (kind == 'shield' or str(kind).startswith('yasuoShield104_')) and voli.blocks_shield(self, unit):return
+        if kind == 'shield' and voli.blocks_shield(self, unit):return
         if self.six_batch_kayle_immune(unit, kind):return
         state=self.state(unit)
         if self.yasuo_immune(unit,kind) or kind=='weak' and state.get('highlander'):return
@@ -1058,11 +1058,11 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             ctx['ranged_aim'] = target
         rengar=self.six_followup_passive(attacker,'rengar')
         crit_rate = rengar[0] if rengar and ctx and ctx['kind']=='active' else 1
-        force_crit = bool(not (no_crit or guaranteed) and ctx and (
+        force_crit = bool(not no_crit and ctx and (
             ctx.get('six_force_crit') or attacker.get('skillB') and attacker.get('aid') == 'A_1017_6' and self.promoted_slot(attacker)
             and target['hp'] < .35*target['hp_max']))
-        crit = 1 if guaranteed else self._roll_attack(
-            attacker, target, crit_rate=crit_rate, force_crit=force_crit,
+        crit = 1 if guaranteed and no_crit else self._roll_attack(
+            attacker, target, crit_rate=crit_rate, force_crit=force_crit, guaranteed_hit=guaranteed,
             crit_bonus=self.demon_crit_bonus(attacker)+(ctx.get('master_crit_bonus',0) if ctx else 0), no_crit=no_crit)
         self._ability_last_hit = bool(crit)
         if not crit:
@@ -1523,12 +1523,13 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         scoped_target = self._scoped_taunt_target(attacker)
         if not summoned and scoped_target is not None:
             target = scoped_target
+        skill_first = voli.has_passive(attacker)
         # Close into the actual native attack/cast range before trying melee
         # abilities. The old study attacked across the map without moving.
         if target is not None:
             if target['line']!=attacker['line']:
                 self._reline(attacker, target['line'], attacker['pos'])
-            if abs(target['pos']-attacker['pos'])>self._get_range(attacker) and self._get_action_type(attacker)!=3:
+            if not skill_first and abs(target['pos']-attacker['pos'])>self._get_range(attacker) and self._get_action_type(attacker)!=3:
                 self._check_move(attacker,True)
         acted=False
         if not self._buff(attacker,'silence'):
@@ -1540,7 +1541,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             attacker.pop('_voli_infinite_range', None)
             return True
         if attacker.get('leader'):acted=self._use_skill_slot(attacker,enemies,'leader_skill','_skill_cd_leader') or acted
-        if voli.has_passive(attacker):
+        if skill_first:
             try:
                 if attacker['hp'] <= 0 or self._buff(attacker, 'stun'):
                     return True
@@ -1555,8 +1556,12 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 scoped_target = self._scoped_taunt_target(attacker)
                 if scoped_target is not None:
                     target = scoped_target
-                if target and target.get('hp', 0) > 0 and target['line'] == attacker['line'] and abs(target['pos'] - attacker['pos']) <= reach:
-                    self._basic_attack(attacker, target if scoped_target is not None else self._autonomous_target(attacker, target))
+                if target and target['line'] == attacker['line']:
+                    if not acted and abs(target['pos'] - attacker['pos']) > reach and self._get_action_type(attacker) != 3:
+                        self._check_move(attacker, True)
+                    if (attacker['hp'] > 0 and not self._buff(attacker, 'stun') and target['hp'] > 0
+                            and abs(target['pos'] - attacker['pos']) <= reach):
+                        self._basic_attack(attacker, target if scoped_target is not None else self._autonomous_target(attacker, target))
                 return True
             finally:
                 attacker.pop('_voli_infinite_range', None)

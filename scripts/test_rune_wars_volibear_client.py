@@ -243,6 +243,7 @@ class RuneWarsVolibearClientTests(unittest.TestCase):
             'voliStart': [],
             'voliOpening': [],
             'voliGrantShield': [],
+            'voliBlocksShield': [],
             'voliDefense': ['value'],
             'voliAttackBonus': [],
             'voliIncoming': ['amount', 'kind', 'dotKind'],

@@ -36,6 +36,7 @@ for (const [kind, amount] of [['six_reaction_mf_p',.8], ['six_batch_ziggs_p',.6]
         removeBuff(name){ delete this.buffs[name]; },
         sixNextAfterDamage105(){}
     };
+    attach(owner, 'voliBlocksShield');
     attach(owner, 'sixStarPassive105');
     attach(owner, 'sixReactionPassive105', 'kind');
     attach(owner, 'sixBatchPassive105', 'kind');
@@ -59,12 +60,13 @@ process.stdout.write(JSON.stringify(result));
 class ImportedPassiveTests(unittest.TestCase):
     def test_imported_passives_trigger_on_damage_with_a_different_avatar_id(self):
         avatar = (ROOT / 'client/src/stages/137_Avatar.as').read_text('utf-8')
-        names = ('sixStarPassive105', 'sixReactionPassive105', 'sixBatchPassive105',
+        names = ('voliBlocksShield', 'sixStarPassive105', 'sixReactionPassive105', 'sixBatchPassive105',
                  'sixReactionMfDealt105', 'sixBatchAfterDamage105')
         methods = {name: translated(avatar, name) for name in names}
         injured = method_body(avatar, 'injured')
         anchor = 'param7.sixFollowupAfterHit105(this,catContext,abilityDamageTaken+statisticsShield104);'
-        methods['settle'] = injured.split(anchor, 1)[1]
+        end = 'if(abilityHpBefore>0 && param7'
+        methods['settle'] = injured.split(anchor, 1)[1].split(end, 1)[0]
         result = subprocess.run([NODE, '-e', HARNESS], input=json.dumps(methods),
                                 capture_output=True, text=True, encoding='utf-8', timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)

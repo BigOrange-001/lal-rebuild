@@ -1310,7 +1310,7 @@ package com.meng52.game.module.avatar
          try { sixFollowupHeal105(this,amount*Number(passive[4]),true); }
          finally { endAbilityAttack(cast); }
          var surplus:Number=Number(cast.sixReactionMfOverflow105 || 0);
-         if(surplus<=0) return;
+         if(surplus<=0 || voliBlocksShield()) return;
          if(buffs.evil) { removeBuff("evil"); return; }
          var shield:Buff=buffs.sixReactionMfShield105 as Buff;
          if(!shield)
@@ -5341,7 +5341,7 @@ package com.meng52.game.module.avatar
 
       private function sixNextStackShield105(key:String, amount:Number) : void
       {
-         if(amount<=0 || hp<=0) return;
+         if(amount<=0 || hp<=0 || voliBlocksShield()) return;
          if(buffs.evil) {removeBuff("evil");return;}
          if(ratioDamage104()) amount*=precisionRecovery105(this);
          amount=abyssAmplifyHeal104(amount*getRecoveryTalentMultiplier());
@@ -7160,7 +7160,7 @@ package com.meng52.game.module.avatar
          if(event=="hit" && yasuoVampRounds104>=0 && amount>0)
             // Use actual HP damage directly, bypassing AP/precision heal scaling.
             injured(Tools.toInt(amount),1,null,4,this,false,this,null,"",false,true);
-         if(event!="crit" || !yasuoPassive104()) return;
+         if(event!="crit" || !yasuoPassive104() || voliBlocksShield()) return;
          // Each entry is an ordinary shield Buff with its own native timer.
          // It never replaces or refreshes another entry, including allied shields.
          if(buffs.evil) {removeBuff("evil",true);return;}
@@ -22504,11 +22504,16 @@ package com.meng52.game.module.avatar
          voliGrantShield();
       }
 
+      private function voliBlocksShield() : Boolean
+      {
+         return abilityState && abilityState.voliNoShieldUntil != null && abilitySerial <= int(abilityState.voliNoShieldUntil);
+      }
+
       private function voliGrantShield() : void
       {
          var action:Array = voliPassive();
          if(!action || hp <= 0) return;
-         if(abilityState && abilityState.voliNoShieldUntil != null && abilitySerial <= int(abilityState.voliNoShieldUntil)) return;
+         if(voliBlocksShield()) return;
          var defSum:int = Math.max(0,getDePh() + getDeMa());
          var amount:int = int(defSum * Number(action[5]));
          if(amount > 0)
@@ -22772,7 +22777,7 @@ package com.meng52.game.module.avatar
       private function laughingBatmanShield() : void
       {
          var action:Array = laughingBatmanAction(skillB,"armor");
-         if(!action || camilleWild) return;
+         if(!action || camilleWild || voliBlocksShield()) return;
          if(buffs.evil) { removeBuff("evil"); return; }
          var shieldRatio:Number = equipBondNumber104("batman_shield_ratio",Number(action[5]));
          var shield:Buff = new Buff("shield",1,int(hpMax * shieldRatio));
@@ -28355,7 +28360,7 @@ package com.meng52.game.module.avatar
       {
          if(mundoInterceptControl(param1)) return;
          if(voliInterceptControl(param1)) return;
-         if(abilityState && abilityState.voliNoShieldUntil != null && abilitySerial <= int(abilityState.voliNoShieldUntil) && (param1 == "shield" || param1.indexOf("yasuoShield104_") == 0)) return;
+         if(param1 == "shield" && voliBlocksShield()) return;
          if(sixBatchKayleImmune105(param1)) return;
          if(yasuoImmune104(param1)) return;
          if(demonImmune105(param1)) return;

@@ -126,6 +126,60 @@ class RuneWarsVolibearTests(unittest.TestCase):
         self.assertLess(f5['hp'], f5['hp_max'])
         self.assertEqual(surge_stacks(voli), 4)
 
+    def test_normal_turn_preserves_bite_chase_and_moves_when_on_cooldown(self):
+        for cooldown in (0, 9):
+            with self.subTest(cooldown=cooldown):
+                b = self.battle()
+                owner, target = b.a[0], b.b[0]
+                owner.update(pos=1800, leader=False, _skill_cd=cooldown)
+                target.update(pos=1200, hp=1000000, hp_max=1000000)
+                with patch.object(b, '_roll_attack', return_value=1):
+                    b._run_unit_turn_base(owner, (b.a, b.b), 0)
+                casts = [e for e in b.ability_events if e['kind'] == 'voli_slam']
+                if cooldown:
+                    self.assertEqual(casts, [])
+                    self.assertEqual(owner['pos'], 1800 - b._get_speed(owner))
+                else:
+                    self.assertEqual([(e['chase'], e['stun']) for e in casts], [(475, 2)])
+
+    def test_chain_always_connects_but_only_attack_component_can_crit(self):
+        from rune_wars_volibear_battle import trigger_lightning_chain
+        b = self.battle()
+        owner, target = b.a[0], b.b[0]
+        target.update(hp=1000000, hp_max=1000000, _dj_dodge=True)
+        with b.context(owner, 'passive'), patch('battle_engine.roll_percent', return_value=True), \
+                patch.object(b, '_final_direct_damage', wraps=b._final_direct_damage) as finalize:
+            self.assertEqual(trigger_lightning_chain(b, owner, target), 1)
+        crits = [call.args[2] for call in finalize.call_args_list]
+        self.assertEqual(len(crits), 2)
+        self.assertGreater(crits[0], 1)
+        self.assertEqual(crits[1], 1)
+        self.assertTrue(target['_dj_dodge'])
+
+    def test_prohibition_preserves_existing_independent_shields_until_expiry(self):
+        from laughing_batman import HERO
+        from laughing_batman_battle import shield_at_turn_start
+        from rune_wars_volibear_battle import apply_no_shield
+        enemy = base_unit(self.cfg, HERO, 60, 1, 0, .5, False, 2)
+        b = self.battle(foes=[enemy])
+        target = b.b[0]
+        shield_at_turn_start(b, target)
+        original = target['_buffs']['laughing_batman_shield']
+        original.value = 17
+        b.six_next_stack_shield(target, 'nextDianaShield', 40)
+        existing = target['_buffs']['nextDianaShield']
+        before = existing.value
+        apply_no_shield(b, target, 2)
+        shield_at_turn_start(b, target)
+        b.six_next_stack_shield(target, 'nextDianaShield', 40)
+        self.assertIs(target['_buffs']['laughing_batman_shield'], original)
+        self.assertEqual((original.value, existing.value), (17, before))
+        b.state(target)['serial'] += 3
+        shield_at_turn_start(b, target)
+        b.six_next_stack_shield(target, 'nextDianaShield', 40)
+        self.assertGreater(target['_buffs']['laughing_batman_shield'].value, 17)
+        self.assertGreater(existing.value, before)
+
     def test_lightning_chain_250pct_shield_damage(self):
         voli_tpl = base_unit(self.cfg, AID, 60, 10, 0, .5, True, 1)
         voli_tpl.update(hp=92702, hp_max=92702, ap=6407, de_ph=6135, de_ma=6135, pos=1500)

@@ -1,6 +1,7 @@
 """Battle simulation for the fourth six-star balance batch."""
 
 import copy
+from rune_wars_volibear_battle import blocks_shield
 from combat_rules import ratio_enabled
 
 
@@ -19,7 +20,7 @@ class SixStarNextBattle:
             self._injured(owner, int(amount), 4, source=owner, fixed_recovery=True)
 
     def six_next_stack_shield(self, owner, key, amount):
-        if amount <= 0 or owner['hp'] <= 0:
+        if amount <= 0 or owner['hp'] <= 0 or blocks_shield(self, owner):
             return
         if self._buff(owner, 'evil'):
             self._remove_buff(owner, 'evil')

@@ -30881,6 +30881,8 @@ package com.meng52.game.module.avatar
          GameMap.actionDelay = Math.max(GameMap.actionDelay,0.3);
          _fun = function():void
          {
+            // A unit can die during its own action. Let its exit animation finish.
+            if(hp <= 0) return;
             _gl.juggler.removeTweens(fightRes);
             var _loc1_:Tween = new Tween(fightRes,0.3 / 2,"easeInOut");
             _loc1_.scaleTo(getScale());

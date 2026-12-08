@@ -11,8 +11,13 @@ HARNESS = r'''
 const assert = require('node:assert/strict');
 const {avatar, map, scenario} = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
 const int = Math.trunc;
-const GameMapLayer = {isFastest: true};
-const GameMapConfig = {SUMMON_POS: 500, LINE_POS: 3000};
+const GameMapLayer = {isFastest: scenario.fastest ?? true};
+const GameMapConfig = {SUMMON_POS: 500, LINE_POS: 3000, offsetToPixel: x => x, posToPixel: x => x};
+class Tween {
+    scaleTo() {}
+    fadeTo() {}
+    animate() {}
+}
 const GlobalData = {$mConfig_simple: {skill_effect_radius_scale: 1.4}};
 const bats = [];
 const kind = scenario.kind || 'car';
@@ -42,12 +47,28 @@ const battle = {
     },
 };
 attach(battle, map);
-const GameMap = {currentMap: battle};
+const GameMap = {currentMap: battle, actionDelay: 0};
+const pending = [];
+let deathAnimation = null;
+let ended = false;
+const layer = {
+    delayCall(callback, time) { pending.push([time, callback]); },
+    addTween() {},
+    juggler: {removeTweens() { deathAnimation = null; }},
+};
+battle.endAction = () => { ended = true; };
 const owner = {
     line: scenario.origin, hp: 100, lv: 60, pos: 1500, team, otherTeam: 3 - team,
     camilleWild: false, buffs: {}, abilityState: {}, offset: 0,
     resolveAreaImpact106(targets, impact) { targets.forEach(impact, this); },
-    heroFx106() {}, addBuff() {}, dead() {},
+    heroFx106() {}, addBuff() {}, getScale() { return 1; }, fightRes: {visible: true},
+    dead() {
+        assert.equal(this.hp, 0);
+        layer.delayCall(() => {
+            if (GameMapLayer.isFastest) this.fightRes.visible = false;
+            else deathAnimation = () => { this.fightRes.visible = false; };
+        }, GameMap.actionDelay);
+    },
     skinBondNumber104(k, fallback = 0) { return fallback; },
     abilityDash(foe) { assert.equal(foe, foes[1]); },
     abilityHit(foe, coefficient, damageType) {
@@ -68,6 +89,12 @@ if (kind === 'car') assert.deepEqual(bats.map(bat => bat.line), scenario.expecte
 else {
     assert.deepEqual(foes.map(foe => foe.hp), scenario.expected);
     assert.equal(owner.hp, 0);
+    owner.finishAction(layer, battle);
+    pending.sort((a,b) => a[0]-b[0]).forEach(([,callback]) => callback());
+    if (deathAnimation) deathAnimation();
+    assert.equal(owner.fightRes.visible, false);
+    assert.equal(ended, true);
+    assert.equal(owner.laughingBatmanCanCast('explosion'), false);
 }
 '''
 
@@ -96,6 +123,11 @@ class LaughingBatmanClientTests(unittest.TestCase):
             map={name: (params, translated(game_map, name)) for name, params in map_methods.items()},
         )
 
+        ending = 'GameMap.actionDelay = Math.max(GameMap.actionDelay,0.3);'
+        turn = translated(avatar, 'checkAction')
+        cls.methods['avatar']['finishAction'] = (
+            ['_gl', '_currentMap'], 'var _fun;\n' + ending + turn.rsplit(ending, 1)[1])
+
     def run_scenario(self, scenario):
         result = subprocess.run([NODE, '-e', HARNESS], input=json.dumps(dict(self.methods, scenario=scenario)),
                                 capture_output=True, text=True, encoding='utf-8', timeout=15)
@@ -116,9 +148,9 @@ class LaughingBatmanClientTests(unittest.TestCase):
                 self.run_scenario(scenario)
 
     def test_explosion_hits_all_enemies_in_scaled_radius(self):
-        for team, direction in ((1, -1), (2, 1)):
-            with self.subTest(team=team):
-                self.run_scenario(dict(kind='explosion', winners=[0, 0], origin=1, team=team,
+        for team, direction, fastest in ((1, -1, False), (1, -1, True), (2, 1, False), (2, 1, True)):
+            with self.subTest(team=team, fastest=fastest):
+                self.run_scenario(dict(kind='explosion', winners=[0, 0], origin=1, team=team, fastest=fastest,
                                        foes=[(1, 1500 + direction * 420), (1, 1500),
                                              (1, 1500 + direction * 421), (0, 1500)],
                                        expected=[80, 80, 100, 100]))

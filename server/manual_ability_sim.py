@@ -986,10 +986,33 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if target.get('hp', 0) <= 0:
             self.six_ftc_lethal(target)
 
+    def _record_tour_output(self, source, target, damage_type, hp_before, damage, shield_damage):
+        if source is None or damage_type not in (1, 2, 3, 6, 7, 8):
+            return
+        if self._team_number(source) == self._team_number(target):
+            return
+        output = min(max(0, hp_before), max(0, damage)) + shield_damage
+        if not output:
+            return
+        scorer = source
+        while scorer.get('summon_owner_token'):
+            parent = next((unit for unit in scorer['_team']
+                           if unit.get('_owner_token') == scorer['summon_owner_token']), None)
+            if parent is None or parent is scorer:
+                break
+            scorer = parent
+        scorer['_tour_output'] = scorer.get('_tour_output', 0) + output
+
     def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None, fixed_recovery=False, derived=False, is_crit=False):
         from abyss_equip_passives import DERIVED_ORIGINS
         if getattr(self,'_equip_origin',None) in DERIVED_ORIGINS:
-            dealt = super()._injured(target,amount,damage_type,source=source,dot_kind=dot_kind,receipt=receipt,derived=True)
+            before = target.get('hp', 0)
+            hit_receipt = {} if receipt is None else receipt
+            hit_receipt['shield_absorbed'] = 0
+            dealt = super()._injured(target, amount, damage_type, source=source,
+                                     dot_kind=dot_kind, receipt=hit_receipt, derived=True)
+            self._record_tour_output(source, target, damage_type, before, dealt,
+                                     hit_receipt['shield_absorbed'])
             if target.get('hp',0)<=0: self.death(target)
             return dealt
         if source is not None and not dot_kind and self._skill_motion_interrupted(source):
@@ -1021,16 +1044,9 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         dealt=super()._injured(target,amount,damage_type,source=source,dot_kind=dot_kind,receipt=receipt,
                               fixed_recovery=fixed_recovery,derived=derived,is_crit=is_crit)
         lost=max(0,before-max(0,target.get('hp',0)))
-        taken=lost+max(0,shield_before-self._buff_value(target,'shield'))
-        tour_damage=min(max(0,before),max(0,dealt))+max(0,shield_before-self._buff_value(target,'shield'))
-        if tour_damage and source and damage_type in (1,2,3,6,7,8) and self._team_number(source)!=self._team_number(target):
-            scorer=source
-            while scorer.get('summon_owner_token'):
-                parent=next((u for u in scorer['_team'] if u.get('_owner_token')==scorer['summon_owner_token']), None)
-                if parent is None or parent is scorer:
-                    break
-                scorer=parent
-            scorer['_tour_output']=scorer.get('_tour_output',0)+tour_damage
+        shield_damage = max(0, shield_before-self._buff_value(target, 'shield'))
+        taken = lost + shield_damage
+        self._record_tour_output(source, target, damage_type, before, dealt, shield_damage)
         if damage_type in (1, 2, 3, 6, 7, 8):
             empyrean.after_damage(self, source, target, taken, before > 0 >= target['hp'])
         december.after_damage(self,source,target,lost,damage_type,ctx)

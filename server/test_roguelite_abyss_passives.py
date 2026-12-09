@@ -246,6 +246,22 @@ class PassiveTests(unittest.TestCase):
             self.assertEqual(enemy['hp'],840)
             self.assertEqual(owner['hp'],1000)
 
+    def test_derived_relic_damage_counts_towards_tour_output(self):
+        battle, owner, enemy = self.battle(5)
+        enemy['hp'] = 35
+        battle._add_buff(enemy, 'shield', 2, 40)
+        battle._injured(owner, 500, 1, source=enemy)
+        self.assertEqual(enemy['hp'], 0)
+        self.assertEqual(owner.get('_tour_output', 0), 75)
+
+        battle, owner, enemy = self.battle(32)
+        battle._add_buff(owner, 'shield', 2, 100)
+        battle._add_buff(enemy, 'shield', 2, 250)
+        battle._injured(owner, 100, 1, source=enemy)
+        self.assertEqual(enemy['hp'], 1000)
+        self.assertEqual(battle._buff_value(enemy, 'shield'), 90)
+        self.assertEqual(owner.get('_tour_output', 0), 160)
+
     def test_new_damage_affixes_with_hand_calculated_results(self):
         cases = ((25,128,135),(26,140,150),(28,124,130),(31,124,130),
                  (33,120,125),(34,420,400),(35,120,125),(40,140,150))

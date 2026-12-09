@@ -141,7 +141,9 @@ family:aid=>aid.split('_').slice(0,2).join('_')};
         script = PRELUDE + '''let shown=0,hidden=0,updated=0;
 const GlobalData={$tempPVE_type_id:1,$tempPVE_type:'status_pve_hard'};
 const GlobalFunction={getPveTypeById:i=>['status_pve_normal','status_pve_hard','status_pve_activities','status_pve_guild'][i]};
-const PanelCenterPVE={$abyssTab104:false};const ABYSS_TAB_104=3;let $abyssTab104=false;
+const PanelCenterPVE={$abyssTab104:false};const ABYSS_TAB_104=3,WEEKLY_TAB=4;
+let $abyssTab104=false,weeklySelected=false;
+const removeEventListener=noop,onWeeklyClock=noop;
 const panel={mTabBar:{selectedIndex:3},mImg_left:{},mImg_right:{},mBtn_ran:{},
 showAbyss104:()=>shown++,hideAbyss104:()=>hidden++,update:()=>updated++,activeUpdate:()=>updated++};
 '''

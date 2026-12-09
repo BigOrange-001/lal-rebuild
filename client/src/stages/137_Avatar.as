@@ -27003,7 +27003,13 @@ package com.meng52.game.module.avatar
          return buffs && buffs[kind] != null;
       }
 
-      public function emitModEvent(event:String,source:Avatar = null,target:Avatar = null,amount:Number = 0,overheal:Number = 0) : Boolean
+      public function emitModEvent(event:String,source:Avatar = null,target:Avatar = null,amount:Number = 0,overheal:Number = 0,shieldHit:Boolean = false) : Boolean
+      {
+         try { return emitNativeModEvent104(event,source,target,amount,overheal); }
+         finally { abyssOnEvent104(event,source,target,amount,overheal,shieldHit); }
+      }
+
+      private function emitNativeModEvent104(event:String,source:Avatar,target:Avatar,amount:Number,overheal:Number) : Boolean
       {
          if(event=="skill_cast") rakanGrantFeather();
          if(GameMap.currentMap && (abilityState.fiddleGhost || abilityState.fiddleDrain || avatarData.id=="A_1218_6" || avatarData.id=="A_1228_6")) winterEvent106(event,target,overheal);
@@ -28805,7 +28811,7 @@ package com.meng52.game.module.avatar
          var manualEffect:Number = sourceContext ? Number(sourceContext.manualEffectMultiplier) : 1;
          if(!isFinite(manualEffect) || manualEffect <= 0) manualEffect = 1;
          // Purify layers and curse layers are counts, not scaled amounts.
-         if(param3 != 0 && param1 != "summon" && param1 != "purify" && param1 != "curse" && !(isShield && abyssOrigin104 == "relic_shield")) param3 *= manualEffect;
+         if(param3 != 0 && param1 != "summon" && param1 != "purify" && param1 != "curse" && abyssOrigin104 != "relic_status" && !(isShield && abyssOrigin104 == "relic_shield")) param3 *= manualEffect;
          if(isShield && ratioDamage104()) param3 = Tools.toInt(param3 * precisionRecovery105(source || this));
          if(isShield && source) param3 *= source.getRecoveryTalentMultiplier();
          if(isShield && source) param3 = source.abyssAmplifyHeal104(param3);
@@ -29443,6 +29449,7 @@ package com.meng52.game.module.avatar
          var manualDotAmount:int = 0;
          var manualDotRaw:Number = Number(NaN);
          var manualDotEffect:Object = null;
+         abyssTurnRegen104();
          if(abyssDots104 && abyssDots104.length)
          {
             abyssTickDots104();
@@ -29975,15 +29982,18 @@ package com.meng52.game.module.avatar
          var rangedContext:Object = currentAbilityAttack();
          var rangedPen:Number = rangedContext && rangedContext.owner === source &&
              rangedContext.rangedPenType106 === damageType ? Number(rangedContext.rangedPen106) : 0;
+         var relicPen:Number = source && (damageType == 1 || damageType == 2) ? source.abyssPenetration104() : 0;
          if(penetration <= 0)
          {
             defense = (damageType == 1 ? getDePh() : getDeMa())*(1-rangedPen);
-            return Tools.toInt(defense * (1 + talent));
+            defense = Tools.toInt(defense * (1 + talent));
+            return relicPen > 0 ? Math.max(0,Tools.toInt(defense * (1 - relicPen))) : int(defense);
          }
          var sunder:Number = buffs && buffs["sunder"] ? Math.max(0,Number(buffs["sunder"].value)) : 0;
          var reduction:Number = Math.max(penetration,sunder / (1 + sunder));
          defense = damageType == 1 ? getPhysicalDefense(-1,-1,false,true) : getMagicDefense(-1,-1,false,true);
-         return Math.max(0,Tools.toInt(defense * (1 + talent) * (1 - reduction) * (1-rangedPen)));
+         defense = Math.max(0,Tools.toInt(defense * (1 + talent) * (1 - reduction) * (1-rangedPen)));
+         return relicPen > 0 ? Math.max(0,Tools.toInt(defense * (1 - relicPen))) : int(defense);
       }
 
       public function getDePh(param1:int = -1, param2:int = -1, param3:Boolean = false) : int
@@ -31926,7 +31936,6 @@ package com.meng52.game.module.avatar
             _loc8_.delayCall(SoundManager.getOnlyExample().playSound,GameMap.actionDelay - 0.1,"miss");
             param1.emitModEvent("miss",param1,param2);
             param2.emitModEvent("dodge",param1,param2);
-            param2.abyssOnDodge104();
             GameMapTools.gameTrace(param1.id,param1.team,"        ",param2.id,param2.team + "閃避");
             if(param3)
             {
@@ -32798,20 +32807,22 @@ package com.meng52.game.module.avatar
 
       public function injured(param1:int, param2:Number = 1, param3:* = null, param4:int = -1, param5:Avatar = null, param6:Boolean = false, param7:Avatar = null, param8:Buff = null, dotKind:String = "", derivedDamage104:Boolean = false, fixedRecovery105:Boolean = false, originalFighterDamageType:int = -1, healReceipt:Object = null) : int
       {
-         if(param7 && !dotKind && param7.ftCastInterrupted106()) return 0;
-         if(param7 && param7.team!=team && param4>=1 && param4!=4 && param4!=5 && buffs.curse &&
+         var relicRaw:int = param1;
+         var relicDerived:Boolean = abyssDerived104();
+         if(!relicDerived && param7 && !dotKind && param7.ftCastInterrupted106()) return 0;
+         if(!relicDerived && param7 && param7.team!=team && param4>=1 && param4!=4 && param4!=5 && buffs.curse &&
             currentAbilityAttack() && currentAbilityAttack().owner===param7 && currentAbilityAttack().baronCaptain)
             param1=int(Math.min(2147483647,Number(param1)*2));
-         if(abilityState.zedMarks && param4>=1 && param4!=4 && param4!=5)
+         if(!relicDerived && abilityState.zedMarks && param4>=1 && param4!=4 && param4!=5)
             param1=int(Math.min(2147483647,Number(param1)*(1+int(abilityState.zedMarks)*(hp<hpMax*.5 ? .08 : .05))));
-         if(abilityState.sixReactionElise105 && param4!=0 && param4!=4 && param4!=5) return 0;
-         if(abilityState.sixReactionMfWound105 || param7 && param7.sixReactionPassive105("mf"))
+         if(!relicDerived && abilityState.sixReactionElise105 && param4!=0 && param4!=4 && param4!=5) return 0;
+         if(!relicDerived && (abilityState.sixReactionMfWound105 || param7 && param7.sixReactionPassive105("mf")))
             param1=sixReactionIncoming105(param1,param7,param4);
          if(param4==4) param1 = int(ftaIncoming106(param1,param7,param4,dotKind));
          var settledCriticalDamage104:Number=0;
          var abilityHpBefore:int = hp;
-         if(abilityState.sixBatchZiggsWound105 || abilityState.sixBatchKayleGuard105 ||
-            skillB && avatarData.id=="A_1119_6" || param7 && param7.skillB && param7.avatarData.id=="A_1126_6")
+         if(!relicDerived && (abilityState.sixBatchZiggsWound105 || abilityState.sixBatchKayleGuard105 ||
+            skillB && avatarData.id=="A_1119_6" || param7 && param7.skillB && param7.avatarData.id=="A_1126_6"))
             param1=sixBatchIncoming105(param1,param7,param4,dotKind);
          var modShieldBefore:Number = shieldValue104();
          var nurseHealAmount:int = 0;
@@ -32819,7 +32830,7 @@ package com.meng52.game.module.avatar
          var statisticsShield104:Number = 0;
          var abyssShieldSpent104:Number = 0;
          var abyssRevivedNow104:Boolean = false;
-         var directMultiplier:Number = abyssOrigin104 == "relic_reflect" ? 1 : abilityDirectMultiplier(param7,param4);
+         var directMultiplier:Number = abyssDerived104() ? 1 : abilityDirectMultiplier(param7,param4);
          param1 = int(param1 * directMultiplier);
          var _loc12_:String = null;
          var _loc21_:* = 0;
@@ -32937,68 +32948,72 @@ package com.meng52.game.module.avatar
          }
          else
          {
-            var fighterExtra:int = !derivedDamage104 && !dotKind ? int(ftExtraDamage106(param7,param4) * directMultiplier) : 0;
-            var executeCast:Object = currentAbilityAttack();
-            if(param4 == 3 && !dotKind && param7 && param7.activeNumber106() == 1001 &&
-               executeCast && executeCast.owner === param7 && executeCast.skill === param7.skill1)
-               fighterExtra += int(countDamage(param7,this,int(.18*Number(param7.skill1.getNativeSetting("captainMagnitude106",1))*(hpMax-hp)),3)[0]);
-            if(!derivedDamage104) param1 = Tools.toInt(Tools.toInt(param1 * param2) * _loc24_[21]);
-            if(param2>1 && param4>=1 && param4<=3 && !dotKind) param1 = int(ftbCriticalDamage106(param1));
-            if(fighterExtra>0) fighterExtra = Tools.toInt(fighterExtra * _loc24_[21]);
-            _loc13_ = Tools.toInt(getTough() * (1 + checkTalent(7)));
-            if(ratioDamage104())
+            if(!relicDerived)
             {
-               var damageSource:Avatar = param7 || param5;
-               var critical:Number = damageSource ? Tools.toInt(damageSource.getCrit()*(1+damageSource.checkTalent(6))) : 0;
-               _loc18_ = abyssOrigin104 == "relic_reflect" ? 1 : opposedPower105(Math.max(0,_loc13_) - Math.max(0,critical));
+               var fighterExtra:int = !derivedDamage104 && !dotKind ? int(ftExtraDamage106(param7,param4) * directMultiplier) : 0;
+               var executeCast:Object = currentAbilityAttack();
+               if(param4 == 3 && !dotKind && param7 && param7.activeNumber106() == 1001 &&
+                  executeCast && executeCast.owner === param7 && executeCast.skill === param7.skill1)
+                  fighterExtra += int(countDamage(param7,this,int(.18*Number(param7.skill1.getNativeSetting("captainMagnitude106",1))*(hpMax-hp)),3)[0]);
+               if(!derivedDamage104) param1 = Tools.toInt(Tools.toInt(param1 * param2) * _loc24_[21]);
+               if(param2>1 && param4>=1 && param4<=3 && !dotKind) param1 = int(ftbCriticalDamage106(param1));
+               if(fighterExtra>0) fighterExtra = Tools.toInt(fighterExtra * _loc24_[21]);
+               _loc13_ = Tools.toInt(getTough() * (1 + checkTalent(7)));
+               if(ratioDamage104())
+               {
+                  var damageSource:Avatar = param7 || param5;
+                  var critical:Number = damageSource ? Tools.toInt(damageSource.getCrit()*(1+damageSource.checkTalent(6))) : 0;
+                  _loc18_ = abyssDerived104() ? 1 : opposedPower105(Math.max(0,_loc13_) - Math.max(0,critical));
+               }
+               else _loc18_ = 1 + _loc13_ * _loc24_[15] / (_loc13_ + _loc24_[13]);
+               GameMapTools.gameTrace("減傷" + _loc18_,"原傷害" + param1,"新傷害" + Tools.toInt(param1 / _loc18_));
+               var fioraAttack:Object=currentAbilityAttack();
+               if(!derivedDamage104 && !(fioraAttack && fioraAttack.owner===param7 && fioraAttack.sixForceCrit105))
+               {
+                  if(ratioDamage104()) param1 = Tools.toInt(ftMitigate106(param1 + fighterExtra,param7,param4,dotKind) / _loc18_);
+                  else param1 = int(ftMitigate106(Tools.toInt(param1 / _loc18_) + Tools.toInt(fighterExtra / _loc18_),param7,param4,dotKind));
+               }
+               else param1 = int(ftMitigate106(param1 + fighterExtra,param7,param4,dotKind));
+               trace("最终伤害算减伤之前" + param1);
+               if(!abyssDerived104()) switch(param4 - 1)
+               {
+                  case 0:
+                     param1 = Tools.toInt(param1 + param1 * checkTalent(14,param7 ? 1 : 0));
+                     break;
+                  case 1:
+                     param1 = Tools.toInt(param1 + param1 * checkTalent(15,param7 ? 1 : 0));
+                     break;
+                  case 2:
+                     param1 = Tools.toInt(param1 + param1 * checkTalent(16,param7 ? 1 : 0));
+                     break;
+                  case 5:
+                     param1 = Tools.toInt(param1 + param1 * checkTalent(16,param7 ? 1 : 0));
+                     break;
+                  case 6:
+                     param1 = Tools.toInt(param1 + param1 * checkTalent(16,param7 ? 1 : 0));
+               }
+               trace("最终伤害算减伤之后" + param1);
+               if(hasManualDotKind("poison")) param1 = Tools.toInt(param1 * 1.2);
+               param1 = rakanIncoming(param1,param4,dotKind);
+               if(!abyssDerived104())
+               {
+                  param1 = int(champKaisaIncoming106(param1,param7 || param5,param4,derivedDamage104));
+                  param1 = int(skin2Incoming(param1,param7 || param5,param4));
+                  param1 = int(yasuoDamage104(param1,param7 || param5,derivedDamage104));
+               }
+               if(abilityState.sixMorganaSources105 || param7 && param7.skillB && param7.avatarData.id=="A_1024_6")
+                  param1 = sixFollowupIncoming105(param1,param7,param4,dotKind);
             }
-            else _loc18_ = 1 + _loc13_ * _loc24_[15] / (_loc13_ + _loc24_[13]);
-            GameMapTools.gameTrace("減傷" + _loc18_,"原傷害" + param1,"新傷害" + Tools.toInt(param1 / _loc18_));
-            var fioraAttack:Object=currentAbilityAttack();
-            if(!derivedDamage104 && !(fioraAttack && fioraAttack.owner===param7 && fioraAttack.sixForceCrit105))
-            {
-               if(ratioDamage104()) param1 = Tools.toInt(ftMitigate106(param1 + fighterExtra,param7,param4,dotKind) / _loc18_);
-               else param1 = int(ftMitigate106(Tools.toInt(param1 / _loc18_) + Tools.toInt(fighterExtra / _loc18_),param7,param4,dotKind));
-            }
-            else param1 = int(ftMitigate106(param1 + fighterExtra,param7,param4,dotKind));
-            trace("最终伤害算减伤之前" + param1);
-            if(abyssOrigin104 != "relic_reflect") switch(param4 - 1)
-            {
-               case 0:
-                  param1 = Tools.toInt(param1 + param1 * checkTalent(14,param7 ? 1 : 0));
-                  break;
-               case 1:
-                  param1 = Tools.toInt(param1 + param1 * checkTalent(15,param7 ? 1 : 0));
-                  break;
-               case 2:
-                  param1 = Tools.toInt(param1 + param1 * checkTalent(16,param7 ? 1 : 0));
-                  break;
-               case 5:
-                  param1 = Tools.toInt(param1 + param1 * checkTalent(16,param7 ? 1 : 0));
-                  break;
-               case 6:
-                  param1 = Tools.toInt(param1 + param1 * checkTalent(16,param7 ? 1 : 0));
-            }
-            trace("最终伤害算减伤之后" + param1);
-            if(hasManualDotKind("poison")) param1 = Tools.toInt(param1 * 1.2);
-            param1 = rakanIncoming(param1,param4,dotKind);
-            if(abyssOrigin104 != "relic_reflect")
-            {
-               param1 = int(champKaisaIncoming106(param1,param7 || param5,param4,derivedDamage104));
-               param1 = int(skin2Incoming(param1,param7 || param5,param4));
-               param1 = int(yasuoDamage104(param1,param7 || param5,derivedDamage104));
-            }
-            if(abilityState.sixMorganaSources105 || param7 && param7.skillB && param7.avatarData.id=="A_1024_6")
-               param1 = sixFollowupIncoming105(param1,param7,param4,dotKind);
-            param1 = abyssModifyDamage104(param1,param7,param4,dotKind);
+            if(relicDerived) param1 = relicRaw;
+            param1 = abyssModifyDamage104(param1,param7,param4,dotKind,param2>1,derivedDamage104);
             settledCriticalDamage104=Math.max(0,param1);
             _loc9_ = buffs["shield"] as Buff;
             if(shieldValue104()>0)
             {
-               var bookShieldFactor:Number = (1 + (param7 ? param7.getBookCombatBonus("shield_damage") : 0)) * (param7 ? param7.abyssShieldMultiplier104() : 1);
+               var bookShieldFactor:Number = relicDerived ? 1 : (1 + (param7 ? param7.getBookCombatBonus("shield_damage") : 0)) * (param7 ? param7.abyssShieldMultiplier104() : 1);
                if(dotKind == "bleed" || dotKind == "phantasm") bookShieldFactor *= 3;
                var shieldAttack:Object = currentAbilityAttack();
-               if(!dotKind && shieldAttack && (!param7 || shieldAttack.owner === param7) && Number(shieldAttack.voliShieldMult) > 1)
+               if(!relicDerived && !dotKind && shieldAttack && (!param7 || shieldAttack.owner === param7) && Number(shieldAttack.voliShieldMult) > 1)
                   bookShieldFactor *= Number(shieldAttack.voliShieldMult);
                var statisticsBeforeShield104:Number = param1;
                param1 = absorbShieldDamage(param1,bookShieldFactor);
@@ -33271,7 +33286,7 @@ package com.meng52.game.module.avatar
                }
             }
             if(modShieldBroke)
-               emitModEvent("shield_break",param7,this,modActualDamage);
+               emitModEvent("shield_break",param7,this,modActualDamage,0,param4 >= 1 && param4 <= 3 && !dotKind);
             if(modKilled)
             {
                if(param7 && param7.team != team) param7.emitModEvent("kill",param7,this,modActualDamage);
@@ -33335,7 +33350,7 @@ package com.meng52.game.module.avatar
             param7.queueCatSkinKill();
          if(hp <= 0 && abilityHpBefore > 0 && param7 && param7.team != team && param7.skillB && param7.skillB.skills && param7.skillB.skills.length && param7.skillB.skills[0][0] == "santa_kill")
             if(param7.avatarData.id=="A_1217_6" || getType() == 1 && !isManualSummonUnit) param7.queueSantaKill();
-         if(param4 == 4 && nurseHealAmount > 0 && abyssOrigin104 != "relic_lifesteal") queueNurseHealing(nurseHealAmount,Math.max(0,nurseHealAmount-Math.max(0,hpMax-abilityHpBefore)));
+         if(param4 == 4 && nurseHealAmount > 0 && abyssOrigin104 != "relic_lifesteal" && abyssOrigin104 != "relic_regen" && abyssOrigin104 != "relic_triumph") queueNurseHealing(nurseHealAmount,Math.max(0,nurseHealAmount-Math.max(0,hpMax-abilityHpBefore)));
          if(param4>=1 && param4<=3 && param7 && catContext &&
             (catContext.sixNamiWave105 || catContext.sixNamiTicket105 || param7.abilityState.sixNamiBless105))
             param7.sixFollowupAfterHit105(this,catContext,abilityDamageTaken+statisticsShield104);
@@ -34072,11 +34087,18 @@ package com.meng52.game.module.avatar
       // snapshots carry neither field and are ignored even if one is sent.
       public var equipPassives104:Array = null;
       public var abyssRelicA104:Object = null;
+      public var abyssStandardized104:Boolean = false;
       public var abyssReduction104:Number = 0;
       public var abyssRevived104:Boolean = false;
       public var abyssRecovered104:Boolean = false;
       public var abyssDodgeRound104:int = -1;
       public var abyssDodgeCount104:int = 0;
+      public var abyssBurstRound104:int = -1;
+      public var abyssTriumphRound104:int = -1;
+      public var abyssNormalCastDepth104:int = 0;
+      public var abyssCdRefund104:int = 0;
+      public var abyssMartyrUsed104:Boolean = false;
+      public var abyssAllyDeaths104:int = 0;
       public var abyssDots104:Array = null;
       public var abyssToken104:String = null;
       // relic_reflect / relic_lifesteal while that settlement is running.
@@ -34093,8 +34115,15 @@ package com.meng52.game.module.avatar
          abyssRecovered104 = false;
          abyssDodgeRound104 = -1;
          abyssDodgeCount104 = 0;
+         abyssBurstRound104 = -1;
+         abyssTriumphRound104 = -1;
+         abyssNormalCastDepth104 = 0;
+         abyssCdRefund104 = 0;
+         abyssMartyrUsed104 = false;
+         abyssAllyDeaths104 = 0;
          abyssDots104 = null;
-         if(!data || data.abyss_standardized) return;
+         abyssStandardized104 = Boolean(data && data.abyss_standardized);
+         if(!data || abyssStandardized104) return;
          if(data.equip_passives is Array && data.equip_passives.length) equipPassives104 = (data.equip_passives as Array).concat();
          if(data.skill && data.skill.abyss_relic_A) abyssRelicA104 = data.skill.abyss_relic_A;
       }
@@ -34141,6 +34170,7 @@ package com.meng52.game.module.avatar
                {
                   for each(unit in roster)
                   {
+                     if(unit.abyssStandardized104) continue;
                      unit.abyssReduction104 = 1 - (1 - unit.abyssReduction104) * (1 - Number(reduction.value));
                      abyssTrace104("captain_aura",captain,unit,{"kind":15,"value":reduction.value});
                   }
@@ -34150,8 +34180,31 @@ package com.meng52.game.module.avatar
                {
                   for each(unit in roster)
                   {
+                     if(unit.abyssStandardized104) continue;
                      unit.ap = int(unit.ap * (1 + Number(command.value)));
                      abyssTrace104("captain_aura",captain,unit,{"kind":16,"value":command.value});
+                  }
+               }
+               var health:Object = captain.abyssEffect104(37);
+               if(health)
+               {
+                  for each(unit in roster)
+                  {
+                     if(unit.abyssStandardized104) continue;
+                     unit.hpMax = int(unit.hpMax * (1 + Number(health.value)));
+                     unit.hp = Math.min(unit.hpMax,int(unit.hp * (1 + Number(health.value))));
+                     abyssTrace104("captain_aura",captain,unit,{"kind":37,"value":health.value});
+                  }
+               }
+               var insight:Object = captain.abyssEffect104(38);
+               if(insight)
+               {
+                  for each(unit in roster)
+                  {
+                     if(unit.abyssStandardized104) continue;
+                     unit.hit = int(unit.hit * (1 + Number(insight.value)));
+                     unit.crit = int(unit.crit * (1 + Number(insight.value)));
+                     abyssTrace104("captain_aura",captain,unit,{"kind":38,"value":insight.value});
                   }
                }
             }
@@ -34169,6 +34222,17 @@ package com.meng52.game.module.avatar
                   {
                      unit.skill1.m_cooldownNum = Math.max(0,unit.skill1.m_cooldownNum - 2);
                      abyssTrace104("leader_preparation",unit,unit,{"value":unit.skill1.m_cooldownNum});
+                  }
+                  else if(kind == 28 && unit.skill0)
+                  {
+                     unit.skill0.m_cooldownNum = 0;
+                     abyssTrace104("normal_preparation",unit,unit,{"value":0});
+                  }
+                  else if(kind == 29)
+                  {
+                     unit.addBuff("purify",1,0,0,-1,unit);
+                     unit.addBuff("purify",1,0,0,-1,unit);
+                     unit.abyssShield104(unit,int(unit.hpMax * Number(affix.value)),2,"purify_shield");
                   }
                }
             }
@@ -34195,7 +34259,7 @@ package com.meng52.game.module.avatar
       // skillB and other casters never inherit it).
       private static function abyssNormalContext104(source:Avatar) : Object
       {
-         if(!source || !source.abyssRelicA104) return null;
+         if(!source) return null;
          var context:Object = currentAbilityAttack();
          if(!context || context.owner !== source || context.kind != "active") return null;
          if(context.abyssNormalOwner104 !== source && (!source.skill0 || context.skill !== source.skill0)) return null;
@@ -34204,24 +34268,36 @@ package com.meng52.game.module.avatar
       }
 
       // Deferred hits retain the original cast, including its once-per-target set.
-      private static function abyssCaptureContext104(source:Avatar) : Object
+      public static function abyssCaptureContext104(source:Avatar) : Object
       {
+         if(!source || !source.abyssRelicA104 && !source.abyssEffect104(28)) return null;
          var context:Object = abyssNormalContext104(source);
          return context ? {owner:source,skill:context.skill,hits:context.abyssHits104} : null;
       }
 
-      private static function abyssRestoreContext104(context:Object, saved:Object) : void
+      public static function abyssRestoreContext104(context:Object, saved:Object) : void
       {
          if(!saved || saved.owner !== context.owner) return;
          context.skill = saved.skill;
          context.abyssHits104 = saved.hits;
          context.abyssNormalOwner104 = saved.owner;
+         context.abyssDelayed104 = true;
       }
 
       public function abyssConversion104() : Number
       {
          var context:Object = abyssNormalContext104(this);
-         return context && int(abyssRelicA104.id) == 20 ? Number(abyssRelicA104.value) : 0;
+         return context && abyssRelicA104 && int(abyssRelicA104.id) == 20 ? Number(abyssRelicA104.value) : 0;
+      }
+
+      public function abyssPenetration104() : Number
+      {
+         return abyssRelicA104 && int(abyssRelicA104.id) == 24 && abyssNormalContext104(this) ? Number(abyssRelicA104.value) : 0;
+      }
+
+      private static function abyssDerived104() : Boolean
+      {
+         return abyssOrigin104 == "relic_reflect" || abyssOrigin104 == "relic_burst";
       }
 
       private function abyssRemoveDots104(kind:String) : void
@@ -34238,16 +34314,23 @@ package com.meng52.game.module.avatar
          return affix ? 1 + Number(affix.value) : 1;
       }
 
-      // 先声夺人 -> 同心 -> A-class hp line -> 坚城 (target), after existing modifiers.
-      public function abyssModifyDamage104(amount:int, source:Avatar, damageType:int, dotKind:String) : int
+      public function abyssModifyDamage104(amount:int, source:Avatar, damageType:int, dotKind:String, isCrit:Boolean = false, derived:Boolean = false) : int
       {
          var before:int = amount;
-         if(source)
+         var direct:Boolean = damageType >= 1 && damageType <= 3 && !dotKind;
+         if(source && !abyssDerived104())
          {
+            var roundIndex:int = abyssRound104();
+            var context:Object = direct ? abyssNormalContext104(source) : null;
             var affix:Object = source.abyssEffect104(2);
-            if(affix && abyssRound104() == 0) amount = Tools.toInt(amount * (1 + Number(affix.value)));
-            affix = source.abyssEffect104(17);
-            if(affix)
+            if(affix && roundIndex == 0) amount = Tools.toInt(amount * (1 + Number(affix.value)));
+            affix = source.abyssEffect104(26);
+            if(affix && roundIndex >= 1) amount = Tools.toInt(amount * (1 + Number(affix.value) * Math.min(4,roundIndex)));
+            affix = source.abyssEffect104(28);
+            if(affix && roundIndex == 0 && context) amount = Tools.toInt(amount * (1 + Number(affix.value)));
+            var teamwork:Object = source.abyssEffect104(17);
+            var lone:Object = source.abyssEffect104(25);
+            if(teamwork || lone)
             {
                var count:int = 0;
                var allies:* = GameMap.currentMap ? GameMap.currentMap.getAliveList(source.team) : null;
@@ -34255,9 +34338,21 @@ package com.meng52.game.module.avatar
                {
                   if(ally !== source && ally.hp > 0 && ally.line == source.line) count++;
                }
-               amount = Tools.toInt(amount * (1 + Number(affix.value) * count));
+               if(teamwork && count) amount = Tools.toInt(amount * (1 + Number(teamwork.value) * count));
+               if(lone && !count) amount = Tools.toInt(amount * (1 + Number(lone.value)));
             }
-            var context:Object = abyssNormalContext104(source);
+            affix = source.abyssEffect104(31);
+            if(affix && source.shieldValue104() > 0) amount = Tools.toInt(amount * (1 + Number(affix.value)));
+            affix = source.abyssEffect104(35);
+            if(affix)
+            {
+               var steps:int = Math.min(9,Math.max(0,int((source.hpMax - Math.max(0,source.hp)) * 10 / Math.max(1,source.hpMax))));
+               if(steps) amount = Tools.toInt(amount * (1 + Number(affix.value) * steps));
+            }
+            affix = source.abyssEffect104(40);
+            if(affix && source.abyssAllyDeaths104) amount = Tools.toInt(amount * (1 + Number(affix.value) * Math.min(4,source.abyssAllyDeaths104)));
+            affix = source.abyssEffect104(33);
+            if(affix && direct && isCrit) amount = Tools.toInt(amount * (1 + Number(affix.value)));
             affix = context ? source.abyssRelicA104 : null;
             if(affix && damageType >= 1 && damageType <= 3 && !dotKind)
             {
@@ -34266,6 +34361,12 @@ package com.meng52.game.module.avatar
             }
          }
          if(abyssReduction104) amount = Tools.toInt(amount * (1 - abyssReduction104));
+         var ironwall:Object = abyssEffect104(34);
+         if(ironwall && direct && !derived && !abyssDerived104() && source && source.team != team)
+         {
+            var cap:int = Tools.toInt(hpMax * 0.3);
+            if(amount > cap) amount = cap + Tools.toInt((amount - cap) * (1 - Number(ironwall.value)));
+         }
          if(amount != before) abyssTrace104("damage_adjust",source || this,this,{"before":before,"after":amount});
          return amount;
       }
@@ -34317,7 +34418,7 @@ package com.meng52.game.module.avatar
             abyssTrace104("lifesteal",source,source,{"amount":amount,"healed":healed,"source_tag":"relic_lifesteal"});
          }
          affix = abyssEffect104(5);
-         if(affix && damageType >= 1 && damageType <= 3 && !dotKind && abyssOrigin104 != "relic_reflect" && source.hp > 0 && source.team != team)
+         if(affix && damageType >= 1 && damageType <= 3 && !dotKind && !abyssDerived104() && source.hp > 0 && source.team != team)
          {
             amount = int(total * Number(affix.value));
             abyssTrace104("reflect",this,source,{"amount":amount,"source_tag":"relic_reflect"});
@@ -34333,6 +34434,7 @@ package com.meng52.game.module.avatar
                abyssOrigin104 = previous;
             }
          }
+         if(abyssDerived104()) return;
          var context:Object = abyssNormalContext104(source);
          var normal:Object = context ? source.abyssRelicA104 : null;
          if(!normal || dotKind || damageType < 1 || damageType > 3 || context.abyssHits104.indexOf(this) >= 0 || hp <= 0) return;
@@ -34369,7 +34471,6 @@ package com.meng52.game.module.avatar
                abyssDots104.push({"kind":dotName,"source":source,"amount":dotAmount,"left":2,"seq":Buff.nextSequence106()});
             }
             s2AnnieStatus(dotName);
-            if(dotName=="burn") sixReactionBurnChanged105();
             abyssTrace104("normal_dot",source,this,{"kind":dotName,"amount":dotAmount,"duration":2});
          }
          else if(kind == 13 && Random.getRandom(1000000) < int(Number(normal.value) * 1000000))
@@ -34377,6 +34478,25 @@ package com.meng52.game.module.avatar
             addBuff("stun",1,0,0,-1,source);
             abyssTrace104("normal_stun",source,this,{"duration":1});
          }
+         else if(kind == 21)
+         {
+            abyssApplyStatus104("sunder",2,Number(normal.value) / (1 - Number(normal.value)),source);
+            abyssTrace104("normal_sunder",source,this,{"duration":2,"rate":normal.value});
+         }
+         else if((kind == 22 || kind == 23) && Random.getRandom(1000000) < int(Number(normal.value) * 1000000))
+         {
+            var status:String = kind == 22 ? "silence" : "curse";
+            abyssApplyStatus104(status,1,0,source);
+            abyssTrace104("normal_" + status,source,this,kind == 22 ? {"duration":1} : {"layers":1});
+         }
+      }
+
+      private function abyssApplyStatus104(status:String, rounds:int, value:Number, source:Avatar) : void
+      {
+         var previous:String = abyssOrigin104;
+         abyssOrigin104 = "relic_status";
+         try { addBuff(status,rounds,value,0,-1,source); }
+         finally { abyssOrigin104 = previous; }
       }
 
       public function abyssApWithTalent104() : int
@@ -34427,6 +34547,103 @@ package com.meng52.game.module.avatar
          if(abyssDodgeCount104 >= 2) return;
          abyssDodgeCount104++;
          abyssShield104(this,int(hpMax * Number(affix.value)),2,"dodge_shield");
+      }
+
+      private function abyssHeal104(target:Avatar, amount:int, origin:String) : int
+      {
+         var previous:String = abyssOrigin104;
+         abyssOrigin104 = origin;
+         try { return target.injured(amount,1,null,4,null,false,this); }
+         finally { abyssOrigin104 = previous; }
+      }
+
+      public function abyssTurnRegen104() : void
+      {
+         var affix:Object = abyssEffect104(36);
+         if(!affix || hp <= 0) return;
+         var amount:int = int(Math.max(0,hpMax - hp) * Number(affix.value));
+         if(amount > 0)
+            abyssTrace104("turn_regen",this,this,{"amount":amount,"healed":abyssHeal104(this,amount,"relic_regen")});
+      }
+
+      public function abyssOnEvent104(event:String, source:Avatar, target:Avatar, amount:Number, overheal:Number, shieldHit:Boolean = false) : void
+      {
+         var affix:Object;
+         var value:int;
+         if(event == "death" && hp <= 0)
+         {
+            abyssOnDeath104();
+            return;
+         }
+         if(hp <= 0) return;
+         if(event == "dodge") abyssOnDodge104();
+         else if(event == "heal_done" && overheal > 0 && target && target.hp > 0 && abyssOrigin104 != "relic_shield")
+         {
+            affix = abyssEffect104(30);
+            if(!affix) return;
+            value = Math.min(int(target.hpMax * Number(affix.cap_rate)),int(overheal * Number(affix.value)));
+            if(value > 0) target.abyssShield104(this,value,2,"overheal_shield");
+         }
+         else if(event == "shield_break" && shieldHit && source && source.hp > 0 && source.team != team && !abyssDerived104())
+         {
+            affix = abyssEffect104(32);
+            if(!affix || abyssBurstRound104 == abyssRound104()) return;
+            abyssBurstRound104 = abyssRound104();
+            value = int(hpMax * Number(affix.value));
+            if(value <= 0) return;
+            abyssTrace104("shield_burst",this,source,{"amount":value,"source_tag":"relic_burst"});
+            var previous:String = abyssOrigin104;
+            abyssOrigin104 = "relic_burst";
+            try { source.injured(value,1,null,3,null,false,this,null,"",true); }
+            finally { abyssOrigin104 = previous; }
+         }
+         else if(event == "kill" && target && target.team != team)
+         {
+            affix = abyssEffect104(27);
+            if(!affix || abyssTriumphRound104 == abyssRound104()) return;
+            abyssTriumphRound104 = abyssRound104();
+            value = int(hpMax * Number(affix.value));
+            var healed:int = abyssHeal104(this,value,"relic_triumph");
+            if(skill0)
+            {
+               var context:Object = abyssNormalContext104(this);
+               if(context && !context.abyssDelayed104 && abyssNormalCastDepth104 && !abyssDerived104()) abyssCdRefund104++;
+               else skill0.m_cooldownNum = Math.max(-1,skill0.m_cooldownNum - 1);
+            }
+            abyssTrace104("triumph",this,this,{"amount":value,"healed":healed});
+         }
+      }
+
+      private function abyssOnDeath104() : void
+      {
+         if(!GameMap.currentMap) return;
+         var allies:Array = [];
+         var ally:Avatar;
+         for each(ally in GameMap.currentMap.getTeamList(team))
+         {
+            if(ally !== this && ally.hp > 0) allies.push(ally);
+         }
+         var affix:Object = abyssEffect104(39);
+         if(affix && !abyssMartyrUsed104)
+         {
+            abyssMartyrUsed104 = true;
+            var amount:int = int(hpMax * Number(affix.value));
+            for each(ally in allies)
+            {
+               if(ally.hp <= 0) continue;
+               abyssHeal104(ally,amount,"relic_martyr");
+               if(ally.hp > 0) ally.addBuff("purify",1,0,0,-1,this);
+            }
+            abyssTrace104("martyrdom",this,this,{"amount":amount,"allies":allies.length});
+         }
+         for each(ally in allies)
+         {
+            if(ally.hp > 0 && ally.abyssAllyDeaths104 < 4 && ally.abyssEffect104(40))
+            {
+               ally.abyssAllyDeaths104++;
+               abyssTrace104("blood_oath",ally,this,{"stacks":ally.abyssAllyDeaths104});
+            }
+         }
       }
 
       // 召唤契约: the owner's 8-stat snapshot before the summon's own inheritance ratios.

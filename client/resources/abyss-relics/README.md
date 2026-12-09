@@ -1,7 +1,7 @@
 # 深渊遗物中心图
 
-20张中心图由独立图标生成任务使用 image gen 创建，参考原版真实装备贴图的手绘卡通、深色勾线和分块金属高光。外框不由AI生成，游戏运行时复用原生彩虹框。
+40 张原创插画使用 ImageGen 生成，参考从 `equip.atf` 提取的 12 件原版装备拼图。每张源图为 256×256 满幅不透明 PNG。主体保留大色块、深炭轮廓、适量的切面与镶边细节，以及贴合轮廓的彩色光晕。游戏用 `Equip.createQualityFrame104` 绘制外框。
 
-`manifest.json` 列出relic_id 1～20、名称、PNG摘要和图集区域；每张PNG为256px审查源图。`atlas.png` 为512px运行图集，主体contain到76×77并在92×93区域保留8px安全区。
+`manifest.json` 记录 #01～#40 的名称、源图 SHA256 和区域。512×1024 的 `atlas.png` 按 5 列 × 8 行排列，步进 100px。每张源图用 Lanczos 居中缩放到 88×89，贴在 92×93 槽位的 (2, 2) 处，四个角各留一个透明像素。品质边框覆盖内图边缘。运行时使用一张共享纹理，支持 Stage3D 上下文恢复。
 
-重建：运行 `scripts/build_abyss_relic_art_104.py`，然后 `scripts/sync_abyss_passives_104.py`、`scripts/sync_abyss_client_104.py`。只做几何缩放、居中和打包，未以脚本绘制替代生成图。
+在项目 Python 环境运行 `python scripts/build_abyss_relic_art_104.py` 和 `python scripts/sync_abyss_client_104.py`，即可重建图集和客户端源文件指纹。

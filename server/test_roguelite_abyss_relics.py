@@ -44,7 +44,7 @@ class RelicTests(unittest.TestCase):
             self.assertEqual(sand['value'],2)
 
     def test_all_main_values_ancient_threshold_duration_and_defender_exceptions(self):
-        for kind in range(1,21):
+        for kind in range(1,41):
             normal, ancient = main_effect(kind),main_effect(kind,True)
             if kind not in (3,12,19): self.assertAlmostEqual(ancient['value'],normal['value']*1.25)
             self.assertEqual(ancient['duration'],normal['duration'])
@@ -52,6 +52,16 @@ class RelicTests(unittest.TestCase):
             self.assertEqual(ancient['per_round'],normal['per_round'])
         self.assertEqual(main_effect(3,True)['shield_rate'],.25)
         self.assertEqual(main_effect(12,True)['value'],1.5)
+        self.assertEqual(main_effect(30)['cap_rate'],.4)
+        self.assertEqual(main_effect(30,True)['cap_rate'],.5)
+
+    def test_boss_reward_roll_can_choose_the_last_relic(self):
+        class LastRelic(random.Random):
+            def randint(self, lower, upper):
+                return upper
+
+        item = new_relic(self.cfg,LastRelic(42))
+        self.assertEqual((item['relic_id'],item['name'],item['schema']),(40,'血誓狂怒',1))
 
     def test_slot_migration_preserves_six_and_is_idempotent(self):
         p = {'as_equips':[[str(j) for j in range(6)] for _ in range(6)]}

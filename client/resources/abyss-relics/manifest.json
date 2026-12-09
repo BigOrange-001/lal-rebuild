@@ -2,20 +2,20 @@
   "schema": 1,
   "atlas": [
     512,
-    512
+    1024
   ],
   "icon": [
     92,
     93
   ],
   "frame": "native Equip.createQualityFrame104: blue/purple/orange/red/rainbow for 0/1/2/3/4 ancient affixes",
-  "argb_sha256": "cddf7b7305be6484f7b9fbfe716eeb2f358762c97c86443a61d183dc67524b21",
+  "argb_sha256": "8e85ceddc8067abdfc7ae4e06c448762920e6712efe5d89276803f26f45d36a1",
   "icons": [
     {
       "relic_id": 1,
       "name": "不灭圣盾",
       "file": "abyss_relic_01.png",
-      "sha256": "75ee2f28f047d0a8d2d73cd8b357cb07ec56f361f632c8a767723cef675e0939",
+      "sha256": "844952d42a816a9fe00eb8f6f13c7189ab254eaa150344388b89957b1822deee",
       "region": [
         0,
         0,
@@ -27,7 +27,7 @@
       "relic_id": 2,
       "name": "先声夺人",
       "file": "abyss_relic_02.png",
-      "sha256": "2e7462f991c00ba567aa7ef00df55736760c494bee0ad4404fba6dad021a1ce5",
+      "sha256": "600b8d16e7810c9c5b59fcf8f4d824b52576a6d766d6fe1acf51105d62121bd8",
       "region": [
         100,
         0,
@@ -39,7 +39,7 @@
       "relic_id": 3,
       "name": "坚守誓约",
       "file": "abyss_relic_03.png",
-      "sha256": "2c2fed2ade47654029e0af32a4f77183ca9bf4ac95c5e822540cead78dd37dc7",
+      "sha256": "c3dd955962feff47a09831242eff383f7524caf395f67968d75e4b756e627994",
       "region": [
         200,
         0,
@@ -51,7 +51,7 @@
       "relic_id": 4,
       "name": "复苏之羽",
       "file": "abyss_relic_04.png",
-      "sha256": "b2ef35089b0ee264e189294515ee53136fc9ab5142348a9f0a4af9e55642c503",
+      "sha256": "835694a17ae7959da6e21cb100898f067a19375a01a60012e50ddc8322eccc56",
       "region": [
         300,
         0,
@@ -63,7 +63,7 @@
       "relic_id": 5,
       "name": "荆棘之躯",
       "file": "abyss_relic_05.png",
-      "sha256": "0dedc1d70903a22953a28978fe26e464f0a4269515cb45df2af1581361357feb",
+      "sha256": "63609c474422f52cccce7c421803e527447862a84eee515b0e9092942523495f",
       "region": [
         400,
         0,
@@ -75,7 +75,7 @@
       "relic_id": 6,
       "name": "疾风步",
       "file": "abyss_relic_06.png",
-      "sha256": "61881cff3b1a09c98038e7d739ff8518255fb2a54b66c4700d4882288ed36b5d",
+      "sha256": "2b73fad19e720301fef01d95cd55750b25f1250e7f4d46b031c7a2ecdbae6b06",
       "region": [
         0,
         100,
@@ -87,7 +87,7 @@
       "relic_id": 7,
       "name": "嗜血",
       "file": "abyss_relic_07.png",
-      "sha256": "49d202a32769d85c071178e6211e387787bfacc417c6e3fde4461aa6ce16adba",
+      "sha256": "d0b601cfc69bb3ec95bf25ffd89a1ba11d46e5d6422cc2cf3c6337d7ab31fc34",
       "region": [
         100,
         100,
@@ -99,7 +99,7 @@
       "relic_id": 8,
       "name": "破军",
       "file": "abyss_relic_08.png",
-      "sha256": "f7f026808499d0c8f7d8d0db4b0a6a290e5bf4a264c58ed1667c3e8d925e8e11",
+      "sha256": "e3a4b5f7f007e881dba177c3e9d09e4d2d006ff8c9a10597a1ca9a396c2744c4",
       "region": [
         200,
         100,
@@ -111,7 +111,7 @@
       "relic_id": 9,
       "name": "斩首",
       "file": "abyss_relic_09.png",
-      "sha256": "223bb5877144a2aca5c8916b4abbcb072afaee09cdaa004a43aa70ce9d8b608a",
+      "sha256": "78b0cf3dc3399b1945662479a850e2022608005b016c6d81282e060c4e3006a5",
       "region": [
         300,
         100,
@@ -123,7 +123,7 @@
       "relic_id": 10,
       "name": "余烬",
       "file": "abyss_relic_10.png",
-      "sha256": "7150dc1a12e17688b0b57d1a28b9f9a1de480e9e0232cde856a86cd23bfd1298",
+      "sha256": "823500ac315bd6ff03c02903225c633a723d52e7612e51c3af02977e9b6ee8e1",
       "region": [
         400,
         100,
@@ -135,7 +135,7 @@
       "relic_id": 11,
       "name": "剧毒",
       "file": "abyss_relic_11.png",
-      "sha256": "0e8967b4d4f6be32d530de427a9d297bed9b5aab47d6be3d25f4ee74da830cf5",
+      "sha256": "58a2adf9d3f2f9bb7509d1d2ef5e44ba625e0b65adca38280eaa6ebeb1791861",
       "region": [
         0,
         200,
@@ -147,7 +147,7 @@
       "relic_id": 12,
       "name": "碎盾",
       "file": "abyss_relic_12.png",
-      "sha256": "fe4f4b0612d7b6f130fa54359243eb38b762153f99a3bb73e5921e291922e796",
+      "sha256": "e57243ce244bd20483639679493de4837ea924e80d4aeae817277601b5852849",
       "region": [
         100,
         200,
@@ -159,7 +159,7 @@
       "relic_id": 13,
       "name": "寒霜",
       "file": "abyss_relic_13.png",
-      "sha256": "e63bc9d9e23ac8e0371c9b60a8f3e19dcff16e2264da3b7eb3bc55dc647eedbe",
+      "sha256": "21109ffa0e6d0eb25b3a6e0704c1de25c9ace44751637eed703f5a31c21b8694",
       "region": [
         200,
         200,
@@ -171,7 +171,7 @@
       "relic_id": 14,
       "name": "圣佑",
       "file": "abyss_relic_14.png",
-      "sha256": "ae8c75afaacf75d6742edf749cc2dd128bf00e591c6d9d420038b3fd7de66c50",
+      "sha256": "e255486ce199deb8d47e6fc86b65926d9f1fc4aebb96ef90bffeb2ac78ee9371",
       "region": [
         300,
         200,
@@ -183,7 +183,7 @@
       "relic_id": 15,
       "name": "坚城",
       "file": "abyss_relic_15.png",
-      "sha256": "94e9175c2cfeddf9ff228f8f07608fd1c9a9e01b912867d02e8ac51e44893264",
+      "sha256": "da4d04bfc1127d370388e95c84f8ae2d675e42ce35f9220fdcdc157cf23028fc",
       "region": [
         400,
         200,
@@ -195,7 +195,7 @@
       "relic_id": 16,
       "name": "统御",
       "file": "abyss_relic_16.png",
-      "sha256": "865f8fc30e98149781bd0b597c90caa89694986783c5bac80096a7d93d85b7c0",
+      "sha256": "e500b1d0fd1202423f22799eb64816d1e04e2e23e555c16bacbfb0d5b9bbec5f",
       "region": [
         0,
         300,
@@ -207,7 +207,7 @@
       "relic_id": 17,
       "name": "同心",
       "file": "abyss_relic_17.png",
-      "sha256": "7bcd1f5e23a5c7dfd59244af44fd2ff2cf9acc72ac4f439289d44036101606a7",
+      "sha256": "eab195ee776a2e4decd1694546b097868496d6e3fa91faf206c9e3015228c65b",
       "region": [
         100,
         300,
@@ -219,7 +219,7 @@
       "relic_id": 18,
       "name": "召唤契约",
       "file": "abyss_relic_18.png",
-      "sha256": "73eb06356a9485c93e5f73b580d27e091abf693659c4514c558d58eb85418c2d",
+      "sha256": "72afc3dd7f251f4df4d30d48ea164882e80cc35a22359d70bc603731c427a9ab",
       "region": [
         200,
         300,
@@ -231,7 +231,7 @@
       "relic_id": 19,
       "name": "时之沙",
       "file": "abyss_relic_19.png",
-      "sha256": "9fb36c2334fc28494dd733846d50b89edd681873b7ce5fbd43ae8f0930ed1fb4",
+      "sha256": "2d739ea332eabe3687753638305324d98ad72a84548ac7112673b1eb611481e2",
       "region": [
         300,
         300,
@@ -243,10 +243,250 @@
       "relic_id": 20,
       "name": "真理之刃",
       "file": "abyss_relic_20.png",
-      "sha256": "f89a4cd4dab0eb66f22c8d14b3a9443fb5172a7d9414677ee95c8a2ac2dd2a1f",
+      "sha256": "87ab0057e19d8194a1306334b64239d7d94402826015876358f54ea824254323",
       "region": [
         400,
         300,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 21,
+      "name": "碎甲",
+      "file": "abyss_relic_21.png",
+      "sha256": "b204ec67a39781a28154f9da47c4c331a64cbcda34688b75d4876e9dc5dcd53d",
+      "region": [
+        0,
+        400,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 22,
+      "name": "禁魔",
+      "file": "abyss_relic_22.png",
+      "sha256": "d437b11258bbd5fc1efdafc44239bd3d5771da1445073e86cf137b3787753ecb",
+      "region": [
+        100,
+        400,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 23,
+      "name": "噬咒",
+      "file": "abyss_relic_23.png",
+      "sha256": "17e628c536c0a107dd9edab0636030514183a5fdbf8452e7a7e18f458535bec8",
+      "region": [
+        200,
+        400,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 24,
+      "name": "贯星",
+      "file": "abyss_relic_24.png",
+      "sha256": "42740e1ea231b1a3385c1a888fbdb74324b92ab24785d8b6c47aa162e7f44bf5",
+      "region": [
+        300,
+        400,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 25,
+      "name": "孤影",
+      "file": "abyss_relic_25.png",
+      "sha256": "89a03c82370e65927eed2eb5d450961f2cc4f4c7194bd5766cdad48f1c1194a0",
+      "region": [
+        400,
+        400,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 26,
+      "name": "渐入佳境",
+      "file": "abyss_relic_26.png",
+      "sha256": "31035c75d1ee272996dc71be3b9804fff895074cea88eaa06abe75bced42fc21",
+      "region": [
+        0,
+        500,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 27,
+      "name": "凯旋",
+      "file": "abyss_relic_27.png",
+      "sha256": "fc399f429c92241c648ec63526054fdd9f7466e5a819691e1a05c24b6ff93878",
+      "region": [
+        100,
+        500,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 28,
+      "name": "急袭",
+      "file": "abyss_relic_28.png",
+      "sha256": "01ef0d20fe40ad5897a6a42799c26e56124bd883af9f5810a22e70a05b6fd03c",
+      "region": [
+        200,
+        500,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 29,
+      "name": "净魂宝珠",
+      "file": "abyss_relic_29.png",
+      "sha256": "9106680066cd0b704b00f388710d6372036255750c3876293ee3e599f69e6137",
+      "region": [
+        300,
+        500,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 30,
+      "name": "溢彩圣杯",
+      "file": "abyss_relic_30.png",
+      "sha256": "6ff01c25a8b584c3ebd09e4ebbe2a241796339a7b2c6c04c339289fbb66430cb",
+      "region": [
+        400,
+        500,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 31,
+      "name": "圣盾锋芒",
+      "file": "abyss_relic_31.png",
+      "sha256": "b031f939ab0e6fd4499a2c6aaa09219b5fe1d840227170c27c78037303cba386",
+      "region": [
+        0,
+        600,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 32,
+      "name": "爆裂晶甲",
+      "file": "abyss_relic_32.png",
+      "sha256": "687c160850ae8db41a3afd849d899c1204529ddd495b77f8a1bb4bb611c26c4c",
+      "region": [
+        100,
+        600,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 33,
+      "name": "狂澜裁决",
+      "file": "abyss_relic_33.png",
+      "sha256": "9aeb232484591350a5a6ad1e95185ae98011a574cb2ca9c854456ef94d4d9242",
+      "region": [
+        200,
+        600,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 34,
+      "name": "刚毅铁壁",
+      "file": "abyss_relic_34.png",
+      "sha256": "f303c131cc24c30ec04e54f2c9a39877ebe62c890b085f1fcd6a2cd2aa29654c",
+      "region": [
+        300,
+        600,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 35,
+      "name": "浴血奋战",
+      "file": "abyss_relic_35.png",
+      "sha256": "e48a1515dbe83dd39df12d73432154062a7322ac70cba787a01058e8b91c6e33",
+      "region": [
+        400,
+        600,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 36,
+      "name": "生生不息",
+      "file": "abyss_relic_36.png",
+      "sha256": "cfe54abfcdc3c28871e0931f06ff02f771d0b5ad9d9e74b19c2405358bbe342d",
+      "region": [
+        0,
+        700,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 37,
+      "name": "丰碑",
+      "file": "abyss_relic_37.png",
+      "sha256": "a29792b544bf4422ea1444e5b1ce296597ba0880947d56eb8fa42ef122701d7f",
+      "region": [
+        100,
+        700,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 38,
+      "name": "洞察",
+      "file": "abyss_relic_38.png",
+      "sha256": "e29d503b01738d9be20d7d0f23eae28c4fbc8741dd5ac822ee6656f80ef8514b",
+      "region": [
+        200,
+        700,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 39,
+      "name": "英灵遗愿",
+      "file": "abyss_relic_39.png",
+      "sha256": "904806fd934b86319bfc248bb9c03a4a47851df450fec6586a661e62d1bdf006",
+      "region": [
+        300,
+        700,
+        92,
+        93
+      ]
+    },
+    {
+      "relic_id": 40,
+      "name": "血誓狂怒",
+      "file": "abyss_relic_40.png",
+      "sha256": "b237186cd4c85feed727bfc42d55d4645c501c5c6e314f6874648598f7f3515e",
+      "region": [
+        400,
+        700,
         92,
         93
       ]

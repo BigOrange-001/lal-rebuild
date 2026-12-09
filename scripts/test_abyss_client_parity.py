@@ -1,4 +1,4 @@
-"""Replay the 27 backend fixtures using maintained AS method bodies in Node.
+"""Replay the 59 backend fixtures using maintained AS method bodies in Node.
 
 Only syntax is translated. AIR rendering and scheduling are stubs; this is a
 settlement-method comparison, not an Android or whole-battle acceptance test.
@@ -22,7 +22,8 @@ def translate_methods():
     names.update(('injured','addBuff','shieldValue104','absorbShieldDamage',
                   'inheritSummonPanel','isValidSummonMultiplier','scaledSummonStat','countDamage','defenseDamage104',
                   'abilityBombExplode','abilityTurnStart','kaisaVolley104','yasuoCleanse104','removeBuff',
-                  'yasuoDamage104','yasuoNight104'))
+                  'yasuoDamage104','yasuoNight104','emitModEvent','getDefenseAgainst',
+                  'cancelEarliestDebuff106','stripEarliestGood106','spendCurse106'))
     out=[]
     for name in sorted(names):
         m=re.search(r'function '+name+r'\((.*?)\)\s*:\s*[\w.*<>]+\s*\{',source,re.S)
@@ -45,7 +46,7 @@ def translate_methods():
 
 
 class ParityTests(unittest.TestCase):
-    def test_backend_and_client_27_cases(self):
+    def test_backend_and_client_59_cases(self):
         from gateway import load_game_config
         from abyss_passive_cases import execute_case
         cfg=load_game_config(ROOT/'config/reconstruction/full-config.json')['cfg']
@@ -55,17 +56,20 @@ class ParityTests(unittest.TestCase):
             with self.subTest(backend=path.name):
                 self.assertEqual(execute_case(cfg,doc['kind'],doc['ancient'],doc)['expected'],doc['expected'])
             docs.append(doc)
-        self.assertEqual(len(docs),27)
+        self.assertEqual(len(docs),59)
         script=(ROOT/'scripts/abyss_client_parity_fixture.js').read_text('utf-8').replace('/*METHODS*/',translate_methods())
         summon_source=(ROOT/'client/src/stages/139_SkillSet.as').read_text('utf-8')
         summon_body=re.sub(r'\bvar (\w+)\s*:\w+',r'var \1',method_body(summon_source,'isManualSummonPolicyAllowed'))
         script=script.replace('/*SUMMON_POLICY*/','const summonAllowed=function(){with(this){'+summon_body+'}};')
-        from abyss_relics import A_TYPES,variant_id
+        from abyss_relics import A_TYPES,ensure_relic_skill_variants,variant_id
         summons=[]
-        for aid in ('A_1040_5','A_1040_6','A_1124_5','A_1124_6'):
-            source=cfg['avatar'][aid]['pl'][10]
+        # The six-star Azir active changed kits. Retain coverage of the authored
+        # summon policy using its preserved lower-rank skill as a fixture.
+        for source in ('S_621040_5','S_621040_6','S_621124_5'):
+            draft={'avatar':{'A_1001_5':{'pl':[0]*10+[source]}},'skill':{source:cfg['skill'][source]}}
+            ensure_relic_skill_variants(draft)
             for sid in [source]+[variant_id(source,k,a) for k in A_TYPES for a in (False,True)]:
-                summons.append({'source':source,'id':sid,'policy':cfg['skill'][sid]['manualSummonPolicy']})
+                summons.append({'source':source,'id':sid,'policy':draft['skill'][sid]['manualSummonPolicy']})
         from combat_math import damage_before_final
         extra=[]
         attack=cfg['system_simple']['attack'][:];attack[1]=.5

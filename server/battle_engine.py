@@ -615,7 +615,8 @@ class ReferenceBattle:
 
     def _tick_buffs(self, unit):
         """checkBuff (137_Avatar.as:2857): per-owner-turn buff expiry and DOTs."""
-        from abyss_equip_passives import tick_dots
+        from abyss_equip_passives import tick_dots, turn_regen
+        turn_regen(self,unit)
         had_relic_dots = bool(unit.get('_relic_dots'))
         tick_dots(self,unit)
         if had_relic_dots and unit.get('hp',0)<=0:return True
@@ -833,29 +834,32 @@ class ReferenceBattle:
         return max(0.0, value)
 
     def _defense_against(self, source, target, damage_type):
+        from abyss_equip_passives import penetration
         getter = self._get_de_ph if damage_type == 1 else self._get_de_ma
-        penetration = self._book_bonus(source, 'penetration') if source else 0
-        if penetration <= 0:
-            return getter(target)
-        sunder = max(0.0,float(self._buff_value(target,'sunder')))
-        reduction = max(penetration,sunder / (1 + sunder))
-        # Tools.toInt rounds to five decimal places before truncating.
-        return max(0,_to_int(round(getter(target,ignore_sunder=True) * (1 - reduction),5)))
+        book_pen = self._book_bonus(source,'penetration') if source else 0
+        if book_pen > 0:
+            sunder = max(0,float(self._buff_value(target,'sunder')))
+            reduction = max(book_pen,sunder/(1+sunder))
+            defense = max(0,to_int(round(getter(target,ignore_sunder=True)*(1-reduction),5)))
+        else:
+            defense = getter(target)
+        relic_pen = penetration(self,source) if damage_type in (1,2) else 0
+        return max(0,to_int(round(defense*(1-relic_pen),5))) if relic_pen>0 else defense
 
     def _on_healing_received(self, target, amount, overheal=0):
         """Receive nominal healing after modifiers and before the HP cap."""
 
-    def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0):
+    def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0, *, shield_hit=False):
         from battle_mod_events import emit
         from abyss_equip_passives import on_event
         result = emit(self,owner,event,source,target,amount,overheal)
-        on_event(self,owner,event)
+        on_event(self,owner,event,source,target,amount,overheal,shield_hit=shield_hit)
         return result
 
-    def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None, fixed_recovery=False, derived=False):
+    def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None, fixed_recovery=False, derived=False, is_crit=False):
         before=int(target.get('hp',0));shield_before=self._buff_value(target,'shield');had_shield=shield_before>0
         revived_before = target.get('_equip_revived',False)
-        result=self._injured_base(target,amount,damage_type,source,dot_kind,receipt=receipt,fixed_recovery=fixed_recovery,derived=derived)
+        result=self._injured_base(target,amount,damage_type,source,dot_kind,receipt=receipt,fixed_recovery=fixed_recovery,derived=derived,is_crit=is_crit)
         actual=max(0,before-max(0,int(target.get('hp',0)))) if damage_type!=4 else 0
         if not revived_before and target.get('_equip_revived'):actual=max(0,before)
         if before>0 and damage_type not in (0,4,5):
@@ -873,7 +877,8 @@ class ReferenceBattle:
             if damage_type in (1,2,3) and source is not None:
                 self._emit_mod_event(source,'hit',source,target,actual)
             if shield_broke:
-                self._emit_mod_event(target,'shield_break',source,target,actual)
+                self._emit_mod_event(target,'shield_break',source,target,actual,
+                                     shield_hit=damage_type in (1,2,3) and not dot_kind)
             if killed:
                 if source is not None and self._team_number(source)!=self._team_number(target):self._emit_mod_event(source,'kill',source,target,actual)
                 self._emit_mod_event(target,'death',source,target,actual)
@@ -882,7 +887,7 @@ class ReferenceBattle:
     def _damage_modifiers_104(self, target, amount, damage_type, source):
         return amount
 
-    def _injured_base(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None, fixed_recovery=False, derived=False):
+    def _injured_base(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None, fixed_recovery=False, derived=False, is_crit=False):
         """injured (137_Avatar.as:5545): the shield pool absorbs before HP.
 
         Returns the HP actually lost. ``damage_type`` 4 heals and 5/0 applies
@@ -918,6 +923,8 @@ class ReferenceBattle:
             return -healed
         if int(damage_type) in (0, 5) or amount <= 0:
             return 0
+        from abyss_equip_passives import DERIVED_ORIGINS, modify_damage, shield_multiplier
+        derived_relic = getattr(self,'_equip_origin',None) in DERIVED_ORIGINS
         if dot_kind:
             # DOTs bypass countDamage/armor and the legacy real-damage coefficient.
             attack = self._attack
@@ -926,22 +933,21 @@ class ReferenceBattle:
                 if not ratio_enabled(self._combat_rules):
                     tough = max(0, self._get_tough(target))
                     amount = _to_int(amount / (1 + tough * float(attack[15]) / (tough + float(attack[13]))))
-        if ratio_enabled(self._combat_rules) and not derived and getattr(self, "_equip_origin", None) != "relic_reflect":
+        if ratio_enabled(self._combat_rules) and not derived and not derived_relic:
             tough = self._effective_secondary(target, self._get_tough, 7)
             critical = self._effective_secondary(source, self._get_crit, 6)
             amount = to_int(amount / opposed_power(tough - critical))
         if dot_kind:
             amount = _to_int(amount * (1 + self._talent(target, 16)))
-        if self._has_manual_dot_kind(target, 'poison'):
-            amount = _to_int(amount * 1.2)
-        from champion_rakan_battle import incoming_damage as rakan_incoming_damage
-        amount = rakan_incoming_damage(self, target, amount, damage_type, dot_kind)
-        if getattr(self,'_equip_origin',None)!='relic_reflect':
+        if not derived_relic:
+            if self._has_manual_dot_kind(target,'poison'):
+                amount = _to_int(amount * 1.2)
+            from champion_rakan_battle import incoming_damage as rakan_incoming_damage
+            amount = rakan_incoming_damage(self,target,amount,damage_type,dot_kind)
             from champion_kaisa_battle import incoming_damage
             amount = incoming_damage(self, target, amount, damage_type, source, derived=derived)
             amount = self._damage_modifiers_104(target, amount, damage_type, source)
-        from abyss_equip_passives import modify_damage, shield_multiplier
-        amount = modify_damage(self,source,target,amount,damage_type,dot_kind)
+        amount = modify_damage(self,source,target,amount,damage_type,dot_kind,is_crit,derived)
         if receipt is not None:receipt['settled']=amount
         absorbed = 0
         shields = [(k,v) for k,v in target.get('_buffs',{}).items() if v.type == 'shield']
@@ -951,11 +957,11 @@ class ReferenceBattle:
                 shields.sort(key=lambda pool: pool[1].seq)
             else:
                 shields.sort(key=lambda pool: (pool[1].round, pool[0]))
-            factor = (1 + self._book_bonus(source, 'shield_damage') if source is not None else 1)*shield_multiplier(source)
+            factor = (1+self._book_bonus(source,'shield_damage'))*shield_multiplier(source) if source is not None and not derived_relic else 1
             if dot_kind in ('bleed', 'phantasm'):
                 factor *= 3
             ctx = self.ability_contexts[-1] if getattr(self, 'ability_contexts', None) else None
-            if not dot_kind and isinstance(ctx, dict) and (source is None or ctx.get('owner') is source) and ctx.get('voli_shield_mult'):
+            if not derived_relic and not dot_kind and isinstance(ctx,dict) and (source is None or ctx.get('owner') is source) and ctx.get('voli_shield_mult'):
                 factor *= float(ctx['voli_shield_mult'])
             budget = _to_int(amount * factor)
             spent = 0
@@ -1026,12 +1032,13 @@ class ReferenceBattle:
             dealt = defense_damage(amount, defense, (source or {}).get('ap', 0), self._min_damage_rate, self._combat_rules)
         else:
             dealt = amount
+        critical = 1
         if ratio_enabled(self._combat_rules):
             critical = self._roll_attack(source, target) if source is not None and damage_type in (1, 2, 3) else 1
             if not critical:
                 return 0
             dealt = self._final_direct_damage(dealt, target, critical)
-        return self._injured(target, dealt, damage_type, source=source)
+        return self._injured(target, dealt, damage_type, source=source, is_crit=critical>1)
 
     def _final_direct_damage(self, amount, target, critical=1, ignore_tough=False):
         attack = self._attack
@@ -1079,7 +1086,7 @@ class ReferenceBattle:
             critical = self._roll_attack(attacker, target)
             if not critical:
                 return 0
-            return self._injured(target, self._final_direct_damage(dealt, target, critical), damage_type, source=attacker)
+            return self._injured(target,self._final_direct_damage(dealt,target,critical),damage_type,source=attacker,is_crit=critical>1)
         if damage_type == 1:
             base = max(1, _to_int(self._get_damage(attacker) * float(multiplier)))
             defense = self._defense_against(attacker,target,1)
@@ -3587,9 +3594,9 @@ class ReferenceBattle:
             "rounds": rounds,
             "effect": str(action[7]),
         }
-        from abyss_equip_passives import active_normal
+        from abyss_equip_passives import active_normal, effect
         equip_cast = active_normal(self,attacker)
-        if equip_cast and equip_cast['affix']:
+        if equip_cast and (equip_cast['affix'] or effect(attacker,28)):
             attacker['_pending_strike']['_equip_affix'] = equip_cast['affix']
             attacker['_pending_strike']['_equip_hits'] = equip_cast['hit']
 
@@ -3873,10 +3880,24 @@ class ReferenceBattle:
         if not condition_ready(self,attacker,skill):return False
         if int(attacker.get(cd_key, -1)) >= 0:
             return False
-        if not self._apply_native_skill(attacker, enemies, slot=slot):
+        from abyss_equip_passives import effect
+        rearming = slot=='skill' and effect(attacker,27) and not attacker.get('_equip_rearming_normal')
+        if rearming: attacker['_equip_rearming_normal'] = True
+        try:
+            cast = self._apply_native_skill(attacker,enemies,slot=slot)
+        finally:
+            if rearming:
+                attacker.pop('_equip_rearming_normal')
+                refund = attacker.pop('_equip_cd_refund',0)
+        if not cast:
+            if rearming and refund: attacker[cd_key] = max(-1,attacker.get(cd_key,-1)-refund)
             return False
-        attacker[cd_key] = max(0, int((skill.get("pl") or [0, 1])[1]))
+        self._set_slot_cooldown(attacker,slot,cd_key,max(0,int((skill.get("pl") or [0,1])[1])))
+        if rearming and refund: attacker[cd_key] = max(-1,attacker[cd_key]-refund)
         return True
+
+    def _set_slot_cooldown(self, attacker, slot, cd_key, cooldown):
+        attacker[cd_key] = cooldown
 
     def _use_turn_start_passive(self, attacker, enemies):
         """skillB, evaluated at the top of the owner's turn (079_Avatar.as:3340)."""

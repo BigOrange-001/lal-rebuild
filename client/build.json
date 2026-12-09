@@ -626,7 +626,7 @@
       "index": 104,
       "class": "com.meng52.game.ui.panel.PanelActivityExploration",
       "source": "client/src/stages/102_PanelActivityExploration.as",
-      "source_sha256": "0e83ebc8c85c42099145852688cf9ab85f74fbd2196d235d8bf745344f4a1cd0",
+      "source_sha256": "7fb840b25b0dd614fa3ca425a737d4c0929e34e71a0918e4c2b7c3d2810f053e",
       "compiler": "air-mxmlc"
     },
     {
@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "a37914f90899d742e339aad2506c023d73651464e1c8331135888cc013f58ab3"
+      "source_sha256": "b57b13e97869e1e88f03c1a9b18494f761e8879e5a32c0bc01f8a7aeaf200cf4"
     },
     {
       "index": 141,
@@ -855,7 +855,7 @@
       "index": 142,
       "class": "com.meng52.game.module.skill.SkillSet",
       "source": "client/src/stages/139_SkillSet.as",
-      "source_sha256": "df362ed031ebc305a83497d30fc7a3a952f575162deb206f712c00cddb1c083c"
+      "source_sha256": "9ac71c4e924f7a57c8307a2d09806b68616e3686465158656f40e81ef523cff4"
     },
     {
       "index": 143,

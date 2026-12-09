@@ -178,10 +178,141 @@ class PassiveTests(unittest.TestCase):
         b._injured(e,100,1,source=o)
         self.assertEqual(e['hp'],975)
 
+    def test_new_a_relics_on_real_multi_hit_skills_in_both_engines(self):
+        for engine in (ReferenceBattle,SkillCompleteBattle):
+            for ancient in (False,True):
+                for kind in (21,22,23,24):
+                    with self.subTest(engine=engine.__name__,kind=kind,ancient=ancient):
+                        battle,owner,enemy = self.battle(engine=engine)
+                        owner['equip_passives'] = []
+                        owner['skill'] = {'skid':'S_fixture_5','pl':[0,3,1000,0,1],
+                                          'skills':[['damage',1,1],['damage',1,1]],
+                                          'abyss_relic_A':main_effect(kind,ancient)}
+                        rolls = []
+                        def draw(bound):
+                            if bound==1000000: rolls.append(bound)
+                            return 0
+                        battle.rng.get_random = draw
+                        enemy['de_ph'] = 50 if kind==24 else 0
+                        self.assertTrue(battle._apply_native_skill(owner,[enemy]))
+                        if kind==24:
+                            self.assertEqual(battle._get_de_ph(enemy),50)
+                            self.assertEqual(enemy['hp'],860 if ancient else 868)
+                        else:
+                            status = {21:'sunder',22:'silence',23:'curse'}[kind]
+                            entry = battle._buff(enemy,status)
+                            self.assertIsNotNone(entry)
+                            if kind==21: self.assertAlmostEqual(entry.value,.3/.7 if ancient else .24/.76)
+                            if kind==22: self.assertEqual(entry.round,1)
+                            if kind==23: self.assertEqual(len(entry.curse_layers),1)
+                            battle._remove_buff(enemy,status)
+                            battle._add_buff(enemy,'purify',1)
+                            self.assertTrue(battle._apply_native_skill(owner,[enemy]))
+                            self.assertIsNone(battle._buff(enemy,status))
+                            self.assertIsNone(battle._buff(enemy,'purify'))
+                        self.assertEqual(len(rolls),2 if kind in (22,23) else 0)
+
+    def test_new_a_status_survives_pending_strike_without_a_second_roll(self):
+        for engine in (ReferenceBattle,SkillCompleteBattle):
+            battle,owner,enemy = self.battle(engine=engine)
+            owner['equip_passives'] = []
+            owner['skill'] = {'abyss_relic_A':main_effect(22)}
+            draws = []
+            def draw(bound):
+                if bound==1000000: draws.append(bound)
+                return 0
+            battle.rng.get_random = draw
+            with casting(battle,owner,'skill'):
+                battle._injured(enemy,10,1,source=owner)
+                battle._act_pending_area_strike(owner,[enemy],[owner],owner['skill'],
+                    ['pending_area_strike',0,1,1,300,1,1,'fixture'],0,{'targets':{0:enemy}})
+            battle._remove_buff(enemy,'silence')
+            before = enemy['hp']
+            battle._resolve_pending_strike(owner)
+            self.assertLess(enemy['hp'],before)
+            self.assertEqual(draws,[1000000])
+            self.assertIsNone(battle._buff(enemy,'silence'))
+
+    def test_crystal_burst_requires_a_direct_enemy_hit_and_ignores_attacker_affixes(self):
+        for engine in (ReferenceBattle,SkillCompleteBattle):
+            battle,owner,enemy = self.battle(32,engine=engine)
+            owner['equip_passives'].append(main_effect(2))
+            enemy['equip_passives'] = [main_effect(5),main_effect(34)]
+            battle._add_buff(owner,'shield',2,100)
+            battle._injured(owner,100,7,source=enemy,dot_kind='burn')
+            self.assertEqual(enemy['hp'],1000)
+            battle._add_buff(owner,'shield',2,100)
+            battle._injured(owner,100,1,source=enemy)
+            self.assertEqual(enemy['hp'],840)
+            self.assertEqual(owner['hp'],1000)
+
+    def test_new_damage_affixes_with_hand_calculated_results(self):
+        cases = ((25,128,135),(26,140,150),(28,124,130),(31,124,130),
+                 (33,120,125),(34,420,400),(35,120,125),(40,140,150))
+        for engine in (ReferenceBattle,SkillCompleteBattle):
+            for kind,normal,ancient in cases:
+                for quality,expected in ((False,normal),(True,ancient)):
+                    with self.subTest(engine=engine.__name__,kind=kind,ancient=quality):
+                        battle,owner,enemy = self.battle(kind,quality,engine)
+                        source,target = owner,enemy
+                        if kind==25: battle.a[1]['line'] = 1
+                        if kind==26: battle.round_index = 7
+                        if kind==31: battle._add_buff(owner,'shield',2,50)
+                        if kind==34: source,target = enemy,owner
+                        if kind==35: owner['hp'] = 490
+                        if kind==40: owner['_equip_ally_deaths'] = 4
+                        before = target['hp']
+                        with casting(battle,source,'skill'):
+                            battle._injured(target,500 if kind==34 else 100,1,source=source,is_crit=kind==33)
+                        self.assertEqual(before-target['hp'],expected)
+
+    def test_new_entry_heal_and_event_affixes_with_hand_calculated_results(self):
+        for engine in (ReferenceBattle,SkillCompleteBattle):
+            for ancient in (False,True):
+                with self.subTest(engine=engine.__name__,ancient=ancient):
+                    b,o,e = self.battle(29,ancient,engine)
+                    self.assertEqual(b._buff_value(o,'purify'),2)
+                    self.assertEqual(b._buff_value(o,'shield'),250 if ancient else 200)
+                    b,o,e = self.battle(30,ancient,engine)
+                    b._injured(b.a[1],1000,4,source=o)
+                    self.assertEqual(b._buff_value(b.a[1],'shield'),500 if ancient else 400)
+                    b,o,e = self.battle(32,ancient,engine)
+                    for _ in range(2):
+                        b._add_buff(o,'shield',2,100)
+                        b._injured(o,100,1,source=e)
+                    self.assertEqual(e['hp'],800 if ancient else 840)
+                    b,o,e = self.battle(36,ancient,engine)
+                    o['hp'] = 500
+                    b._tick_buffs(o)
+                    self.assertEqual(o['hp'],575 if ancient else 560)
+                    b,o,e = self.battle(37,ancient,engine)
+                    self.assertEqual((b.a[1]['hp'],b.a[1]['hp_max']),
+                                     (550,1100) if ancient else (540,1080))
+                    a, enemies = input_units(case_config(self.cfg),38,ancient)
+                    a[1]['new_4attrs'].update(hit=100,crit=200)
+                    b = engine(a,enemies,config=case_config(self.cfg))
+                    initialize(b)
+                    self.assertEqual((b.a[1]['new_4attrs']['hit'],b.a[1]['new_4attrs']['crit']),
+                                     (114,229) if ancient else (112,224))
+                    b,o,e = self.battle(39,ancient,engine)
+                    b.a[1]['hp'] = 100
+                    b._injured(o,2000,1,source=e)
+                    self.assertEqual(b.a[1]['hp'],400 if ancient else 340)
+                    self.assertEqual(b._buff_value(b.a[1],'purify'),1)
+                    b,o,e = self.battle(27,ancient,engine)
+                    o['skill'] = {'skid':'S_fixture_5','pl':[4,3,1000,0,1],'skills':[['damage',10,1]]}
+                    o['_skill_cd'],o['hp'],e['hp'] = -1,500,50
+                    self.assertTrue(b._use_skill_slot(o,[e],'skill','_skill_cd'))
+                    self.assertEqual(o['_skill_cd'],2)
+                    self.assertEqual(o['hp'],750 if ancient else 700)
+                    b,o,e = self.battle(40,ancient,engine)
+                    b._injured(b.a[1],2000,1,source=e)
+                    self.assertEqual(o['_equip_ally_deaths'],1)
+
     def test_exported_b_cases_replay_identical_step_states(self):
         directory=ROOT/'docs/roguelite-abyss-equip-passive-cases'
         files=list(directory.glob('*.json'))
-        self.assertEqual(len(files),27)
+        self.assertEqual(len(files),59)
         for path in files:
             case=json.loads(path.read_text('utf-8'))
             actual=execute_case(self.cfg,case['kind'],case['ancient'],case)

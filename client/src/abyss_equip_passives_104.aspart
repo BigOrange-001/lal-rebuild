@@ -6,11 +6,18 @@
       // snapshots carry neither field and are ignored even if one is sent.
       public var equipPassives104:Array = null;
       public var abyssRelicA104:Object = null;
+      public var abyssStandardized104:Boolean = false;
       public var abyssReduction104:Number = 0;
       public var abyssRevived104:Boolean = false;
       public var abyssRecovered104:Boolean = false;
       public var abyssDodgeRound104:int = -1;
       public var abyssDodgeCount104:int = 0;
+      public var abyssBurstRound104:int = -1;
+      public var abyssTriumphRound104:int = -1;
+      public var abyssNormalCastDepth104:int = 0;
+      public var abyssCdRefund104:int = 0;
+      public var abyssMartyrUsed104:Boolean = false;
+      public var abyssAllyDeaths104:int = 0;
       public var abyssDots104:Array = null;
       public var abyssToken104:String = null;
       // relic_reflect / relic_lifesteal while that settlement is running.
@@ -27,8 +34,15 @@
          abyssRecovered104 = false;
          abyssDodgeRound104 = -1;
          abyssDodgeCount104 = 0;
+         abyssBurstRound104 = -1;
+         abyssTriumphRound104 = -1;
+         abyssNormalCastDepth104 = 0;
+         abyssCdRefund104 = 0;
+         abyssMartyrUsed104 = false;
+         abyssAllyDeaths104 = 0;
          abyssDots104 = null;
-         if(!data || data.abyss_standardized) return;
+         abyssStandardized104 = Boolean(data && data.abyss_standardized);
+         if(!data || abyssStandardized104) return;
          if(data.equip_passives is Array && data.equip_passives.length) equipPassives104 = (data.equip_passives as Array).concat();
          if(data.skill && data.skill.abyss_relic_A) abyssRelicA104 = data.skill.abyss_relic_A;
       }
@@ -75,6 +89,7 @@
                {
                   for each(unit in roster)
                   {
+                     if(unit.abyssStandardized104) continue;
                      unit.abyssReduction104 = 1 - (1 - unit.abyssReduction104) * (1 - Number(reduction.value));
                      abyssTrace104("captain_aura",captain,unit,{"kind":15,"value":reduction.value});
                   }
@@ -84,8 +99,31 @@
                {
                   for each(unit in roster)
                   {
+                     if(unit.abyssStandardized104) continue;
                      unit.ap = int(unit.ap * (1 + Number(command.value)));
                      abyssTrace104("captain_aura",captain,unit,{"kind":16,"value":command.value});
+                  }
+               }
+               var health:Object = captain.abyssEffect104(37);
+               if(health)
+               {
+                  for each(unit in roster)
+                  {
+                     if(unit.abyssStandardized104) continue;
+                     unit.hpMax = int(unit.hpMax * (1 + Number(health.value)));
+                     unit.hp = Math.min(unit.hpMax,int(unit.hp * (1 + Number(health.value))));
+                     abyssTrace104("captain_aura",captain,unit,{"kind":37,"value":health.value});
+                  }
+               }
+               var insight:Object = captain.abyssEffect104(38);
+               if(insight)
+               {
+                  for each(unit in roster)
+                  {
+                     if(unit.abyssStandardized104) continue;
+                     unit.hit = int(unit.hit * (1 + Number(insight.value)));
+                     unit.crit = int(unit.crit * (1 + Number(insight.value)));
+                     abyssTrace104("captain_aura",captain,unit,{"kind":38,"value":insight.value});
                   }
                }
             }
@@ -103,6 +141,17 @@
                   {
                      unit.skill1.m_cooldownNum = Math.max(0,unit.skill1.m_cooldownNum - 2);
                      abyssTrace104("leader_preparation",unit,unit,{"value":unit.skill1.m_cooldownNum});
+                  }
+                  else if(kind == 28 && unit.skill0)
+                  {
+                     unit.skill0.m_cooldownNum = 0;
+                     abyssTrace104("normal_preparation",unit,unit,{"value":0});
+                  }
+                  else if(kind == 29)
+                  {
+                     unit.addBuff("purify",1,0,0,-1,unit);
+                     unit.addBuff("purify",1,0,0,-1,unit);
+                     unit.abyssShield104(unit,int(unit.hpMax * Number(affix.value)),2,"purify_shield");
                   }
                }
             }
@@ -129,7 +178,7 @@
       // skillB and other casters never inherit it).
       private static function abyssNormalContext104(source:Avatar) : Object
       {
-         if(!source || !source.abyssRelicA104) return null;
+         if(!source) return null;
          var context:Object = currentAbilityAttack();
          if(!context || context.owner !== source || context.kind != "active") return null;
          if(context.abyssNormalOwner104 !== source && (!source.skill0 || context.skill !== source.skill0)) return null;
@@ -138,24 +187,36 @@
       }
 
       // Deferred hits retain the original cast, including its once-per-target set.
-      private static function abyssCaptureContext104(source:Avatar) : Object
+      public static function abyssCaptureContext104(source:Avatar) : Object
       {
+         if(!source || !source.abyssRelicA104 && !source.abyssEffect104(28)) return null;
          var context:Object = abyssNormalContext104(source);
          return context ? {owner:source,skill:context.skill,hits:context.abyssHits104} : null;
       }
 
-      private static function abyssRestoreContext104(context:Object, saved:Object) : void
+      public static function abyssRestoreContext104(context:Object, saved:Object) : void
       {
          if(!saved || saved.owner !== context.owner) return;
          context.skill = saved.skill;
          context.abyssHits104 = saved.hits;
          context.abyssNormalOwner104 = saved.owner;
+         context.abyssDelayed104 = true;
       }
 
       public function abyssConversion104() : Number
       {
          var context:Object = abyssNormalContext104(this);
-         return context && int(abyssRelicA104.id) == 20 ? Number(abyssRelicA104.value) : 0;
+         return context && abyssRelicA104 && int(abyssRelicA104.id) == 20 ? Number(abyssRelicA104.value) : 0;
+      }
+
+      public function abyssPenetration104() : Number
+      {
+         return abyssRelicA104 && int(abyssRelicA104.id) == 24 && abyssNormalContext104(this) ? Number(abyssRelicA104.value) : 0;
+      }
+
+      private static function abyssDerived104() : Boolean
+      {
+         return abyssOrigin104 == "relic_reflect" || abyssOrigin104 == "relic_burst";
       }
 
       private function abyssRemoveDots104(kind:String) : void
@@ -172,16 +233,23 @@
          return affix ? 1 + Number(affix.value) : 1;
       }
 
-      // 先声夺人 -> 同心 -> A-class hp line -> 坚城 (target), after existing modifiers.
-      public function abyssModifyDamage104(amount:int, source:Avatar, damageType:int, dotKind:String) : int
+      public function abyssModifyDamage104(amount:int, source:Avatar, damageType:int, dotKind:String, isCrit:Boolean = false, derived:Boolean = false) : int
       {
          var before:int = amount;
-         if(source)
+         var direct:Boolean = damageType >= 1 && damageType <= 3 && !dotKind;
+         if(source && !abyssDerived104())
          {
+            var roundIndex:int = abyssRound104();
+            var context:Object = direct ? abyssNormalContext104(source) : null;
             var affix:Object = source.abyssEffect104(2);
-            if(affix && abyssRound104() == 0) amount = Tools.toInt(amount * (1 + Number(affix.value)));
-            affix = source.abyssEffect104(17);
-            if(affix)
+            if(affix && roundIndex == 0) amount = Tools.toInt(amount * (1 + Number(affix.value)));
+            affix = source.abyssEffect104(26);
+            if(affix && roundIndex >= 1) amount = Tools.toInt(amount * (1 + Number(affix.value) * Math.min(4,roundIndex)));
+            affix = source.abyssEffect104(28);
+            if(affix && roundIndex == 0 && context) amount = Tools.toInt(amount * (1 + Number(affix.value)));
+            var teamwork:Object = source.abyssEffect104(17);
+            var lone:Object = source.abyssEffect104(25);
+            if(teamwork || lone)
             {
                var count:int = 0;
                var allies:* = GameMap.currentMap ? GameMap.currentMap.getAliveList(source.team) : null;
@@ -189,9 +257,21 @@
                {
                   if(ally !== source && ally.hp > 0 && ally.line == source.line) count++;
                }
-               amount = Tools.toInt(amount * (1 + Number(affix.value) * count));
+               if(teamwork && count) amount = Tools.toInt(amount * (1 + Number(teamwork.value) * count));
+               if(lone && !count) amount = Tools.toInt(amount * (1 + Number(lone.value)));
             }
-            var context:Object = abyssNormalContext104(source);
+            affix = source.abyssEffect104(31);
+            if(affix && source.shieldValue104() > 0) amount = Tools.toInt(amount * (1 + Number(affix.value)));
+            affix = source.abyssEffect104(35);
+            if(affix)
+            {
+               var steps:int = Math.min(9,Math.max(0,int((source.hpMax - Math.max(0,source.hp)) * 10 / Math.max(1,source.hpMax))));
+               if(steps) amount = Tools.toInt(amount * (1 + Number(affix.value) * steps));
+            }
+            affix = source.abyssEffect104(40);
+            if(affix && source.abyssAllyDeaths104) amount = Tools.toInt(amount * (1 + Number(affix.value) * Math.min(4,source.abyssAllyDeaths104)));
+            affix = source.abyssEffect104(33);
+            if(affix && direct && isCrit) amount = Tools.toInt(amount * (1 + Number(affix.value)));
             affix = context ? source.abyssRelicA104 : null;
             if(affix && damageType >= 1 && damageType <= 3 && !dotKind)
             {
@@ -200,6 +280,12 @@
             }
          }
          if(abyssReduction104) amount = Tools.toInt(amount * (1 - abyssReduction104));
+         var ironwall:Object = abyssEffect104(34);
+         if(ironwall && direct && !derived && !abyssDerived104() && source && source.team != team)
+         {
+            var cap:int = Tools.toInt(hpMax * 0.3);
+            if(amount > cap) amount = cap + Tools.toInt((amount - cap) * (1 - Number(ironwall.value)));
+         }
          if(amount != before) abyssTrace104("damage_adjust",source || this,this,{"before":before,"after":amount});
          return amount;
       }
@@ -251,7 +337,7 @@
             abyssTrace104("lifesteal",source,source,{"amount":amount,"healed":healed,"source_tag":"relic_lifesteal"});
          }
          affix = abyssEffect104(5);
-         if(affix && damageType >= 1 && damageType <= 3 && !dotKind && abyssOrigin104 != "relic_reflect" && source.hp > 0 && source.team != team)
+         if(affix && damageType >= 1 && damageType <= 3 && !dotKind && !abyssDerived104() && source.hp > 0 && source.team != team)
          {
             amount = int(total * Number(affix.value));
             abyssTrace104("reflect",this,source,{"amount":amount,"source_tag":"relic_reflect"});
@@ -267,6 +353,7 @@
                abyssOrigin104 = previous;
             }
          }
+         if(abyssDerived104()) return;
          var context:Object = abyssNormalContext104(source);
          var normal:Object = context ? source.abyssRelicA104 : null;
          if(!normal || dotKind || damageType < 1 || damageType > 3 || context.abyssHits104.indexOf(this) >= 0 || hp <= 0) return;
@@ -310,6 +397,25 @@
             addBuff("stun",1,0,0,-1,source);
             abyssTrace104("normal_stun",source,this,{"duration":1});
          }
+         else if(kind == 21)
+         {
+            abyssApplyStatus104("sunder",2,Number(normal.value) / (1 - Number(normal.value)),source);
+            abyssTrace104("normal_sunder",source,this,{"duration":2,"rate":normal.value});
+         }
+         else if((kind == 22 || kind == 23) && Random.getRandom(1000000) < int(Number(normal.value) * 1000000))
+         {
+            var status:String = kind == 22 ? "silence" : "curse";
+            abyssApplyStatus104(status,1,0,source);
+            abyssTrace104("normal_" + status,source,this,kind == 22 ? {"duration":1} : {"layers":1});
+         }
+      }
+
+      private function abyssApplyStatus104(status:String, rounds:int, value:Number, source:Avatar) : void
+      {
+         var previous:String = abyssOrigin104;
+         abyssOrigin104 = "relic_status";
+         try { addBuff(status,rounds,value,0,-1,source); }
+         finally { abyssOrigin104 = previous; }
       }
 
       public function abyssApWithTalent104() : int
@@ -360,6 +466,103 @@
          if(abyssDodgeCount104 >= 2) return;
          abyssDodgeCount104++;
          abyssShield104(this,int(hpMax * Number(affix.value)),2,"dodge_shield");
+      }
+
+      private function abyssHeal104(target:Avatar, amount:int, origin:String) : int
+      {
+         var previous:String = abyssOrigin104;
+         abyssOrigin104 = origin;
+         try { return target.injured(amount,1,null,4,null,false,this); }
+         finally { abyssOrigin104 = previous; }
+      }
+
+      public function abyssTurnRegen104() : void
+      {
+         var affix:Object = abyssEffect104(36);
+         if(!affix || hp <= 0) return;
+         var amount:int = int(Math.max(0,hpMax - hp) * Number(affix.value));
+         if(amount > 0)
+            abyssTrace104("turn_regen",this,this,{"amount":amount,"healed":abyssHeal104(this,amount,"relic_regen")});
+      }
+
+      public function abyssOnEvent104(event:String, source:Avatar, target:Avatar, amount:Number, overheal:Number, shieldHit:Boolean = false) : void
+      {
+         var affix:Object;
+         var value:int;
+         if(event == "death" && hp <= 0)
+         {
+            abyssOnDeath104();
+            return;
+         }
+         if(hp <= 0) return;
+         if(event == "dodge") abyssOnDodge104();
+         else if(event == "heal_done" && overheal > 0 && target && target.hp > 0 && abyssOrigin104 != "relic_shield")
+         {
+            affix = abyssEffect104(30);
+            if(!affix) return;
+            value = Math.min(int(target.hpMax * Number(affix.cap_rate)),int(overheal * Number(affix.value)));
+            if(value > 0) target.abyssShield104(this,value,2,"overheal_shield");
+         }
+         else if(event == "shield_break" && shieldHit && source && source.hp > 0 && source.team != team && !abyssDerived104())
+         {
+            affix = abyssEffect104(32);
+            if(!affix || abyssBurstRound104 == abyssRound104()) return;
+            abyssBurstRound104 = abyssRound104();
+            value = int(hpMax * Number(affix.value));
+            if(value <= 0) return;
+            abyssTrace104("shield_burst",this,source,{"amount":value,"source_tag":"relic_burst"});
+            var previous:String = abyssOrigin104;
+            abyssOrigin104 = "relic_burst";
+            try { source.injured(value,1,null,3,null,false,this,null,"",true); }
+            finally { abyssOrigin104 = previous; }
+         }
+         else if(event == "kill" && target && target.team != team)
+         {
+            affix = abyssEffect104(27);
+            if(!affix || abyssTriumphRound104 == abyssRound104()) return;
+            abyssTriumphRound104 = abyssRound104();
+            value = int(hpMax * Number(affix.value));
+            var healed:int = abyssHeal104(this,value,"relic_triumph");
+            if(skill0)
+            {
+               var context:Object = abyssNormalContext104(this);
+               if(context && !context.abyssDelayed104 && abyssNormalCastDepth104 && !abyssDerived104()) abyssCdRefund104++;
+               else skill0.m_cooldownNum = Math.max(-1,skill0.m_cooldownNum - 1);
+            }
+            abyssTrace104("triumph",this,this,{"amount":value,"healed":healed});
+         }
+      }
+
+      private function abyssOnDeath104() : void
+      {
+         if(!GameMap.currentMap) return;
+         var allies:Array = [];
+         var ally:Avatar;
+         for each(ally in GameMap.currentMap.getTeamList(team))
+         {
+            if(ally !== this && ally.hp > 0) allies.push(ally);
+         }
+         var affix:Object = abyssEffect104(39);
+         if(affix && !abyssMartyrUsed104)
+         {
+            abyssMartyrUsed104 = true;
+            var amount:int = int(hpMax * Number(affix.value));
+            for each(ally in allies)
+            {
+               if(ally.hp <= 0) continue;
+               abyssHeal104(ally,amount,"relic_martyr");
+               if(ally.hp > 0) ally.addBuff("purify",1,0,0,-1,this);
+            }
+            abyssTrace104("martyrdom",this,this,{"amount":amount,"allies":allies.length});
+         }
+         for each(ally in allies)
+         {
+            if(ally.hp > 0 && ally.abyssAllyDeaths104 < 4 && ally.abyssEffect104(40))
+            {
+               ally.abyssAllyDeaths104++;
+               abyssTrace104("blood_oath",ally,this,{"stacks":ally.abyssAllyDeaths104});
+            }
+         }
       }
 
       // 召唤契约: the owner's 8-stat snapshot before the summon's own inheritance ratios.

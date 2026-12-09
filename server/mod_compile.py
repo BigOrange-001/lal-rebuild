@@ -555,7 +555,7 @@ class Compiler:
                 for index in (10,11,13):
                     sid=native["pl"][index] if len(native["pl"])>index else None
                     if sid and sid not in self.cfg["skill"]:fail("Compiled hero references missing skill",aid)
-        if self.cfg.get('system_simple',{}).get('abyss_relic_schema')==1:
+        if self.cfg.get('system_simple',{}).get('abyss_relic_schema'):
             from abyss_relics import ensure_relic_skill_variants
             ensure_relic_skill_variants(self.document)
         summary={"api":ENGINE_API,"base":digest(fingerprint_config(self.base)),"effective":digest(fingerprint_config(self.cfg)),"roster":digest(fingerprint_config(self.roster)),"selections":[{**self.selected[p.package_id],"digest":p.digest} for p in self.ordered],"metadata":self.metadata,"scopeAliases":self.scoped,"warnings":self.warnings}

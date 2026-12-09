@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AVATAR = ROOT / 'client/src/stages/137_Avatar.as'
 GAMEMAP = ROOT / 'client/src/stages/175_GameMap.as'
+SKILLSET = ROOT / 'client/src/stages/139_SkillSet.as'
 PART = ROOT / 'client/src/abyss_equip_passives_104.aspart'
 BEGIN = '      // BEGIN ABYSS_PASSIVES_104\n'
 END = '      // END ABYSS_PASSIVES_104\n'
@@ -34,6 +35,10 @@ def methods(text):
 
 
 def avatar(s):
+    # The current stage already contains the v1 hooks. Its recovery and shield
+    # paths evolved after the original integration anchors below were written.
+    if BEGIN in s and 'var directMultiplier:Number' in s and 'var isShield:Boolean' in s:
+        return methods(relic_events(s))
     s = s.replace('if(param3 != 0 && param1 != "summon" && !(param1 == "shield" && abyssOrigin104 == "relic_shield")) param3 *= manualEffect;',
                   'if(param3 != 0 && param1 != "summon") param3 *= manualEffect;')
     # One Kai'Sa volley still has separate missile settlements, but is one cast
@@ -136,9 +141,8 @@ def avatar(s):
          if(param1 == "shield" && source) param3 = source.abyssAmplifyHeal104(param3);''')
     s = once(s, 'if(param3 != 0 && param1 != "summon") param3 *= manualEffect;',
              'if(param3 != 0 && param1 != "summon" && !(param1 == "shield" && abyssOrigin104 == "relic_shield")) param3 *= manualEffect;')
-    # 疾风步 listens to the native dodge event.
-    s = once(s, '''            param2.emitModEvent("dodge",param1,param2);''', '''            param2.emitModEvent("dodge",param1,param2);
-            param2.abyssOnDodge104();''')
+    # The shared event wrapper listeners run even if native skillB returns early.
+    s = s.replace('            param2.abyssOnDodge104();\n','')
     # Relic DOTs keep poison vulnerability / burn heal-reduction semantics.
     s = once(s, '''         if(param1 == "burn" && buffs && buffs["burn"]) return true;
 ''', '''         if(param1 == "burn" && buffs && buffs["burn"]) return true;
@@ -187,20 +191,127 @@ def avatar(s):
                param1 = int(skin2Incoming(param1,param7 || param5,param4));
                param1 = int(yasuoDamage104(param1,param7 || param5,derivedDamage104));
             }''')
-    return methods(s)
+    return methods(relic_events(s))
+
+
+def relic_events(s):
+    s = s.replace('            param2.abyssOnDodge104();\n','')
+    signature = '      public function emitModEvent(event:String,source:Avatar = null,target:Avatar = null,amount:Number = 0,overheal:Number = 0) : Boolean'
+    previous = signature + '''
+      {
+         try { return emitNativeModEvent104(event,source,target,amount,overheal); }
+         finally { abyssOnEvent104(event,source,target,amount,overheal); }
+      }
+
+      private function emitNativeModEvent104(event:String,source:Avatar,target:Avatar,amount:Number,overheal:Number) : Boolean'''
+    wrapper = previous.replace('overheal:Number = 0)', 'overheal:Number = 0,shieldHit:Boolean = false)').replace(
+        'abyssOnEvent104(event,source,target,amount,overheal);','abyssOnEvent104(event,source,target,amount,overheal,shieldHit);')
+    s = once(s,previous if previous in s else signature,wrapper)
+    s = once(s,'         if(abyssDots104 && abyssDots104.length)\n         {\n            abyssTickDots104();',
+               '         abyssTurnRegen104();\n         if(abyssDots104 && abyssDots104.length)\n         {\n            abyssTickDots104();')
+    s = once(s,'         if(penetration <= 0)\n         {\n            defense = (damageType',
+               '''         var relicPen:Number = source && (damageType == 1 || damageType == 2) ? source.abyssPenetration104() : 0;
+         if(penetration <= 0)
+         {
+            defense = (damageType''')
+    s = once(s,'            return Tools.toInt(defense * (1 + talent));',
+               '''            defense = Tools.toInt(defense * (1 + talent));
+            return relicPen > 0 ? Math.max(0,Tools.toInt(defense * (1 - relicPen))) : int(defense);''')
+    s = once(s,'         return Math.max(0,Tools.toInt(defense * (1 + talent) * (1 - reduction) * (1-rangedPen)));',
+               '''         defense = Math.max(0,Tools.toInt(defense * (1 + talent) * (1 - reduction) * (1-rangedPen)));
+         return relicPen > 0 ? Math.max(0,Tools.toInt(defense * (1 - relicPen))) : int(defense);''')
+    s = s.replace('param1 = abyssModifyDamage104(param1,param7,param4,dotKind);',
+                  'param1 = abyssModifyDamage104(param1,param7,param4,dotKind,param2>1,derivedDamage104);')
+    s = s.replace('&& abyssOrigin104 != "relic_lifesteal") queueNurseHealing',
+                  '&& abyssOrigin104 != "relic_lifesteal" && abyssOrigin104 != "relic_regen" && abyssOrigin104 != "relic_triumph") queueNurseHealing')
+    s = once(s,'&& !(isShield && abyssOrigin104 == "relic_shield")) param3 *= manualEffect;',
+               '&& abyssOrigin104 != "relic_status" && !(isShield && abyssOrigin104 == "relic_shield")) param3 *= manualEffect;')
+    start = s.index('      public function injured(')
+    end = s.index('\n      }',start)
+    body = s[start:end]
+    body = body.replace('abyssOrigin104 == "relic_reflect"','abyssDerived104()')
+    body = body.replace('abyssOrigin104 != "relic_reflect"','!abyssDerived104()')
+    # The existing settlement and presentation paths still run; derived relic
+    # amounts enter immediately before relic damage modifiers and shield absorption.
+    body = once(body,'         if(param7 && !dotKind && param7.ftCastInterrupted106()) return 0;',
+                     '''         var relicRaw:int = param1;
+         var relicDerived:Boolean = abyssDerived104();
+         if(!relicDerived && param7 && !dotKind && param7.ftCastInterrupted106()) return 0;''')
+    body = body.replace('if(abilityState.sixReactionElise105 && param4', 'if(!relicDerived && abilityState.sixReactionElise105 && param4')
+    body = body.replace('if(param7 && param7.team!=team && param4>=1',
+                        'if(!relicDerived && param7 && param7.team!=team && param4>=1')
+    body = body.replace('if(abilityState.zedMarks && param4',
+                        'if(!relicDerived && abilityState.zedMarks && param4')
+    body = body.replace('if(abilityState.sixReactionMfWound105 || param7 && param7.sixReactionPassive105("mf"))',
+                        'if(!relicDerived && (abilityState.sixReactionMfWound105 || param7 && param7.sixReactionPassive105("mf")))')
+    body = body.replace('if(abilityState.sixBatchZiggsWound105 || abilityState.sixBatchKayleGuard105 ||\n'
+                        '            skillB && avatarData.id=="A_1119_6" || param7 && param7.skillB && param7.avatarData.id=="A_1126_6")',
+                        'if(!relicDerived && (abilityState.sixBatchZiggsWound105 || abilityState.sixBatchKayleGuard105 ||\n'
+                        '            skillB && avatarData.id=="A_1119_6" || param7 && param7.skillB && param7.avatarData.id=="A_1126_6"))')
+    body = once(body,'            param1 = abyssModifyDamage104(param1,param7,param4,dotKind,param2>1,derivedDamage104);',
+                     '''            if(relicDerived) param1 = relicRaw;
+            param1 = abyssModifyDamage104(param1,param7,param4,dotKind,param2>1,derivedDamage104);''')
+    # Keep native defenses with side effects out of the already settled white damage path.
+    first = '            var fighterExtra:int ='
+    last = '            if(relicDerived) param1 = relicRaw;'
+    guard = '            if(!relicDerived)\n            {\n'
+    if guard+'   '+first not in body:
+        before,after = body.index(first),body.index(last)
+        inner = ''.join('   '+line if line.strip() else line for line in body[before:after].splitlines(keepends=True))
+        body = body[:before]+guard+inner+'            }\n'+body[after:]
+    body = body.replace('var bookShieldFactor:Number = (1 + (param7', 'var bookShieldFactor:Number = relicDerived ? 1 : (1 + (param7')
+    body = body.replace('if(!dotKind && shieldAttack', 'if(!relicDerived && !dotKind && shieldAttack')
+    body = once(body,'emitModEvent("shield_break",param7,this,modActualDamage);',
+                     'emitModEvent("shield_break",param7,this,modActualDamage,0,param4 >= 1 && param4 <= 3 && !dotKind);')
+    return s[:start]+body+s[end:]
+
+
+def skillset(s):
+    s = s.replace('         wholeAttack.abyssRearmingNormal104 = this === avatar.skill0;\n','')
+    s = once(s,'         m_cooldownNum = skillSetData.cooldown;\n         try',
+               '''         m_cooldownNum = skillSetData.cooldown;
+         var normalOwner104:Avatar = this === avatar.skill0 && avatar.abyssEffect104(27) ? avatar : null;
+         if(normalOwner104) normalOwner104.abyssNormalCastDepth104++;
+         try''')
+    tail = '               m_cooldownNum = int(wholeAttack.sixGabrielCooldown105);'
+    s = s.replace('''
+            if(avatar && wholeAttack.abyssRearmingNormal104 && avatar.abyssCdRefund104)
+            {
+               m_cooldownNum = Math.max(-1,m_cooldownNum - avatar.abyssCdRefund104);
+               avatar.abyssCdRefund104 = 0;
+            }''','')
+    s = once(s,tail,tail+'''
+            if(normalOwner104 && --normalOwner104.abyssNormalCastDepth104 == 0 && normalOwner104.abyssCdRefund104)
+            {
+               m_cooldownNum = Math.max(-1,m_cooldownNum - normalOwner104.abyssCdRefund104);
+               normalOwner104.abyssCdRefund104 = 0;
+            }''')
+    s = once(s,'pendingAreaStrike = {"target":pendingOrigin,',
+               'pendingAreaStrike = {"abyssRelicContext104":Avatar.abyssCaptureContext104(avatar),"target":pendingOrigin,')
+    anchor = '            avatar.attackAimList(_loc2_,int(_loc8_.type),_loc7_,Math.max(0,_loc2_.length - 1),String(_loc8_.effect),false,null,GameMapConfig.LINE_POS + 1);'
+    return once(s,anchor,'''            var context:Object = _loc8_.abyssRelicContext104 ? Avatar.beginAbilityAttack(avatar,"active") : null;
+            if(context) Avatar.abyssRestoreContext104(context,_loc8_.abyssRelicContext104);
+            try {
+   '''+anchor+'''
+            }
+            finally { if(context) Avatar.endAbilityAttack(context); }''')
 
 
 def gamemap(s):
-    s = once(s, '''      public function beginFight() : void
+    fight = '''      public function beginFight() : void
       {
-''', '''      public function beginFight() : void
-      {
+'''
+    opening = '''
          if(!abyssPassivesReady104)
          {
             abyssPassivesReady104 = true;
             Avatar.abyssInitialize104(team1List,team2List);
          }
-''')
+'''.lstrip('\n')
+    if 'fighter.ftOpening106();\n            Avatar.abyssInitialize104(team1List,team2List);' in s:
+        s = s.replace(fight+opening,fight)
+    else:
+        s = once(s,fight,fight+opening)
     s = once(s, '''         roundTeam = firstTeam;
          roundNum = 0;''', '''         roundTeam = firstTeam;
          abyssPassivesReady104 = false;
@@ -222,3 +333,4 @@ def rewrite(path, fn):
 if __name__ == '__main__':
     rewrite(AVATAR, avatar)
     rewrite(GAMEMAP, gamemap)
+    rewrite(SKILLSET, skillset)

@@ -1,37 +1,37 @@
-"""Pack 20 imagegen center icons; the game draws its native rainbow frame.
+"""Pack 40 full-bleed relic illustrations under the native quality frame.
 
-PNG sources stay reviewable. Only geometric contain/atlas packing is applied.
+PNG sources stay reviewable. Only resizing and atlas packing are applied.
 One shared bitmap/texture (with context restoration), no per-icon uploads.
 """
 from pathlib import Path
 import hashlib
 import json
 import zlib
-from PIL import Image
+from PIL import Image, ImageOps
+
+from abyss_relics import NAMES
 
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/'client/resources/abyss-relics'
 PART=ROOT/'client/src/abyss_relic_art_104.aspart'
-NAMES=['不灭圣盾','先声夺人','坚守誓约','复苏之羽','荆棘之躯','疾风步','嗜血','破军','斩首','余烬',
-       '剧毒','碎盾','寒霜','圣佑','坚城','统御','同心','召唤契约','时之沙','真理之刃']
 
 
 def build():
-    atlas=Image.new('RGBA',(512,512))
+    atlas=Image.new('RGBA',(512,1024))
     metadata=[]
-    for index in range(20):
+    for index,name in enumerate(NAMES):
         path=SOURCE/f'abyss_relic_{index+1:02d}.png'
-        image=Image.open(path).convert('RGBA')
-        bounds=image.getbbox()
-        if not bounds:raise ValueError(f'Empty icon: {path}')
-        if image.getchannel('A').getextrema()[0]!=0:raise ValueError(f'Icon must be transparent: {path}')
-        image=image.crop(bounds)
-        image.thumbnail((76,77),Image.Resampling.LANCZOS)
-        x=(index%5)*100+(92-image.width)//2
-        y=(index//5)*100+(93-image.height)//2
-        atlas.alpha_composite(image,(x,y))
-        metadata.append({'relic_id':index+1,'name':NAMES[index],'file':path.name,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
-                         'region':[(index%5)*100,(index//5)*100,92,93]})
+        with Image.open(path) as source:
+            image = source.convert('RGBA')
+        if image.size!=(256,256) or image.getchannel('A').getextrema()!=(255,255):
+            raise ValueError(f'Expected an opaque 256×256 illustration: {path}')
+        image = ImageOps.fit(image,(88,89),Image.Resampling.LANCZOS)
+        for x,y in ((0,0),(87,0),(0,88),(87,88)):
+            image.putpixel((x,y),(0,0,0,0))
+        x,y = index%5*100,index//5*100
+        atlas.alpha_composite(image,(x+2,y+2))
+        metadata.append({'relic_id':index+1,'name':name,'file':path.name,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
+                         'region':[x,y,92,93]})
     atlas.save(SOURCE/'atlas.png')
     rgba=atlas.tobytes();argb=bytearray(len(rgba))
     for destination,source in enumerate((3,0,1,2)):argb[destination::4]=rgba[source::4]
@@ -44,10 +44,11 @@ class AbyssRelicArt104
    {
       var holder:Sprite = new Sprite();
       holder.touchable = false;
-      var background:Quad = new Quad(92,93,0x291530);
+      var background:Quad = new Quad(88,89,0x120C18);
+      background.x = background.y = 2;
       holder.addChild(background);
       var kind:int = item ? int(item.relic_id) : 0;
-      if(kind >= 1 && kind <= 20)
+      if(kind >= 1 && kind <= 40)
       {
          var texture:Texture = Texture.fromTexture(atlas(),new Rectangle(((kind - 1) % 5) * 100,int((kind - 1) / 5) * 100,92,93));
          holder.addChild(new Image(texture));
@@ -68,8 +69,8 @@ CHUNKS].join("");
          for(var offset:int = 0; offset < encoded.length; offset += 2) bytes.writeByte(parseInt(encoded.substr(offset,2),16));
          bytes.uncompress();
          bytes.position = 0;
-         var bitmap:BitmapData = new BitmapData(512,512,true,0);
-         bitmap.setPixels(new Rectangle(0,0,512,512),bytes);
+         var bitmap:BitmapData = new BitmapData(512,1024,true,0);
+         bitmap.setPixels(new Rectangle(0,0,512,1024),bytes);
          bytes.clear();
          texture = Texture.fromBitmapData(bitmap,false,false);
          texture.root.onRestore = function():void { texture.root.uploadBitmapData(bitmap); };
@@ -79,10 +80,10 @@ CHUNKS].join("");
    }
 }
 '''.replace('CHUNKS',chunks),'utf-8')
-    (SOURCE/'manifest.json').write_text(json.dumps({'schema':1,'atlas':[512,512],'icon':[92,93],
+    (SOURCE/'manifest.json').write_text(json.dumps({'schema':1,'atlas':[512,1024],'icon':[92,93],
         'frame':'native Equip.createQualityFrame104: blue/purple/orange/red/rainbow for 0/1/2/3/4 ancient affixes',
         'argb_sha256':hashlib.sha256(argb).hexdigest(),'icons':metadata},ensure_ascii=False,indent=2)+'\n','utf-8')
-    print(f'Packed 20 relic icons: {len(packed)} compressed bytes')
+    print(f'Packed {len(metadata)} relic icons: {len(packed)} compressed bytes')
 
 
 if __name__=='__main__':build()

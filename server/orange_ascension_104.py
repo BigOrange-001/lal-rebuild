@@ -89,6 +89,10 @@ def apply_orange_ascension_104(document):
 
 
 def builtin_asset(cfg, content_digest, path):
+    from champion_rakan import builtin_asset as rakan_asset
+    custom = rakan_asset(cfg, content_digest, path)
+    if custom is not None:
+        return custom
     from rune_wars_volibear import builtin_asset as volibear_asset
     custom = volibear_asset(cfg, content_digest, path)
     if custom is not None:

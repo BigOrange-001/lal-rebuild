@@ -1223,7 +1223,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return False
         if unit.get("aid") == "A_1218_6" and not forced:return False
         if unit.get("_six_star_turret") or forced and self.state(unit).get("channel"):return False
-        if forced and (mundo.blocks_forced_move(self, unit) or voli.blocks_forced_move(self, unit)):return 0
+        if forced and (mundo.blocks_forced_move(self, unit) or voli.unstoppable(self, unit)):return 0
         cast = self._context()
         if forced and cast and active_number(cast['owner']) == 1009 and cast.get('six_slot') == 'leader_skill':
             if self.state(unit).get(('master_duel', self.state(cast['owner'])['index'])):
@@ -1241,7 +1241,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return False
         if unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
             return False
-        if forced and (mundo.blocks_forced_move(self, unit) or voli.blocks_forced_move(self, unit)):
+        if forced and mundo.blocks_forced_move(self, unit):
             return False
         previous = (unit['line'], unit['pos'])
         cross_lane = previous[0] != int(line)

@@ -210,6 +210,8 @@ def build_static_config(path):
  apply_empyrean_varus(document)
  apply_corporate_mundo(document)
  apply_rune_wars_volibear(document)
+ from champion_rakan import apply_champion_rakan
+ apply_champion_rakan(document)
  from new_skin_bonds_104 import apply_new_skin_bonds_104
  apply_new_skin_bonds_104(document)
  abyss_placeholders.discard(LAUGHING_BATMAN_FAMILY)

@@ -1,8 +1,8 @@
 """Battle simulation for the fourth six-star balance batch."""
 
 import copy
-from rune_wars_volibear_battle import blocks_shield
 from combat_rules import ratio_enabled
+from rune_wars_volibear_battle import blocks_shield, unstoppable
 
 
 
@@ -146,6 +146,8 @@ class SixStarNextBattle:
             anchor = owner['pos'] + (-200 if team == 1 else 200)
             hits = 1
             for target in foes:
+                if unstoppable(self, target):
+                    continue
                 start = target['pos']
                 self._reline(target, owner['line'], anchor, forced=True)
                 hits += abs(target['pos']-start) >= 100

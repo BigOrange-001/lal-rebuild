@@ -12,12 +12,15 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from arena_opponents import combat_config_signature, highest_rarity_heroes
+from battle_engine import base_unit
+from champion_rakan import AID as RAKAN, SKILLS as RAKAN_SKILLS
 from gameplay_common import grant_reward
 from gameplay_competition import GameplayCompetition
 from gameplay_abyss import GameplayAbyss
 from gateway import Backend, _console_loop, load_game_config
 from hero_catalog_105 import apply_hero_catalog
 from mod_policy import candidate_ids
+from mod_packages import validate_media
 from player_store import GameplayFault
 from recruit_exchange import daily_orange_pool
 from roguelite_abyss import generate_enemy_preview, rules
@@ -62,8 +65,12 @@ class TestHeroWorkshop(unittest.TestCase):
             return profile, {}
         self.store.atomic_update(self.uid, mutate)
 
+    def workshop_offer(self, aid):
+        return next((row for row in self.rpc(INFO)["data"]["heroes"] if row["aid"] == aid), None)
+
     def test_empty_and_unavailable_heroes(self):
-        self.cfg["avatar"][HERO]["test_hero"] = False
+        for row in self.cfg["avatar"].values():
+            row.pop("test_hero", None)
         self.assertEqual(self.rpc(INFO)["data"], {"heroes": []})
         for aid in (HERO, "A_1001_5", "A_1001_5|0", ["A_1001_5"], None):
             with self.subTest(aid=aid):
@@ -73,8 +80,7 @@ class TestHeroWorkshop(unittest.TestCase):
         before = self.store.profile_raw(self.uid)
         listing = self.rpc(INFO)
         self.assertEqual(listing["return_code"], 0)
-        self.assertEqual(listing["data"]["heroes"],
-                         [{"aid": HERO, "name": "工坊测试用英雄", "claimed": False}])
+        self.assertIn({"aid": HERO, "name": "工坊测试用英雄", "claimed": False}, listing["data"]["heroes"])
         with ThreadPoolExecutor(max_workers=4) as pool:
             claims = list(pool.map(lambda n: self.rpc(CLAIM, aid=HERO, actionID=f"claim-{n}"), range(4)))
         self.assertTrue(all(reply["return_code"] == 0 for reply in claims))
@@ -89,13 +95,38 @@ class TestHeroWorkshop(unittest.TestCase):
         self.assertIn(iid, first["state_sync"]["profile"]["avatars"])
         self.assertEqual(self.rpc("user.sell_avatars", aids=[iid])["return_code"], 0)
         self.assertNotIn(HERO, self.store.profile_raw(self.uid)["avatar_soul"])
-        self.assertTrue(self.rpc(INFO)["data"]["heroes"][0]["claimed"])
+        self.assertTrue(self.workshop_offer(HERO)["claimed"])
         self.assertFalse(self.rpc(CLAIM, aid=HERO)["data"]["granted"])
+
+    def test_built_in_champion_rakan_draft(self):
+        self.assertEqual(self.workshop_offer(RAKAN), {"aid": RAKAN, "name": "冠军-洛", "claimed": False})
+        self.assertTrue(self.rpc(CLAIM, aid=RAKAN)["data"]["granted"])
+        self.assertTrue(self.workshop_offer(RAKAN)["claimed"])
+        self.assertNotIn(RAKAN, daily_orange_pool(self.cfg))
+        hero = self.cfg["avatar"][RAKAN]
+        self.assertEqual(hero["role"], "功能型")
+        self.assertEqual(hero["pl"][:8:2], [16500, 1750, 920, 1040])
+        unit = base_unit(self.cfg, RAKAN, slv=10, leader=True)
+        self.assertEqual(unit["tpl"][4], 525)
+        for slot, sid in zip(("skill", "leader_skill", "skillB"), RAKAN_SKILLS, strict=True):
+            self.assertEqual(unit[slot]["skid"], sid)
+            self.assertEqual(unit[slot]["skills"], [])
+        media = self.cfg["champion_rakan"]["media"]
+        aliases = {row["alias"] for row in self.cfg["mod_runtime"]["assets"]}
+        for entry in media["assets"]:
+            self.assertIn(entry["alias"], aliases)
+            data, mime = self.backend.mods.asset(media["digest"], entry["path"])
+            self.assertEqual(mime, "image/png")
+            file = validate_media(data, entry["path"])
+            expected_size = (600, 300) if entry["role"] == "portrait" else (160, 160)
+            self.assertEqual((file["width"], file["height"]), expected_size)
+            if entry["role"] == "icon":
+                self.assertEqual(file["cardFrame"], [24, 16, 112, 128])
 
     def test_old_save_that_already_owns_hero_cannot_receive_another_copy(self):
         iid = HERO + "|209"
         self.change_profile(lambda p: p["avatars"].update({iid: {"id": iid, "aid": iid, "lv": 1}}))
-        self.assertTrue(self.rpc(INFO)["data"]["heroes"][0]["claimed"])
+        self.assertTrue(self.workshop_offer(HERO)["claimed"])
         self.assertFalse(self.rpc(CLAIM, aid=HERO)["data"]["granted"])
         self.assertEqual(sum(key.split("|")[0] == HERO for key in
                              self.store.profile_raw(self.uid)["avatars"]), 1)
@@ -104,7 +135,7 @@ class TestHeroWorkshop(unittest.TestCase):
         self.change_profile(lambda p: p["attrs"].update(avatar_len=len(p["avatars"])))
         full = self.rpc(CLAIM, aid=HERO, actionID="retry-after-full")
         self.assertEqual(full["data"]["error_code"], "AvatarCapacity")
-        self.assertFalse(self.rpc(INFO)["data"]["heroes"][0]["claimed"])
+        self.assertFalse(self.workshop_offer(HERO)["claimed"])
         self.change_profile(lambda p: p["attrs"].update(avatar_len=len(p["avatars"]) + 1))
         self.assertTrue(self.rpc(CLAIM, aid=HERO, actionID="retry-after-full")["data"]["granted"])
 
@@ -131,13 +162,13 @@ class TestHeroWorkshop(unittest.TestCase):
         [mail] = self.backend.db.execute(
             "SELECT id, allow_test_hero FROM gift_mail WHERE request_key='test-hero-mail'").fetchall()
         self.assertEqual(mail[1], 1)
-        self.assertFalse(self.rpc(INFO)["data"]["heroes"][0]["claimed"])
+        self.assertFalse(self.workshop_offer(HERO)["claimed"])
         self.assertEqual(self.rpc("user.get_gift_msg", gk=str(mail[0]))["return_code"], 0)
         self.assertEqual(self.rpc("user.get_gift_msg", gk=str(mail[0]))["return_code"], 0)
         [iid] = set(self.store.profile_raw(self.uid)["avatars"]) - set(before["avatars"])
         self.assertEqual(iid.split("|")[0], HERO)
         self.assertEqual(self.rpc("user.sell_avatars", aids=[iid])["return_code"], 0)
-        self.assertTrue(self.rpc(INFO)["data"]["heroes"][0]["claimed"])
+        self.assertTrue(self.workshop_offer(HERO)["claimed"])
         self.assertFalse(self.rpc(CLAIM, aid=HERO)["data"]["granted"])
 
     def test_arena_fragment_and_tower_enemy_pools_exclude_test_heroes(self):

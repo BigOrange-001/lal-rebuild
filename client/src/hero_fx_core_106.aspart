@@ -76,6 +76,7 @@
          if(group=="s") return local=="dawn" || local=="ward" ? .82 : local=="shot" ? .26 : .54;
          if(group=="u") return mundoLife(local);
          if(group=="r") return voliLife(local);
+         if(group=="p") return rakanLife(local,p);
          if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
@@ -97,6 +98,7 @@
          else if(group=="s") sennaSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="u") mundoSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="r") voliSprites(local,t,sx,sy,tx,ty,out);
+         else if(group=="p") rakanSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
@@ -119,6 +121,7 @@
          if(group=="s") return sennaPaint(local);
          if(group=="u") return mundoPaint(local);
          if(group=="r") return voliPaint(local);
+         if(group=="p") return rakanPaint(local);
          if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
@@ -208,12 +211,12 @@
          if(battle!==GameMap.currentMap || !heroFxReady106()) return;
          var p:Object=extra ? extra.p : null;
          var looping:Boolean=heroFxLife106(kind,p)<0;
-         if(looping)
+         if(looping || kind=="p:guard")
             for each(var live:Object in hfxLive106)
-               if(live.kind==kind && live.source===source && !live.stop) return;
+               if(live.kind==kind && live.source===source && !live.stop && (looping || live.age<.12)) return;
          // An off-screen recipient can lack a display node when a valid reaction fires.
          if(!extra || !extra.soundHandled) heroSound106(extra && extra.soundKey ? String(extra.soundKey) : kind);
-         var ground:Point=extra && extra.lane!=undefined && extra.pos!=undefined ? heroFxGround106(int(extra.lane),Number(extra.pos)) : null;
+         var ground:Point=extra && extra.lane!=undefined && extra.pos!=undefined ? heroFxGround106(int(extra.lane),Number(extra.pos),extra.groundOffset==undefined ? 0 : Number(extra.groundOffset)) : null;
          var from:Point=heroFxOrigin106(source);var to:Point=ground || heroFxOrigin106(target);
          // A lethal hit can remove an actor before the queued next hop starts.
          if(extra && extra.fixedLaunch) from=null;

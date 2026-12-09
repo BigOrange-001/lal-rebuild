@@ -8404,7 +8404,7 @@ package com.meng52.game.module.avatar
       private static var hSoundChannels106:Array = [];
 
       private static const heroFinisherAudio106:Object = {
-         "r:ult":true,"u:ult":true,"empyrean:pierce":true,"s:dawn":true,"a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
+         "p:entrance":true,"p:quickness":true,"r:ult":true,"u:ult":true,"empyrean:pierce":true,"s:dawn":true,"a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
          "b:cait_snipe":true,"b:lee_kick":true,"c:yult2":true,"c:wflood":true,"c:estar4":true,
          "b:zed_burst":true,"b:morde_rise":true,"b:kayle_ascend":true,"d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
          "e:anova":true,"e:kjudge":true,"e:gshell":true,"m:fmvp":true,"f:crash":true,
@@ -8593,6 +8593,7 @@ package com.meng52.game.module.avatar
          if(group=="s") return local=="dawn" || local=="ward" ? .82 : local=="shot" ? .26 : .54;
          if(group=="u") return mundoLife(local);
          if(group=="r") return voliLife(local);
+         if(group=="p") return rakanLife(local,p);
          if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
          if(group=="m") return heroFxLifeM106(local);
@@ -8614,6 +8615,7 @@ package com.meng52.game.module.avatar
          else if(group=="s") sennaSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="u") mundoSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="r") voliSprites(local,t,sx,sy,tx,ty,out);
+         else if(group=="p") rakanSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="m") heroFxSpritesM106(local,t,sx,sy,tx,ty,seed,out);
@@ -8636,6 +8638,7 @@ package com.meng52.game.module.avatar
          if(group=="s") return sennaPaint(local);
          if(group=="u") return mundoPaint(local);
          if(group=="r") return voliPaint(local);
+         if(group=="p") return rakanPaint(local);
          if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);
          if(group=="m") return heroFxPaintM106(local);
@@ -8725,12 +8728,12 @@ package com.meng52.game.module.avatar
          if(battle!==GameMap.currentMap || !heroFxReady106()) return;
          var p:Object=extra ? extra.p : null;
          var looping:Boolean=heroFxLife106(kind,p)<0;
-         if(looping)
+         if(looping || kind=="p:guard")
             for each(var live:Object in hfxLive106)
-               if(live.kind==kind && live.source===source && !live.stop) return;
+               if(live.kind==kind && live.source===source && !live.stop && (looping || live.age<.12)) return;
          // An off-screen recipient can lack a display node when a valid reaction fires.
          if(!extra || !extra.soundHandled) heroSound106(extra && extra.soundKey ? String(extra.soundKey) : kind);
-         var ground:Point=extra && extra.lane!=undefined && extra.pos!=undefined ? heroFxGround106(int(extra.lane),Number(extra.pos)) : null;
+         var ground:Point=extra && extra.lane!=undefined && extra.pos!=undefined ? heroFxGround106(int(extra.lane),Number(extra.pos),extra.groundOffset==undefined ? 0 : Number(extra.groundOffset)) : null;
          var from:Point=heroFxOrigin106(source);var to:Point=ground || heroFxOrigin106(target);
          // A lethal hit can remove an actor before the queued next hop starts.
          if(extra && extra.fixedLaunch) from=null;
@@ -21961,6 +21964,142 @@ package com.meng52.game.module.avatar
             }
          }
       }
+      private static function rakanLife(id:String,p:Object) : Number
+      {
+         if(p && p.flight) return Number(p.flight);
+         if(id=="quickness") return .68;
+         if(id=="guard" || id=="rose") return .56;
+         return .46;
+      }
+
+      private static function rakanPaint(id:String) : flash.display.BitmapData
+      {
+         if(id=="glow") return heroFxPaintE106("glow");
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         if(id=="plume")
+         {
+            // A split vane with an asymmetric tip, a bright shaft and a dark inner eye.
+            g.lineStyle(1.5,0xFFF4BB);
+            g.beginFill(0x2462AC);
+            g.moveTo(12,76); g.curveTo(29,35,117,29);
+            g.curveTo(102,38,94,55); g.lineTo(74,60); g.lineTo(88,60);
+            g.curveTo(70,81,47,80); g.lineTo(56,73); g.curveTo(33,83,12,76); g.endFill();
+            g.lineStyle(); g.beginFill(0x60E9FF);
+            g.moveTo(17,73); g.curveTo(47,42,108,33); g.curveTo(59,61,17,73); g.endFill();
+            g.beginFill(0xFFF1AC); g.moveTo(116,29); g.curveTo(90,34,68,48);
+            g.lineTo(89,43); g.lineTo(83,50); g.lineTo(101,43); g.endFill();
+            g.lineStyle(2.4,0xFFFADE); g.moveTo(5,84); g.curveTo(56,57,92,44);
+            g.lineStyle(2,0xFFE496); g.beginFill(0x153579); g.drawEllipse(40,56,17,12); g.endFill();
+            g.beginFill(0xEEFFFF); g.drawCircle(49,61,3); g.endFill();
+         }
+         else if(id=="heart")
+         {
+            g.lineStyle(4,0xFFFFFF); g.beginFill(0xFF97D8,.55);
+            g.moveTo(64,106); g.curveTo(7,60,26,35); g.curveTo(43,16,64,44);
+            g.curveTo(85,16,102,35); g.curveTo(121,60,64,106); g.endFill();
+            g.lineStyle(5,0xFFFFFF); g.moveTo(35,51); g.curveTo(34,39,46,40);
+         }
+         else if(id=="halo")
+         {
+            g.lineStyle(2,0xFFFFFF,.7); g.drawCircle(64,64,49);
+            for(var i:int=0;i<8;i++)
+            {
+               var a:Number=i*Math.PI/4;
+               g.lineStyle(3,0xFFFFFF);
+               hfxAPaintArc106(g,64,64,54,a+.08,a+.64,10);
+               g.moveTo(64+45*Math.cos(a),64+45*Math.sin(a));
+               g.lineTo(64+60*Math.cos(a),64+60*Math.sin(a));
+            }
+         }
+         else
+         {
+            g.beginFill(0xFFFFFF); g.moveTo(4,64); g.curveTo(58,62,64,12);
+            g.curveTo(70,62,124,64); g.curveTo(70,66,64,116);
+            g.curveTo(58,66,4,64); g.endFill();
+         }
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
+         bmp.draw(shape);
+         return bmp;
+      }
+
+      private static function rakanSprites(id:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array,p:Object) : void
+      {
+         var q:Number=hfxClamp106(t/rakanLife(id,p));
+         var fade:Number=Math.min(1,(1-q)*3);
+         var open:Number=hfxOut106(q);
+         var gold:uint=0xFFDA79;
+         var ice:uint=0x62EFFF;
+         var rose:uint=0xFF68B1;
+         var i:int;
+         var a:Number;
+         var radius:Number;
+         var size:Number;
+         var x:Number;
+         var y:Number;
+         if(id=="dash" || id=="return" || id=="pull")
+         {
+            var heading:Number=Math.atan2(ty-sy,tx-sx);
+            var tint:uint=id=="return" ? 0x69FFD6 : id=="pull" ? gold : ice;
+            for(i=0;i<13;i++)
+            {
+               var u:Number=q-i*.034;
+               if(u<0) break;
+               var progress:Number=hfxOut106(u);
+               var bend:Number=Math.sin(progress*Math.PI)*Math.sin(i*.74)*19;
+               x=sx+(tx-sx)*progress-Math.sin(heading)*bend;
+               y=sy+(ty-sy)*progress+Math.cos(heading)*bend;
+               size=(1-i/14)*fade;
+               hfxPut106(out,"glow",x,y,.54,.22,heading,size*.62,tint);
+               if(i%3==0) hfxPut106(out,"plume",x,y,.39,.31,heading+.4+bend*.026,size,0xFFFFFF,false);
+            }
+            return;
+         }
+         if(id=="rose" || id=="lift")
+         {
+            y=ty-27-44*open;
+            if(id=="rose") hfxPut106(out,"heart",tx,y,.34,.34,.14*Math.sin(q*7),fade,rose,false);
+            for(i=-1;i<=1;i+=2)
+               hfxPut106(out,"spark",tx+i*32,y+14,.09,.44*(1-q),.21*i,fade,id=="rose" ? rose : gold);
+            return;
+         }
+         var gathering:Boolean=id=="gather";
+         var charm:Boolean=id=="quickness" || (gathering && p && p.captain);
+         var guard:Boolean=id=="guard";
+         var healing:Boolean=id=="bloom" || guard;
+         var color:uint=healing ? 0x65FFD7 : charm ? rose : ice;
+         radius=gathering ? 102-68*q*q : guard ? 54+5*open : 27+(charm ? 117 : 86)*open;
+         var opacity:Number=gathering ? .8*q : fade;
+         hfxPut106(out,"halo",tx,ty,radius/54,radius/54,q*1.4,opacity*.83,color,true,guard ? 1 : .56);
+         hfxPut106(out,"glow",tx,ty,.88,.64,0,opacity*(1-q)*.91,color);
+         if(gathering || healing || charm)
+         {
+            var count:int=guard ? 4 : charm ? 12 : 8;
+            for(i=0;i<count;i++)
+            {
+               a=i*Math.PI*2/count+(gathering ? 1.6*q : 1.7*open);
+               x=tx+Math.cos(a)*radius;
+               y=ty+Math.sin(a)*radius*(guard ? 1 : .56);
+               size=guard ? .34 : .27;
+               hfxPut106(out,"plume",x,y,size,size,a+(gathering ? 3.45 : 1.91),opacity,0xFFFFFF,false);
+               hfxPut106(out,"spark",x,y-25*q,.09,.16,a,opacity,gold);
+            }
+         }
+         if(gathering || guard) return;
+         // Paired fans hinge open behind the hit, leaving the center free for damage text.
+         for(var side:int=-1;side<=1;side+=2)
+         {
+            for(i=0;i<5;i++)
+            {
+               a=-1.07+i*.245+.31*open;
+               size=(.32+.54*open)*(1-i*.10)*(healing ? .72 : 1);
+               x=tx+side*(21+53*open)*Math.cos(a);
+               y=ty+54*open*Math.sin(a)-13*q;
+               hfxPut106(out,"plume",x,y,side*size,size,side*(a+.38),fade*.93,0xFFFFFF,false);
+               hfxPut106(out,"spark",x+side*30*open,y-25*q,.09,.19,a,fade,i%2 ? color : gold);
+            }
+         }
+      }
       // END HERO CODE FX 106
 
       // The native Champion Camille kit uses the authored unit definitions.
@@ -23183,11 +23322,44 @@ package com.meng52.game.module.avatar
          return a<b || a==b && unit.abilityIndex<current.abilityIndex;
       }
 
-      private function rakanRetreat(ally:Avatar) : void
+      private function rakanSlide(destination:int, side:int, duration:Number, battle:Object) : void
+      {
+         if(GameMap.currentMap!==battle || !m_fightRes || !m_fightRes.parent) return;
+         if(GameMapLayer.isFastest)
+         {
+            GameMapLayer.gl.addAvatar(this,-1);
+            fightRes.x=GameMapConfig.offsetToPixel(side);
+            fightRes.y=GameMapConfig.posToPixel(destination);
+            return;
+         }
+         var origin:Point=fightRes.localToGlobal(new Point());
+         var layer:GameMapLayer=GameMapLayer.gl;
+         layer.addAvatar(this,-1);
+         var start:Point=fightRes.parent.globalToLocal(origin);
+         fightRes.x=start.x;
+         fightRes.y=start.y;
+         var slide:Tween=new Tween(fightRes,duration,"easeOut");
+         slide.moveTo(GameMapConfig.offsetToPixel(side),GameMapConfig.posToPixel(destination));
+         layer.addTween(slide);
+      }
+
+      private function rakanGlide(lane:int, destination:int, side:int, kind:String, duration:Number, soundKey:String = null) : void
+      {
+         var trail:Object={fixedLaunch:true,launchLane:line,launchPos:pos,launchOffset:offset,p:{flight:duration},soundKey:soundKey};
+         reline(lane,destination,side,0,0,false,duration);
+         if(hp<=0 || ftCastInterrupted106() || GameMapLayer.isFastest) return;
+         trail.lane=line;
+         trail.pos=pos;
+         trail.groundOffset=offset;
+         heroFx106(kind,this,trail);
+         GameMap.actionDelay+=duration;
+      }
+
+      private function rakanRetreat(ally:Avatar, soundKey:String = null) : void
       {
          if(!ally) return;
          var side:int=ally.offset>0 ? -1 : 1;
-         reline(ally.line,ally.pos,ally.offset+side*GameMapConfig.sideOffset/2);
+         rakanGlide(ally.line,ally.pos,ally.offset+side*GameMapConfig.sideOffset/2,"p:return",.23,soundKey);
       }
 
       private function rakanAid(before:int = -1) : void
@@ -23219,7 +23391,7 @@ package com.meng52.game.module.avatar
             var ctx:Object=beginAbilityAttack(owner,"reaction");
             try
             {
-               owner.rakanRetreat(target);
+               owner.rakanRetreat(target,"p:aid");
                target.addPurifyCharges(int(action[10]));
                owner.addPurifyCharges(int(action[10]));
                target.addBuff(RAKAN_SHIELD,int(action[6]),owner.rakanAmount(Number(action[11]),Number(action[12])),0,-1,owner);
@@ -23280,13 +23452,22 @@ package com.meng52.game.module.avatar
          }
          var primary:Avatar=captain ? selected : (rear || backHero) as Avatar;
          var frontPos:int=front.pos;
-         reline(lane,frontPos+direction*250);
+         rakanGlide(lane,frontPos+direction*250,0,"p:dash",captain ? .27 : .21);
          if(hp<=0 || ftCastInterrupted106()) return true;
          var meeting:int=GameMap.currentMap.getFinalPos(otherTeam,lane,frontPos+direction*125);
-         if(primary && primary.hp>0 && primary.line==lane)
-            primary.reline(lane,meeting,-2147483648,0,0,true);
-         if(captain && rear && rear!==primary && rear.hp>0 && rear.line==lane)
-            rear.reline(lane,meeting,-2147483648,0,0,true);
+         var pulls:Array=[];
+         if(primary && primary.hp>0 && primary.line==lane) pulls.push(primary);
+         if(captain && rear && rear!==primary && rear.hp>0 && rear.line==lane) pulls.push(rear);
+         var gather:Number=.22;
+         for each(var pulled:Avatar in pulls)
+         {
+            var origin:int=pulled.pos;
+            var originOffset:int=pulled.offset;
+            pulled.reline(lane,meeting,-2147483648,0,0,true,.22);
+            if(pulled.pos!=origin)
+               heroFx106("p:pull",pulled,{fixedLaunch:true,launchLane:lane,launchPos:origin,launchOffset:originOffset,
+                  lane:lane,pos:pulled.pos,p:{flight:.22},soundHandled:true});
+         }
 
          var victims:Array=[];
          for each(foe in foes)
@@ -23296,12 +23477,17 @@ package com.meng52.game.module.avatar
             if(foe===primary || captain && foe===rear) continue;
             var step:int=Math.max(0,(frontPos-foe.pos)*direction);
             if(captain) step=Math.min(int(action[4]),step);
-            if(step>0) foe.checkMove(true,step,null,-1,true);
+            if(step>0) gather=Math.max(gather,foe.checkMove(true,step,null,-1,true));
          }
-         for each(foe in victims)
-         {
-            if(hp<=0 || ftCastInterrupted106()) return true;
-            if(foe.hp<=0 || foe.line!=lane) continue;
+         if(hp<=0 || ftCastInterrupted106()) return true;
+         heroFx106("p:gather",this,{lane:lane,pos:meeting,p:{flight:gather,captain:captain}});
+         if(!GameMapLayer.isFastest) GameMap.actionDelay+=gather;
+         heroFx106(captain ? "p:quickness" : "p:entrance",this,{lane:lane,pos:meeting});
+         var interrupted:Boolean=false;
+         resolveAreaImpact106(victims,function(foe:Avatar):void {
+            if(interrupted || hp<=0 || ftCastInterrupted106()) { interrupted=true; return; }
+            if(foe.hp<=0 || foe.line!=lane) return;
+            if(!captain) heroFx106("p:lift",foe,{soundHandled:true});
             var raw:Number=captain ? rakanAmount(Number(action[6]),Number(action[5])) : rakanAmount(0,Number(action[4]));
             ftHit106(foe,0,2,TIMED_HIT_FX106,0,raw*heroSkillOutputRate104());
             if(captain)
@@ -23314,7 +23500,8 @@ package com.meng52.game.module.avatar
                abilityControl(foe,"stun",int(action[6]));
                abilityControl(foe,"weak",int(action[8]),Number(action[7])/(1-Number(action[7])));
             }
-         }
+         });
+         if(interrupted) return true;
          if(!captain && primary && primary.hp>0 && primary.line==lane)
             for(var layer:int=0;layer<int(action[14]);++layer) abilityControl(primary,"curse",1);
          if(hp<=0 || ftCastInterrupted106()) return true;
@@ -23322,12 +23509,13 @@ package com.meng52.game.module.avatar
          var anchor:Avatar=null;
          for each(var friend:Avatar in rakanAllies())
             if(friend.line==lane && (!captain || rakanHero(friend)) && rakanLowerHp(friend,anchor)) anchor=friend;
+         if(!GameMapLayer.isFastest) GameMap.actionDelay+=.10;
          rakanRetreat(anchor);
          if(hp<=0 || ftCastInterrupted106()) return true;
          var allies:Array=[this].concat(rakanAllies());
-         for each(friend in allies)
-         {
-            if(friend.line!=line) continue;
+         heroFx106("p:bloom",this);
+         resolveAreaImpact106(allies,function(friend:Avatar):void {
+            if(friend.line!=line) return;
             if(captain)
             {
                friend.addPurifyCharges(int(action[10]));
@@ -23337,7 +23525,7 @@ package com.meng52.game.module.avatar
             }
             else if(Math.abs(friend.pos-pos)<=Number(action[13]))
                friend.injured(rakanAmount(Number(action[9]),Number(action[10])),1,DisplayTools.getAttrs("FX60_HEAL"),4,this,false,this);
-         }
+         });
          if(!captain && anchor && anchor.hp>0)
             anchor.addBuff(RAKAN_SHIELD,int(action[8]),rakanAmount(Number(action[11]),Number(action[12])),0,-1,this);
          return true;
@@ -29002,6 +29190,9 @@ package com.meng52.game.module.avatar
          }
          if(_loc9_)
          {
+            if(param1==RAKAN_SHIELD) heroFx106("p:guard",this,{soundHandled:source!==this});
+            if(param1=="charm" && source && source.rakanAction(source.skill1,"quickness"))
+               heroFx106("p:rose",this,{soundHandled:true});
             if(source && source !== this && source.team == team && rangedKind106() == "lucian" &&
                (isShield || ["strong","steel","armor","hitup","fleeup","critup","toughup"].indexOf(param1) >= 0))
                abilityState.masterVigilance = int(abilityState.masterVigilance)+1;
@@ -31525,7 +31716,7 @@ package com.meng52.game.module.avatar
          }
       }
 
-      public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false) : void
+      public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false, glideTime:Number = 0) : void
       {
          if(abilityState && (abilityState.sixTurret105 || !forced && abilityState.empyreanChannel)) return;
          if(forced && abilityState.channel && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
@@ -31580,21 +31771,29 @@ package com.meng52.game.module.avatar
             offset = param3;
          }
          var _loc7_:GameMapLayer = GameMapLayer.gl;
-         var _loc9_:Tween = new Tween(fightRes,2.8 / 6,"easeInOut");
-         _loc9_.delay = GameMap.actionDelay + param5;
-         _loc9_.scaleTo(0);
-         _loc7_.addTween(_loc9_);
-         _loc7_.delayCall(refreshReline,2.8 / 2 + GameMap.actionDelay + param4,line,pos,offset);
-         var _loc8_:Tween = new Tween(fightRes,2.8 / 6,"easeInOut");
-         _loc8_.delay = GameMap.actionDelay + 2.8 / 2 + param4 + 0.1 + param5;
-         _loc8_.scaleTo(getScale());
-         _loc7_.addTween(_loc8_);
-         _loc10_.par = _loc7_.effectLayer;
-         _loc7_.delayCall(DisplayTools.addEffects,GameMap.actionDelay + param5,_loc10_);
-         _loc10_ = DisplayTools.getAttrs("RE_LINE_IN_EFF_" + team);
-         _loc10_.a1 = this;
-         _loc10_.par = _loc7_.effectLayer;
-         _loc7_.delayCall(DisplayTools.addEffects,GameMap.actionDelay + param4 + param5 + 2.8 / 2,_loc10_);
+         if(glideTime>0)
+         {
+            // Reparent at launch while preserving screen coordinates across lanes.
+            _loc7_.delayCall(rakanSlide,GameMap.actionDelay,pos,offset,glideTime,GameMap.currentMap);
+         }
+         else
+         {
+            var _loc9_:Tween = new Tween(fightRes,2.8 / 6,"easeInOut");
+            _loc9_.delay = GameMap.actionDelay + param5;
+            _loc9_.scaleTo(0);
+            _loc7_.addTween(_loc9_);
+            _loc7_.delayCall(refreshReline,2.8 / 2 + GameMap.actionDelay + param4,line,pos,offset);
+            var _loc8_:Tween = new Tween(fightRes,2.8 / 6,"easeInOut");
+            _loc8_.delay = GameMap.actionDelay + 2.8 / 2 + param4 + 0.1 + param5;
+            _loc8_.scaleTo(getScale());
+            _loc7_.addTween(_loc8_);
+            _loc10_.par = _loc7_.effectLayer;
+            _loc7_.delayCall(DisplayTools.addEffects,GameMap.actionDelay + param5,_loc10_);
+            _loc10_ = DisplayTools.getAttrs("RE_LINE_IN_EFF_" + team);
+            _loc10_.a1 = this;
+            _loc10_.par = _loc7_.effectLayer;
+            _loc7_.delayCall(DisplayTools.addEffects,GameMap.actionDelay + param4 + param5 + 2.8 / 2,_loc10_);
+         }
          skin2Moved();
          rangedMoved106(_loc6_,rangedOldPos,forced,_loc6_ != line || (team == 1 ? pos < rangedOldPos : pos > rangedOldPos));
          if(_loc6_ != param1 && !forced)

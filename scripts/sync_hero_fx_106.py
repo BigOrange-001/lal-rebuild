@@ -12,7 +12,7 @@ import json
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ['hero_sound_106.aspart', 'hero_fx_core_106.aspart', 'volley_art_106.aspart', 'volley_fx_106.aspart', 'kaisa_rain_fx_106.aspart', 'champion_kaisa_fx_106.aspart',
            'champion_camille_fx_106.aspart', 'big_fish_fx_106.aspart', 'fighter_tank_fx_106.aspart', 'hero_fx_a_106.aspart', 'hero_fx_b_106.aspart', 'hero_fx_c_106.aspart',
-           'hero_fx_d_106.aspart', 'hero_fx_e_106.aspart', 'empyrean_varus_fx_106.aspart', 'laughing_batman_fx_106.aspart', 'senna_fx_106.aspart', 'corporate_mundo_fx_106.aspart', 'rune_wars_volibear_fx_106.aspart']
+           'hero_fx_d_106.aspart', 'hero_fx_e_106.aspart', 'empyrean_varus_fx_106.aspart', 'laughing_batman_fx_106.aspart', 'senna_fx_106.aspart', 'corporate_mundo_fx_106.aspart', 'rune_wars_volibear_fx_106.aspart', 'champion_rakan_fx_106.aspart']
 START = '      // BEGIN HERO CODE FX 106\n'
 END = '      // END HERO CODE FX 106\n'
 NATIVE_HOOK = """         var volleyCtx:Object=currentAbilityAttack();

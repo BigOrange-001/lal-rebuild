@@ -151,5 +151,85 @@
     ],
     "accent_seconds": 0.04,
     "duration_seconds": 0.38
+  },
+  "p:dash": {
+    "bank": "Rakan_Skin04",
+    "events": [
+      "Play_sfx_RakanSkin04_RakanW_OnCast",
+      "Play_sfx_RakanSkin04_RakanECast_OnCast"
+    ],
+    "accent_seconds": 0.028,
+    "duration_seconds": 0.22,
+    "recipe": "scripts/render_champion_rakan_sound.py"
+  },
+  "p:entrance": {
+    "bank": "Rakan_Skin04",
+    "events": [
+      "Play_sfx_RakanSkin04_RakanWCast_hit",
+      "Play_sfx_RakanSkin04_RakanWCast_cast"
+    ],
+    "accent_seconds": 0.052,
+    "duration_seconds": 0.4,
+    "recipe": "scripts/render_champion_rakan_sound.py"
+  },
+  "p:quickness": {
+    "bank": "Rakan_Skin04",
+    "events": [
+      "Play_sfx_RakanSkin04_RakanRDebuff_hit_champ",
+      "Play_sfx_RakanSkin04_RakanR_OnCast"
+    ],
+    "accent_seconds": 0.038,
+    "duration_seconds": 0.59,
+    "recipe": "scripts/render_champion_rakan_sound.py"
+  },
+  "p:return": {
+    "bank": "Rakan_Skin04",
+    "events": [
+      "Play_sfx_RakanSkin04_RakanECast_OnCast",
+      "Play_sfx_RakanSkin04_RakanQMark_buffactivate_healcharge"
+    ],
+    "accent_seconds": 0.091,
+    "duration_seconds": 0.23,
+    "recipe": "scripts/render_champion_rakan_sound.py"
+  },
+  "p:bloom": {
+    "bank": "Rakan_Skin04",
+    "events": [
+      "Play_sfx_RakanSkin04_RakanQMark_buffdeactivate_heal",
+      "Play_sfx_RakanSkin04_RakanEShield_OnBuffActivate"
+    ],
+    "accent_seconds": 0.126,
+    "duration_seconds": 0.46,
+    "recipe": "scripts/render_champion_rakan_sound.py"
+  },
+  "p:guard": {
+    "bank": "Rakan_Skin04",
+    "events": [
+      "Play_sfx_RakanSkin04_RakanPassiveReady_shield",
+      "Play_sfx_RakanSkin04_RakanEShield_OnBuffActivate"
+    ],
+    "accent_seconds": 0.023,
+    "duration_seconds": 0.24,
+    "recipe": "scripts/render_champion_rakan_sound.py"
+  },
+  "p:gather": {
+    "bank": "Rakan_Skin04",
+    "events": [
+      "Play_sfx_RakanSkin04_RakanWCast_cast",
+      "Play_sfx_RakanSkin04_RakanR_buffactivate_trail"
+    ],
+    "accent_seconds": 0.053,
+    "duration_seconds": 0.225,
+    "recipe": "scripts/render_champion_rakan_sound.py"
+  },
+  "p:aid": {
+    "bank": "Rakan_Skin04",
+    "events": [
+      "Play_sfx_RakanSkin04_RakanECastXaya_OnCast",
+      "Play_sfx_RakanSkin04_RakanQMark_buffdeactivate_heal"
+    ],
+    "accent_seconds": 0.124,
+    "duration_seconds": 0.245,
+    "recipe": "scripts/render_champion_rakan_sound.py"
   }
 }

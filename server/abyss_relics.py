@@ -10,21 +10,30 @@ SUBSTATS = {'hp':('生命',.06,.12), 'ap':('攻击',.04,.08),
             'de_ph':('物防',.06,.12), 'de_ma':('魔防',.06,.12),
             'hit':('精准',.2,.5), 'flee':('闪避',.2,.5),
             'crit':('暴击',.2,.5), 'tough':('韧性',.2,.5)}
-A_TYPES = (8,9,10,11,13,20)
+RELIC_SCHEMA = 2
+A_TYPES = (8, 9, 10, 11, 13, 20, 21, 22, 23, 24)
 NAMES = ['不灭圣盾','先声夺人','坚守誓约','复苏之羽','荆棘之躯','疾风步','嗜血',
-         '破军','斩首','余烬','剧毒','碎盾','寒霜','圣佑','坚城','统御','同心','召唤契约','时之沙','真理之刃']
+         '破军','斩首','余烬','剧毒','碎盾','寒霜','圣佑','坚城','统御','同心','召唤契约','时之沙','真理之刃',
+         '碎甲','禁魔','噬咒','贯星','孤影','渐入佳境','凯旋','急袭','净魂宝珠','溢彩圣杯',
+         '圣盾锋芒','爆裂晶甲','狂澜裁决','刚毅铁壁','浴血奋战','生生不息','丰碑','洞察','英灵遗愿','血誓狂怒']
 
 
 def main_effect(kind, ancient=False):
     factor = 1.25 if ancient and kind!=19 else 1
     values = {1:1,2:1,3:0,4:.5,5:.2,6:.1,7:.25,8:.4,9:.6,10:.4,11:.4,
-              12:1,13:.2,14:.5,15:.06,16:.06,17:.15,18:.35,19:2,20:.4}
+              12:1,13:.2,14:.5,15:.06,16:.06,17:.15,18:.35,19:2,20:.4,
+              21:.24,22:.24,23:.6,24:.32,25:.28,26:.1,27:.2,28:.24,29:.2,30:.6,
+              31:.24,32:.16,33:.2,34:.4,35:.04,36:.12,37:.08,38:.12,39:.24,40:.1}
     value = values[kind]*factor
     if kind==12 and ancient: value=1.5  # Authored 2.5x total shield damage.
-    return {'id':kind,'ancient':bool(ancient and kind!=19),'value':value,
+    effect = {'id':kind,'ancient':bool(ancient and kind!=19),'value':value,
             'shield_rate':.25 if kind==3 and ancient else 0,
-            'duration':3 if kind in (1,3) else 2 if kind in (10,11) else 1 if kind==13 else 0,
-            'per_round':2 if kind==6 else 0, 'threshold':.5 if kind in (3,8,9) else 0}
+            'duration':3 if kind in (1,3) else 2 if kind in (10,11,21,29,30) else 1 if kind in (13,22) else 0,
+            'per_round':2 if kind==6 else 1 if kind in (27,32) else 0,
+            'threshold':.5 if kind in (3,8,9) else .3 if kind==34 else 0}
+    if kind == 30:
+        effect['cap_rate'] = .5 if ancient else .4
+    return effect
 
 
 def main_text(effect):
@@ -51,6 +60,26 @@ def main_text(effect):
         18:f'召唤物继承面板提高{percent}。',
         19:'大招准备减少2。',
         20:f'小技能{percent}伤害转为真实伤害。',
+        21:f'小技能附加破甲，持续2回合，物防与魔防降低{percent}。',
+        22:f'小技能有{percent}概率沉默目标1回合。',
+        23:f'小技能有{percent}概率对目标施加1层诅咒。',
+        24:f'小技能无视目标{percent}物防与魔防。',
+        25:f'同路无其他友军存活时，自身伤害提高{percent}。',
+        26:f'第2回合起每回合自身伤害提高{percent}，最多叠加4层。',
+        27:f'击败敌方后恢复{percent}生命上限并使小技能冷却减少1，每回合最多1次。',
+        28:f'小技能初始准备置为0，且第1回合小技能伤害提高{percent}。',
+        29:f'登场时获得2层净化，并获得{percent}生命上限的护盾，持续2回合。',
+        30:f'自身过量治疗的{percent}转为目标2回合护盾，单次不超过目标{effect.get("cap_rate", 0)*100:g}%生命上限。',
+        31:f'自身持有护盾期间，造成的伤害提高{percent}。',
+        32:f'自身护盾被敌方攻击击破时，对攻击者造成{percent}自身生命上限的附加伤害，每回合最多1次。',
+        33:f'自身直接攻击触发暴击时，该次伤害额外提高{percent}。',
+        34:f'受到单次直接伤害超过自身30%生命上限时，超出部分的伤害降低{percent}。',
+        35:f'自身每损失10%生命，造成的伤害提高{percent}。',
+        36:f'自身回合开始时恢复已损失生命的{percent}。',
+        37:f'作为队长时，全队生命上限提高{percent}。',
+        38:f'作为队长时，全队精准与暴击提高{percent}。',
+        39:f'每场首次阵亡时，为全体存活友军恢复{percent}自身生命上限的生命并赋予1层净化。',
+        40:f'每有1名友军阵亡，自身伤害提高{percent}，最多叠加4层。',
     }
     return ('*' if effect['ancient'] else '')+texts[kind]
 
@@ -72,7 +101,7 @@ def roll_substats(rng, cfg):
 
 
 def new_relic(cfg, rng, kind=None, item_id=None):
-    kind = rng.randint(1,20) if kind is None else kind
+    kind = rng.randint(1,len(NAMES)) if kind is None else kind
     ancient = rng.random()<rules(cfg)['ancient_chance'] and kind!=19
     effect = main_effect(kind,ancient)
     return {'id':item_id or 'relic-'+secrets.token_hex(12),'type':'relic','relic_id':kind,
@@ -200,13 +229,13 @@ def ensure_relic_skill_variants(document):
 
 def apply_relic_config(document):
     cfg = document.get('cfg',document)
-    if cfg.get('system_simple',{}).get('abyss_relic_schema')==1: return document
+    if cfg.get('system_simple',{}).get('abyss_relic_schema')==RELIC_SCHEMA: return document
     ensure_relic_skill_variants(document)
     simple = cfg.setdefault('system_simple',{})
-    simple['abyss_relic_schema'] = 1
+    simple['abyss_relic_schema'] = RELIC_SCHEMA
     simple['abyss_relic_types'] = [{'id':kind,'name':NAMES[kind-1],
         'class':'A' if kind in A_TYPES else 'B', 'normal':main_effect(kind),
         'text':main_text(main_effect(kind)),'ancient_text':main_text(main_effect(kind,True))}
-        for kind in range(1,21)]
+        for kind in range(1,len(NAMES)+1)]
     simple['abyss_relic_main_power_rate'] = .15
     return document

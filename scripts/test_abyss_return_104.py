@@ -85,7 +85,7 @@ GameMap.currentMap.re.data.fight_kind='formation';mode=0;back();assert.equal(sho
         source = (ROOT / 'client/src/stages/054_PanelCenterPVE.as').read_text('utf-8')
         script = r'''
 const assert=require('node:assert/strict'),noop=()=>{};
-const ABYSS_TAB_104=3;
+const ABYSS_TAB_104=3,WEEKLY_TAB=4,weeklySelected=false;
 const GlobalData={$tempPVE_type_id:2,$maze_BattleId:'M_old',$abyss104:null};
 const GlobalFunction={checkGameFunIsOpenByType:()=>50};
 const changes=[];const panel={$abyssTab104:true,mTabBar:{selectedIndex:0,setChildStatus:noop},

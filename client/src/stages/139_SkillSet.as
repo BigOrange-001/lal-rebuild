@@ -1253,6 +1253,8 @@ package com.meng52.game.module.skill
          abilityHasCast = true;
          abilityCooldownOverride = -1;
          m_cooldownNum = skillSetData.cooldown;
+         var normalOwner104:Avatar = this === avatar.skill0 && avatar.abyssEffect104(27) ? avatar : null;
+         if(normalOwner104) normalOwner104.abyssNormalCastDepth104++;
          try
          {
 
@@ -1998,7 +2000,7 @@ package com.meng52.game.module.skill
                   if(_loc20_.length >= 8 && pendingSourceIndex >= 0 && pendingSourceIndex < actionTargets.length && actionTargets[pendingSourceIndex] is Avatar && Number(_loc20_[2]) >= 0 && Number(_loc20_[4]) > 0 && int(_loc20_[5]) > 0 && int(_loc20_[6]) == 1)
                   {
                      var pendingOrigin:Avatar = actionTargets[pendingSourceIndex] as Avatar;
-                     pendingAreaStrike = {"target":pendingOrigin,"line":pendingOrigin.line,"pos":pendingOrigin.pos,"coeff":Number(_loc20_[2]),"type":int(_loc20_[3]),"radius":Avatar.skillAreaRadius(Number(_loc20_[4])),"maxTargets":int(_loc20_[5]),"rounds":int(_loc20_[6]),"effect":String(_loc20_[7])};
+                     pendingAreaStrike = {"abyssRelicContext104":Avatar.abyssCaptureContext104(avatar),"target":pendingOrigin,"line":pendingOrigin.line,"pos":pendingOrigin.pos,"coeff":Number(_loc20_[2]),"type":int(_loc20_[3]),"radius":Avatar.skillAreaRadius(Number(_loc20_[4])),"maxTargets":int(_loc20_[5]),"rounds":int(_loc20_[6]),"effect":String(_loc20_[7])};
                   }
                   break;
                case "recast_on_kill":
@@ -2822,6 +2824,11 @@ package com.meng52.game.module.skill
             if(abilityCooldownOverride >= 0) m_cooldownNum = abilityCooldownOverride;
             if(modCastCompleted && avatar && avatar.hp > 0 && wholeAttack.sixGabrielCooldown105 != null)
                m_cooldownNum = int(wholeAttack.sixGabrielCooldown105);
+            if(normalOwner104 && --normalOwner104.abyssNormalCastDepth104 == 0 && normalOwner104.abyssCdRefund104)
+            {
+               m_cooldownNum = Math.max(-1,m_cooldownNum - normalOwner104.abyssCdRefund104);
+               normalOwner104.abyssCdRefund104 = 0;
+            }
          }
       }
 
@@ -3754,7 +3761,12 @@ package com.meng52.game.module.skill
          {
             _loc7_ = Math.max(0,_loc2_.length - 1);
             _loc7_ = int(_loc8_.type) == 3 ? Avatar.trueSkillCoefficient104(Number(_loc8_.coeff)) : Number(_loc8_.coeff);
-            avatar.attackAimList(_loc2_,int(_loc8_.type),_loc7_,Math.max(0,_loc2_.length - 1),String(_loc8_.effect),false,null,GameMapConfig.LINE_POS + 1);
+            var context:Object = _loc8_.abyssRelicContext104 ? Avatar.beginAbilityAttack(avatar,"active") : null;
+            if(context) Avatar.abyssRestoreContext104(context,_loc8_.abyssRelicContext104);
+            try {
+               avatar.attackAimList(_loc2_,int(_loc8_.type),_loc7_,Math.max(0,_loc2_.length - 1),String(_loc8_.effect),false,null,GameMapConfig.LINE_POS + 1);
+            }
+            finally { if(context) Avatar.endAbilityAttack(context); }
          }
       }
 

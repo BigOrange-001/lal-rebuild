@@ -571,13 +571,16 @@ class SixStarFtaBattle:
         super()._resolve_lethal(target)
 
     def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None,
-                 receipt=None, fixed_recovery=False, derived=False):
-        amount = self.six_fta_incoming(target, amount, damage_type, source, dot_kind)
+                 receipt=None, fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
+        from abyss_equip_passives import DERIVED_ORIGINS
+        if getattr(self,'_equip_origin',None) not in DERIVED_ORIGINS:
+            amount = self.six_fta_incoming(target, amount, damage_type, source, dot_kind)
         before = target.get('hp', 0)
         shield_before = self._buff_value(target, 'shield')
         result = super()._injured(target, amount, damage_type=damage_type, source=source,
                                   dot_kind=dot_kind, receipt=receipt,
-                                  fixed_recovery=fixed_recovery, derived=derived)
+                                  fixed_recovery=fixed_recovery, derived=derived, is_crit=is_crit,
+                                  ignore_toughness=ignore_toughness)
         if damage_type not in (0, 4, 5):
             lost = max(0, before - max(0, target.get('hp', 0)))
             taken = lost + max(0, shield_before - self._buff_value(target, 'shield'))
@@ -599,13 +602,13 @@ class SixStarFtaBattle:
             self.six_fta_renek_enemy_sustain(unit)
         return result
 
-    def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0):
+    def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0, *, shield_hit=False):
         if owner is not None:
             if event == 'death':
                 self.six_fta_notify_death(owner)
             elif not self._buff(owner, 'camille_wild'):
                 self.six_fta_event(owner, event, source, target, amount, overheal)
-        return super()._emit_mod_event(owner, event, source, target, amount, overheal)
+        return super()._emit_mod_event(owner,event,source,target,amount,overheal,shield_hit=shield_hit)
 
     def death(self, unit):
         self.six_fta_notify_death(unit)

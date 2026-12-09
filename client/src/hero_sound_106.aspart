@@ -8,7 +8,7 @@
       private static var hSoundChannels106:Array = [];
 
       private static const heroFinisherAudio106:Object = {
-         "r:ult":true,"u:ult":true,"empyrean:pierce":true,"s:dawn":true,"a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
+         "p:entrance":true,"p:quickness":true,"r:ult":true,"u:ult":true,"empyrean:pierce":true,"s:dawn":true,"a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
          "b:cait_snipe":true,"b:lee_kick":true,"c:yult2":true,"c:wflood":true,"c:estar4":true,
          "b:zed_burst":true,"b:morde_rise":true,"b:kayle_ascend":true,"d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
          "e:anova":true,"e:kjudge":true,"e:gshell":true,"m:fmvp":true,"f:crash":true,

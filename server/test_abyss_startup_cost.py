@@ -2,13 +2,25 @@ import copy
 import unittest
 
 from pyamf import remoting
-from abyss_relics import apply_relic_config, variant_id
+from abyss_relics import A_TYPES, apply_relic_config, variant_id
 from config_fingerprint import fingerprint_config
 from mod_schema import digest
 from native_skill_snapshot import _native_skill_snapshot
 
 
 class RelicConfigurationCostTests(unittest.TestCase):
+    def test_schema_one_expands_configuration_and_changes_fingerprint(self):
+        doc = self.document()
+        doc['cfg']['system_simple']['abyss_relic_schema'] = 1
+        before = digest(fingerprint_config(doc))
+        apply_relic_config(doc)
+        simple = doc['cfg']['system_simple']
+        self.assertEqual(simple['abyss_relic_schema'],2)
+        self.assertEqual([row['id'] for row in simple['abyss_relic_types']],list(range(1,41)))
+        self.assertEqual([row['id'] for row in simple['abyss_relic_types'] if row['class']=='A'],list(A_TYPES))
+        self.assertEqual(len(doc['cfg']['skill']),21)
+        self.assertNotEqual(before,digest(fingerprint_config(doc)))
+
     def test_missing_normal_skills_do_not_break_other_relic_variants(self):
         doc = self.document()
         doc['cfg']['avatar']['A_1002_5'] = {'pl': [0] * 10 + [None]}

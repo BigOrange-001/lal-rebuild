@@ -7,6 +7,9 @@ from contextlib import contextmanager
 from combat_math import to_int
 
 
+DERIVED_ORIGINS = ('relic_reflect', 'relic_burst')
+
+
 def effects(unit):
     if not unit or unit.get('abyss_standardized'): return []
     return unit.get('equip_passives') or []
@@ -39,15 +42,24 @@ def initialize(battle):
         for unit in roster: unit['_team'] = roster
         captains = [u for u in roster if u.get('leader') and u.get('hp',0)>0]
         for captain in captains:
-            for kind in (15,16):
+            for kind in (15,16,37,38):
                 affix = effect(captain,kind)
                 if not affix: continue
+                value = affix['value']
                 for target in roster:
+                    if target.get('abyss_standardized'): continue
                     if kind==15:
-                        target['_equip_reduction'] = 1-(1-target.get('_equip_reduction',0))*(1-affix['value'])
+                        target['_equip_reduction'] = 1-(1-target.get('_equip_reduction',0))*(1-value)
+                    elif kind==16:
+                        target['ap'] = int(target['ap']*(1+value))
+                    elif kind==37:
+                        target['hp_max'] = int(target['hp_max']*(1+value))
+                        target['hp'] = min(target['hp_max'],int(target['hp']*(1+value)))
                     else:
-                        target['ap'] = int(target['ap']*(1+affix['value']))
-                    trace(battle,'captain_aura',captain,target,kind=kind,value=affix['value'])
+                        stats = target.setdefault('new_4attrs',{})
+                        for key in ('hit','crit'):
+                            stats[key] = int(stats.get(key,0)*(1+value))
+                    trace(battle,'captain_aura',captain,target,kind=kind,value=value)
         for unit in roster:
             for affix in effects(unit):
                 kind = affix['id']
@@ -57,6 +69,13 @@ def initialize(battle):
                     preparation = int((unit['leader_skill'].get('pl') or [0])[0])
                     unit['_skill_cd_leader'] = max(0,preparation-2)
                     trace(battle,'leader_preparation',unit,value=unit['_skill_cd_leader'])
+                elif kind==28 and unit.get('skill'):
+                    unit['_skill_cd'] = 0
+                    trace(battle,'normal_preparation',unit,value=0)
+                elif kind==29:
+                    for _ in range(2):
+                        battle._add_buff(unit,'purify',1,0,source=unit)
+                    shield(battle,unit,unit,int(unit['hp_max']*affix['value']),2,'purify_shield')
 
 
 def shield(battle, source, target, amount, duration, event):
@@ -86,12 +105,14 @@ def active_normal(battle, source):
 @contextmanager
 def casting(battle, owner, slot):
     if not hasattr(battle,'_equip_casts'): battle._equip_casts=[]
-    entry = {'owner':owner,'slot':slot,'affix':(owner.get(slot) or {}).get('abyss_relic_A'), 'hit':set()}
-    existing = {id(v) for u in battle.a+battle.b for v in (u.get('_ability') or {}).values() if isinstance(v,dict)} if entry['affix'] else set()
+    affix = (owner.get(slot) or {}).get('abyss_relic_A')
+    entry = {'owner':owner,'slot':slot,'affix':affix,'hit':set()}
+    capture = slot=='skill' and (affix or effect(owner,28))
+    existing = {id(v) for u in battle.a+battle.b for v in (u.get('_ability') or {}).values() if isinstance(v,dict)} if capture else set()
     battle._equip_casts.append(entry)
     try: yield
     finally:
-        if entry['affix'] and slot=='skill':
+        if capture:
             for unit in battle.a+battle.b:
                 for key,value in (unit.get('_ability') or {}).items():
                     if isinstance(value,dict) and id(value) not in existing and (
@@ -104,12 +125,12 @@ def casting(battle, owner, slot):
 
 @contextmanager
 def delayed_cast(battle, owner, data):
-    if not data.get('_equip_affix'):
+    if '_equip_affix' not in data:
         yield
         return
     if not hasattr(battle,'_equip_casts'):battle._equip_casts=[]
     battle._equip_casts.append({'owner':owner,'slot':'skill','affix':data['_equip_affix'],
-                               'hit':data.setdefault('_equip_hits',set())})
+                               'hit':data.setdefault('_equip_hits',set()),'delayed':True})
     try: yield
     finally: battle._equip_casts.pop()
 
@@ -120,24 +141,58 @@ def conversion(battle, source):
     return affix['value'] if affix and affix['id']==20 else 0
 
 
-def modify_damage(battle, source, target, amount, damage_type, dot_kind):
+def penetration(battle, source):
+    ctx = active_normal(battle,source)
+    affix = ctx['affix'] if ctx else None
+    return affix['value'] if affix and affix['id']==24 else 0
+
+
+def roster_for(battle, unit):
+    return battle.a if battle._team_number(unit)==1 else battle.b
+
+
+def modify_damage(battle, source, target, amount, damage_type, dot_kind, is_crit=False, derived=False):
     before = amount
-    if source:
+    derived_relic = getattr(battle,'_equip_origin',None) in DERIVED_ORIGINS
+    direct = damage_type in (1,2,3) and not dot_kind
+    if source and not derived_relic:
+        round_index = battle.round_index
+        ctx = active_normal(battle,source) if direct else None
         affix = effect(source,2)
-        if affix and battle.round_index==0: amount=to_int(amount*(1+affix['value']))
-        affix = effect(source,17)
-        if affix:
+        if affix and round_index==0: amount = to_int(amount*(1+affix['value']))
+        affix = effect(source,26)
+        if affix and round_index>=1: amount = to_int(amount*(1+affix['value']*min(4,round_index)))
+        affix = effect(source,28)
+        if affix and round_index==0 and ctx: amount = to_int(amount*(1+affix['value']))
+        teamwork, lone = effect(source,17), effect(source,25)
+        if teamwork or lone:
             count = sum(u is not source and u.get('hp',0)>0 and u.get('line')==source.get('line')
-                        for u in (battle.a if battle._team_number(source)==1 else battle.b))
-            amount = to_int(amount*(1+affix['value']*count))
-        ctx = active_normal(battle,source)
+                        for u in roster_for(battle,source))
+            if teamwork and count: amount = to_int(amount*(1+teamwork['value']*count))
+            if lone and not count: amount = to_int(amount*(1+lone['value']))
+        affix = effect(source,31)
+        if affix and battle._buff_value(source,'shield')>0: amount = to_int(amount*(1+affix['value']))
+        affix = effect(source,35)
+        if affix:
+            hp_max = source['hp_max']
+            steps = min(9,max(0,int((hp_max-max(0,source['hp']))*10//max(1,hp_max))))
+            if steps: amount = to_int(amount*(1+affix['value']*steps))
+        affix = effect(source,40)
+        if affix and (stacks := min(4,source.get('_equip_ally_deaths',0))):
+            amount = to_int(amount*(1+affix['value']*stacks))
+        affix = effect(source,33)
+        if affix and is_crit and direct: amount = to_int(amount*(1+affix['value']))
         affix = ctx['affix'] if ctx else None
-        if affix and damage_type in (1,2,3) and not dot_kind:
+        if affix:
             ratio = target.get('hp',0)/max(1,target.get('hp_max',1))
             if affix['id']==8 and ratio>.5 or affix['id']==9 and ratio<.5:
                 amount = to_int(amount*(1+affix['value']))
     reduction = target.get('_equip_reduction',0) if not target.get('abyss_standardized') else 0
     amount = to_int(amount*(1-reduction)) if reduction else amount
+    affix = effect(target,34)
+    if affix and direct and not derived and not derived_relic and source is not None and battle._team_number(source)!=battle._team_number(target):
+        cap = to_int(target['hp_max']*.3)
+        if amount>cap: amount = cap+to_int((amount-cap)*(1-affix['value']))
     if amount!=before:trace(battle,'damage_adjust',source or target,target,before=before,after=amount)
     return amount
 
@@ -147,16 +202,80 @@ def shield_multiplier(source):
     return 1+affix['value'] if affix else 1
 
 
-def on_event(battle, owner, event):
-    if event!='dodge' or not owner or owner.get('hp',0)<=0: return
-    affix = effect(owner,6)
-    if not affix: return
-    state = owner.setdefault('_equip_dodge',{'round':-1,'count':0})
+def use_round_charge(battle, owner, key, limit):
+    state = owner.setdefault(key,{'round':-1,'count':0})
     if state['round']!=battle.round_index: state.update(round=battle.round_index,count=0)
-    if state['count']>=2: return
+    if state['count']>=limit: return False
     state['count'] += 1
-    # No duration was authored for Windstep; use the native default 2 turns.
-    shield(battle,owner,owner,int(owner['hp_max']*affix['value']),2,'dodge_shield')
+    return True
+
+
+def turn_regen(battle, unit):
+    affix = effect(unit,36)
+    if not affix or unit['hp']<=0: return
+    amount = int(max(0,unit['hp_max']-unit['hp'])*affix['value'])
+    if amount>0:
+        with origin(battle,'relic_regen'):
+            healed = -battle._injured(unit,amount,4,source=unit)
+        trace(battle,'turn_regen',unit,amount=amount,healed=healed)
+
+
+def on_event(battle, owner, event, source=None, target=None, amount=0, overheal=0, *, shield_hit=False):
+    if not owner: return
+    if event=='death' and owner.get('hp',0)<=0:
+        on_death(battle,owner)
+        return
+    if owner.get('hp',0)<=0: return
+    if event=='dodge':
+        affix = effect(owner,6)
+        if affix and use_round_charge(battle,owner,'_equip_dodge',2):
+            shield(battle,owner,owner,int(owner['hp_max']*affix['value']),2,'dodge_shield')
+    elif event=='heal_done' and overheal>0 and target and target['hp']>0 and getattr(battle,'_equip_origin',None)!='relic_shield':
+        affix = effect(owner,30)
+        if affix:
+            value = min(int(target['hp_max']*affix['cap_rate']),int(overheal*affix['value']))
+            if value>0: shield(battle,owner,target,value,2,'overheal_shield')
+    elif event=='shield_break' and shield_hit and source and source['hp']>0 and battle._team_number(source)!=battle._team_number(owner):
+        affix = effect(owner,32)
+        if affix and getattr(battle,'_equip_origin',None) not in DERIVED_ORIGINS and use_round_charge(battle,owner,'_equip_burst',1):
+            burst = int(owner['hp_max']*affix['value'])
+            if burst>0:
+                trace(battle,'shield_burst',owner,source,amount=burst,source_tag='relic_burst')
+                with origin(battle,'relic_burst'):
+                    battle._injured(source,burst,3,source=owner,derived=True)
+    elif event=='kill' and target and battle._team_number(target)!=battle._team_number(owner):
+        affix = effect(owner,27)
+        if affix and use_round_charge(battle,owner,'_equip_triumph',1):
+            raw_heal = int(owner['hp_max']*affix['value'])
+            with origin(battle,'relic_triumph'):
+                healed = -battle._injured(owner,raw_heal,4,source=owner)
+            if owner.get('skill'):
+                context = active_normal(battle,owner)
+                if (owner.get('_equip_rearming_normal') and context and not context.get('delayed')
+                        and getattr(battle,'_equip_origin',None) not in DERIVED_ORIGINS):
+                    owner['_equip_cd_refund'] = owner.get('_equip_cd_refund',0)+1
+                else:
+                    owner['_skill_cd'] = max(-1,int(owner.get('_skill_cd',0))-1)
+            trace(battle,'triumph',owner,amount=raw_heal,healed=healed)
+
+
+def on_death(battle, owner):
+    allies = [ally for ally in roster_for(battle,owner) if ally is not owner and ally['hp']>0]
+    affix = effect(owner,39)
+    if affix and not owner.get('_equip_martyr_used'):
+        owner['_equip_martyr_used'] = True
+        amount = int(owner['hp_max']*affix['value'])
+        for ally in allies:
+            if ally['hp']<=0: continue
+            with origin(battle,'relic_martyr'):
+                battle._injured(ally,amount,4,source=owner)
+            if ally['hp']>0: battle._add_buff(ally,'purify',1,0,source=owner)
+        trace(battle,'martyrdom',owner,amount=amount,allies=len(allies))
+    for ally in allies:
+        stacks = ally.get('_equip_ally_deaths',0)
+        if ally['hp']>0 and stacks<4 and effect(ally,40):
+            ally['_equip_ally_deaths'] = stacks+1
+            trace(battle,'blood_oath',ally,owner,stacks=stacks+1)
 
 
 def revive(battle, target):
@@ -187,13 +306,14 @@ def after_damage(battle, source, target, health_damage, shield_damage, damage_ty
             healed = -battle._injured(source,amount,4,source=source)
         trace(battle,'lifesteal',source,amount=amount,healed=healed,source_tag='relic_lifesteal')
     affix = effect(target,5)
-    if (affix and damage_type in (1,2,3) and not dot_kind and
-        getattr(battle,'_equip_origin',None)!='relic_reflect' and
+    derived_relic = getattr(battle,'_equip_origin',None) in DERIVED_ORIGINS
+    if (affix and damage_type in (1,2,3) and not dot_kind and not derived_relic and
         source.get('hp',0)>0 and battle._team_number(source)!=battle._team_number(target)):
         amount = int(total*affix['value'])
         trace(battle,'reflect',target,source,amount=amount,source_tag='relic_reflect')
         with origin(battle,'relic_reflect'):
-            battle._injured(source,amount,3,source=target)
+            battle._injured(source,amount,3,source=target,derived=True)
+    if derived_relic: return
     ctx = active_normal(battle,source)
     affix = ctx['affix'] if ctx else None
     if (not affix or dot_kind or damage_type not in (1,2,3) or
@@ -225,6 +345,19 @@ def after_damage(battle, source, target, health_damage, shield_damage, damage_ty
     elif kind==13 and battle.rng.get_random(1000000)<int(affix['value']*1000000):
         battle._add_buff(target,'stun',1,0,source=source)
         trace(battle,'normal_stun',source,target,duration=1)
+    elif kind==21:
+        apply_status(battle,source,target,'sunder',2,affix['value']/(1-affix['value']))
+        trace(battle,'normal_sunder',source,target,duration=2,rate=affix['value'])
+    elif kind in (22,23) and battle.rng.get_random(1000000)<int(affix['value']*1000000):
+        status = 'silence' if kind==22 else 'curse'
+        apply_status(battle,source,target,status,1,0)
+        trace(battle,'normal_'+status,source,target,**({'duration':1} if kind==22 else {'layers':1}))
+
+
+def apply_status(battle, source, target, status, duration, value):
+    if battle._status_immune(target): return
+    with origin(battle,'relic_status'):
+        battle._add_buff(target,status,duration,value,source=source)
 
 
 def tick_dots(battle, unit):

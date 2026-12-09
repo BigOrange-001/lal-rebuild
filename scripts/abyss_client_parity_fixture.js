@@ -3,45 +3,72 @@
 const assert = require('node:assert/strict');
 const input=JSON.parse(require('node:fs').readFileSync(0,'utf8')),docs=input.docs;
 const methods={},noop=()=>{},int=x=>Math.trunc(Number(x)||0),Tools={toInt:x=>int(Number(Number(x).toFixed(5))),clone:x=>x};
-const trace=noop,GameMapTools={gameTrace:noop};
+int.MAX_VALUE=2147483647;
+const trace=noop,GameMapTools={gameTrace:noop,toPercentage:String};
 const GameMapConfig={LINE_POS:3000,lineToPixel:()=>0,posToPixel:()=>0};
 const GlobalLanguageStr={getLanguageStr:()=>''},DisplayTools={getAttrs:()=>({}),addBullet:noop};
-const GlobalData={$mConfig_simple:{},skillBoo:false};
+const GlobalData={$mConfig_simple:{},skillBoo:false,baseModHeroId:id=>id};
 const layer={delayCall:noop,effectLayer:{},infoLayer:new Proxy({},{get:()=>noop})};
 const GameMapLayer={gl:layer};
 const AvatarData={damageRate:()=>1};
 const SIGN_DAMAGE_RATE=1.5,REAL_DAMAGE_RATE=.5;
+const RAKAN_SHIELD='rakan_shield',RAKAN_SHIELD_PREFIX='rakan_shield_';
+const CURSE_CHARGES_PER_LAYER106=2,CURSE_MAX_LAYERS106=3;
 let MIN_DAMAGE_RATE=.1;
 const ratioDamage104=()=>false;
 const GameMap={roundNum:0,actionDelay:0,damageNum:0,currentAvatar:null,currentMap:null};
 let roster=[],context=null,attack=[],rngCalls=0,attackContexts=0;
-const Random={getRandom:()=>{rngCalls++;return 99;}};
+let randomValue=99;
+const Random={getRandom:()=>{rngCalls++;return randomValue;}};
 const currentAbilityAttack=()=>context;
 const beginAbilityAttack=(owner,kind)=>{attackContexts++;return context={owner,kind};};
 const endAbilityAttack=()=>{context=null;};
-class Buff {constructor(type,round,value){Object.assign(this,{type,round,value});}}
+let buffSequence=0;
+class Buff {
+ constructor(type,round,value){Object.assign(this,{type,round,value,seq:Buff.nextSequence106()});}
+ static nextSequence106(){return ++buffSequence;}
+}
 Buff.LIST_DEBUFF=['stun','silence','weak','sunder','poison','burn','curse','taunt','root'];
+Buff.LIST_BUFF=['shield','strong','steel','armor','bless','purify','hitup','fleeup','critup','toughup'];
 /*METHODS*/
 /*SUMMON_POLICY*/
 const Avatar=methods;
 function unit(data){
  const u={...methods,id:data.aid,abyssToken104:data.instance_id,hp:data.hp,hpMax:data.hp_max,
  ap:data.ap,dePh:data.de_ph,deMa:data.de_ma,line:data.line,pos:data.pos,team:data.team||1,otherTeam:data.team===2?1:2,
- isLeader:!!data.leader,skill0:null,skill1:data.leader_skill?{m_cooldownNum:data.leader_skill.pl[0]}:null,skillB:null,
- buffs:{},abilityState:{},abilitySerial:0,manualSkillDots:{},kaisaRoot104:null,kaisaCast104:0,skin2:{},__avatar:true,avatarData:{signType:0,skill_diff:0},fightRes:{parent:null},offset:0,
- fxPulse104:noop,beginParallelVisualBatch:noop,endParallelVisualBatch:noop,abilityControl:noop,
+ isLeader:!!data.leader,skill0:data.skill?{m_cooldownNum:data.skill.pl[0]}:null,skill1:data.leader_skill?{m_cooldownNum:data.leader_skill.pl[0]}:null,skillB:null,
+ abyssStandardized104:!!data.abyss_standardized,
+ hit:data.new_4attrs?.hit||0,crit:data.new_4attrs?.crit||0,
+ buffs:{},abilityState:{},abilitySerial:0,manualSkillDots:{},kaisaRoot104:null,kaisaCast104:0,skin2:{},__avatar:true,avatarData:{id:data.aid,signType:0,skill_diff:0},fightRes:{parent:null},offset:0,
+ fxPulse104:noop,beginParallelVisualBatch:()=>({animated:{}}),endParallelVisualBatch:noop,setParallelVisualWave:noop,abilityControl:noop,
  abilityFeedback:noop,removeIndependentShields104:noop,
- currentSkillKillContext:null,manualSkillDamageCapture:null,manualLethalFloor:null,tryndUndyingActive:false,
+ currentSkillKillContext:null,manualSkillDamageCapture:null,manualLethalFloor:null,tryndUndyingActive:false,camilleWild:false,
  dotPopup104:false,abyssReduction104:0,abyssRevived104:false,abyssRecovered104:false,
  abyssDodgeRound104:-1,abyssDodgeCount104:0,abyssDots104:null,abyssRelicA104:null,
+ abyssBurstRound104:-1,abyssTriumphRound104:-1,abyssNormalCastDepth104:0,abyssCdRefund104:0,abyssMartyrUsed104:false,abyssAllyDeaths104:0,
  equipPassives104:data.equip_passives||null,
  abilityDirectMultiplier:()=>1,damageAttack104:()=>attack,checkTalent:()=>0,getTough:()=>0,
- getDamage(){return this.ap;},getHpMax(){return this.hpMax;},getType:()=>1,getDePh:()=>0,getDeMa:()=>0,
- getDefenseAgainst:()=>0,getRecoveryTalentMultiplier:()=>1,
+ getDamage(){return this.ap;},getHpMax(){return this.hpMax;},getType:()=>1,getEffectiveActionType:()=>1,
+ getDePh(){return this.dePh||0;},getDeMa(){return this.deMa||0;},
+ getPhysicalDefense(){return this.dePh||0;},getMagicDefense(){return this.deMa||0;},getRecoveryTalentMultiplier:()=>1,
  getBookCombatBonus:()=>0,skin2Incoming:v=>v,yasuoDamage104:v=>v,yasuoImmune104:()=>false,demonImmune105:()=>false,
+ mundoInterceptControl:()=>false,voliInterceptControl:()=>false,voliBlocksShield:()=>false,
+ sixBatchKayleImmune105:()=>false,ftbWeakImmune106:()=>false,ftCastInterrupted106:()=>false,
+ rangedIncoming106:v=>v,rakanIncoming:v=>v,champKaisaIncoming106:v=>v,ftMitigate106:v=>v,
+ ftaIncoming106:v=>v,ftExtraDamage106:()=>0,ftbCriticalDamage106:v=>v,masterFloor106:v=>v,
+ laughingBatmanRecord:noop,activeNumber106:()=>0,ftaAfterDamage106:noop,ftbAfterDamage106:noop,
+ ftcAfterDamage106:noop,demonRecordDamage105:noop,rakanAid:noop,sixNextAfterDamage105:noop,
+ ftaEnemySustain106:noop,purifyExhausted106:noop,sixBatchCurse105:noop,sixReactionPassive105:()=>null,
+ demonLethal105:noop,decemberRescue106:noop,rangedLethal106:()=>false,ftaLethal106:()=>false,
+ ftcLethal106:()=>false,empyreanDamageCredit:noop,rangedKind106:()=>null,
+ empyreanInterrupt:noop,interruptSiphon106:noop,sixReactionStun105:noop,sixNextStun105:noop,rangedStunned106:noop,
+ sixReactionBurnChanged105:noop,
+ mundoTurn:noop,voliTurn:noop,rangedExpire106:noop,ftbTurn106:noop,
+ clearManualSkillDots(){this.manualSkillDots={};},
+ s2LiveMark:()=>false,
  s2AnnieImmune:()=>false,s2AnnieStatus:noop,
  hasManualDotKind(k){return !!this.buffs[k]||this.hasAbyssDot104(k);},skin2Lethal:noop,s2Family:()=>0,
- recordStatistics104:noop,emitModEvent:noop,yasuoCritical104:noop,abilityRecordDamage:noop,
+ recordStatistics104:noop,emitNativeModEvent104:()=>false,yasuoCritical104:noop,abilityRecordDamage:noop,
  refreshHp:noop,dead:noop,showBuff:noop,queueNurseHealing:noop,queueVitalBar104:noop,
  showCurseImpact:noop,blessFade:noop,blessCure:noop,kaisaNotifyStun104:noop,
  removeAllDebuff(){for(const k of Buff.LIST_DEBUFF)delete this.buffs[k];this.abyssDots104=null;},
@@ -51,37 +78,75 @@ function unit(data){
  return u;
 }
 // Backend clamps dead HP; AIR retains negative HP for death animation only.
-function state(){return Object.fromEntries(roster.map(u=>[u.abyssToken104,{hp:Math.max(0,u.hp),hp_max:u.hpMax,ap:u.ap,
+function state(expanded){return Object.fromEntries(roster.map(u=>[u.abyssToken104,{hp:Math.max(0,u.hp),hp_max:u.hpMax,ap:u.ap,
  shield:u.shieldValue104(),buffs:Object.values(u.buffs).map(b=>b.type).sort(),
- leader_preparation:u.leaderPrepared?u.skill1.m_cooldownNum:null}]));}
+ leader_preparation:u.leaderPrepared?u.skill1.m_cooldownNum:null,
+ ...(expanded?{normal_preparation:u.skill0?.m_cooldownNum??null,hit:u.hit,crit:u.crit,
+  purify:u.buffs.purify?.value||0,ally_deaths:u.abyssAllyDeaths104}:{})}]));}
 let passed=0;
 for(const doc of docs){
  attack=Array(24).fill(0);attack[13]=1;Object.entries(doc.attack_overrides).forEach(([k,v])=>attack[k]=v);
  roster=[...doc.input.team_a.map(d=>unit({...d,team:1})),...doc.input.team_b.map(d=>unit({...d,team:2}))];
- GameMap.currentMap={roundNum:0,getAliveList:t=>roster.filter(u=>u.team===t&&u.hp>0)};
+ GameMap.currentMap={roundNum:0,getAliveList:t=>roster.filter(u=>u.team===t&&u.hp>0),getTeamList:t=>roster.filter(u=>u.team===t)};
  methods.abyssEvents104=[];methods.abyssOrigin104=null;rngCalls=0;
  for(const [index,c] of doc.commands.entries()){
   const lookup=id=>roster.find(u=>u.abyssToken104===id),owner=lookup('owner');
-  const source=lookup(c.source||'owner'),target=lookup(c.target||'owner');
+  const source=c.source===null?null:lookup(c.source||'owner'),target=lookup(c.target||'owner');
   switch(c.op){
    case 'initialize':methods.abyssInitialize104(roster.filter(u=>u.team===1),roster.filter(u=>u.team===2));
     owner.leaderPrepared=!!owner.abyssEffect104(19);break;
    case 'round':GameMap.currentMap.roundNum=c.value;break;
    case 'hp':target.hp=c.value;break;
-   case 'damage':target.injured(c.amount,1,null,1,null,false,source,null,c.dot_kind||'');break;
+   case 'damage':
+    if(c.normal)context={owner:source,kind:'active',skill:source.skill0};
+    try { target.injured(c.amount,c.crit||1,null,1,null,false,source,null,c.dot_kind||''); }
+    finally { context=null; }
+    break;
    case 'heal':target.injured(c.amount,1,null,4,null,false,source);break;
    case 'buff':target.addBuff(c.kind,3,c.amount,0,-1,source);break;
-   case 'dodge':owner.abyssOnDodge104();break;
+   case 'dodge':owner.emitModEvent('dodge',lookup('enemy'),owner);break;
+   case 'turn_regen':target.abyssTurnRegen104();break;
    case 'summon':{const s=unit({aid:'A_2001_4',instance_id:'summon',hp:1,hp_max:1,ap:1,team:1});
     s.inheritSummonPanel(owner,1);s.addBuff('summon',3,1);roster.push(s);break;}
    default:throw Error(c.op);
   }
-  const actual={command:c,units:state(),equipment_events:methods.abyssEvents104,rng_calls:rngCalls};
+  const actual={command:c,units:state(doc.kind>=25),equipment_events:methods.abyssEvents104,rng_calls:rngCalls};
   assert.deepEqual(actual,doc.expected[index],`kind ${doc.kind} ancient ${doc.ancient} command ${index}`);
  }
  passed++;
 }
-console.log(`AS settlement methods vs backend fixtures: ${passed}/27 passed (rendering/scheduler stubs).`);
+console.log(`AS settlement methods vs backend fixtures: ${passed}/${docs.length} passed (rendering/scheduler stubs).`);
+{
+ const source=unit(docs[0].input.team_a[0]);
+ const observer=unit(docs[0].input.team_a[1]);
+ const victim=unit({...docs[0].input.team_b[0],team:2});
+ source.skill0={};
+ source.abyssRelicA104={id:10,value:.4};
+ observer.skillB={};
+ observer.sixReactionPassive105=kind=>kind==='annie'?[null,null,null,'',1]:null;
+ let stun=0;
+ observer.abilityControl=(target,kind,rounds)=>{
+  assert.equal(target,victim);
+  assert.equal(kind,'stun');
+  stun+=rounds;
+ };
+ victim.abilityAllEnemies=()=>[observer];
+ victim.sixReactionBurnChanged105=methods.sixReactionBurnChanged105;
+ victim.buffs.burn=new Buff('burn',2,10);
+ victim.abilityState.sixReactionBurnLayers105=3;
+ let damage=0;
+ victim.injured=(amount,_crit,_fx,type)=>{
+  assert.equal(type,3);
+  damage+=amount;
+ };
+ context={owner:source,kind:'active',skill:source.skill0};
+ victim.abyssAfterDamage104(source,10,0,1,'');
+ assert.equal(damage,100,'relic burn is the fourth layer and contributes two ticks');
+ assert.equal(stun,1);
+ assert.equal(victim.buffs.burn,undefined);
+ assert.equal(victim.hasAbyssDot104('burn'),false);
+ context=null;
+}
 for(const c of input.conversion){
  const own=unit(docs[0].input.team_a[0]),enemy=unit(docs[0].input.team_b[0]);
  own.skill0={};own.abyssRelicA104={id:20,value:c.fraction};context={owner:own,kind:'active',skill:own.skill0};
@@ -179,3 +244,61 @@ context=null;
  assert.equal(before-yasuo.hp,20,'reflect must bypass actual night mitigation');
 }
 console.log('Triggered shields ignore foreign effect factors; actual Yasuo night reflect parity passed.');
+
+// Apply two real client settlements in one small-skill attack context. A delayed
+// call shares the admission set from the original cast, even across context swaps.
+for(const ancient of [false,true]) for(const kind of [21,22,23,24]) {
+ const own=unit(docs[0].input.team_a[0]);
+ const enemy=unit({...docs[0].input.team_b[0],team:2,de_ph:100,de_ma:200});
+ own.skill0={};
+ const value=kind===23?(ancient?.75:.6):kind===24?(ancient?.4:.32):(ancient?.3:.24);
+ own.abyssRelicA104={id:kind,value};
+ context={owner:own,kind:'active',skill:own.skill0};
+ if(kind===24) {
+  own.getBookCombatBonus=key=>key==='penetration'?.25:0;
+  enemy.addBuff('sunder',2,.2);
+  assert.equal(enemy.getDefenseAgainst(own,1),ancient?45:51);
+  assert.equal(enemy.getDefenseAgainst(own,2),ancient?90:102);
+  context=null;
+  assert.equal(enemy.getDefenseAgainst(own,1),75);
+  continue;
+ }
+ const threshold=Math.trunc(value*1000000);
+ randomValue=threshold-1;rngCalls=0;
+ enemy.injured(10,1,null,1,null,false,own);
+ const saved=methods.abyssCaptureContext104(own);
+ context={owner:own,kind:'active'};
+ methods.abyssRestoreContext104(context,saved);
+ enemy.injured(10,1,null,1,null,false,own);
+ const status={21:'sunder',22:'silence',23:'curse'}[kind];
+ assert.equal(rngCalls,kind===21?0:1);
+ assert(enemy.buffs[status],status);
+ if(kind===21) {assert.equal(enemy.buffs.sunder.round,2);assert.equal(enemy.buffs.sunder.value,value/(1-value));}
+ if(kind===22) assert.equal(enemy.buffs.silence.round,1);
+ if(kind===23) assert.equal(enemy.buffs.curse.curseLayers106.length,1);
+ enemy.removeBuff(status);
+ enemy.addBuff('purify',1,0);
+ context={owner:own,kind:'active',skill:own.skill0};
+ enemy.injured(10,1,null,1,null,false,own);
+ assert(!enemy.buffs[status] && !enemy.buffs.purify,'purify consumes one incoming status');
+ if(kind!==21){
+  randomValue=threshold;
+  context={owner:own,kind:'active',skill:own.skill0};
+  enemy.injured(10,1,null,1,null,false,own);
+  assert(!enemy.buffs[status],'exact threshold is a miss');
+ }
+ context=null;
+}
+console.log('New A affixes: both qualities, penetration, shared delayed admission, purify and RNG thresholds passed.');
+
+{
+ const own=unit(docs.find(d=>d.kind===27&&!d.ancient).input.team_a[0]);
+ const enemy=unit({...docs[0].input.team_b[0],team:2});
+ own.hp=500;enemy.hp=50;own.skill0.m_cooldownNum=3;own.abyssNormalCastDepth104=1;
+ context={owner:own,kind:'active',skill:own.skill0};
+ enemy.injured(100,1,null,1,null,false,own);
+ assert.equal(own.hp,700);
+ assert.equal(own.skill0.m_cooldownNum,3,'the active skill is still writing cooldown');
+ assert.equal(own.abyssCdRefund104,1,'reserve the deduction until the normal skill returns');
+ context=null;
+}

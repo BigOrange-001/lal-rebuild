@@ -1,0 +1,136 @@
+      private static function rakanLife(id:String,p:Object) : Number
+      {
+         if(p && p.flight) return Number(p.flight);
+         if(id=="quickness") return .68;
+         if(id=="guard" || id=="rose") return .56;
+         return .46;
+      }
+
+      private static function rakanPaint(id:String) : flash.display.BitmapData
+      {
+         if(id=="glow") return heroFxPaintE106("glow");
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         if(id=="plume")
+         {
+            // A split vane with an asymmetric tip, a bright shaft and a dark inner eye.
+            g.lineStyle(1.5,0xFFF4BB);
+            g.beginFill(0x2462AC);
+            g.moveTo(12,76); g.curveTo(29,35,117,29);
+            g.curveTo(102,38,94,55); g.lineTo(74,60); g.lineTo(88,60);
+            g.curveTo(70,81,47,80); g.lineTo(56,73); g.curveTo(33,83,12,76); g.endFill();
+            g.lineStyle(); g.beginFill(0x60E9FF);
+            g.moveTo(17,73); g.curveTo(47,42,108,33); g.curveTo(59,61,17,73); g.endFill();
+            g.beginFill(0xFFF1AC); g.moveTo(116,29); g.curveTo(90,34,68,48);
+            g.lineTo(89,43); g.lineTo(83,50); g.lineTo(101,43); g.endFill();
+            g.lineStyle(2.4,0xFFFADE); g.moveTo(5,84); g.curveTo(56,57,92,44);
+            g.lineStyle(2,0xFFE496); g.beginFill(0x153579); g.drawEllipse(40,56,17,12); g.endFill();
+            g.beginFill(0xEEFFFF); g.drawCircle(49,61,3); g.endFill();
+         }
+         else if(id=="heart")
+         {
+            g.lineStyle(4,0xFFFFFF); g.beginFill(0xFF97D8,.55);
+            g.moveTo(64,106); g.curveTo(7,60,26,35); g.curveTo(43,16,64,44);
+            g.curveTo(85,16,102,35); g.curveTo(121,60,64,106); g.endFill();
+            g.lineStyle(5,0xFFFFFF); g.moveTo(35,51); g.curveTo(34,39,46,40);
+         }
+         else if(id=="halo")
+         {
+            g.lineStyle(2,0xFFFFFF,.7); g.drawCircle(64,64,49);
+            for(var i:int=0;i<8;i++)
+            {
+               var a:Number=i*Math.PI/4;
+               g.lineStyle(3,0xFFFFFF);
+               hfxAPaintArc106(g,64,64,54,a+.08,a+.64,10);
+               g.moveTo(64+45*Math.cos(a),64+45*Math.sin(a));
+               g.lineTo(64+60*Math.cos(a),64+60*Math.sin(a));
+            }
+         }
+         else
+         {
+            g.beginFill(0xFFFFFF); g.moveTo(4,64); g.curveTo(58,62,64,12);
+            g.curveTo(70,62,124,64); g.curveTo(70,66,64,116);
+            g.curveTo(58,66,4,64); g.endFill();
+         }
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
+         bmp.draw(shape);
+         return bmp;
+      }
+
+      private static function rakanSprites(id:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array,p:Object) : void
+      {
+         var q:Number=hfxClamp106(t/rakanLife(id,p));
+         var fade:Number=Math.min(1,(1-q)*3);
+         var open:Number=hfxOut106(q);
+         var gold:uint=0xFFDA79;
+         var ice:uint=0x62EFFF;
+         var rose:uint=0xFF68B1;
+         var i:int;
+         var a:Number;
+         var radius:Number;
+         var size:Number;
+         var x:Number;
+         var y:Number;
+         if(id=="dash" || id=="return" || id=="pull")
+         {
+            var heading:Number=Math.atan2(ty-sy,tx-sx);
+            var tint:uint=id=="return" ? 0x69FFD6 : id=="pull" ? gold : ice;
+            for(i=0;i<13;i++)
+            {
+               var u:Number=q-i*.034;
+               if(u<0) break;
+               var progress:Number=hfxOut106(u);
+               var bend:Number=Math.sin(progress*Math.PI)*Math.sin(i*.74)*19;
+               x=sx+(tx-sx)*progress-Math.sin(heading)*bend;
+               y=sy+(ty-sy)*progress+Math.cos(heading)*bend;
+               size=(1-i/14)*fade;
+               hfxPut106(out,"glow",x,y,.54,.22,heading,size*.62,tint);
+               if(i%3==0) hfxPut106(out,"plume",x,y,.39,.31,heading+.4+bend*.026,size,0xFFFFFF,false);
+            }
+            return;
+         }
+         if(id=="rose" || id=="lift")
+         {
+            y=ty-27-44*open;
+            if(id=="rose") hfxPut106(out,"heart",tx,y,.34,.34,.14*Math.sin(q*7),fade,rose,false);
+            for(i=-1;i<=1;i+=2)
+               hfxPut106(out,"spark",tx+i*32,y+14,.09,.44*(1-q),.21*i,fade,id=="rose" ? rose : gold);
+            return;
+         }
+         var gathering:Boolean=id=="gather";
+         var charm:Boolean=id=="quickness" || (gathering && p && p.captain);
+         var guard:Boolean=id=="guard";
+         var healing:Boolean=id=="bloom" || guard;
+         var color:uint=healing ? 0x65FFD7 : charm ? rose : ice;
+         radius=gathering ? 102-68*q*q : guard ? 54+5*open : 27+(charm ? 117 : 86)*open;
+         var opacity:Number=gathering ? .8*q : fade;
+         hfxPut106(out,"halo",tx,ty,radius/54,radius/54,q*1.4,opacity*.83,color,true,guard ? 1 : .56);
+         hfxPut106(out,"glow",tx,ty,.88,.64,0,opacity*(1-q)*.91,color);
+         if(gathering || healing || charm)
+         {
+            var count:int=guard ? 4 : charm ? 12 : 8;
+            for(i=0;i<count;i++)
+            {
+               a=i*Math.PI*2/count+(gathering ? 1.6*q : 1.7*open);
+               x=tx+Math.cos(a)*radius;
+               y=ty+Math.sin(a)*radius*(guard ? 1 : .56);
+               size=guard ? .34 : .27;
+               hfxPut106(out,"plume",x,y,size,size,a+(gathering ? 3.45 : 1.91),opacity,0xFFFFFF,false);
+               hfxPut106(out,"spark",x,y-25*q,.09,.16,a,opacity,gold);
+            }
+         }
+         if(gathering || guard) return;
+         // Paired fans hinge open behind the hit, leaving the center free for damage text.
+         for(var side:int=-1;side<=1;side+=2)
+         {
+            for(i=0;i<5;i++)
+            {
+               a=-1.07+i*.245+.31*open;
+               size=(.32+.54*open)*(1-i*.10)*(healing ? .72 : 1);
+               x=tx+side*(21+53*open)*Math.cos(a);
+               y=ty+54*open*Math.sin(a)-13*q;
+               hfxPut106(out,"plume",x,y,side*size,size,side*(a+.38),fade*.93,0xFFFFFF,false);
+               hfxPut106(out,"spark",x+side*30*open,y-25*q,.09,.19,a,fade,i%2 ? color : gold);
+            }
+         }
+      }

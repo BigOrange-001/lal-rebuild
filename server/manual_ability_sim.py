@@ -1006,48 +1006,46 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
     def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None,
                  fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
         from abyss_equip_passives import DERIVED_ORIGINS
-        if getattr(self,'_equip_origin',None) in DERIVED_ORIGINS:
-            before = target.get('hp', 0)
-            hit_receipt = {} if receipt is None else receipt
-            hit_receipt['shield_absorbed'] = 0
-            dealt = super()._injured(target, amount, damage_type, source=source,
-                                     dot_kind=dot_kind, receipt=hit_receipt, derived=True)
-            self._record_tour_output(source, target, damage_type, before, dealt,
-                                     hit_receipt['shield_absorbed'])
-            if target.get('hp',0)<=0: self.death(target)
-            rakan.after_damage(self, target, before)
-            return dealt
-        if source is not None and not dot_kind and self._skill_motion_interrupted(source):
+        relic_hit = getattr(self, '_equip_origin', None) in DERIVED_ORIGINS
+        if not relic_hit and source is not None and not dot_kind and self._skill_motion_interrupted(source):
             return 0
-        if (source and self._team_number(source)!=self._team_number(target) and damage_type in (1,2,3,6,7,8)
-                and self._buff(target,'curse') and (self._context(source) or {}).get('baron_captain')):
-            amount*=2
-        if damage_type in (1,2,3,6,7,8) and self.state(target).get('zed_marks'):
-            amount *= 1 + self.state(target)['zed_marks'] * (.08 if target['hp']*2 < target['hp_max'] else .05)
-        amount = self.six_reaction_incoming(target, amount, damage_type, source)
-        amount = self.six_batch_damage_received(target, amount, damage_type, source, dot_kind)
-        ctx=self._context(source) if source else None
-        state=self.state(target);guard=state.get('guard')
-        relic_reflect=getattr(self,'_equip_origin',None)=='relic_reflect'
-        if not relic_reflect and state.get('alistar_guard104') and damage_type!=4:amount=_to_int(amount*round(max(0,1-state['alistar_guard104'].get('reduction',.8)),10))
-        if not relic_reflect and ctx and ctx['kind'] in ('active','basic') and 1<=damage_type<=3 and guard and guard['charges']>0:
-            ctx['guards'][id(target)]=target
-            amount=_to_int(amount*(0 if guard['kind']=='kayle' else max(0,1-.55*guard.get('effect',1))))
-        amount=self.six_followup_damage_received(target,amount,damage_type,source,dot_kind)
-        amount = self.six_ftb_incoming(target, amount, damage_type, source, dot_kind)
-        amount = self.six_ftc_incoming(target, amount, damage_type)
-        amount = self.ranged_incoming(target, amount, damage_type, source, dot_kind)
-        amount = voli.incoming_damage(self, target, amount, damage_type, dot_kind)
+        ctx = self._context(source) if source else None
+        state = self.state(target)
+        # Relic white damage bypasses native modifiers, but its settled damage
+        # still reaches the regular bookkeeping and post-hit reactions below.
+        if not relic_hit:
+            if (source and self._team_number(source)!=self._team_number(target) and damage_type in (1,2,3,6,7,8)
+                    and self._buff(target,'curse') and (ctx or {}).get('baron_captain')):
+                amount *= 2
+            if damage_type in (1,2,3,6,7,8) and state.get('zed_marks'):
+                amount *= 1 + state['zed_marks'] * (.08 if target['hp']*2 < target['hp_max'] else .05)
+            amount = self.six_reaction_incoming(target, amount, damage_type, source)
+            amount = self.six_batch_damage_received(target, amount, damage_type, source, dot_kind)
+            guard = state.get('guard')
+            if state.get('alistar_guard104') and damage_type != 4:
+                amount = _to_int(amount*round(max(0,1-state['alistar_guard104'].get('reduction',.8)),10))
+            if ctx and ctx['kind'] in ('active','basic') and 1<=damage_type<=3 and guard and guard['charges']>0:
+                ctx['guards'][id(target)] = target
+                amount = _to_int(amount*(0 if guard['kind']=='kayle' else max(0,1-.55*guard.get('effect',1))))
+            amount = self.six_followup_damage_received(target, amount, damage_type, source, dot_kind)
+            amount = self.six_ftb_incoming(target, amount, damage_type, source, dot_kind)
+            amount = self.six_ftc_incoming(target, amount, damage_type)
+            amount = self.ranged_incoming(target, amount, damage_type, source, dot_kind)
+            amount = voli.incoming_damage(self, target, amount, damage_type, dot_kind)
         before=target.get('hp',0);shield_before=self._buff_value(target,'shield')
         source_can_trigger = source is not None and not self._buff(source, 'camille_wild')
         sustain = source_can_trigger and damage_type in (1, 2, 3, 6, 7, 8) and self.six_reaction_passive(source, 'mf')
-        if sustain and receipt is None:
+        if (sustain or relic_hit) and receipt is None:
             receipt = {}
+        if relic_hit:
+            receipt['shield_absorbed'] = 0
+            derived = True
         dealt=super()._injured(target,amount,damage_type,source=source,dot_kind=dot_kind,receipt=receipt,
                               fixed_recovery=fixed_recovery,derived=derived,is_crit=is_crit,
                               ignore_toughness=ignore_toughness)
         lost=max(0,before-max(0,target.get('hp',0)))
-        shield_damage = max(0, shield_before-self._buff_value(target, 'shield'))
+        shield_damage = (receipt['shield_absorbed'] if relic_hit
+                         else max(0, shield_before-self._buff_value(target, 'shield')))
         taken = lost + shield_damage
         self._record_tour_output(source, target, damage_type, before, dealt, shield_damage)
         if damage_type in (1, 2, 3, 6, 7, 8):

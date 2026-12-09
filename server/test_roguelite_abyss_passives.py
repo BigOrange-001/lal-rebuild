@@ -7,7 +7,7 @@ from unittest.mock import patch
 from abyss_equip_passives import initialize, casting
 from abyss_passive_cases import execute_case, input_units, case_config
 from abyss_relics import main_effect
-from battle_engine import ReferenceBattle
+from battle_engine import ReferenceBattle, base_unit
 from gateway import load_game_config
 from manual_ability_sim import SkillCompleteBattle
 
@@ -262,6 +262,21 @@ class PassiveTests(unittest.TestCase):
         self.assertEqual(enemy['hp'], 1000)
         self.assertEqual(battle._buff_value(enemy, 'shield'), 90)
         self.assertEqual(owner.get('_tour_output', 0), 160)
+
+    def test_derived_relic_hits_advance_graves_cooldown(self):
+        for relic_id, expected_hp in ((5, 980), (32, 840)):
+            with self.subTest(relic_id=relic_id):
+                battle, wearer, graves = self.battle(relic_id)
+                native = base_unit(battle._config, 'A_1053_6', team=2)
+                graves.update(aid=native['aid'], skill=native['skill'], skillB=native['skillB'], _skill_cd=4)
+                # This native guard must still be bypassed by relic white damage.
+                battle.state(graves).update(next_graves_hits=2, alistar_guard104={'reduction': .8})
+                if relic_id == 32:
+                    battle._add_buff(wearer, 'shield', 2, 100)
+                battle._injured(wearer, 100, 1, source=graves)
+                self.assertEqual(graves['hp'], expected_hp)
+                self.assertEqual(battle.state(graves)['next_graves_hits'], 0)
+                self.assertEqual(graves['_skill_cd'], 3)
 
     def test_ironwall_reduces_guaranteed_critical_damage(self):
         for guaranteed_crit in (False, True):

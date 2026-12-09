@@ -585,6 +585,7 @@ class SixStarFtaBattle:
         return result
 
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1):
+        from champion_rakan_battle import SHIELD as RAKAN_SHIELD
         old_shield = self._buff(unit, 'shield') if kind == 'shield' else None
         old_val = self._buff_value(unit, 'shield') if kind == 'shield' else 0
         result = super()._add_buff(unit, kind, rounds, value, source=source,
@@ -594,6 +595,8 @@ class SixStarFtaBattle:
             now_val = self._buff_value(unit, 'shield')
             if now_shield is not None and now_val > 0 and (now_shield is not old_shield or now_val > old_val):
                 self.six_fta_renek_enemy_sustain(unit)
+        elif kind == RAKAN_SHIELD and result is not None and self._buff_value(unit, result) > 0:
+            self.six_fta_renek_enemy_sustain(unit)
         return result
 
     def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0):

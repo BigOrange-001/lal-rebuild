@@ -5,6 +5,7 @@ the underlying ReferenceBattle remains an offline model, not the AIR runtime.
 """
 from __future__ import annotations
 
+import champion_rakan_battle as rakan
 import corporate_mundo_battle as mundo
 import empyrean_varus_battle as empyrean
 import rune_wars_volibear_battle as voli
@@ -54,9 +55,9 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             for unit in roster:
                 # Combat-only Kai'Sa counters never survive a fresh battle.
                 for key in tuple(unit):
-                    if key.startswith(('_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_', '_mundo_', '_voli_')):unit.pop(key,None)
+                    if key.startswith(('_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_', '_mundo_', '_voli_', '_rakan_')):unit.pop(key,None)
                 for key in tuple(unit.get('_buffs',{})):
-                    if key.startswith('yasuoShield104_'):unit['_buffs'].pop(key,None)
+                    if key.startswith(('yasuoShield104_', rakan.SHIELD_PREFIX)):unit['_buffs'].pop(key,None)
                 unit['_team']=roster
                 tpl=unit.get('tpl') or []
                 if len(tpl)>3:unit.setdefault('speed',tpl[3])
@@ -75,6 +76,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         self.ranged_opening()
         voli.opening(self)
         senna.opening_bond(self)
+        for unit in self.a + self.b:
+            rakan.grant_feather(self, unit)
 
     def state(self, unit):
         if '_ability' not in unit:
@@ -335,6 +338,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if kind.startswith('champion_kaisa_'):
             from champion_kaisa_battle import execute
             return execute(self, owner, kind.removeprefix('champion_kaisa_'), skill['skills'][0])
+        if kind.startswith('champion_rakan_'):
+            return rakan.execute(self, owner, kind.removeprefix('champion_rakan_'), skill['skills'][0])
         if kind.startswith('six_ranged_'):
             return self.ranged_execute(owner, kind, skill)
         if kind.startswith('six_ftc_'):
@@ -868,7 +873,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
         if mundo.intercept_control(self, unit, kind):return
         if voli.intercept_control(self, unit, kind):return
-        if kind == 'shield' and voli.blocks_shield(self, unit):return
+        if kind in ('shield', rakan.SHIELD) and voli.blocks_shield(self, unit):return
         if self.six_batch_kayle_immune(unit, kind):return
         state=self.state(unit)
         if self.yasuo_immune(unit,kind) or kind=='weak' and state.get('highlander'):return
@@ -884,9 +889,13 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         # Purify layers and curse charges are counts, not scaled amounts.
         if ctx and value and kind not in ('summon','purify','curse') and not relic_shield:value*=ctx['effect_factor']
         result=super()._add_buff(unit,kind,rounds,value,source=source if source is not None else (ctx['owner'] if ctx else None),poison_hp_rate_104=poison_hp_rate_104)
-        self.master_friendly_buff(unit,kind,source if source is not None else (ctx['owner'] if ctx else None),previous)
-        if kind in ('stun','silence') and self._buff(unit,kind):
+        self.master_friendly_buff(unit,result or kind,source if source is not None else (ctx['owner'] if ctx else None),previous)
+        if kind in ('stun','silence','charm') and self._buff(unit,kind):
             self.six_next_interrupt(unit)
+        if kind == 'charm' and self._buff(unit, kind) is not previous:
+            state.pop('channel', None)
+            state.pop('empyrean_channel', None)
+            winter.interrupt(self, unit)
         if kind=='stun' and self._buff(unit,'stun'):
             state.pop('empyrean_channel', None)
             winter.interrupt(self, unit)
@@ -900,14 +909,20 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             burn = self._buff(unit, 'burn')
             if burn and burn.layers > burn_layers:
                 self.six_reaction_burn_changed(unit)
+        if kind in rakan.CONTROL and self._buff(unit, kind) is not None and self._buff(unit, kind) is not previous:
+            rakan.try_aid(self, unit)
         return result
 
     def _status_received(self, target, kind):
         super()._status_received(target, kind)
         if kind == 'burn':
             self.six_reaction_burn_changed(target)
+        if kind in rakan.CONTROL:
+            rakan.try_aid(self, target)
 
     def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0):
+        if owner is not None and event == 'skill_cast':
+            rakan.grant_feather(self, owner)
         if owner is not None:
             if owner.get('aid') in ('A_1218_6', 'A_1228_6') or self.state(owner).get('fiddle_drain') or self.state(owner).get('fiddle_ghost'):
                 winter.event(self, owner, event, target, overheal)
@@ -1036,6 +1051,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if before>0 and target.get('hp',0)<=0 and source_can_trigger and self._team_number(source)!=self._team_number(target):
             self.queue_cat_skin_kill(source)
             if source['aid']=='A_1217_6' or self.hero(target):self.queue_santa_kill(source)
+        if lost:
+            rakan.after_damage(self, target, before)
         return dealt
 
     def _native_damage(self, attacker, target, multiplier, damage_type, share=1, *,
@@ -1216,6 +1233,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         previous = (attacker['line'], attacker['pos'])
         result = super()._apply_dash(attacker, enemies, distance)
         self.ranged_moved(attacker, *previous, advance=distance > 0)
+        if (attacker['line'], attacker['pos']) != previous:
+            rakan.grant_feather(self, attacker)
         return result
 
     def _check_move(self, unit, forward, distance=0, forced=False):
@@ -1234,6 +1253,11 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         previous=unit['pos'];result=super()._check_move(unit,forward,distance,forced)
         if unit['pos']!=previous:self.state(unit).pop('channel',None)
         self.ranged_moved(unit, unit['line'], previous, forced=forced, advance=forward)
+        if result:
+            if forced:
+                rakan.try_aid(self, unit)
+            else:
+                rakan.grant_feather(self, unit)
         return result
 
     def _reline(self, unit, line, pos=None, offset=None, forced=False):
@@ -1241,11 +1265,13 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             return False
         if unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
             return False
-        if forced and mundo.blocks_forced_move(self, unit):
+        if forced and (mundo.blocks_forced_move(self, unit)
+                       or int(line) == unit['line'] and voli.unstoppable(self, unit)):
             return False
         previous = (unit['line'], unit['pos'])
         cross_lane = previous[0] != int(line)
-        active_movement = not forced and not self._rooted(unit) and self._context(unit) is not None
+        context = self._context(unit)
+        active_movement = not forced and not self._rooted(unit) and context is not None
         if active_movement and self.ranged_intercept(unit):
             return False
         if active_movement and not cross_lane and pos is not None:
@@ -1258,6 +1284,11 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             self.state(unit).pop('channel', None)
         direction = -1 if self._team_number(unit) == 1 else 1
         self.ranged_moved(unit, *previous, forced=forced, advance=cross_lane or (unit['pos']-previous[1])*direction > 0)
+        if (unit['line'], unit['pos']) != previous:
+            if forced:
+                rakan.try_aid(self, unit)
+            elif not context or context['kind'] != 'reaction':
+                rakan.grant_feather(self, unit)
         if result and active_movement and cross_lane and self._intercept_skill_move(unit, line):
             return False
         return result
@@ -1308,7 +1339,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             ctx['damage_factor'],ctx['effect_factor']=previous
 
     def _apply_native_skill(self, attacker, enemies, slot='skill'):
-        if self._buff(attacker, 'camille_wild') or self._skill_motion_interrupted(attacker):
+        if self._buff(attacker, 'camille_wild') or rakan.charmed(self, attacker) or self._skill_motion_interrupted(attacker):
             return False
         skill=attacker.get(slot)
         if not isinstance(skill,dict) or not skill.get('skills'):return False
@@ -1474,7 +1505,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if net and net.pop('skip', False):
             net['until'] = self.state(attacker)['serial']
             return True
-        if self._buff(attacker,'stun') or self.state(attacker).get('master_egg'):return True
+        if self._buff(attacker,'stun') or rakan.charmed(self, attacker) or self.state(attacker).get('master_egg'):return True
         if uses_ability(attacker, 'explosion'):
             if not self._buff(attacker, 'silence'):
                 self._use_skill_slot(attacker, enemies, 'skill', '_skill_cd')
@@ -1496,7 +1527,11 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         summoned=self._buff(attacker,'summon') is not None
         global_cast = (kit_action(attacker, 'skill', 'engage') or kaisa_action(attacker, 'skill', 'seeker')
                        or uses_ability(attacker, 'grenade'))
-        if global_cast and not any(unit['line'] == attacker['line'] for unit in enemies):
+        lane_empty = not any(unit['line'] == attacker['line'] for unit in enemies)
+        if (lane_empty and attacker.get('leader') and rakan.kit_action(attacker, 'leader_skill', 'quickness')
+                and self._use_skill_slot(attacker, enemies, 'leader_skill', '_skill_cd_leader')):
+            return True
+        if global_cast and lane_empty:
             # A global cast from a cleared lane must capture the actual origin
             # before the generic turn logic moves the hero to a different lane.
             if not self._buff(attacker, 'silence'):

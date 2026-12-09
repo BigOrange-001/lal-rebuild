@@ -359,9 +359,11 @@ class MasterRangedKits(MasterPromotedKits):
             state['master_vigilance'] = state.get('master_vigilance', 0)+1
 
     def master_friendly_buff(self, unit, kind, source, previous):
+        from champion_rakan_battle import SHIELD_PREFIX
         if (source and source is not unit and self.ranged_kind(unit) == 'lucian' and
                 self._team_number(source) == self._team_number(unit) and
-                kind in ('shield', 'strong', 'steel', 'armor', 'hitup', 'fleeup', 'critup', 'toughup') and
+                (kind in ('shield', 'strong', 'steel', 'armor', 'hitup', 'fleeup', 'critup', 'toughup')
+                 or kind.startswith(SHIELD_PREFIX)) and
                 self._buff(unit, kind) is not previous):
             state = self.state(unit)
             state['master_vigilance'] = state.get('master_vigilance', 0)+1

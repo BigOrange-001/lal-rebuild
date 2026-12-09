@@ -1,6 +1,6 @@
 """Combat execution for Corporate Mundo (A_1808_6)."""
 
-CC_KINDS = frozenset(('stun', 'silence', 'root', 'camille_wild', 'ranged_polymorph'))
+CC_KINDS = frozenset(('stun', 'silence', 'root', 'charm', 'camille_wild', 'ranged_polymorph'))
 
 
 def passive_action(unit):

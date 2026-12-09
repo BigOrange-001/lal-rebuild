@@ -74,6 +74,8 @@ class SixStarRangedBattle(MasterRangedKits):
                 return False
         state = self.state(unit)
         state[key] = dict(until=state['serial'] + rounds, debuff=debuff, **data)
+        if key == 'ranged_polymorph':
+            self._status_received(unit, key)
         return True
 
     def _ranged_spend_purify(self, unit):

@@ -1839,6 +1839,7 @@ package com.meng52.game.module.avatar
          data.until = target.abilitySerial+rounds;
          data.debuff = debuff;
          target.abilityState[key] = data;
+         if(key=="rangedPolymorph") target.rakanAid();
          return true;
       }
 
@@ -7185,6 +7186,7 @@ package com.meng52.game.module.avatar
          var keys:Array=[];
          for(var key:String in buffs)
             if(key.indexOf("yasuoShield104_")==0 || key=="sixReactionMfShield105" || key=="laughingBatmanShield" ||
+               key.indexOf(RAKAN_SHIELD_PREFIX)==0 ||
                key=="nextDianaShield" || key=="nextDragonShield") keys.push(key);
          for each(key in keys) removeBuff(key);
       }
@@ -22177,7 +22179,7 @@ package com.meng52.game.module.avatar
 
       private function mundoInterceptControl(kind:String) : Boolean
       {
-         if(kind != "stun" && kind != "silence" && kind != "root" && kind != "camille_wild" && kind != "rangedPolymorph") return false;
+         if(kind != "stun" && kind != "silence" && kind != "root" && kind != "charm" && kind != "camille_wild" && kind != "rangedPolymorph") return false;
          var action:Array = mundoPassive();
          if(!action) return false;
          if(hp <= 0) return true;
@@ -23108,6 +23110,238 @@ package com.meng52.game.module.avatar
       private static var champKaisaShareDepth106:int = 0;
       private static var champKaisaBeaconSeq106:int = 0;
       private static var champKaisaEscortBusy106:Boolean = false;
+
+      private static const RAKAN_SHIELD:String = "rakanShield";
+      private static const RAKAN_SHIELD_PREFIX:String = "rakanShield_";
+
+      private function rakanAction(skill:SkillSet, ability:String) : Array
+      {
+         var action:Array=skill && skill.skills && skill.skills.length ? skill.skills[0] as Array : null;
+         return action && action[0]=="manual_ability" && action[1]=="champion_rakan_"+ability ? action : null;
+      }
+
+      private function rakanCharmed() : Boolean
+      {
+         return buffs["charm"] && buffs["charm"].round>0;
+      }
+
+      private function rakanFreeToAct() : Boolean
+      {
+         return hp>0 && !camilleWild && !rakanCharmed() && !buffs.stun && !buffs.root && !abilityState.root &&
+            !abilityState.rangedPolymorph && !abilityState.sixReactionElise105 && !skin2.eggUntil;
+      }
+
+      private function rakanDodgePoints() : Number
+      {
+         var action:Array=rakanAction(skillB,"plumage");
+         return (buffs["rakanDodge"] ? Number(buffs["rakanDodge"].value) : 0)
+            + (action && rakanFreeToAct() ? Number(action[7]) : 0);
+      }
+
+      private function rakanIncoming(amount:int, kind:int, dotKind:String) : int
+      {
+         if((kind>=1 && kind<=3 || kind>=6 && kind<=8) && buffs["charm"])
+            amount=Tools.toInt(amount*(1+Number(buffs["charm"].value)));
+         if(kind>=1 && kind<=3 && !dotKind)
+         {
+            var action:Array=rakanAction(skillB,"plumage");
+            if(action && rakanFreeToAct()) amount=Tools.toInt(amount*(1-Number(action[8])));
+         }
+         return amount;
+      }
+
+      private function rakanAmount(health:Number, attack:Number) : int
+      {
+         return Tools.toInt(hpMax*health+getDamage()*attack);
+      }
+
+      private function rakanGrantFeather() : void
+      {
+         var action:Array=rakanAction(skillB,"plumage");
+         if(action && hp>0 && !camilleWild)
+            addBuff(RAKAN_SHIELD,int(action[6]),rakanAmount(Number(action[4]),Number(action[5])),0,-1,this);
+      }
+
+      private static function rakanHero(unit:Avatar) : Boolean
+      {
+         return unit.getType()==1 && !unit.isManualSummonUnit && !unit.buffs["summon"];
+      }
+
+      private function rakanAllies() : Array
+      {
+         var allies:Array=[];
+         for each(var unit:Avatar in GameMap.currentMap.getAliveList(team))
+            if(unit && unit!==this && unit.hp>0) allies.push(unit);
+         return allies;
+      }
+
+      private static function rakanLowerHp(unit:Avatar, current:Avatar) : Boolean
+      {
+         if(!current) return true;
+         var a:Number=unit.hp/Math.max(1,unit.hpMax);
+         var b:Number=current.hp/Math.max(1,current.hpMax);
+         return a<b || a==b && unit.abilityIndex<current.abilityIndex;
+      }
+
+      private function rakanRetreat(ally:Avatar) : void
+      {
+         if(!ally) return;
+         var side:int=ally.offset>0 ? -1 : 1;
+         reline(ally.line,ally.pos,ally.offset+side*GameMapConfig.sideOffset/2);
+      }
+
+      private function rakanAid(before:int = -1) : void
+      {
+         if(hp<=0 || !GameMap.currentMap || !rakanHero(this)) return;
+         var round:int=GameMap.currentMap.roundNum;
+         for each(var owner:Avatar in rakanAllies())
+         {
+            var action:Array=owner.rakanAction(owner.skillB,"plumage");
+            if(!action || !owner.rakanFreeToAct() || owner.abilityState.rakanAidRound===round) continue;
+            if(before>=0 && !(hp<hpMax*Number(action[9]) && before>=hpMax*Number(action[9]))) continue;
+            var target:Avatar=this;
+            if(owner.line!=line)
+            {
+               var hasLocal:Boolean=false;
+               var localTarget:Avatar=null;
+               for each(var ally:Avatar in owner.rakanAllies())
+               {
+                  if(ally.line!=owner.line) continue;
+                  hasLocal=true;
+                  if(rakanHero(ally) && (ally.hp<ally.hpMax*Number(action[9]) || ally.rakanCharmed() ||
+                     ally.buffs.stun || ally.buffs.silence || ally.buffs.root || ally.camilleWild ||
+                     ally.abilityState.rangedPolymorph) && rakanLowerHp(ally,localTarget)) localTarget=ally;
+               }
+               if(!hasLocal) continue;
+               if(localTarget) target=localTarget;
+            }
+            owner.abilityState.rakanAidRound=round;
+            var ctx:Object=beginAbilityAttack(owner,"reaction");
+            try
+            {
+               owner.rakanRetreat(target);
+               target.addPurifyCharges(int(action[10]));
+               owner.addPurifyCharges(int(action[10]));
+               target.addBuff(RAKAN_SHIELD,int(action[6]),owner.rakanAmount(Number(action[11]),Number(action[12])),0,-1,owner);
+               owner.rakanGrantFeather();
+               owner.abilityFeedback("轻舞援护","",0x9CFFB8);
+            }
+            finally { endAbilityAttack(ctx); }
+         }
+      }
+
+      private function rakanCastTarget(ability:String) : Avatar
+      {
+         if(!GameMap.currentMap || !rakanFreeToAct() || buffs.silence) return null;
+         var canCross:Boolean=false;
+         if(ability=="quickness")
+            for each(var ally:Avatar in rakanAllies())
+               if(ally.line==line) {canCross=true;break;}
+         var selected:Avatar=null;
+         var best:Number=-1;
+         var weights:Array=GlobalData.$mConfig_simple.power;
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         {
+            if(!foe || foe.hp<=0 || !canCross && foe.line!=line) continue;
+            if(ability=="entrance") return foe;
+            if(ability!="quickness" || !rakanHero(foe)) continue;
+            var power:Number=foe.hpMax*Number(weights[1])+foe.getDamage()*Number(weights[2])
+               +foe.getDePh()*Number(weights[3])+foe.getDeMa()*Number(weights[4]);
+            if(power>best || power==best && selected && foe.abilityIndex<selected.abilityIndex)
+            {
+               best=power;
+               selected=foe;
+            }
+         }
+         return selected;
+      }
+
+      private function rakanExecute(ability:String, skill:SkillSet) : Boolean
+      {
+         var action:Array=rakanAction(skill,ability);
+         var selected:Avatar=action ? rakanCastTarget(ability) : null;
+         if(!selected) return false;
+         var captain:Boolean=ability=="quickness";
+         var lane:int=selected.line;
+         var direction:int=team==1 ? 1 : -1;
+         var foes:Array=[];
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+            if(foe && foe.hp>0 && foe.line==lane) foes.push(foe);
+         foes.sort(function(a:Avatar,b:Avatar):Number {return a.abilityIndex-b.abilityIndex;});
+         var front:Avatar=foes[0] as Avatar;
+         var rear:Avatar=null;
+         var backHero:Avatar=null;
+         for each(foe in foes)
+         {
+            if(direction*foe.pos>direction*front.pos) front=foe;
+            if(!rakanHero(foe)) continue;
+            if(!backHero || direction*foe.pos<direction*backHero.pos) backHero=foe;
+            if(foe.getRange()>=500 && (!rear || direction*foe.pos<direction*rear.pos)) rear=foe;
+         }
+         var primary:Avatar=captain ? selected : (rear || backHero) as Avatar;
+         var frontPos:int=front.pos;
+         reline(lane,frontPos+direction*250);
+         if(hp<=0 || ftCastInterrupted106()) return true;
+         var meeting:int=GameMap.currentMap.getFinalPos(otherTeam,lane,frontPos+direction*125);
+         if(primary && primary.hp>0 && primary.line==lane)
+            primary.reline(lane,meeting,-2147483648,0,0,true);
+         if(captain && rear && rear!==primary && rear.hp>0 && rear.line==lane)
+            rear.reline(lane,meeting,-2147483648,0,0,true);
+
+         var victims:Array=[];
+         for each(foe in foes)
+            if(foe.hp>0 && foe.line==lane && (captain || Math.abs(foe.pos-meeting)<=Number(action[5]))) victims.push(foe);
+         for each(foe in victims)
+         {
+            if(foe===primary || captain && foe===rear) continue;
+            var step:int=Math.max(0,(frontPos-foe.pos)*direction);
+            if(captain) step=Math.min(int(action[4]),step);
+            if(step>0) foe.checkMove(true,step,null,-1,true);
+         }
+         for each(foe in victims)
+         {
+            if(hp<=0 || ftCastInterrupted106()) return true;
+            if(foe.hp<=0 || foe.line!=lane) continue;
+            var raw:Number=captain ? rakanAmount(Number(action[6]),Number(action[5])) : rakanAmount(0,Number(action[4]));
+            ftHit106(foe,0,2,TIMED_HIT_FX106,0,raw*heroSkillOutputRate104());
+            if(captain)
+            {
+               abilityControl(foe,"charm",int(action[7]),Number(action[8]));
+               if(foe.getRange()>=500) abilityControl(foe,"silence",int(action[9]));
+            }
+            else
+            {
+               abilityControl(foe,"stun",int(action[6]));
+               abilityControl(foe,"weak",int(action[8]),Number(action[7])/(1-Number(action[7])));
+            }
+         }
+         if(!captain && primary && primary.hp>0 && primary.line==lane)
+            for(var layer:int=0;layer<int(action[14]);++layer) abilityControl(primary,"curse",1);
+         if(hp<=0 || ftCastInterrupted106()) return true;
+
+         var anchor:Avatar=null;
+         for each(var friend:Avatar in rakanAllies())
+            if(friend.line==lane && (!captain || rakanHero(friend)) && rakanLowerHp(friend,anchor)) anchor=friend;
+         rakanRetreat(anchor);
+         if(hp<=0 || ftCastInterrupted106()) return true;
+         var allies:Array=[this].concat(rakanAllies());
+         for each(friend in allies)
+         {
+            if(friend.line!=line) continue;
+            if(captain)
+            {
+               friend.addPurifyCharges(int(action[10]));
+               friend.injured(rakanAmount(Number(action[11]),Number(action[12])),1,DisplayTools.getAttrs("FX60_HEAL"),4,this,false,this);
+               friend.addBuff(RAKAN_SHIELD,int(action[16]),rakanAmount(Number(action[13]),Number(action[14])),0,-1,this);
+               friend.addBuff("rakanDodge",int(action[16]),Number(action[15]),0,-1,this);
+            }
+            else if(Math.abs(friend.pos-pos)<=Number(action[13]))
+               friend.injured(rakanAmount(Number(action[9]),Number(action[10])),1,DisplayTools.getAttrs("FX60_HEAL"),4,this,false,this);
+         }
+         if(!captain && anchor && anchor.hp>0)
+            anchor.addBuff(RAKAN_SHIELD,int(action[8]),rakanAmount(Number(action[11]),Number(action[12])),0,-1,this);
+         return true;
+      }
 
       private function champKaisaAction(skill:SkillSet, ability:String) : Array
       {
@@ -24422,6 +24656,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("corporate_mundo_")==0) return mundoCanCast(kind);
          if(kind.indexOf("rune_wars_volibear_")==0) return voliCanCast(kind);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaCanCast106(kind.substr(15));
+         if(kind.indexOf("champion_rakan_")==0) return rakanCastTarget(kind.substr(15))!=null;
          if(hp <= 0 || !GameMap.currentMap) return false;
          if(kind.indexOf("six_")==0) return sixStarCanCast105(kind,distance);
          if(kind.indexOf("demon_trynd_")==0) return demonCanCast105(kind);
@@ -25634,6 +25869,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("corporate_mundo_")==0) return mundoCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("rune_wars_volibear_")==0) return voliCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaExecute106(kind.substr(15),sourceSkill as SkillSet);
+         if(kind.indexOf("champion_rakan_")==0) return rakanExecute(kind.substr(15),sourceSkill as SkillSet);
          if(kind.indexOf("six_")==0) return sixStarExecute105(kind,effect,sourceSkill);
          if(kind.indexOf("demon_trynd_")==0) return demonExecute105(kind,sourceSkill);
          if(kind.indexOf("night_yasuo_")==0) return yasuoExecute104(kind,sourceSkill);
@@ -26581,6 +26817,7 @@ package com.meng52.game.module.avatar
 
       public function emitModEvent(event:String,source:Avatar = null,target:Avatar = null,amount:Number = 0,overheal:Number = 0) : Boolean
       {
+         if(event=="skill_cast") rakanGrantFeather();
          if(GameMap.currentMap && (abilityState.fiddleGhost || abilityState.fiddleDrain || avatarData.id=="A_1218_6" || avatarData.id=="A_1228_6")) winterEvent106(event,target,overheal);
          if(event=="hit" && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="dec_hunter_p")
          {
@@ -28361,9 +28598,10 @@ package com.meng52.game.module.avatar
 
       public function addBuff(param1:String, param2:int, param3:Number = 0, param4:Number = 0, param5:int = -1, param6:Avatar = null) : void
       {
+         var isShield:Boolean=param1=="shield" || param1==RAKAN_SHIELD;
          if(mundoInterceptControl(param1)) return;
          if(voliInterceptControl(param1)) return;
-         if(param1 == "shield" && voliBlocksShield()) return;
+         if(isShield && voliBlocksShield()) return;
          if(sixBatchKayleImmune105(param1)) return;
          if(yasuoImmune104(param1)) return;
          if(demonImmune105(param1)) return;
@@ -28379,16 +28617,17 @@ package com.meng52.game.module.avatar
          var manualEffect:Number = sourceContext ? Number(sourceContext.manualEffectMultiplier) : 1;
          if(!isFinite(manualEffect) || manualEffect <= 0) manualEffect = 1;
          // Purify layers and curse layers are counts, not scaled amounts.
-         if(param3 != 0 && param1 != "summon" && param1 != "purify" && param1 != "curse" && !(param1 == "shield" && abyssOrigin104 == "relic_shield")) param3 *= manualEffect;
-         if(param1 == "shield" && ratioDamage104()) param3 = Tools.toInt(param3 * precisionRecovery105(source || this));
-         if(param1 == "shield" && source) param3 *= source.getRecoveryTalentMultiplier();
-         if(param1 == "shield" && source) param3 = source.abyssAmplifyHeal104(param3);
-         if(param1 == "shield" && source && source.abilityState && source.abilityState.champKaisaShield106)
+         if(param3 != 0 && param1 != "summon" && param1 != "purify" && param1 != "curse" && !(isShield && abyssOrigin104 == "relic_shield")) param3 *= manualEffect;
+         if(isShield && ratioDamage104()) param3 = Tools.toInt(param3 * precisionRecovery105(source || this));
+         if(isShield && source) param3 *= source.getRecoveryTalentMultiplier();
+         if(isShield && source) param3 = source.abyssAmplifyHeal104(param3);
+         if(isShield && source && source.abilityState && source.abilityState.champKaisaShield106)
             param3 = Tools.toInt(param3 * (1 + Number(source.abilityState.champKaisaShield106)));
-         var _loc11_:Buff = new Buff(param1,param2,param3);
+         var _loc11_:Buff = new Buff(isShield ? "shield" : param1,param2,param3);
+         var buffKey:String = param1==RAKAN_SHIELD ? RAKAN_SHIELD_PREFIX+_loc11_.seq : param1;
          _loc11_.source = source;
          if(param1 == "poison" && source && GlobalData.$mConfig_simple.hero_skill_output_rate_104 != null) _loc11_.poisonHpRate104 = source.poisonSkillOutputRate104();
-         var _loc12_:Buff = buffs[param1];
+         var _loc12_:Buff = buffs[buffKey];
          if(_loc12_ && param1 != "curse") _loc11_.seq = _loc12_.seq;
          var priorBurnLayers:int=param1=="burn" && _loc12_ && _loc12_.round>0 && _loc12_.value>0 ?
             Math.max(1,int(abilityState.sixReactionBurnLayers105)) : 0;
@@ -28518,7 +28757,7 @@ package com.meng52.game.module.avatar
          }
          else if(buffs["evil"] && param1 != "purify")
          {
-            if(Buff.LIST_BUFF.indexOf(param1) != -1)
+            if(isShield || Buff.LIST_BUFF.indexOf(param1) != -1)
             {
                removeBuff("evil");
                _loc8_ = 10526880;
@@ -28566,7 +28805,7 @@ package com.meng52.game.module.avatar
          }
          else if(!_loc12_)
          {
-            buffs[param1] = _loc11_;
+            buffs[buffKey] = _loc11_;
             _loc7_.delayCall(showBuff,param4,_loc11_);
             _loc9_ = true;
          }
@@ -28580,7 +28819,9 @@ package com.meng52.game.module.avatar
                case "taunt":
                case "bless":
                case "camille_wild":
-                  if(_loc11_.round >= _loc12_.round)
+               case "charm":
+               case "rakanDodge":
+                  if(param1=="rakanDodge" || _loc11_.round >= _loc12_.round)
                   {
                      removeBuff(param1,false,false);
                      buffs[param1] = _loc11_;
@@ -28634,13 +28875,17 @@ package com.meng52.game.module.avatar
          _loc13_ = "";
          if(_loc9_)
          {
-            if(param1 == "stun" || param1 == "silence")
+            if(param1 == "stun" || param1 == "silence" || param1 == "charm")
             {
                delete abilityState.channel;
                if(abilityState.nextRequiem || abilityState.nextStorm) sixNextInterrupted105();
             }
             switch(param1)
             {
+               case "charm":
+                  _loc8_ = 0xFF88C2;
+                  _loc13_ = "魅惑";
+                  break;
                case "stun":
                   _loc8_ = 16777120;
                   _loc13_ = GlobalLanguageStr.getLanguageStr(30018) + _loc11_.round + GlobalLanguageStr.getLanguageStr(30002);
@@ -28666,6 +28911,7 @@ package com.meng52.game.module.avatar
                   _loc13_ = GlobalLanguageStr.getLanguageStr(30028) + _loc11_.round + GlobalLanguageStr.getLanguageStr(30002);
                   break;
                case "shield":
+               case RAKAN_SHIELD:
                   _loc8_ = 16777024;
                   _loc13_ = GlobalLanguageStr.getLanguageStr(30012) + _loc11_.value;
                   break;
@@ -28757,16 +29003,19 @@ package com.meng52.game.module.avatar
          if(_loc9_)
          {
             if(source && source !== this && source.team == team && rangedKind106() == "lucian" &&
-               ["shield","strong","steel","armor","hitup","fleeup","critup","toughup"].indexOf(param1) >= 0)
+               (isShield || ["strong","steel","armor","hitup","fleeup","critup","toughup"].indexOf(param1) >= 0))
                abilityState.masterVigilance = int(abilityState.masterVigilance)+1;
             s2AnnieStatus(param1);
             if(param1=="curse") sixBatchCurse105();
+            if(param1=="charm") {empyreanInterrupt();interruptSiphon106();}
             if(param1=="stun") {empyreanInterrupt();interruptSiphon106();sixReactionStun105();sixNextStun105();rangedStunned106();}
             if(param1=="burn" && param3>0)
             {
                abilityState.sixReactionBurnLayers105=priorBurnLayers+1;
                sixReactionBurnChanged105();
             }
+            if(param1=="stun" || param1=="silence" || param1=="root" || param1=="charm" || param1=="camille_wild")
+               rakanAid();
          }
 
       }
@@ -29630,6 +29879,7 @@ package com.meng52.game.module.avatar
                _loc5_ *= 1 + _loc6_.value;
             }
          }
+         if(buffs && buffs["charm"]) _loc5_ *= 1 - Number(buffs["charm"].value);
          if(hpMax && abilityState && abilityState.champKaisaDef106) _loc5_ *= 1 + Number(abilityState.champKaisaDef106);
          if(abilityState && abilityState.ftaWorldEnder) _loc5_ *= ftaWorldEnderFactor106("defense");
           _loc4_ = Tools.toInt((_loc4_ * (1 + getManualBattleStack("defense")) +
@@ -29728,6 +29978,7 @@ package com.meng52.game.module.avatar
                _loc5_ *= 1 + _loc6_.value;
             }
          }
+         if(buffs && buffs["charm"]) _loc5_ *= 1 - Number(buffs["charm"].value);
          if(hpMax && abilityState && abilityState.champKaisaDef106) _loc5_ *= 1 + Number(abilityState.champKaisaDef106);
          if(abilityState && abilityState.ftaWorldEnder) _loc5_ *= ftaWorldEnderFactor106("defense");
           _loc4_ = Tools.toInt((_loc4_ * (1 + getManualBattleStack("defense")) +
@@ -30570,6 +30821,7 @@ package com.meng52.game.module.avatar
          champKaisaStart106();
          mundoStart();
          voliStart();
+         rakanGrantFeather();
          abilityState.decemberEntry=getSummonPanelSnapshot();
          ready();
          if(statisticsOwner104 && statisticsOwner104!==this) statisticsOwner104.heroFxClaim106("summon","summon",this);
@@ -30632,7 +30884,8 @@ package com.meng52.game.module.avatar
          // A finished lane may still supply a global turn-start passive.
          // The lane-end guard below stops normal attacks, skills and movement.
          var batExplosion:Boolean = laughingBatmanAction(skill0,"explosion") != null;
-         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker") || laughingBatmanAction(skill0,"grenade"));
+         var rakanGlobal:Boolean=isLeader && rakanAction(skill1,"quickness")!=null;
+         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker") || laughingBatmanAction(skill0,"grenade") || rakanGlobal);
          if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.empyreanChains && !abilityState.empyreanChannel && !abilityState.nextRequiem &&
             !abilityState.nextStorm && (!skillB || skillB.getCastRange() <= GameMapConfig.LINE_POS)))
          {
@@ -30758,7 +31011,7 @@ package com.meng52.game.module.avatar
             cocoon.skip=false;
             cocoon.until=abilitySerial;
          }
-         else if(buffs["stun"])
+         else if(buffs["stun"] || rakanCharmed())
          {
             _gl.delayCall(SoundManager.getOnlyExample().playSound,GameMap.actionDelay,"stun");
             GameMap.actionDelay += 0.2;
@@ -31186,6 +31439,11 @@ package com.meng52.game.module.avatar
          }
          skin2Moved();
          rangedMoved106(line,_loc9_,param5,param1);
+         if(_loc9_!=pos)
+         {
+            if(param5) rakanAid();
+            else rakanGrantFeather();
+         }
          return _loc14_;
       }
 
@@ -31272,6 +31530,7 @@ package com.meng52.game.module.avatar
          if(abilityState && (abilityState.sixTurret105 || !forced && abilityState.empyreanChannel)) return;
          if(forced && abilityState.channel && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(forced && mundoPassive() && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
+         if(forced && param1==line && voliUnstoppable()) return;
          if(!forced && s2LiveMark(this,"cold") && param2!=-2147483648) param2=pos+Math.round((param2-pos)*s2ColdMoveFactor());
          if(abilityState.root && !forced) return;
          var fighterMove:Boolean = !forced && isResolvingSkill();
@@ -31342,6 +31601,16 @@ package com.meng52.game.module.avatar
          {
             champKaisaRelined106(_loc6_,param1,false);
             if(fighterMove && !ftcBeforeMove106(param1,false,false,true)) ftInterruptMove106();
+         }
+         if(_loc6_!=line || rangedOldPos!=pos)
+         {
+            if(forced) rakanAid();
+            else
+            {
+               var movementContext:Object = currentAbilityAttack();
+               if(!movementContext || movementContext.owner!==this || movementContext.kind!="reaction")
+                  rakanGrantFeather();
+            }
          }
       }
 
@@ -31447,6 +31716,7 @@ package com.meng52.game.module.avatar
          var _loc5_:Number = ratioDamage104() ? opposedMissChance105(delta) :
              Tools.toInt(Math.min(_loc9_[6],Math.max(0,_loc9_[4]+100*delta/(_loc6_+_loc7_+_loc9_[9]))));
          if(param2.abilityState.djDodge) {_loc5_=Math.min(100,_loc5_+15);delete param2.abilityState.djDodge;}
+         _loc5_=Math.min(100,_loc5_+param2.rakanDodgePoints());
          GameMapTools.gameTrace("闪避判定",param1.id,param2.id);
          var _loc4_:Boolean = rangedBlind || (ratioDamage104() ? rollPercent105(_loc5_) : Random.getRandom() < _loc5_);
          var _loc8_:GameMapLayer = GameMapLayer.gl;
@@ -32301,11 +32571,19 @@ package com.meng52.game.module.avatar
          if(amount<=0) return amount;
          if(!isFinite(factor) || factor<1) factor=1;
          var keys:Array=[];
-         for(var key:String in buffs) if(buffs[key] && buffs[key].type=="shield") keys.push(key);
-         // Consume the soonest-expiring pool first. Round only once after all
-         // pools so splitting shields cannot lose damage to repeated rounding.
+         var hasRakanShield:Boolean=false;
+         for(var key:String in buffs)
+         {
+            if(!buffs[key] || buffs[key].type!="shield") continue;
+            keys.push(key);
+            if(key.indexOf(RAKAN_SHIELD_PREFIX)==0) hasRakanShield=true;
+         }
          var pools:Object=buffs;
-         keys.sort(function(a:String,b:String):Number {return pools[a].round-pools[b].round || (a<b ? -1 : a>b ? 1 : 0);});
+         // Rakan's layers use acquisition order while they coexist with other shields.
+         keys.sort(function(a:String,b:String):Number {
+            var order:Number=hasRakanShield ? pools[a].seq-pools[b].seq : pools[a].round-pools[b].round;
+            return order || (a<b ? -1 : a>b ? 1 : 0);
+         });
          var budget:Number=Tools.toInt(amount*factor);
          var spent:Number=0;
          for each(key in keys)
@@ -32504,6 +32782,7 @@ package com.meng52.game.module.avatar
             }
             trace("最终伤害算减伤之后" + param1);
             if(hasManualDotKind("poison")) param1 = Tools.toInt(param1 * 1.2);
+            param1 = rakanIncoming(param1,param4,dotKind);
             if(abyssOrigin104 != "relic_reflect")
             {
                param1 = int(champKaisaIncoming106(param1,param7 || param5,param4,derivedDamage104));
@@ -32878,6 +33157,7 @@ package com.meng52.game.module.avatar
                ftcAfterDamage106(param7,originalFighterDamageType>=0 ? originalFighterDamageType : param4,
                   modActualDamage,statisticsShield104,dotKind,param2>1);
          }
+         if(modActualDamage>0 && hp<abilityHpBefore) rakanAid(abilityHpBefore);
          return param1;
       }
 
@@ -33236,7 +33516,7 @@ package com.meng52.game.module.avatar
 
       public function checkSkill() : Boolean
       {
-         if(camilleWild || buffs.stun) return false;
+         if(camilleWild || buffs.stun || rakanCharmed()) return false;
          var _loc1_:Boolean = false;
          if(buffs["silence"])
          {

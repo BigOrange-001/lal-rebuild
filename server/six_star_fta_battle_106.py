@@ -571,7 +571,7 @@ class SixStarFtaBattle:
         super()._resolve_lethal(target)
 
     def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None,
-                 receipt=None, fixed_recovery=False, derived=False, is_crit=False):
+                 receipt=None, fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
         from abyss_equip_passives import DERIVED_ORIGINS
         if getattr(self,'_equip_origin',None) not in DERIVED_ORIGINS:
             amount = self.six_fta_incoming(target, amount, damage_type, source, dot_kind)
@@ -579,7 +579,8 @@ class SixStarFtaBattle:
         shield_before = self._buff_value(target, 'shield')
         result = super()._injured(target, amount, damage_type=damage_type, source=source,
                                   dot_kind=dot_kind, receipt=receipt,
-                                  fixed_recovery=fixed_recovery, derived=derived,is_crit=is_crit)
+                                  fixed_recovery=fixed_recovery, derived=derived, is_crit=is_crit,
+                                  ignore_toughness=ignore_toughness)
         if damage_type not in (0, 4, 5):
             lost = max(0, before - max(0, target.get('hp', 0)))
             taken = lost + max(0, shield_before - self._buff_value(target, 'shield'))

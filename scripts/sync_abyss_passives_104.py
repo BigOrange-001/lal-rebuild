@@ -229,6 +229,10 @@ def relic_events(s):
     start = s.index('      public function injured(')
     end = s.index('\n      }',start)
     body = s[start:end]
+    body = once(body, '''            emitModEvent("healed",param7 || param5 || this,this,modActualHeal,modOverheal);
+            if(param7 || param5) (param7 || param5).emitModEvent("heal_done",param7 || param5,this,modActualHeal,modOverheal);''',
+                     '''            emitModEvent("healed",bookHealer,this,modActualHeal,modOverheal);
+            bookHealer.emitModEvent("heal_done",bookHealer,this,modActualHeal,modOverheal);''')
     body = body.replace('abyssOrigin104 == "relic_reflect"','abyssDerived104()')
     body = body.replace('abyssOrigin104 != "relic_reflect"','!abyssDerived104()')
     # The existing settlement and presentation paths still run; derived relic

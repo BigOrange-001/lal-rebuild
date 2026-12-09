@@ -2,6 +2,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from abyss_equip_passives import origin
 from battle_engine import base_unit
 from champion_kaisa import AID as KAISA
 from champion_kaisa_battle import apply_beacon
@@ -38,6 +39,17 @@ class ChampionRakanTests(unittest.TestCase):
     @staticmethod
     def rakan_shields(unit):
         return [buff for key, buff in unit['_buffs'].items() if key.startswith(SHIELD_PREFIX)]
+
+    def test_derived_relic_damage_can_trigger_aid(self):
+        for source_tag in ('relic_reflect', 'relic_burst'):
+            with self.subTest(source_tag=source_tag):
+                battle = self.battle([('A_1001_5', 0, 2500)], [('A_1001_5', 0, 1200, 350)])
+                ally = battle.a[1]
+                ally.update(hp=600, hp_max=1000)
+                with origin(battle, source_tag):
+                    battle._injured(ally, 100, 3, source=battle.b[0], derived=True)
+                self.assertEqual(ally['hp'], 500)
+                self.assertEqual(len(self.rakan_shields(ally)), 1)
 
     def test_panel_timing_and_exact_normal_growth(self):
         row = self.cfg['avatar'][AID]

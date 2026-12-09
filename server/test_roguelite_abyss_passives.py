@@ -2,6 +2,7 @@ import copy
 import json
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from abyss_equip_passives import initialize, casting
 from abyss_passive_cases import execute_case, input_units, case_config
@@ -261,6 +262,25 @@ class PassiveTests(unittest.TestCase):
         self.assertEqual(enemy['hp'], 1000)
         self.assertEqual(battle._buff_value(enemy, 'shield'), 90)
         self.assertEqual(owner.get('_tour_output', 0), 160)
+
+    def test_ironwall_reduces_guaranteed_critical_damage(self):
+        for guaranteed_crit in (False, True):
+            with self.subTest(guaranteed_crit=guaranteed_crit):
+                battle, owner, enemy = self.battle(34)
+                with battle.context(enemy, 'active') as ctx:
+                    ctx['six_force_crit'] = guaranteed_crit
+                    with patch.object(battle, '_roll_attack', return_value=2) as roll:
+                        battle._native_damage(enemy, owner, 1, 1, raw_override=600)
+                    self.assertEqual(roll.call_args.kwargs['force_crit'], guaranteed_crit)
+                self.assertEqual(owner['hp'], 160)
+
+    def test_overheal_shield_counts_source_less_self_heals(self):
+        for engine in (ReferenceBattle, SkillCompleteBattle):
+            with self.subTest(engine=engine.__name__):
+                battle, owner, _ = self.battle(30, engine=engine)
+                battle._act_heal_ap(owner, battle.b, battle.a, {}, ['heal_ap', .5], 0, {})
+                self.assertEqual(owner['hp'], owner['hp_max'])
+                self.assertEqual(battle._buff_value(owner, 'shield'), 60)
 
     def test_new_damage_affixes_with_hand_calculated_results(self):
         cases = ((25,128,135),(26,140,150),(28,124,130),(31,124,130),

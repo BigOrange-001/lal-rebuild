@@ -91,7 +91,7 @@ for(const doc of docs){
  methods.abyssEvents104=[];methods.abyssOrigin104=null;rngCalls=0;
  for(const [index,c] of doc.commands.entries()){
   const lookup=id=>roster.find(u=>u.abyssToken104===id),owner=lookup('owner');
-  const source=lookup(c.source||'owner'),target=lookup(c.target||'owner');
+  const source=c.source===null?null:lookup(c.source||'owner'),target=lookup(c.target||'owner');
   switch(c.op){
    case 'initialize':methods.abyssInitialize104(roster.filter(u=>u.team===1),roster.filter(u=>u.team===2));
     owner.leaderPrepared=!!owner.abyssEffect104(19);break;
@@ -116,6 +116,37 @@ for(const doc of docs){
  passed++;
 }
 console.log(`AS settlement methods vs backend fixtures: ${passed}/${docs.length} passed (rendering/scheduler stubs).`);
+{
+ const source=unit(docs[0].input.team_a[0]);
+ const observer=unit(docs[0].input.team_a[1]);
+ const victim=unit({...docs[0].input.team_b[0],team:2});
+ source.skill0={};
+ source.abyssRelicA104={id:10,value:.4};
+ observer.skillB={};
+ observer.sixReactionPassive105=kind=>kind==='annie'?[null,null,null,'',1]:null;
+ let stun=0;
+ observer.abilityControl=(target,kind,rounds)=>{
+  assert.equal(target,victim);
+  assert.equal(kind,'stun');
+  stun+=rounds;
+ };
+ victim.abilityAllEnemies=()=>[observer];
+ victim.sixReactionBurnChanged105=methods.sixReactionBurnChanged105;
+ victim.buffs.burn=new Buff('burn',2,10);
+ victim.abilityState.sixReactionBurnLayers105=3;
+ let damage=0;
+ victim.injured=(amount,_crit,_fx,type)=>{
+  assert.equal(type,3);
+  damage+=amount;
+ };
+ context={owner:source,kind:'active',skill:source.skill0};
+ victim.abyssAfterDamage104(source,10,0,1,'');
+ assert.equal(damage,100,'relic burn is the fourth layer and contributes two ticks');
+ assert.equal(stun,1);
+ assert.equal(victim.buffs.burn,undefined);
+ assert.equal(victim.hasAbyssDot104('burn'),false);
+ context=null;
+}
 for(const c of input.conversion){
  const own=unit(docs[0].input.team_a[0]),enemy=unit(docs[0].input.team_b[0]);
  own.skill0={};own.abyssRelicA104={id:20,value:c.fraction};context={owner:own,kind:'active',skill:own.skill0};

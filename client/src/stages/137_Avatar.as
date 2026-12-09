@@ -33265,8 +33265,8 @@ package com.meng52.game.module.avatar
          var modShieldBroke:Boolean = modShieldBefore > 0 && shieldValue104()<=0;
          if(param4 == 4 && nurseHealAmount > 0)
          {
-            emitModEvent("healed",param7 || param5 || this,this,modActualHeal,modOverheal);
-            if(param7 || param5) (param7 || param5).emitModEvent("heal_done",param7 || param5,this,modActualHeal,modOverheal);
+            emitModEvent("healed",bookHealer,this,modActualHeal,modOverheal);
+            bookHealer.emitModEvent("heal_done",bookHealer,this,modActualHeal,modOverheal);
          }
          else if(param4 >= 1 && param4 != 4 && param4 != 5)
          {
@@ -34471,6 +34471,7 @@ package com.meng52.game.module.avatar
                abyssDots104.push({"kind":dotName,"source":source,"amount":dotAmount,"left":2,"seq":Buff.nextSequence106()});
             }
             s2AnnieStatus(dotName);
+            if(dotName == "burn") sixReactionBurnChanged105();
             abyssTrace104("normal_dot",source,this,{"kind":dotName,"amount":dotAmount,"duration":2});
          }
          else if(kind == 13 && Random.getRandom(1000000) < int(Number(normal.value) * 1000000))

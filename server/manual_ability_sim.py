@@ -1003,7 +1003,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             scorer = parent
         scorer['_tour_output'] = scorer.get('_tour_output', 0) + output
 
-    def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None, fixed_recovery=False, derived=False, is_crit=False):
+    def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None,
+                 fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
         from abyss_equip_passives import DERIVED_ORIGINS
         if getattr(self,'_equip_origin',None) in DERIVED_ORIGINS:
             before = target.get('hp', 0)
@@ -1014,6 +1015,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
             self._record_tour_output(source, target, damage_type, before, dealt,
                                      hit_receipt['shield_absorbed'])
             if target.get('hp',0)<=0: self.death(target)
+            rakan.after_damage(self, target, before)
             return dealt
         if source is not None and not dot_kind and self._skill_motion_interrupted(source):
             return 0
@@ -1042,7 +1044,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if sustain and receipt is None:
             receipt = {}
         dealt=super()._injured(target,amount,damage_type,source=source,dot_kind=dot_kind,receipt=receipt,
-                              fixed_recovery=fixed_recovery,derived=derived,is_crit=is_crit)
+                              fixed_recovery=fixed_recovery,derived=derived,is_crit=is_crit,
+                              ignore_toughness=ignore_toughness)
         lost=max(0,before-max(0,target.get('hp',0)))
         shield_damage = max(0, shield_before-self._buff_value(target, 'shield'))
         taken = lost + shield_damage
@@ -1136,7 +1139,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
         if no_crit_raw:
             amount += self._final_direct_damage(channel_damage(no_crit_raw), target, 1, force_crit)
         receipt={}
-        result=self._injured(target,amount,damage_type,source=attacker,receipt=receipt,derived=force_crit,is_crit=crit>1)
+        result = self._injured(target, amount, damage_type, source=attacker, receipt=receipt,
+                               is_crit=crit>1, ignore_toughness=force_crit)
         self.six_ftc_hit(attacker, target, original_damage_type, crit, ctx)
         self.six_star_extra_damage(attacker,target,ctx,raw,share,crit,sign_a,sign_b)
         self._ability_last_hit=True

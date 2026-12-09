@@ -23,7 +23,7 @@ def translate_methods():
                   'inheritSummonPanel','isValidSummonMultiplier','scaledSummonStat','countDamage','defenseDamage104',
                   'abilityBombExplode','abilityTurnStart','kaisaVolley104','yasuoCleanse104','removeBuff',
                   'yasuoDamage104','yasuoNight104','emitModEvent','getDefenseAgainst',
-                  'cancelEarliestDebuff106','stripEarliestGood106','spendCurse106'))
+                  'cancelEarliestDebuff106','stripEarliestGood106','spendCurse106','sixReactionBurnChanged105'))
     out=[]
     for name in sorted(names):
         m=re.search(r'function '+name+r'\((.*?)\)\s*:\s*[\w.*<>]+\s*\{',source,re.S)

@@ -192,6 +192,12 @@
       "op": "heal",
       "target": "ally",
       "amount": 1000
+    },
+    {
+      "op": "heal",
+      "source": null,
+      "target": "owner",
+      "amount": 100
     }
   ],
   "expected": [
@@ -418,6 +424,86 @@
           "owner": "owner",
           "target": "ally",
           "amount": 500,
+          "duration": 2
+        }
+      ],
+      "rng_calls": 0
+    },
+    {
+      "command": {
+        "op": "heal",
+        "source": null,
+        "target": "owner",
+        "amount": 100
+      },
+      "units": {
+        "owner": {
+          "hp": 1000,
+          "hp_max": 1000,
+          "ap": 100,
+          "shield": 75,
+          "buffs": [
+            "shield"
+          ],
+          "leader_preparation": null,
+          "normal_preparation": null,
+          "hit": 0,
+          "crit": 0,
+          "purify": 0,
+          "ally_deaths": 0
+        },
+        "ally": {
+          "hp": 1000,
+          "hp_max": 1000,
+          "ap": 100,
+          "shield": 500,
+          "buffs": [
+            "shield"
+          ],
+          "leader_preparation": null,
+          "normal_preparation": null,
+          "hit": 0,
+          "crit": 0,
+          "purify": 0,
+          "ally_deaths": 0
+        },
+        "enemy": {
+          "hp": 1000,
+          "hp_max": 1000,
+          "ap": 100,
+          "shield": 0,
+          "buffs": [],
+          "leader_preparation": null,
+          "normal_preparation": null,
+          "hit": 0,
+          "crit": 0,
+          "purify": 0,
+          "ally_deaths": 0
+        }
+      },
+      "equipment_events": [
+        {
+          "event": "overheal_shield",
+          "round": 0,
+          "owner": "owner",
+          "target": "ally",
+          "amount": 75,
+          "duration": 2
+        },
+        {
+          "event": "overheal_shield",
+          "round": 0,
+          "owner": "owner",
+          "target": "ally",
+          "amount": 500,
+          "duration": 2
+        },
+        {
+          "event": "overheal_shield",
+          "round": 0,
+          "owner": "owner",
+          "target": "owner",
+          "amount": 75,
           "duration": 2
         }
       ],

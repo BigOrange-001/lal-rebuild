@@ -856,10 +856,13 @@ class ReferenceBattle:
         on_event(self,owner,event,source,target,amount,overheal,shield_hit=shield_hit)
         return result
 
-    def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None, fixed_recovery=False, derived=False, is_crit=False):
+    def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None,
+                 fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
         before=int(target.get('hp',0));shield_before=self._buff_value(target,'shield');had_shield=shield_before>0
         revived_before = target.get('_equip_revived',False)
-        result=self._injured_base(target,amount,damage_type,source,dot_kind,receipt=receipt,fixed_recovery=fixed_recovery,derived=derived,is_crit=is_crit)
+        result = self._injured_base(target, amount, damage_type, source, dot_kind, receipt=receipt,
+                                    fixed_recovery=fixed_recovery, derived=derived, is_crit=is_crit,
+                                    ignore_toughness=ignore_toughness)
         actual=max(0,before-max(0,int(target.get('hp',0)))) if damage_type!=4 else 0
         if not revived_before and target.get('_equip_revived'):actual=max(0,before)
         if before>0 and damage_type not in (0,4,5):
@@ -887,7 +890,8 @@ class ReferenceBattle:
     def _damage_modifiers_104(self, target, amount, damage_type, source):
         return amount
 
-    def _injured_base(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None, fixed_recovery=False, derived=False, is_crit=False):
+    def _injured_base(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None,
+                      fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
         """injured (137_Avatar.as:5545): the shield pool absorbs before HP.
 
         Returns the HP actually lost. ``damage_type`` 4 heals and 5/0 applies
@@ -898,10 +902,11 @@ class ReferenceBattle:
             if target.get("hp", 0) <= 0:
                 return 0
             from abyss_equip_passives import amplify_healing
+            healer = source if source is not None else target
             if not fixed_recovery and getattr(self, "_equip_origin", None) != "relic_lifesteal":
-                amount = to_int(amount * self._precision_recovery(source or target))
-            amount = amplify_healing(source or target,amount)
-            amount = _to_int(amount * (1 + self._book_bonus(source if source is not None else target, 'healing')))
+                amount = to_int(amount * self._precision_recovery(healer))
+            amount = amplify_healing(healer,amount)
+            amount = _to_int(amount * (1 + self._book_bonus(healer, 'healing')))
             if self._has_manual_dot_kind(target, "burn"):
                 amount = _to_int(amount * .6)
             heal_cut = target.get('_laughing_batman_heal_cut')
@@ -910,16 +915,17 @@ class ReferenceBattle:
             was_alive = target.get("hp", 0) > 0
             missing = max(0, int(target.get("hp_max", 0)) - int(target.get("hp", 0)))
             healed = max(0, min(missing, amount))
+            overheal = max(0, amount - healed)
             if receipt is not None:
-                receipt['healing_overflow'] = max(0, amount-healed)
+                receipt['healing_overflow'] = overheal
             target["hp"] = int(target.get("hp", 0)) + healed
             observer = getattr(self, '_study_statistics_event', None)
             if observer is not None and healed:
-                observer(source or target, target, 0, healed)
+                observer(healer, target, 0, healed)
             if was_alive and amount > 0:
-                self._emit_mod_event(target,'healed',source or target,target,healed,max(0,amount-healed))
-                self._emit_mod_event(source,'heal_done',source,target,healed,max(0,amount-healed))
-                self._on_healing_received(target, amount, max(0, amount - healed))
+                self._emit_mod_event(target, 'healed', healer, target, healed, overheal)
+                self._emit_mod_event(healer, 'heal_done', healer, target, healed, overheal)
+                self._on_healing_received(target, amount, overheal)
             return -healed
         if int(damage_type) in (0, 5) or amount <= 0:
             return 0
@@ -933,7 +939,7 @@ class ReferenceBattle:
                 if not ratio_enabled(self._combat_rules):
                     tough = max(0, self._get_tough(target))
                     amount = _to_int(amount / (1 + tough * float(attack[15]) / (tough + float(attack[13]))))
-        if ratio_enabled(self._combat_rules) and not derived and not derived_relic:
+        if ratio_enabled(self._combat_rules) and not (derived or derived_relic or ignore_toughness):
             tough = self._effective_secondary(target, self._get_tough, 7)
             critical = self._effective_secondary(source, self._get_crit, 6)
             amount = to_int(amount / opposed_power(tough - critical))

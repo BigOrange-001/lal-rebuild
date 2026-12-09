@@ -88,7 +88,7 @@ function mkUnit(props) {
 
 const passiveAction = ['manual_ability', 'rune_wars_volibear_passive', 1, '', 1.08, 1.60, 2, 0.50, 0.45, 4, 1, 300, 1, 150, 0.40, 0.40, 2.50];
 const slamAction = ['manual_ability', 'rune_wars_volibear_slam', 1, '', 2.00, 0.10, 0.60, 200, 450, 3, 2.40, 0.80, 0.24];
-const ultAction = ['manual_ability', 'rune_wars_volibear_ult', 1, '', 3, 1.00, 0.25, 1.30, 400, 1.80, 1.40, 500, 2];
+const ultAction = ['manual_ability', 'rune_wars_volibear_ult', 1, '', 3, 1.00, 0.25, 1.30, 400, 1.80, 1.40, 500, 2, 2];
 
 const voli = mkUnit({
   team: 1, otherTeam: 2, pos: 1800,
@@ -182,13 +182,28 @@ assert.equal(f2.pos, 450);
 f1.addBuff('shield', 2, 10000);
 assert.equal(f1.buffs.shield, undefined);
 
-// Unstoppable blocks Lulu rangedPolymorph and stun
-assert.equal(voli.rangedState106(voli, 'rangedPolymorph', 2, {attack: 0.35}, true), false);
-assert.equal(voli.abilityState.rangedPolymorph, undefined);
-voli.addBuff('stun', 2);
-assert.equal(voli.buffs.stun, undefined);
+for (const kind of ['weak', 'stun', 'silence', 'root', 'push', 'pull']) {
+  assert.equal(voli.voliInterceptControl(kind), true);
+}
+for (const kind of ['sunder', 'camille_wild']) {
+  assert.equal(voli.voliInterceptControl(kind), false);
+}
+assert.equal(voli.rangedState106(voli, 'rangedPolymorph', 2, {attack: 0.35}, true), true);
+delete voli.abilityState.rangedPolymorph;
 
-// Basic attack during ult invokes voliAfterBasic -> passive context lightning chain
+// Camille's transformation suppresses the extra chain without clearing existing surge stacks.
+voli.camilleWild = true;
+const transformedStacks = voli.voliSurge();
+assert.ok(transformedStacks > 0);
+const transformedTargetHP = f1.hp;
+recordedContexts.length = 0;
+voli.voliAfterBasic(f1, true);
+assert.equal(f1.hp, transformedTargetHP);
+assert.equal(voli.voliSurge(), transformedStacks);
+assert.deepEqual(recordedContexts, []);
+voli.camilleWild = false;
+
+// A basic hit during the remaining ult resumes the lightning chain.
 recordedContexts.length = 0;
 const f1PreBasic = f1.hp;
 voli.voliAfterBasic(f1, true);
@@ -196,11 +211,20 @@ assert.ok(f1.hp < f1PreBasic);
 assert.ok(recordedContexts.includes('passive'));
 assert.equal(activeContexts.length, 0);
 
-// Turn expiry resets scale & infinite range
-for (let i = 0; i < 4; i++) {
+for (let i = 0; i < 2; i++) {
   voli.abilitySerial++;
   voli.voliTurn();
 }
+assert.equal(voli.voliUnstoppable(), true);
+voli.abilitySerial++;
+voli.voliTurn();
+assert.equal(voli.voliUnstoppable(), false);
+assert.equal(voli.voliInterceptControl('root'), false);
+assert.equal(voli.voliInterceptControl('pull'), false);
+assert.equal(voli.voliIncoming(10000, 1, ''), 7500);
+assert.ok(Math.abs(voli.getScale() - 1.30) < 1e-6);
+voli.abilitySerial++;
+voli.voliTurn();
 assert.equal(voli.abilityState.voliUlt, undefined);
 assert.equal(voli.abilityState.voliInfiniteRange, undefined);
 assert.equal(voli.getRange(), 350);
@@ -319,6 +343,8 @@ for(const [sid,lv,skills] of casesToCheck){
   assert.ok(html.includes('<font color="#60d5ff">雷涌</font>'));
  }
  if(sid===r){
+  assert.ok(text.startsWith('{准备:1  冷却:4}'));
+  assert.ok(text.includes('不可阻挡持续2回合') && text.includes('免疫虚弱、眩晕、沉默、定身、击退、拉拽'));
   assert.ok(html.includes('<font color="#ffd86b">禁盾</font>'));
  }
  if(sid===p){

@@ -5613,6 +5613,7 @@ package com.meng52.game.module.avatar
                var anchor:int=pos+(team==1 ? -200 : 200);
                for each(target in foes)
                {
+                  if(target.voliUnstoppable()) continue;
                   start=target.pos;
                   target.reline(line,anchor,0,GameMap.actionDelay,0,true);
                   if(Math.abs(target.pos-start)>=100) ++count;
@@ -22549,12 +22550,13 @@ package com.meng52.game.module.avatar
 
       private function voliUnstoppable() : Boolean
       {
-         return voliPassive() != null && voliUltActive();
+         var ult:Object = abilityState ? abilityState.voliUlt : null;
+         return ult != null && voliPassive() != null && abilitySerial <= int(ult.unstoppableEndSerial);
       }
 
       private function voliInterceptControl(kind:String) : Boolean
       {
-         if(kind != "stun" && kind != "silence" && kind != "root" && kind != "camille_wild" && kind != "rangedPolymorph") return false;
+         if(kind != "weak" && kind != "stun" && kind != "silence" && kind != "root" && kind != "push" && kind != "pull") return false;
          return voliUnstoppable();
       }
 
@@ -22624,7 +22626,7 @@ package com.meng52.game.module.avatar
 
       private function voliAfterBasic(target:Avatar, hit:Boolean) : void
       {
-         if(!hit || hp <= 0 || !target || !voliPassive() || !voliUltActive()) return;
+         if(!hit || hp <= 0 || !target || camilleWild || !voliPassive() || !voliUltActive()) return;
          var ctx:Object = beginAbilityAttack(this,"passive");
          try
          {
@@ -22704,6 +22706,7 @@ package com.meng52.game.module.avatar
          {
             abilityState.voliUlt = {
                endSerial:abilitySerial + int(action[4]),
+               unstoppableEndSerial:abilitySerial + int(action.length > 13 ? action[13] : action[4]),
                defBonus:Number(action[5]),
                dr:Number(action[6]),
                scale:Number(action[7])
@@ -23060,7 +23063,7 @@ package com.meng52.game.module.avatar
             if(foe.hp>0 && foe.line==target.line && direction*foe.pos>direction*front.pos) front=foe;
          fxPulse104("champ_camille_hook",target);
          reline(target.line,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+direction*250)));
-         if(front!==target && !target.buffs["purify"] && !target.s2AnnieImmune())
+         if(front!==target && !target.buffs["purify"] && !target.s2AnnieImmune() && !target.voliUnstoppable())
             target.reline(target.line,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+direction*125)),-2147483648,0,0,true);
          abilityControl(target,"stun",int(action[11]));
          var victims:Array=[target].concat(abilityCandidates(otherTeam,target.line,target.pos,Number(action[9]),int(action[10]),false,"nearest",[target]));
@@ -31045,7 +31048,7 @@ package com.meng52.game.module.avatar
       {
          if(abilityState.sixTurret105 || param5 && abilityState.channel) return 0;
          if(param5 && mundoPassive()) return 0;
-         if(param5 && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="rune_wars_volibear_passive" && voliUnstoppable()) return 0;
+         if(param5 && voliUnstoppable()) return 0;
          if(!param5 && (abilityState.empyreanChannel || avatarData.id=="A_1218_6")) return 0;
          if(abilityState.nextStorm && !param5 && param2==0) return 0;
          if(!param5 && s2LiveMark(this,"cold") && param2>0) param2=Math.round(param2*s2ColdMoveFactor());
@@ -31269,7 +31272,6 @@ package com.meng52.game.module.avatar
          if(abilityState && (abilityState.sixTurret105 || !forced && abilityState.empyreanChannel)) return;
          if(forced && abilityState.channel && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(forced && mundoPassive() && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
-         if(forced && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="rune_wars_volibear_passive" && voliUnstoppable() && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(!forced && s2LiveMark(this,"cold") && param2!=-2147483648) param2=pos+Math.round((param2-pos)*s2ColdMoveFactor());
          if(abilityState.root && !forced) return;
          var fighterMove:Boolean = !forced && isResolvingSkill();

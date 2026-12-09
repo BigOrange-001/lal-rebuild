@@ -1,6 +1,6 @@
 """Combat execution for Rune Wars Volibear (A_1809_6)."""
 
-CC_KINDS = frozenset(('stun', 'silence', 'root', 'camille_wild', 'ranged_polymorph'))
+UNSTOPPABLE_IMMUNITIES = frozenset(('weak', 'stun', 'silence', 'root', 'push', 'pull'))
 
 
 def passive_action(unit):
@@ -89,14 +89,15 @@ def incoming_damage(battle, unit, amount, damage_type, dot_kind):
     return amount
 
 
-def blocks_forced_move(battle, unit):
-    return ult_active(battle, unit)
+def unstoppable(battle, unit):
+    ult = unit.get('_voli_ult')
+    return bool(ult and has_passive(unit) and battle.state(unit)['serial'] <= ult['unstoppable_end_serial'])
 
 
 def intercept_control(battle, unit, kind):
-    if not isinstance(kind, str) or kind not in CC_KINDS:
+    if not isinstance(kind, str) or kind not in UNSTOPPABLE_IMMUNITIES:
         return False
-    if not has_passive(unit) or not ult_active(battle, unit):
+    if not unstoppable(battle, unit):
         return False
     battle._event('voli_unstoppable', unit, cc_kind=kind)
     return True
@@ -254,9 +255,11 @@ def execute(battle, owner, kind, action):
 
     if kind == 'rune_wars_volibear_ult':
         (duration, def_bonus, dr, scale, radius_raw, atk_coeff, def_ratio, push_dist, no_shield_rounds) = action[4:13]
+        unstoppable_duration = int(action[13]) if len(action) > 13 else int(duration)
         serial = battle.state(owner)['serial']
         owner['_voli_ult'] = {
             'end_serial': serial + int(duration),
+            'unstoppable_end_serial': serial + unstoppable_duration,
             'def_bonus': float(def_bonus),
             'dr': float(dr),
             'scale': float(scale),

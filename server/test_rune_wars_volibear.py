@@ -33,7 +33,7 @@ class RuneWarsVolibearTests(unittest.TestCase):
                                            1800, round(1800 / 24.5, 9), 1800, round(1800 / 24.5, 9), 265, 350])
         self.assertEqual(hero['pl'][10:14], [NORMAL, CAPTAIN, 'E_008', PASSIVE])
         self.assertEqual(cfg['skill'][NORMAL]['pl'][:2], [0, 1])
-        self.assertEqual(cfg['skill'][CAPTAIN]['pl'][:2], [1, 3])
+        self.assertEqual(cfg['skill'][CAPTAIN]['pl'][:2], [1, 4])
         self.assertEqual(cfg['skill'][PASSIVE]['pl'][:2], [0, 0])
 
         terms = hero['tipTerms105']
@@ -242,22 +242,60 @@ class RuneWarsVolibearTests(unittest.TestCase):
         self.assertEqual(b._buff_value(lulu, 'shield'), 0)
         self.assertEqual(b._buff_value(zack, 'shield'), 0)
 
-        # Unstoppable blocks stunned, silence, root, camille_wild, Lulu ranged_polymorph, and forced move.
+        b.control(lulu, voli, 'weak', 2, .25)
         b.control(lulu, voli, 'stun', 2)
         b.control(lulu, voli, 'silence', 2)
         b.control(lulu, voli, 'root', 2)
-        b._add_buff(voli, 'camille_wild', 2)
-        self.assertFalse(b.ranged_state(voli, 'ranged_polymorph', 2, debuff=True, attack=0.35))
         self.assertEqual(b._check_move(voli, False, 400, forced=True), 0)
-        for buff_name in ('stun', 'silence', 'root', 'camille_wild'):
+        self.assertEqual(b._check_move(voli, True, 100, forced=True), 0)
+        for buff_name in ('weak', 'stun', 'silence', 'root'):
             self.assertIsNone(b._buff(voli, buff_name))
-        self.assertNotIn('ranged_polymorph', b.state(voli))
+        self.assertNotIn('root', b.state(voli))
+        self.assertTrue(b._reline(voli, 1, 1200, forced=True))
+        b._add_buff(voli, 'sunder', 2, .25)
+        b._add_buff(voli, 'camille_wild', 2)
+        self.assertTrue(b.ranged_state(voli, 'ranged_polymorph', 2, debuff=True, attack=0.35))
+        for buff_name in ('sunder', 'camille_wild'):
+            self.assertIsNotNone(b._buff(voli, buff_name))
 
-        # After 3 turns, ult expires cleanly; anti-shield expires after 2 turns on lulu.
-        for _ in range(4):
+        for _ in range(2):
             b.turn_start(voli)
+        b.control(lulu, voli, 'weak', 2, .25)
+        self.assertIsNone(b._buff(voli, 'weak'))
+        b.turn_start(voli)
+        b.control(lulu, voli, 'weak', 2, .25)
+        self.assertIsNotNone(b._buff(voli, 'weak'))
+        b.control(lulu, voli, 'root', 2)
+        self.assertIsNotNone(b._buff(voli, 'root'))
+        self.assertGreater(b._check_move(voli, True, 100, forced=True), 0)
+        self.assertGreater(b._check_move(voli, False, 100, forced=True), 0)
+        self.assertTrue(ult_active(b, voli))
+        self.assertAlmostEqual(scale_factor(b, voli), 1.30)
+        b.turn_start(voli)
         self.assertFalse(ult_active(b, voli))
         for _ in range(3):
             b.turn_start(lulu)
         b._add_buff(lulu, 'shield', 2, 10000)
         self.assertEqual(b._buff_value(lulu, 'shield'), 10000)
+
+    def test_unstoppable_blocks_pulls_that_reposition_directly(self):
+        for aid, slot in (('A_1805_6', 'skill'), ('A_1086_6', 'leader_skill')):
+            with self.subTest(aid=aid):
+                owner = base_unit(self.cfg, AID, 60, 10, 0, .4, True, 1)
+                front = base_unit(self.cfg, 'A_1001_5', 60, 1, 0, .5, False, 1)
+                enemy = base_unit(self.cfg, aid, 60, 10, 0, .4, True, 2)
+                b = self.battle(allies=[owner, front], foes=[enemy])
+                voli, ally = b.a
+                caster, = b.b
+                for unit in (voli, ally, caster):
+                    unit.update(hp=1000000, hp_max=1000000)
+                self.assertTrue(b._apply_native_skill(voli, b.b, slot='leader_skill'))
+
+                for immune in (True, False):
+                    voli['pos'], ally['pos'], caster['pos'] = 2000, 1550, 1300
+                    with patch.object(b, '_roll_attack', return_value=1):
+                        self.assertTrue(b._apply_native_skill(caster, b.a, slot=slot))
+                    self.assertEqual(voli['pos'] == 2000, immune)
+                    if immune:
+                        for _ in range(3):
+                            b.turn_start(voli)

@@ -1,5 +1,5 @@
 {
-  "digest": "36e4f374fa1e15024f118818ca31a37d556791657583663931b2e5bf5795a06e",
+  "digest": "be7de83e8e3c60b10fd8891ec09c7536207bdd5e32e5d57624ddd12da4cacbc7",
   "assets": [
     {
       "alias": "MOD_RUNE_WARS_VOLIBEAR_6",
@@ -12,14 +12,14 @@
       "role": "portrait",
       "packageId": "builtin.rune-wars-volibear",
       "version": "1.0.7",
-      "contentDigest": "36e4f374fa1e15024f118818ca31a37d556791657583663931b2e5bf5795a06e"
+      "contentDigest": "be7de83e8e3c60b10fd8891ec09c7536207bdd5e32e5d57624ddd12da4cacbc7"
     },
     {
       "alias": "MOD_RUNE_WARS_VOLIBEAR_6_icon0000",
       "kind": "image",
       "path": "volibear_card.png",
-      "sha256": "745d814500d0c7614fc0fe8d8a86e4736e7fb6643fbdafff121de14ccdec102e",
-      "bytes": 34408,
+      "sha256": "2ff992e0c244fb0f5a285760f77c377cda978b5f2646ca88fbfd0e518283f2d2",
+      "bytes": 31513,
       "width": 160,
       "height": 160,
       "role": "icon",
@@ -31,7 +31,7 @@
         112,
         128
       ],
-      "contentDigest": "36e4f374fa1e15024f118818ca31a37d556791657583663931b2e5bf5795a06e"
+      "contentDigest": "be7de83e8e3c60b10fd8891ec09c7536207bdd5e32e5d57624ddd12da4cacbc7"
     }
   ]
 }

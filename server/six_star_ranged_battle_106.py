@@ -68,8 +68,7 @@ class SixStarRangedBattle(MasterRangedKits):
                 return False
             if key == 'ranged_polymorph':
                 import corporate_mundo_battle as mundo
-                import rune_wars_volibear_battle as voli
-                if mundo.intercept_control(self, unit, key) or voli.intercept_control(self, unit, key):
+                if mundo.intercept_control(self, unit, key):
                     return False
             if self._ranged_spend_purify(unit):
                 return False

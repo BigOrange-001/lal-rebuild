@@ -1,0 +1,37 @@
+{
+  "digest": "cea50f2f7046c05e2ae23b63f560d50ed521f0217aaf74eece4bf6705bc04b61",
+  "assets": [
+    {
+      "alias": "MOD_CHAMPION_RAKAN_6",
+      "kind": "image",
+      "path": "rakan_portrait.png",
+      "sha256": "1e971b5b35989cf7794a6406a378d189d74597f59e2d500216a930eb4c645a0e",
+      "bytes": 327036,
+      "width": 600,
+      "height": 300,
+      "role": "portrait",
+      "packageId": "builtin.champion-rakan",
+      "version": "1.0.7",
+      "contentDigest": "cea50f2f7046c05e2ae23b63f560d50ed521f0217aaf74eece4bf6705bc04b61"
+    },
+    {
+      "alias": "MOD_CHAMPION_RAKAN_6_icon0000",
+      "kind": "image",
+      "path": "rakan_card.png",
+      "sha256": "fe0ee2f276ad11921070447f9c52c88d3c1a10bba45b2b49b39a854287df99b0",
+      "bytes": 34931,
+      "width": 160,
+      "height": 160,
+      "role": "icon",
+      "packageId": "builtin.champion-rakan",
+      "version": "1.0.7",
+      "cardFrame": [
+        24,
+        16,
+        112,
+        128
+      ],
+      "contentDigest": "cea50f2f7046c05e2ae23b63f560d50ed521f0217aaf74eece4bf6705bc04b61"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "digest": "06edde8a2fe872fbcb5281381688fd37f357af13d115e18ec79c04b2a2418339",
+  "digest": "cf347732dbe8286e768a1b4bac8bce5434380bd67ad11fe345299e736d675524",
   "assets": [
     {
       "alias": "MOD_SENNA_6",
@@ -12,14 +12,14 @@
       "role": "portrait",
       "packageId": "builtin.senna",
       "version": "1.0.7",
-      "contentDigest": "06edde8a2fe872fbcb5281381688fd37f357af13d115e18ec79c04b2a2418339"
+      "contentDigest": "cf347732dbe8286e768a1b4bac8bce5434380bd67ad11fe345299e736d675524"
     },
     {
       "alias": "MOD_SENNA_6_icon0000",
       "kind": "image",
       "path": "senna_card.png",
-      "sha256": "48b4ca6790ac1aa0a1dba3eab4381cdc6183300b54cd2c6517556d75c8f1196a",
-      "bytes": 33741,
+      "sha256": "a2aca911200cf8ac1803e1f4108eb3f6a24c4db5c54994eadadef1b38ee6e813",
+      "bytes": 32397,
       "width": 160,
       "height": 160,
       "role": "icon",
@@ -31,7 +31,7 @@
         112,
         128
       ],
-      "contentDigest": "06edde8a2fe872fbcb5281381688fd37f357af13d115e18ec79c04b2a2418339"
+      "contentDigest": "cf347732dbe8286e768a1b4bac8bce5434380bd67ad11fe345299e736d675524"
     }
   ]
 }

@@ -2,6 +2,7 @@
 
 from mod_policy import base_aid
 from new_skin_bonds_104 import equipment_mechanic_value, mechanic_value
+from rune_wars_volibear_battle import unstoppable
 
 WILD = 'camille_wild'
 
@@ -97,7 +98,7 @@ def execute(battle, owner, ability, action):
     # the pull to respect the opposing formation's native movement clamp.
     if not battle._reline(owner, target['line'], front['pos'] + toward_owner * 250):
         return True
-    if front is not target and not battle._buff(target, 'purify'):
+    if front is not target and not battle._buff(target, 'purify') and not unstoppable(battle, target):
         battle._reline(target, target['line'], front['pos'] + toward_owner * 125, forced=True)
     battle.control(owner, target, 'stun', stun)
     nearby = sorted((unit for unit in lane if unit is not target and abs(unit['pos'] - target['pos']) <= radius),

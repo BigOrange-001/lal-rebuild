@@ -98,19 +98,19 @@ class TestHeroWorkshop(unittest.TestCase):
         self.assertTrue(self.workshop_offer(HERO)["claimed"])
         self.assertFalse(self.rpc(CLAIM, aid=HERO)["data"]["granted"])
 
-    def test_built_in_champion_rakan_draft(self):
+    def test_built_in_champion_rakan(self):
         self.assertEqual(self.workshop_offer(RAKAN), {"aid": RAKAN, "name": "冠军-洛", "claimed": False})
         self.assertTrue(self.rpc(CLAIM, aid=RAKAN)["data"]["granted"])
         self.assertTrue(self.workshop_offer(RAKAN)["claimed"])
         self.assertNotIn(RAKAN, daily_orange_pool(self.cfg))
         hero = self.cfg["avatar"][RAKAN]
         self.assertEqual(hero["role"], "功能型")
-        self.assertEqual(hero["pl"][:8:2], [16500, 1750, 920, 1040])
+        self.assertEqual(hero["pl"][:8:2], [20500, 1950, 1100, 1150])
         unit = base_unit(self.cfg, RAKAN, slv=10, leader=True)
-        self.assertEqual(unit["tpl"][4], 525)
+        self.assertEqual(unit["tpl"][3:5], [320, 420])
         for slot, sid in zip(("skill", "leader_skill", "skillB"), RAKAN_SKILLS, strict=True):
             self.assertEqual(unit[slot]["skid"], sid)
-            self.assertEqual(unit[slot]["skills"], [])
+            self.assertTrue(unit[slot]["skills"][0][1].startswith("champion_rakan_"))
         media = self.cfg["champion_rakan"]["media"]
         aliases = {row["alias"] for row in self.cfg["mod_runtime"]["assets"]}
         for entry in media["assets"]:

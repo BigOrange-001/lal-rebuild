@@ -205,8 +205,8 @@ def serialize_player_team(config, profile, team_num, submitted_team, attributes_
 
 # Buff.LIST_BUFF / Buff.LIST_DEBUFF (140_Buff.as:57/59).
 _GOOD_BUFFS = frozenset(["shield", "strong", "taunt", "bless", "steel", "armor",
-                         "hitup", "fleeup", "critup", "toughup", "purify", "book_penetration"])
-_DEBUFFS = frozenset(["root", "stun", "silence", "weak", "sunder", "poison", "burn", "evil", "curse"])
+                         "hitup", "fleeup", "critup", "toughup", "purify", "book_penetration", "rakanDodge"])
+_DEBUFFS = frozenset(["root", "stun", "silence", "weak", "sunder", "poison", "burn", "evil", "curse", "charm"])
 
 # checkBuffOfSkillB's literal OR list (079_Avatar.as:3547-3552). This is the
 # exact string set the client compares against, so it is NOT _GOOD_BUFFS:
@@ -401,12 +401,14 @@ class ReferenceBattle:
         buff silently discarded when one is already present.
         """
         from abyss_equip_passives import amplify_shield
+        from champion_rakan_battle import SHIELD, SHIELD_PREFIX, DODGE
         casts = getattr(self,'_equip_casts',[])
         shield_source = source or (casts[-1]['owner'] if casts else None)
-        if kind == "shield" and ratio_enabled(self._combat_rules):
+        is_shield = kind in ("shield", SHIELD)
+        if is_shield and ratio_enabled(self._combat_rules):
             value = to_int(value * self._precision_recovery(shield_source or unit))
-        value = amplify_shield(shield_source,kind,value)
-        if kind == "shield" and shield_source is not None:
+        value = amplify_shield(shield_source,"shield" if is_shield else kind,value)
+        if is_shield and shield_source is not None:
             from champion_kaisa_battle import shield_factor
             factor = shield_factor(self, shield_source)
             if factor != 1.0:
@@ -414,7 +416,7 @@ class ReferenceBattle:
         kind = str(kind)
         container = unit.setdefault("_buffs", {})
         current = container.get(kind)
-        incoming = _Buff(kind, rounds, value, source, poison_hp_rate_104)
+        incoming = _Buff("shield" if is_shield else kind, rounds, value, source, poison_hp_rate_104)
         if current is not None and kind != 'curse':
             incoming.seq = current.seq
         if kind == 'bless' and current is not None:
@@ -433,7 +435,7 @@ class ReferenceBattle:
                 # Each purify layer refuses one incoming debuff.
                 self._remove_buff(unit,'purify',consume=True)
                 return
-        elif container.get("evil") is not None and kind in _GOOD_BUFFS:
+        elif container.get("evil") is not None and (is_shield or kind in _GOOD_BUFFS):
             del container["evil"]
             return
         if kind == "curse":
@@ -444,13 +446,14 @@ class ReferenceBattle:
             self._spend_curse(unit)
             return
         if current is None:
-            container[kind] = incoming
+            key = f'{SHIELD_PREFIX}{incoming.seq}' if kind == SHIELD else kind
+            container[key] = incoming
             if kind == "evil":
                 self._remove_all_good(unit)
-            return
-        if kind in ("stun", "silence", "evil", "taunt", "bless", "camille_wild"):
+            return key if kind == SHIELD else None
+        if kind in ("stun", "silence", "evil", "taunt", "bless", "camille_wild", "charm", DODGE):
             # Round-compare arm: the longer duration wins outright.
-            if incoming.round >= current.round:
+            if kind == DODGE or incoming.round >= current.round:
                 container[kind] = incoming
                 if kind == "evil":
                     self._remove_all_good(unit)
@@ -711,6 +714,7 @@ class ReferenceBattle:
         steel = self._buff_value(unit, "steel")
         if steel:
             value *= 1 + float(steel)
+        value *= 1 - self._buff_value(unit, "charm")
         value *= defense_factor(self, unit) * (1 + self._aatrox_world_ender(unit).get('defense', 0))
         value = max(_to_int(value), 0)
         armor = self._buff_value(unit, "armor")
@@ -728,6 +732,7 @@ class ReferenceBattle:
         steel = self._buff_value(unit, "steel")
         if steel:
             value *= 1 + float(steel)
+        value *= 1 - self._buff_value(unit, "charm")
         value *= defense_factor(self, unit) * (1 + self._aatrox_world_ender(unit).get('defense', 0))
         return max(_to_int(value), 0)
 
@@ -789,7 +794,10 @@ class ReferenceBattle:
         ctx = self._context(attacker) if hasattr(self, '_context') else None
         blind = ctx and ctx['kind'] == 'basic' and self.state(attacker).get('ranged_blind')
         sure_hit = attacker.get('_champ_kaisa_sure_hit') or ctx and ctx.get('ranged_sure')
-        if not guaranteed_hit and (blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(self.rng, min(100, miss_chance(hit, flee, attack, rules) + (15 if target.pop('_dj_dodge', False) else 0)), rules)):
+        from champion_rakan_battle import dodge_points
+        if not guaranteed_hit and (blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(
+                self.rng, min(100, miss_chance(hit, flee, attack, rules) + dodge_points(self, target)
+                              + (15 if target.pop('_dj_dodge', False) else 0)), rules)):
             self._emit_mod_event(attacker, 'miss', attacker, target)
             self._emit_mod_event(target, 'dodge', attacker, target)
             return 0
@@ -926,6 +934,8 @@ class ReferenceBattle:
             amount = _to_int(amount * (1 + self._talent(target, 16)))
         if self._has_manual_dot_kind(target, 'poison'):
             amount = _to_int(amount * 1.2)
+        from champion_rakan_battle import incoming_damage as rakan_incoming_damage
+        amount = rakan_incoming_damage(self, target, amount, damage_type, dot_kind)
         if getattr(self,'_equip_origin',None)!='relic_reflect':
             from champion_kaisa_battle import incoming_damage
             amount = incoming_damage(self, target, amount, damage_type, source, derived=derived)
@@ -936,6 +946,11 @@ class ReferenceBattle:
         absorbed = 0
         shields = [(k,v) for k,v in target.get('_buffs',{}).items() if v.type == 'shield']
         if shields:
+            from champion_rakan_battle import SHIELD_PREFIX
+            if any(key.startswith(SHIELD_PREFIX) for key, _ in shields):
+                shields.sort(key=lambda pool: pool[1].seq)
+            else:
+                shields.sort(key=lambda pool: (pool[1].round, pool[0]))
             factor = (1 + self._book_bonus(source, 'shield_damage') if source is not None else 1)*shield_multiplier(source)
             if dot_kind in ('bleed', 'phantasm'):
                 factor *= 3
@@ -944,7 +959,7 @@ class ReferenceBattle:
                 factor *= float(ctx['voli_shield_mult'])
             budget = _to_int(amount * factor)
             spent = 0
-            for key, shield in sorted(shields,key=lambda pair:(pair[1].round,pair[0])):
+            for key, shield in shields:
                 take = min(max(0, shield.value), max(0,budget-spent))
                 shield.value -= take
                 spent += take
@@ -3793,7 +3808,8 @@ class ReferenceBattle:
             return True
         if int(attacker.get("hp", 0)) <= 0:
             return True
-        if self._buff(attacker, "stun") is not None:
+        from champion_rakan_battle import charmed
+        if self._buff(attacker, "stun") is not None or charmed(self, attacker):
             return True
         skill = attacker.get("skill")
         silenced = self._buff(attacker, "silence") is not None

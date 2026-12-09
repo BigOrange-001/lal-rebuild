@@ -47,6 +47,7 @@ function mkUnit(props) {
     fightRes: {scaleX: 1, scaleY: 1},
     resolveAreaImpact106(targets, impact) { targets.forEach(impact, this); },
     heroFx106() {}, heroQueueSound106() {}, queueVitalBar104() {}, queueRangePreview() {},
+    rakanAid() {},
     ftcTauntTarget106() { return null; },
     mundoInterceptControl() { return false; },
     s2AnnieImmune() { return false; },

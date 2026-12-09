@@ -108,6 +108,46 @@ console.log(`Skill popup layout cases passed: ${cases}`);
 
 
 class NativeSkillTipTests(unittest.TestCase):
+    def test_champion_rakan_ranked_popups(self):
+        from battle_engine import _native_skill_snapshot
+        from champion_rakan import AID, NORMAL, CAPTAIN, SKILLS
+        from gateway import load_game_config
+        from test_skill_rank_growth_104 import translated
+
+        cfg = load_game_config(ROOT / 'config/reconstruction/full-config.json')['cfg']
+        hero = cfg['avatar'][AID]
+        rows = {sid: cfg['skill'][sid] for sid in SKILLS}
+        cases = [(sid, lv, _native_skill_snapshot(cfg, sid, lv)['skills'])
+                 for sid in SKILLS for lv in (1, 10)]
+        data = json.dumps([AID, hero['tipTerms105'], rows, cases, NORMAL, CAPTAIN])
+        native = (ROOT / 'client/src/stages/139_SkillSet.as').read_text('utf-8')
+        script = FIXTURE.replace('/*METHODS*/', translate()) + '''
+const [aid, terms, rows, casesToCheck, normal, captain] = DATA;
+GlobalData.$mConfig_avatar[aid] = {tipTerms105: terms};
+Object.assign(GlobalData.$mConfig_skill, rows);
+for (const [sid, lv, skills] of casesToCheck) {
+ const row = rows[sid], panel = skill(sid, row.info, row.pl[0], row.pl[1], aid);
+ Object.assign(panel, {lv, skills, isSuper: sid === captain});
+ panel.getInfo = function() { with(this) { RANK_BODY } };
+ const text = panel.getInfoDetails(), html = methods.formatTip105(text);
+ assert.ok(methods.tipLineCount105(text) <= methods.TIP_LINE_BUDGET105, text);
+ assert.ok(!text.includes('{rank:') && !row.info.includes('{rank:'));
+ assert.ok(!/[【】]/.test(text), text);
+ if (sid === captain) {
+  assert.ok(text.includes('[魅惑：1回合无法行动，受到的伤害提高25%、双防降低25%，持续2回合。可被净化抵消。]'), text);
+  assert.ok(!text.includes('通用特殊效果'), text);
+ }
+ if (sid === normal) {
+  const expected = lv === 1 ? ['140%', '10%', '85%', '12%', '60%'] : ['280%', '20%', '170%', '24%', '120%'];
+  for (const value of expected) assert.ok(text.includes(value), text);
+ }
+ for (const [term] of row.tipNotes105 || [])
+  assert.ok(html.includes('<font color="#' + terms[term].toString(16) + '">' + term + '</font>'), text);
+}
+'''.replace('DATA', data).replace('RANK_BODY', translated(native, 'getLevelInfo'))
+        run = subprocess.run(['node'], input=script, text=True, encoding='utf-8', capture_output=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_empyrean_varus_ranked_popups(self):
         from battle_engine import _native_skill_snapshot
         from empyrean_varus import AID

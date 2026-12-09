@@ -88,8 +88,9 @@ def avatar_stack_key(instance_id, row):
 
 
 def equipped_ids(profile):
+    from squad_roster import all_equipment_rows
     used = set()
-    for squad in profile.get("as_equips", []) if isinstance(profile, dict) else []:
+    for squad in all_equipment_rows(profile) if isinstance(profile, dict) else []:
         if isinstance(squad, (list, tuple)):
             used.update(str(item) for item in squad if item)
         elif isinstance(squad, dict):

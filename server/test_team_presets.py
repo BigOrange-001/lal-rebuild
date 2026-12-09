@@ -20,11 +20,13 @@ class TeamPresetTests(unittest.TestCase):
         self.store = PlayerStore(self.db, self.config)
         self.uid = self.store.login('team-preset-test')['uid']
         self.roster = GameplayRosterEquipment(self.store, self.config)
+        families = ('1001', '1002', '1003', '1004', '1005', '1006', '1007', '1008', '1009', '1010')
         def seed(p):
-            p['avatars'] = {f'h{i}': {'aid': 'A_1001_3', 'lv': 1, 'phase': 0} for i in range(8)}
-            p['team'] = [[f'h{i}' for i in range(6)], ['h1'], []]
+            p['avatars'] = {f'h{i}': {'aid': f'A_{family}_3', 'lv': 1, 'phase': 0}
+                            for i, family in enumerate(families)}
+            p['team'] = [[f'h{i}' for i in range(6)], ['h8'], ['h9']]
             p['my_equips'] = {'eq0': {'eid': 'E_1001_3', 'lv': 1}, 'eq1': {'eid': 'E_6001_2', 'slv': 1}}
-            p['as_equips'] = [['eq0', None, None, None, None, 'eq1']] + [[None] * 6 for _ in range(5)]
+            p['squad_equips'][0][0] = ['eq0', None, None, None, None, 'eq1', None]
             p['attrs']['team_num'] = 0
             p['attrs']['dn'] = {'1': [2, 'h6'], '2': [3, None]}
             return p, {}
@@ -61,7 +63,7 @@ class TeamPresetTests(unittest.TestCase):
         original_equips = copy.deepcopy(first['as_equips'])
         def modify(p):
             p['team'] = [['h7'] + [None] * 5, [None] * 6, [None] * 6]
-            p['as_equips'] = [[None] * 6 for _ in range(6)]
+            p['squad_equips'][0] = [[None] * 7 for _ in range(6)]
             p['attrs']['team_num'] = 1
             p['attrs']['dn'] = {'1': [8, None], '2': [9, 'h6'], '3': [1, 'h0']}
             p['avatars']['h0']['lv'] = 10
@@ -107,9 +109,9 @@ class TeamPresetTests(unittest.TestCase):
             def corrupt(p):
                 preset = p['attrs']['team_presets'][0]
                 if kind == 'equipment':
-                    preset['as_equips'][1][0] = 'eq0'
+                    preset['squad_equips'][0][1][0] = 'eq0'
                 else:
-                    preset['as_equips'][1][0] = None
+                    preset['squad_equips'][0][1][0] = None
                     preset['dn_bindings']['1'] = 'h0'
             self.change(corrupt)
             before = self.store.profile_raw(self.uid)

@@ -952,12 +952,71 @@ package com.meng52.game.global
          return $currentGuide == "A" || $currentGuide == "B";
       }
       
+      public static var $campaignDraft:Object;
+      public static var $campaignMap:Object;
+
+      public static function activeSquad() : int
+      {
+         var profile:Object = $userData;
+         var index:int = profile && profile.attrs ? int(profile.attrs.team_num) : 0;
+         return index >= 0 && index < 3 ? index : 0;
+      }
+
+      public static function squadEquipment(index:int) : Array
+      {
+         var profile:Object = $userData;
+         if(!profile) return [];
+         var squads:Array = profile.squad_equips as Array;
+         return squads && squads[index] is Array ? squads[index] as Array : (profile.as_equips as Array) || [];
+      }
+
+      public static function heroSquadIndex(id:String) : int
+      {
+         var teams:Array = $userData ? $userData.team as Array : null;
+         if(!id || !teams) return -1;
+         for(var i:int = 0; i < teams.length; i++)
+         {
+            if(teams[i] is Array && teams[i].indexOf(id) >= 0) return i;
+         }
+         return -1;
+      }
+
+      public static function equippedSquadIndex(id:String) : int
+      {
+         var squads:Array = $userData ? $userData.squad_equips as Array : null;
+         if(!id || !squads) return -1;
+         for(var i:int = 0; i < squads.length; i++)
+         {
+            for each(var row:Array in squads[i])
+            {
+               if(row.indexOf(id) >= 0) return i;
+            }
+         }
+         return -1;
+      }
+
+      public static function squadName(index:int) : String
+      {
+         return "ABC".charAt(index) + "队";
+      }
+
       // The server stores the Abyss relic as the 7th column of each as_equips row.
       // Every legacy equipment loop indexes my_equips by each column, so keep
       // as_equips at six columns on the client and expose the 7th separately.
       public static function normalizeAbyssSlots104(param1:Object) : void
       {
-         if(param1 == null || !(param1.as_equips is Array)) return;
+         if(param1 == null) return;
+         var squads:Array = param1.squad_equips as Array;
+         if(squads && squads.length == 3)
+         {
+            var index:int = param1.attrs ? int(param1.attrs.team_num) : 0;
+            if(index < 0 || index >= squads.length) index = 0;
+            var nativeRows:Array = [];
+            for each(var group:Array in squads[index]) nativeRows.push(group.concat());
+            param1.as_equips = nativeRows;
+            param1.abyss_relic_slots = [null,null,null,null,null,null];
+         }
+         if(!(param1.as_equips is Array)) return;
          var rows:Array = param1.as_equips as Array;
          var relics:Array = param1.abyss_relic_slots is Array ? param1.abyss_relic_slots as Array : [null,null,null,null,null,null];
          while(relics.length < 6) relics.push(null);
@@ -1038,6 +1097,7 @@ package com.meng52.game.global
          // Login may switch accounts (or re-enter the same account). Never
          // carry a previous user's temporary exploration formation selection.
          $explorationArmyTeam = {};
+         $campaignDraft = $campaignMap = null;
          if(!isValidProfileSyncEnvelope(param1))
          {
             $profileSyncUid = "";
@@ -1095,6 +1155,8 @@ package com.meng52.game.global
          _data.records = _profile.records;
          _data.avatars = _profile.avatars;
          _data.my_equips = _profile.my_equips;
+         if(_profile.hasOwnProperty("squad_equips")) _data.squad_equips = _profile.squad_equips;
+         else delete _data.squad_equips;
          if(_profile.hasOwnProperty("as_equips"))
          {
             _data.as_equips = _profile.as_equips;
@@ -1357,22 +1419,14 @@ package com.meng52.game.global
          {
             return used;
          }
-         var squads:Array = data.as_equips as Array;
-         if(squads != null)
+         var squads:Array = data.squad_equips as Array;
+         if(!squads) squads = [data.as_equips || []];
+         for each(var group:Array in squads)
          {
-            for(var i:int = 0; i < squads.length; i++)
+            for each(var row:Array in group)
             {
-               var squad:Array = squads[i] as Array;
-               if(squad != null)
-               {
-                  for(var j:int = 0; j < squad.length; j++)
-                  {
-                     if(squad[j])
-                     {
-                        used[String(squad[j])] = true;
-                     }
-                  }
-               }
+               if(row)
+                  for each(var item:* in row) if(item) used[String(item)] = true;
             }
          }
          for(var hid:String in data.avatars)

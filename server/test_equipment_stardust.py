@@ -82,7 +82,7 @@ class StardustFlowTest(unittest.TestCase):
                 'eq6': {'eid': 'E_1504_3', 'lv': 1, 'alchemy': [0, 0]},
                 'book': {'eid': 'E_6001_2', 'lv': 1, 'slv': 1},
             }
-            profile['as_equips'] = [[] for _ in range(6)]
+            profile['squad_equips'][0] = [[] for _ in range(6)]
             profile['vip_lv'] = 0
             return profile, {}
         self.store.atomic_update(self.uid, seed)
@@ -126,7 +126,7 @@ class StardustFlowTest(unittest.TestCase):
         self.assertEqual(after['attrs']['dust'], expected_dust)
 
     def test_decompose_rejects_protected_items_atomically(self):
-        self.patch(lambda p: p['as_equips'].__setitem__(0, ['eq0']))
+        self.patch(lambda p: p['squad_equips'][0].__setitem__(0, ['eq0']))
         self.fault('EquipmentInUse', 'user.equip_decompose', 'worn', eqids=['eq1', 'eq0'])
         self.patch(lambda p: p['my_equips']['eq1'].__setitem__('lock', 1))
         self.fault('EquipmentLocked', 'user.equip_decompose', 'locked', eqids=['eq2', 'eq1'])
@@ -283,16 +283,16 @@ class StardustFlowTest(unittest.TestCase):
         self.fault('IncompatibleEquipment', 'user.equip_inherit', 'book-inh', eqids=['eq0', 'book'])
         self.patch(lambda p: p['my_equips']['eq2'].__setitem__('lock', 1))
         self.fault('EquipmentLocked', 'user.equip_inherit', 'locked-mat', eqids=['eq0', 'eq2'])
-        self.patch(lambda p: p['as_equips'].__setitem__(0, ['eq4']))
+        self.patch(lambda p: p['squad_equips'][0].__setitem__(0, ['eq4']))
         self.fault('EquipmentInUse', 'user.equip_inherit', 'worn-mat', eqids=['eq0', 'eq4'])
         # A worn target may receive affixes.
-        self.patch(lambda p: p['as_equips'].__setitem__(0, ['eq0']))
+        self.patch(lambda p: p['squad_equips'][0].__setitem__(0, ['eq0']))
         self.call('user.equip_inherit', 'worn-target', eqids=['eq0', 'eq5'])
 
     def test_inherited_affixes_reach_battle_snapshot(self):
         profile = self.store.profile_raw(self.uid)
         hero_id = profile['team'][0][0]
-        profile['as_equips'] = [['eq0']] + [[] for _ in range(5)]
+        profile['squad_equips'][0] = [['eq0']] + [[] for _ in range(5)]
         before = self.roster.battle_attributes(profile, hero_id)
         profile['my_equips']['eq0']['inherit_4attrs'] = {'hit': 0, 'flee': 11, 'crit': 0, 'tough': 7}
         after = self.roster.battle_attributes(profile, hero_id)

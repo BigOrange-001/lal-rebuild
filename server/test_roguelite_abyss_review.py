@@ -20,19 +20,22 @@ class PresetRelicTests(unittest.TestCase):
     def test_new_seven_column_preset_roundtrips_owned_relic(self):
         def equip(p):
             p['abyss_relics']={'relic-owned':{'id':'relic-owned'}}
-            p['as_equips'][0]=p['as_equips'][0][:6]+['relic-owned']
+            p['squad_equips'][0][0][6]='relic-owned'
         self.change(equip)
         saved=self.call('save',1)
-        self.change(lambda p:p['as_equips'][0].__setitem__(6,None))
+        self.change(lambda p:p['squad_equips'][0][0].__setitem__(6,None))
         restored=self.call('load',1)
         self.assertEqual(restored['as_equips'],saved['as_equips'])
 
     def test_old_six_column_preset_preserves_current_relic_and_missing_relic_rolls_back(self):
         self.call('save',1)
         def legacy(p):
-            for row in p['attrs']['team_presets'][0]['as_equips']:del row[6:]
+            preset=p['attrs']['team_presets'][0]
+            preset['schema']=1
+            preset.pop('squad_equips')
+            for row in preset['as_equips']:del row[6:]
             p['abyss_relics']={'relic-owned':{'id':'relic-owned'}}
-            p['as_equips'][0][6]='relic-owned'
+            p['squad_equips'][0][0][6]='relic-owned'
         self.change(legacy)
         self.assertEqual(self.call('load',1)['as_equips'][0][6],'relic-owned')
         self.call('save',2)

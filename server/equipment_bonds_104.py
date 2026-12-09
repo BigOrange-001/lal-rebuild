@@ -8,6 +8,7 @@ from pathlib import Path
 from captain_strength import _update_growth, _update_text
 from skill_balance_overlay import _get, _set, _pct
 from bonds_104 import extend_action_metadata
+from squad_roster import hero_equipment, hero_position
 
 PLAN=Path(__file__).resolve().parents[1]/'config/reconstruction/equipment-bonds-1.0.4.json'
 
@@ -18,19 +19,14 @@ def equipped_bonds(cfg,aid,eids):
 
 
 def equipment_slot(profile,iid):
-    selected=int(profile.get('attrs',{}).get('team_num',0))
-    teams=profile.get('team',[])
-    ordered=([teams[selected]] if 0<=selected<len(teams) else [])+[t for i,t in enumerate(teams) if i!=selected]
-    return next((t.index(iid) for t in ordered if iid in t),None)
+    position = hero_position(profile, iid)
+    return position[1] if position is not None else None
 
 
 def profile_equipment_bonds(cfg,profile,iid,hero_only=False):
     if hero_only:return []
     aid=str(profile.get('avatars',{}).get(iid,{}).get('aid',iid)).split('|')[0]
-    slot=equipment_slot(profile,iid)
-    groups=profile.get('as_equips',[])
-    if slot is None or slot>=len(groups):return []
-    eids=[profile.get('my_equips',{}).get(eq,{}).get('eid') for eq in groups[slot] or []]
+    eids = [profile.get('my_equips', {}).get(eq, {}).get('eid') for eq in hero_equipment(profile, iid)[:6]]
     return equipped_bonds(cfg,aid,eids)
 
 

@@ -935,29 +935,16 @@ class AbyssCore104
 
    public static function equipRelic(itemId:String, slot:int, done:Function) : void
    {
-      var current:int = relicSlotOf(itemId);
-      var doEquip:Function = function():void
+      send("user.abyss_relic_equip",{"item_id":itemId,"slot":slot,"squad_index":GlobalData.activeSquad(),"allow_swap":true},function(d:Object):void
       {
-         send("user.abyss_relic_equip",{"item_id":itemId,"slot":slot},function(d:Object):void
-         {
-            GlobalData.$mEventDispatcher.dispatchEventWith("abyss_relic_changed_104");
-            if(done != null) done();
-         });
-      };
-      if(current >= 0 && current != slot)
-      {
-         // The server rejects an item worn by another position; take it off first.
-         send("user.abyss_relic_unequip",{"item_id":itemId},function(d:Object):void
-         {
-            Starling.juggler.delayCall(doEquip,0.05);
-         });
-      }
-      else doEquip();
+         GlobalData.$mEventDispatcher.dispatchEventWith("abyss_relic_changed_104");
+         if(done != null) done();
+      });
    }
 
    public static function unequipRelic(itemId:String, done:Function) : void
    {
-      send("user.abyss_relic_unequip",{"item_id":itemId},function(d:Object):void
+      send("user.abyss_relic_unequip",{"item_id":itemId,"squad_index":GlobalData.activeSquad()},function(d:Object):void
       {
          GlobalData.$mEventDispatcher.dispatchEventWith("abyss_relic_changed_104");
          if(done != null) done();
@@ -2432,7 +2419,8 @@ class AbyssRelicPickPanel104 extends AbyssPanel104
    {
       if(pickMode != "material") return null;
       if(id == excludeId) return "不能消耗目标本身";
-      if(AbyssCore104.relicSlotOf(id) >= 0) return "已穿戴，请先卸下";
+      if(AbyssCore104.relicSlotOf(id) >= 0 || GlobalData.equippedSquadIndex(id) >= 0) return "已穿戴，请先卸下";
+      if(AbyssCore104.relics[id] && AbyssCore104.relics[id].lock == 1) return "已锁定";
       return null;
    }
 
@@ -2456,6 +2444,9 @@ class AbyssRelicPickPanel104 extends AbyssPanel104
             var reason:String = pickReason(id);
             return {"tag":reason ? reason : (worn >= 0 ? "已穿戴：" + (worn + 1) + "号位" : ""),"label":"选择","enabled":reason == null,"red":false};
          }
+         var owner:int = GlobalData.equippedSquadIndex(id);
+         if(owner >= 0 && owner != GlobalData.activeSquad())
+            return {"tag":GlobalData.squadName(owner) + "穿戴中","label":"移入","enabled":true,"red":false};
          if(worn == slot) return {"tag":"已穿戴：" + (worn + 1) + "号位","label":"卸下","enabled":true,"red":true};
          return {"tag":worn >= 0 ? "已穿戴：" + (worn + 1) + "号位" : "","label":"装备","enabled":true,"red":false};
       },function(id:String):void

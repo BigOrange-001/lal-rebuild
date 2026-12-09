@@ -53,7 +53,7 @@ package com.meng52.game.ui.panel
          {
             $tabBarSelectedIndex = 1;
          }
-         GlobalData.$tempTeamSelectLS = GlobalFunction.getTeamLeaderShip(GlobalData.$userData.team[0]);
+         GlobalData.$tempTeamSelectLS = GlobalFunction.getTeamLeaderShip(GlobalData.$userData.team[GlobalData.$tempTeamID]);
          var _loc2_:int = 0;
          if(GlobalData.$tempTeamSelect && GlobalData.$tempTeamSelect.id != "" && GlobalData.$tempTeamSelect.id != null)
          {
@@ -162,7 +162,7 @@ package com.meng52.game.ui.panel
                _loc12_ = _loc6_[_loc9_];
                _loc12_["id"] = _loc8_;
                _loc12_["lsAll"] = GlobalData.$tempTeamSelectLS;
-               _loc12_["power"] = GlobalFunction.getOwnedAvatarPower(_loc1_.id,GlobalData.$userData.team[0].indexOf(_loc1_.id) == 0);
+               _loc12_["power"] = GlobalFunction.getOwnedAvatarPower(_loc1_.id,GlobalData.$userData.team[GlobalData.$tempTeamID].indexOf(_loc1_.id) == 0);
                _loc12_["t_index"] = _loc11_.indexOf(_loc8_) > -1 ? _loc11_.indexOf(_loc8_) : 100;
                _loc12_["d_index"] = PanelCenterDNTeam.checkIsInDn(_loc8_) != null ? 1 : 0;
                if(_loc1_.avatarData.actionType != 3)

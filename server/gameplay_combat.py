@@ -22,6 +22,7 @@ from material_attempts_103 import remaining as material_remaining, consume_win a
 import stage_sweep
 import hero_challenge
 import weekly_dungeon
+from squad_roster import active_squad, hero_family
 
 
 class GameplayCombat:
@@ -129,97 +130,20 @@ class GameplayCombat:
             def mutate(profile):
                 profile.setdefault("cid", "M_001_1"); profile.setdefault("hid", "M_001_1")
                 progress = self._check_entry(profile, cid, diff, chapter, stage, is_activity, activity_kind)
-                own = serialize_player_team(self.config, profile, params.get("team_num", 0), params.get("team", []), attr_fn)
-                assist = self._resolve_assist(profile, params)
-                client_team_a = copy.deepcopy(own)
-                if assist:
-                    # The client includes the selected helper in team1List and
-                    # checks every unit against orgin_team_a. It is not owned
-                    # in profile.avatars, so serialize its validated battle
-                    # snapshot separately as the sixth member.
-                    client_team_a.append(copy.deepcopy(assist["battle_snapshot"]))
-                map_team_a = serialize_stage_team(self.config, stage.get("team1", []), team=1)
-                # Mainline difficulty may have a separately authored formation.
-                # Activity stages continue to use their original team2 roster.
-                enemy_entries = stage.get("team2", [])
-                if not is_activity:
-                    by_diff = stage.get("team2_by_diff", {})
-                    if isinstance(by_diff, dict):
-                        enemy_entries = by_diff.get(str(diff), enemy_entries)
-                enemy = serialize_stage_team(self.config, enemy_entries, team=2)
-
-                # Native GameMapRuntime applies difficulty only to configured
-                # map units (GameMapData.team1List/team2List), after applying
-                # each map's shared new_4attrs. Player and helper avatars are
-                # initialized through separate paths and must stay unscaled.
-                diff_rows = self.config.get("system_simple", {}).get("combat_diff", [])
-                factors = None
-                if diff:
-                    if (not isinstance(diff_rows, list) or diff >= len(diff_rows)
-                            or not isinstance(diff_rows[diff], list) or len(diff_rows[diff]) < 2):
-                        raise GameplayFault("InvalidCombatConfig", "Difficulty scaling is not configured")
-                    factors = diff_rows[diff]
-                stage_attrs = stage.get("new_4attrs")
-                for unit in map_team_a + enemy:
-                    if isinstance(stage_attrs, list) and len(stage_attrs) >= 4:
-                        unit["new_4attrs"] = dict(zip(("hit", "flee", "crit", "tough"),
-                                                       (int(value) for value in stage_attrs[:4])))
-                    if factors is not None:
-                        for key in ("hp", "hp_max", "ap", "de_ph", "de_ma"):
-                            unit[key] = int(unit[key] * factors[0])
-                        for key in ("hit", "flee", "crit", "tough"):
-                            unit["new_4attrs"][key] = int(unit["new_4attrs"][key] * factors[1])
-                # Difficulty anchors are per team2 entry, so repeated units
-                # retain their own positional budget. The same final values
-                # are sent in orgin_team_b below. Other modes keep their
-                # native combat_diff path.
-                scale_rows = (stage.get("enemy_unit_stats_by_diff", {})
-                              if is_activity or cid.startswith("M_") else {})
-                if isinstance(scale_rows, dict) and str(diff) in scale_rows:
-                    overrides = scale_rows[str(diff)]
-                    if not isinstance(overrides, list) or len(overrides) != len(enemy):
-                        raise GameplayFault("InvalidStage", "Enemy difficulty snapshot has the wrong team2 length")
-                    for index, override in enumerate(overrides):
-                        if override is None:
-                            continue
-                        unit = enemy[index]
-                        if (not isinstance(override, dict) or override.get("index") != index
-                                or override.get("aid") != base_aid(self.config, unit.get("aid"))):
-                            raise GameplayFault("InvalidStage", "Enemy difficulty snapshot does not match team2 order")
-                        try:
-                            hp = max(0, int(override["hp"]))
-                            for key in ("ap", "de_ph", "de_ma"):
-                                unit[key] = max(0, int(override[key]))
-                            affixes = {key: max(0, int(override[key]))
-                                       for key in ("hit", "flee", "crit", "tough")}
-                        except (KeyError, TypeError, ValueError, OverflowError) as exc:
-                            raise GameplayFault("InvalidStage", "Enemy difficulty snapshot has invalid stats") from exc
-                        unit["hp"] = hp
-                        unit["hp_max"] = hp
-                        unit["new_4attrs"] = affixes
-                client_team_a.extend(map_team_a)
-
-                if not enemy:
-                    raise GameplayFault("InvalidStage", "Stage has no enemy formation")
-                map_line = stage.get("line", [3, ["mg001", "mg002", "mg003"]])
-                if not isinstance(map_line, list) or not map_line or type(map_line[0]) is not int:
-                    raise GameplayFault("InvalidStage", "Stage has an invalid native lane layout")
-                lane_count = map_line[0]
-                try:
-                    validate_team_lane_coverage(client_team_a, lane_count, "player formation")
-                except ValueError as exc:
-                    raise GameplayFault("InvalidFormation", f"Every route needs a hero; this map requires at least {lane_count} heroes") from exc
-                try:
-                    validate_team_lane_coverage(enemy, lane_count, "stage enemy formation")
-                except ValueError as exc:
-                    raise GameplayFault("InvalidStage", "Stage enemies must cover every native route") from exc
+                waves = stage.get("waves") if not is_activity else None
+                multi = None
+                if waves:
+                    multi, assist = self._prepare_campaign_waves(profile, params, waves, cid, diff, seed, attr_fn)
+                    stage_copy, client_team_a, enemy = self._battle_wave(waves[0], cid, diff, False, multi["teams"][0])
+                else:
+                    own = serialize_player_team(self.config, profile, params.get("team_num", active_squad(profile)), params.get("team", []), attr_fn)
+                    assist = self._resolve_assist(profile, params)
+                    if assist:
+                        own.append(copy.deepcopy(assist["battle_snapshot"]))
+                    stage_copy, client_team_a, enemy = self._battle_wave(stage, cid, diff, is_activity, own)
                 energy_cost=max(0,int(stage.get('energy',0)))
                 self._check_reward_pools(stage, cid, diff, is_activity)
                 energy_state=self._spend_energy(profile,energy_cost)
-                stage_copy = copy.deepcopy(stage)
-                stage_copy["line"] = map_line
-                stage_copy["id"] = cid
-                stage_copy["team2"] = copy.deepcopy(enemy_entries)
                 pending = {"fight_id": fight_id, "cid": cid, "diff": diff, "seed": seed,
                            # Private settlement entropy is persisted with the
                            # intent. A capacity failure rolls the transaction
@@ -228,6 +152,12 @@ class GameplayCombat:
                            "reward_seed": secrets.token_hex(32),
                            "kind":"activity" if is_activity else "main","stage": stage_copy, "created": int(self.store.clock.now()), "expires": int(self.store.clock.now())+3600,
                            "team_a": client_team_a, "team_b": enemy, "assist": copy.deepcopy(assist), "settled": False}
+                if multi:
+                    pending["multi_wave"] = multi
+                    # Authored map/reward config is read from the stage table.
+                    # The save carries the player-specific battle snapshots.
+                    for key in ("stage", "team_a", "team_b"):
+                        del pending[key]
                 if activity_kind == weekly_dungeon.KIND:
                     pending['weekly_period'] = profile['records'][weekly_dungeon.KIND]
                 if effective_digest(self.config):
@@ -251,8 +181,10 @@ class GameplayCombat:
                         "combat_score": profile.get("combat_score", {"normal":{},"hard":{},"ploy":{}}),
                         "energy": profile.get("energy", {"$date":int(self.store.clock.now())}),
                         "attr_energy_extra": profile.get("attrs", {}).get("energy_extra", 0),"energy_cost":energy_cost,"energy_now":energy_state}
-                if assist:
+                if assist and (not multi or multi["assist_wave"] == 0):
                     data["friend_avatar"] = copy.deepcopy(assist["friend_avatar"])
+                if multi:
+                    data["multi_wave"] = self._wave_status(multi)
                 return profile, data
             data, _ = self.store.atomic_update(uid, mutate, self._operation_key("user.pk_combat", params), params)
             return data
@@ -260,6 +192,213 @@ class GameplayCombat:
             raise
         except (ValueError, TypeError, KeyError) as exc:
             raise GameplayFault("InvalidFormation", str(exc)) from exc
+
+    def _battle_wave(self, stage, cid, diff, is_activity, own):
+        client_team_a = list(own)
+        map_team_a = serialize_stage_team(self.config, stage.get("team1", []), team=1)
+        # Mainline difficulty may have a separately authored formation.
+        # Activity stages continue to use their original team2 roster.
+        enemy_entries = stage.get("team2", [])
+        if not is_activity:
+            by_diff = stage.get("team2_by_diff", {})
+            if isinstance(by_diff, dict):
+                enemy_entries = by_diff.get(str(diff), enemy_entries)
+        enemy = serialize_stage_team(self.config, enemy_entries, team=2)
+
+        # Native GameMapRuntime applies difficulty only to configured
+        # map units (GameMapData.team1List/team2List), after applying
+        # each map's shared new_4attrs. Player and helper avatars are
+        # initialized through separate paths and must stay unscaled.
+        diff_rows = self.config.get("system_simple", {}).get("combat_diff", [])
+        factors = None
+        if diff:
+            if (not isinstance(diff_rows, list) or diff >= len(diff_rows)
+                    or not isinstance(diff_rows[diff], list) or len(diff_rows[diff]) < 2):
+                raise GameplayFault("InvalidCombatConfig", "Difficulty scaling is not configured")
+            factors = diff_rows[diff]
+        stage_attrs = stage.get("new_4attrs")
+        for unit in map_team_a + enemy:
+            if isinstance(stage_attrs, list) and len(stage_attrs) >= 4:
+                unit["new_4attrs"] = dict(zip(("hit", "flee", "crit", "tough"),
+                                               (int(value) for value in stage_attrs[:4])))
+            if factors is not None:
+                for key in ("hp", "hp_max", "ap", "de_ph", "de_ma"):
+                    unit[key] = int(unit[key] * factors[0])
+                for key in ("hit", "flee", "crit", "tough"):
+                    unit["new_4attrs"][key] = int(unit["new_4attrs"][key] * factors[1])
+        # Difficulty anchors are per team2 entry, so repeated units
+        # retain their own positional budget. The same final values
+        # are sent in orgin_team_b below. Other modes keep their
+        # native combat_diff path.
+        scale_rows = (stage.get("enemy_unit_stats_by_diff", {})
+                      if is_activity or cid.startswith("M_") else {})
+        if isinstance(scale_rows, dict) and str(diff) in scale_rows:
+            overrides = scale_rows[str(diff)]
+            if not isinstance(overrides, list) or len(overrides) != len(enemy):
+                raise GameplayFault("InvalidStage", "Enemy difficulty snapshot has the wrong team2 length")
+            for index, override in enumerate(overrides):
+                if override is None:
+                    continue
+                unit = enemy[index]
+                if (not isinstance(override, dict) or override.get("index") != index
+                        or override.get("aid") != base_aid(self.config, unit.get("aid"))):
+                    raise GameplayFault("InvalidStage", "Enemy difficulty snapshot does not match team2 order")
+                try:
+                    hp = max(0, int(override["hp"]))
+                    for key in ("ap", "de_ph", "de_ma"):
+                        unit[key] = max(0, int(override[key]))
+                    affixes = {key: max(0, int(override[key]))
+                               for key in ("hit", "flee", "crit", "tough")}
+                except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                    raise GameplayFault("InvalidStage", "Enemy difficulty snapshot has invalid stats") from exc
+                unit["hp"] = hp
+                unit["hp_max"] = hp
+                unit["new_4attrs"] = affixes
+        client_team_a.extend(map_team_a)
+
+        if not enemy:
+            raise GameplayFault("InvalidStage", "Stage has no enemy formation")
+        map_line = stage.get("line", [3, ["mg001", "mg002", "mg003"]])
+        if not isinstance(map_line, list) or not map_line or type(map_line[0]) is not int:
+            raise GameplayFault("InvalidStage", "Stage has an invalid native lane layout")
+        lane_count = map_line[0]
+        try:
+            validate_team_lane_coverage(client_team_a, lane_count, "player formation")
+        except ValueError as exc:
+            raise GameplayFault("InvalidFormation", f"Every route needs a hero; this map requires at least {lane_count} heroes") from exc
+        try:
+            validate_team_lane_coverage(enemy, lane_count, "stage enemy formation")
+        except ValueError as exc:
+            raise GameplayFault("InvalidStage", "Stage enemies must cover every native route") from exc
+        stage_copy = {**stage, "line": map_line, "id": cid, "team2": enemy_entries}
+        return stage_copy, client_team_a, enemy
+
+    def _prepare_campaign_waves(self, profile, params, waves, cid, diff, seed, attr_fn):
+        order = params.get("squad_order", list(range(len(waves))))
+        if (not isinstance(order, list) or len(order) != len(waves)
+                or any(type(index) is not int or not 0 <= index < 3 for index in order)
+                or len(set(order)) != len(order)):
+            raise GameplayFault("InvalidSquadOrder", "每一战必须指派不同的 A、B、C 分队。")
+        teams = profile["team"]
+        families = [hero_family(self.config, profile, iid) for index in order for iid in teams[index][:5] if iid]
+        if len(set(families)) != len(families):
+            raise GameplayFault("DuplicateHero", "同一英雄家族只能上阵一次。")
+        submitted = params.get("wave_teams", [None] * len(waves))
+        if not isinstance(submitted, list) or len(submitted) != len(waves):
+            raise GameplayFault("InvalidFormation", "请为每一战提交布阵。")
+        assist_wave = params.get("assist_wave")
+        if assist_wave is not None and (type(assist_wave) is not int or not 0 <= assist_wave < len(waves)):
+            raise GameplayFault("InvalidAssist", "助战场次无效。")
+        assist = None
+        results = []
+        for index, (wave, squad, formation) in enumerate(zip(waves, order, submitted)):
+            members = teams[squad][:5]
+            if not members[0]:
+                raise GameplayFault("EmptySquad", f"第 {index + 1} 战需要一支有队长的分队。")
+            lanes = wave["line"][0]
+            if formation is None:
+                populated = iter([[iid, i % lanes, .30 - .06 * (i // lanes)]
+                                  for i, iid in enumerate(iid for iid in members if iid)])
+                own_rows = [next(populated) if iid else None for iid in members]
+            else:
+                if not isinstance(formation, list) or len(formation) > 6:
+                    raise GameplayFault("InvalidFormation", f"第 {index + 1} 战布阵格式无效。")
+                own_rows = (formation + [None] * 5)[:5]
+                for slot, row in enumerate(own_rows):
+                    if row is None:
+                        continue
+                    if (not isinstance(row, list) or len(row) < 3 or not members[slot]
+                            or row[0] != members[slot]):
+                        raise GameplayFault("InvalidFormation", f"第 {index + 1} 战英雄与指派分队不匹配。")
+                if not own_rows[0]:
+                    raise GameplayFault("InvalidFormation", f"第 {index + 1} 战必须保留队长。")
+            own = serialize_player_team(self.config, profile, squad, own_rows, attr_fn)
+            helper = formation[5] if formation is not None and len(formation) == 6 else None
+            friend_uid = params.get("friend_uid")
+            if helper is None and index == assist_wave and friend_uid is not None:
+                from gameplay_social import GameplaySocial
+                uid = str(friend_uid)
+                picked = GameplaySocial(self.store, self.full_config).lookup_assist(uid, profile)
+                friends = profile.get("social", {}).get("friends", [])
+                is_friend = uid in (friends if isinstance(friends, (dict, list, tuple)) else ())
+                if isinstance(friends, dict):
+                    is_friend = bool(friends.get(uid))
+                used_lanes = {row["line"] for row in own}
+                lane = next((lane for lane in range(lanes) if lane not in used_lanes), 0)
+                helper = [picked["avatar_id"], lane, .2, uid, int(is_friend)]
+            if helper:
+                if (index != assist_wave or not isinstance(helper, list) or len(helper) != 5
+                        or type(helper[1]) is not int or not 0 <= helper[1] < lanes
+                        or params.get("friend_uid") is not None and str(helper[-2]) != str(params["friend_uid"])):
+                    raise GameplayFault("InvalidAssist", "整关只能在指派场次使用一名助战。")
+                assist = self._resolve_assist(profile, {"team": [None] * 5 + [helper]})
+                if not assist:
+                    raise GameplayFault("InvalidAssist", "助战英雄无效。")
+                own.append(assist["battle_snapshot"])
+            try:
+                self._battle_wave(wave, cid, diff, False, own)
+            except GameplayFault as exc:
+                if exc.code != "InvalidFormation":
+                    raise
+                raise GameplayFault("InvalidFormation", f"第 {index + 1} 战需要覆盖全部 {lanes} 条路线。") from exc
+            results.append(own)
+        if (assist_wave is not None or params.get("friend_uid") is not None) and assist is None:
+            raise GameplayFault("InvalidAssist", "请在指派场次的助战位放入好友。")
+        seeds = [seed] + [secrets.randbelow(2**31 - 1) + 1 for _ in waves[1:]]
+        return {"index": 0, "order": order, "teams": results, "stars": [], "seeds": seeds,
+                "assist_wave": assist_wave}, assist
+
+    @staticmethod
+    def _wave_status(multi):
+        index = multi["index"]
+        return {"index": index, "total": len(multi["order"]), "squad": multi["order"][index]}
+
+    def _next_wave_battle(self, pending, waves):
+        multi = pending["multi_wave"]
+        index = multi["index"]
+        cid, diff = pending["cid"], pending["diff"]
+        stage, own, enemy = self._battle_wave(waves[index], cid, diff, False, multi["teams"][index])
+        data = {"fight_id": pending["fight_id"], "fight_kind": "main_hard" if diff else "main",
+                "metadata": {"cid": cid, "diff": diff}, "cid": cid, "diff": diff,
+                "seed": multi["seeds"][index], "poke_data": {}, "line": stage["line"],
+                "team1": stage["team1"], "team2": stage["team2"], "win": stage["win"],
+                "orgin_team_a": own, "orgin_team_b": enemy, "multi_wave": self._wave_status(multi)}
+        if index == multi["assist_wave"]:
+            data["friend_avatar"] = pending["assist"]["friend_avatar"]
+        return data
+
+    def _finish_campaign_wave(self, uid, profile, fight_id, cid, diff, sign, score, snapshots, wave_index, stage):
+        pending = profile.get("pending_pve", {}).get(fight_id)
+        if (not pending or pending.get("cid") != cid or pending.get("diff") != diff
+                or pending.get("expires", 0) < int(self.store.clock.now())):
+            raise GameplayFault("UnknownFight", "连战已过期或不存在。")
+        multi = pending.get("multi_wave")
+        if multi is None:  # A single battle already in flight when the server was upgraded.
+            return self._settle(uid, profile, fight_id, cid, diff, sign, score, snapshots)
+        if wave_index != multi["index"]:
+            raise GameplayFault("InvalidWave", "请先完成当前场次。")
+        if sign == 1 and score < 1:
+            raise GameplayFault("InvalidResult", "获胜场次至少需要一星。")
+        validate_battle_config(self.config, pending)
+        waves = stage["waves"]
+        status = self._wave_status(multi)
+        self._validate_snapshots(snapshots)
+        multi["stars"].append(score)
+        if sign == 1 and wave_index + 1 < len(waves):
+            multi["index"] += 1
+            return profile, {"sign": 1, "combat_star": score, "multi_wave": {
+                **status, "continued": True, "completed": False, "next_battle": self._next_wave_battle(pending, waves)}}
+
+        if sign == 1 and self._attempts_left(profile, cid, diff, stage, False, None, self.store.clock.now()) <= 0:
+            raise GameplayFault("NoAttempts", "今日挑战次数已用完。")
+        current = self._next_wave_battle(pending, waves)
+        final_enemy = stage["team2_by_diff"].get(str(diff), stage["team2"])
+        pending.update(stage={key: value for key, value in stage.items() if key != "waves"},
+                       team_a=current["orgin_team_a"], team_b=current["orgin_team_b"])
+        pending["stage"]["team2"] = final_enemy
+        updated, data = self._settle(uid, profile, fight_id, cid, diff, sign, min(multi["stars"]), snapshots)
+        data["multi_wave"] = {**status, "continued": False, "completed": sign == 1, "wave_stars": multi["stars"]}
+        return updated, data
 
     def _check_entry(self, profile, cid, diff, chapter, stage, is_activity, activity_kind):
         """Unlock, attempt and frontier checks shared by fights and sweeps."""
@@ -625,14 +764,26 @@ class GameplayCombat:
         # The fight may legitimately finish after a time-limited activity
         # window closes. Starting is gated by the schedule; settlement must
         # use the already-issued pending intent and its copied stage instead.
-        self._stage(cid, diff, check_activity_window=False)
+        _, stage = self._stage(cid, diff, check_activity_window=False)
         snapshots = params.get("teams", {})
         if not isinstance(snapshots, dict):
             raise GameplayFault("InvalidResult", "Team snapshots must be an object")
         score = max(0, min(3, int(params.get("combat_star", 3 if sign == 1 else 0)))) if sign == 1 else 0
+        wave_index = params.get("wave_index")
+        waves = stage.get("waves")
+        key = self._operation_key("user.pve_finish", params)
+        payload = params
+        if waves and wave_index is not None:
+            if type(wave_index) is not int or not 0 <= wave_index < len(waves):
+                raise GameplayFault("InvalidWave", "连战场次无效。")
+            key = f"user.pve_finish:{fight_id}:{wave_index}"
+            payload = {name: value for name, value in params.items() if name != "actionID"}
         def mutate(profile):
+            if waves:
+                return self._finish_campaign_wave(uid, profile, fight_id, cid, diff, sign, score,
+                                                  snapshots, wave_index, stage)
             return self._settle(uid, profile, fight_id, cid, diff, sign, score, snapshots)
-        data, replayed = self.store.atomic_update(uid, mutate, self._operation_key("user.pve_finish", params), params)
+        data, replayed = self.store.atomic_update(uid, mutate, key, payload)
         data["fight_id"] = fight_id; data["replayed"] = replayed
         return data
 
@@ -650,7 +801,7 @@ class GameplayCombat:
             raise GameplayFault("FightAlreadySettled", "Battle has already been settled")
         validate_battle_config(self.config, pending)
         # Snapshots are bounded and validated for consistency, but never treated as server proof.
-        self._validate_snapshots(snapshots, pending)
+        self._validate_snapshots(snapshots)
         profile.setdefault("combat_score", {"normal":{},"hard":{},"ploy":{}})
         is_activity = pending.get("kind") == "activity"
         score_key = "ploy" if is_activity else "hard" if diff else "normal"
@@ -1025,8 +1176,8 @@ class GameplayCombat:
         return random.Random(seed)
 
     @staticmethod
-    def _validate_snapshots(snapshots, pending):
-        for name, expected in (("team_a", pending["team_a"]), ("team_b", pending["team_b"])):
+    def _validate_snapshots(snapshots):
+        for name in ("team_a", "team_b"):
             values = snapshots.get(name, [])
             if not isinstance(values, list) or len(values) > 30:
                 raise GameplayFault("InvalidResult", "Invalid result team snapshot")

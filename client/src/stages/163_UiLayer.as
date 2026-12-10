@@ -251,7 +251,7 @@ package com.meng52.game.ui.map
                   _loc4_ = GlobalData.$mConfig_simple.start_lv;
                   if(_loc5_.lv >= _loc4_[13])
                   {
-                     if(GameMap.currentMap)
+                     if(GameMap.currentMap && (!GameMap.currentMap.re || !GameMap.currentMap.re.data.multi_wave))
                      {
                         if(int(GlobalFunction.getCombatStarById(GameMap.currentMap.gameMapData.id)) == 3)
                         {
@@ -389,6 +389,11 @@ package com.meng52.game.ui.map
          if(GameMap.currentMap && GameMap.currentMap.settlementPending)
          {
             GameMap.currentMap.retryBattleFinish();
+            return;
+         }
+         if(GameMap.currentMap && GameMap.currentMap.re && GameMap.currentMap.re.data.multi_wave
+            && GameMap.currentMap.re.data.multi_wave.continued)
+         {
             return;
          }
          if(GameMap.currentMap && GameMap.currentMap.re && GameMap.currentMap.re.data.fight_kind == "abyss")
@@ -568,6 +573,12 @@ package com.meng52.game.ui.map
       public function addName() : void
       {
          var _loc3_:String = GameMap.currentMap.getName();
+         var receipt:Object = GameMap.currentMap.re;
+         if(receipt && receipt.data.multi_wave)
+         {
+            var wave:Object = receipt.data.multi_wave;
+            _loc3_ = "第 " + (int(wave.index) + 1) + "/" + wave.total + " 战（" + GlobalData.squadName(wave.squad) + "）  " + _loc3_;
+         }
          var _loc2_:Array = GameMap.isLoadFile ? GlobalTextStyle.COLOR_B_P_B_R : GlobalTextStyle.COLOR_W_Y_Y_G;
          var _loc4_:String = HtmlTextFormat.multiColorText(_loc3_,_loc2_,25);
          var _loc1_:String = HtmlTextFormat.multiColorText(_loc3_,GlobalTextStyle.COLOR_B_B_B_B,25);

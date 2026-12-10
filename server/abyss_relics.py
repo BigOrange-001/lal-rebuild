@@ -109,17 +109,15 @@ def new_relic(cfg, rng, kind=None, item_id=None):
             'substats':roll_substats(rng,cfg), 'schema':1}
 
 
+from squad_roster import active_squad, all_equipment_rows, hero_equipment, mirror_equipment, normalize_equipment
+
+
 def normalize_relic_slots(profile):
     profile.setdefault('abyss_relics',{})
     for item in profile['abyss_relics'].values():
         for affix in item.get('substats',[]):
             affix['text'] = substat_text(affix['stat'],affix['value'],affix['ancient'])
-    groups = profile.setdefault('as_equips',[[] for _ in range(6)])
-    if not isinstance(groups,list): groups = []; profile['as_equips'] = groups
-    while len(groups)<6: groups.append([])
-    for index in range(6):
-        row = groups[index] if isinstance(groups[index],list) else []
-        groups[index] = (row+[None]*7)[:7]
+    normalize_equipment(profile)
 
 
 def grant_boss_rewards(profile, run, node, cfg):
@@ -138,7 +136,8 @@ def grant_boss_rewards(profile, run, node, cfg):
 def relic_response(profile):
     normalize_relic_slots(profile)
     return {'abyss_relics':copy.deepcopy(profile['abyss_relics']),
-            'as_equips':copy.deepcopy(profile['as_equips'])}
+            'as_equips':copy.deepcopy(profile['as_equips']),
+            'squad_equips':copy.deepcopy(profile['squad_equips'])}
 
 
 def mutate_relic(profile, method, params, cfg):
@@ -155,30 +154,42 @@ def mutate_relic(profile, method, params, cfg):
         material = params.get('material_id')
         if not isinstance(material,str) or material==iid or material not in profile['abyss_relics']:
             raise GameplayFault('AbyssInvalidRelicMaterial','请选择另一件深渊遗物作为材料。')
-        if any(row[6]==material for row in profile['as_equips']):
+        if profile['abyss_relics'][material].get('lock') == 1:
+            raise GameplayFault('EquipmentLocked','请先解除材料深渊遗物的锁定。')
+        if any(row[6]==material for row in all_equipment_rows(profile)):
             raise GameplayFault('EquipmentInUse','请先卸下材料深渊遗物。')
         rng = secrets.SystemRandom()
         excluded = {affix['stat'] for i,affix in enumerate(item['substats']) if i!=index}
         key = rng.choice([key for key in SUBSTATS if key not in excluded])
         item['substats'][index] = roll_substat(rng,cfg,key)
         del profile['abyss_relics'][material]
-    elif method=='user.abyss_relic_equip':
-        slot = params.get('slot')
-        if type(slot) is not int or not 0<=slot<6:
-            raise GameplayFault('AbyssInvalidRelicSlot','阵位必须为0至5。')
-        if any(row[6]==iid for i,row in enumerate(profile['as_equips']) if i!=slot):
-            raise GameplayFault('EquipmentInUse','该深渊遗物已在其他阵位穿戴。')
-        profile['as_equips'][slot][6] = iid
-    elif method=='user.abyss_relic_unequip':
-        for row in profile['as_equips']:
-            if row[6]==iid: row[6] = None
+    elif method in ('user.abyss_relic_equip', 'user.abyss_relic_unequip'):
+        index = params.get('squad_index', active_squad(profile))
+        if type(index) is not int or not 0 <= index < 3:
+            raise GameplayFault('InvalidParameter','分队必须为 A、B 或 C。')
+        groups = profile['squad_equips'][index]
+        if method=='user.abyss_relic_equip':
+            slot = params.get('slot')
+            if type(slot) is not int or not 0<=slot<6:
+                raise GameplayFault('AbyssInvalidRelicSlot','阵位必须为0至5。')
+            target = groups[slot]
+            for row in all_equipment_rows(profile):
+                if row is not target and row[6] == iid:
+                    if params.get('allow_swap') is not True:
+                        raise GameplayFault('EquipmentInUse','该深渊遗物已在其他阵位穿戴。')
+                    row[6] = None
+            target[6] = iid
+        else:
+            for row in groups:
+                if row[6] == iid:
+                    row[6] = None
+        mirror_equipment(profile)
     return relic_response(profile)
 
 
-def equipped_relic(profile, slot):
-    groups = profile.get('as_equips',[])
-    if slot is None or slot>=len(groups) or len(groups[slot])<7: return None
-    return profile.get('abyss_relics',{}).get(groups[slot][6])
+def equipped_relic(profile, iid):
+    row = hero_equipment(profile, iid)
+    return profile.get('abyss_relics', {}).get(row[6]) if len(row) > 6 else None
 
 
 def apply_panel(stats, relic):

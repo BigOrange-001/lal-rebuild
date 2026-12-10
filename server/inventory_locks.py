@@ -1,21 +1,23 @@
 """Durable inventory locks, including assets referenced by saved formations."""
 from __future__ import annotations
 
+from squad_roster import all_equipment_rows
+
 
 def lock_preset_assets(profile, preset):
     teams = preset.get('team')
     teams = teams if isinstance(teams, list) else []
-    equips = preset.get('as_equips')
-    equips = equips if isinstance(equips, list) else []
+    equips = all_equipment_rows(preset)
     bindings = preset.get('dn_bindings')
     bindings = bindings if isinstance(bindings, dict) else {}
     hero_ids = {hid for row in teams if isinstance(row, list)
                 for hid in row if isinstance(hid, str)}
     hero_ids.update(hid for hid in bindings.values() if isinstance(hid, str))
     equipment_ids = {eid for row in equips if isinstance(row, list)
-                     for eid in row if isinstance(eid, str)}
+                     for eid in row[:6] if isinstance(eid, str)}
+    relic_ids = {row[6] for row in equips if isinstance(row, list) and len(row) > 6 and isinstance(row[6], str)}
     changed = False
-    for field, keys in (('avatars', hero_ids), ('my_equips', equipment_ids)):
+    for field, keys in (('avatars', hero_ids), ('my_equips', equipment_ids), ('abyss_relics', relic_ids)):
         for key in keys:
             row = profile.get(field, {}).get(key)
             if isinstance(row, dict) and row.get('lock') != 1:
@@ -53,7 +55,7 @@ def lock_users(profile, field, asset_id):
         if field == 'avatars':
             rows = list(preset.get('team') or []) + [list((preset.get('dn_bindings') or {}).values())]
         else:
-            rows = list(preset.get('as_equips') or [])
+            rows = all_equipment_rows(preset)
         if any(isinstance(row, list) and asset_id in row for row in rows):
             names.append(str(preset.get('name') or f'阵容{slot}'))
     return names

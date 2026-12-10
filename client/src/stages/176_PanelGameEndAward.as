@@ -118,10 +118,15 @@ package com.meng52.game.ui.panel
       private var statisticsSnapshot104:Array;
       private var statisticsTeam104:int = 1;
       private var statisticsPage104:int = 0;
+      private var campaignStatistics:Array;
+      private var campaignStatisticWave:int = 0;
 
       private function addStatisticsButton104() : void
       {
          statisticsSnapshot104 = [];
+         var receipt:Object = GlobalData.$gameEndAwardObj;
+         campaignStatistics = receipt && receipt.data.campaign_statistics ? receipt.data.campaign_statistics as Array : null;
+         if(campaignStatistics) campaignStatisticWave = campaignStatistics.length - 1;
          for each(var row:Object in Avatar.statisticsRows104)
             statisticsSnapshot104.push({name:row.name,team:row.team,res:statisticsRes104(row.unit),damage:row.damage,healing:row.healing,taken:row.taken});
          if(statisticsButton104) statisticsButton104.removeFromParent(true);
@@ -165,6 +170,7 @@ package com.meng52.game.ui.panel
          event.stopPropagation();
          var key:String = String((event.currentTarget as DisplayObject).name);
          if(key == "team1" || key == "team2") { statisticsTeam104 = key == "team1" ? 1 : 2; statisticsPage104 = 0; }
+         else if(key.indexOf("wave") == 0) { campaignStatisticWave = int(key.substr(4)); statisticsPage104 = 0; }
          else statisticsPage104 += key == "next" ? 1 : -1;
          showStatistics104();
       }
@@ -216,7 +222,8 @@ package com.meng52.game.ui.panel
          var labels:Array = ["伤害","治疗","承伤"];
          var colors:Array = [0xB2412A,0x2E7D43,0x3A5F94];
          var rankColors:Array = [0xC58A16,0x7D8691,0xA0592B];
-         for each(var row:Object in statisticsSnapshot104)
+         var displayed:Array = campaignStatistics ? campaignStatistics[campaignStatisticWave] as Array : statisticsSnapshot104;
+         for each(var row:Object in displayed)
          {
             if(row.team != statisticsTeam104) continue;
             rows.push(row);
@@ -229,6 +236,11 @@ package com.meng52.game.ui.panel
          GlobalData.$mGameClassObject.openPopUp(panel);
          for(var child:int=panel.numChildren-1;child>=0;child--)
             if(panel.getChildAt(child) is ScrollScreenForTxt) panel.removeChildAt(child,true);
+         if(campaignStatistics)
+         {
+            for(var wave:int = 0; wave < campaignStatistics.length; wave++)
+               statisticsNav104(panel,"第" + (wave + 1) + "场","wave" + wave,55 + wave * 100,44,94,campaignStatisticWave == wave);
+         }
          statisticsNav104(panel,"我方阵容","team1",50,76,245,statisticsTeam104 == 1);
          statisticsNav104(panel,"敌方阵容","team2",305,76,245,statisticsTeam104 == 2);
          for(k=0;k<3;k++)
@@ -483,6 +495,10 @@ package com.meng52.game.ui.panel
          // so it must not depend on the reward text below building cleanly.
          addStatisticsButton104();
          setUIInfo();
+         var wave:Object = GlobalData.$gameEndAwardObj && GlobalData.$gameEndAwardObj.data ? GlobalData.$gameEndAwardObj.data.multi_wave : null;
+         if(wave && !wave.completed)
+            GlobalFunction.uiText("第" + (int(wave.index) + 1) + "战失利，多队连战须全部获胜。",18,0xFFD6A0,
+               "center",560,30,mBox_btn,40,int(GameMapConfig.SCREEN_HEIGHT * 0.66) - 30);
          checkReplayAndNext();
       }
 
@@ -2229,7 +2245,7 @@ package com.meng52.game.ui.panel
          var _loc9_:LOL_Scale9Button = null;
          var weeklyStage:Object = GlobalData.$tempPVE_type == "status_pve_activities" ? GlobalData.$mConfig_combat_ploy[GlobalData.$tempPVE_combatID] : null;
          var weeklyWin:Boolean = weeklyStage && weeklyStage.activity_kind == "weekly_dungeon" && GlobalData.$gameEndAwardObj.data.sign == 1;
-         if(weeklyWin && GameMapLayer.isAuto) GameMapLayer.setAuto(false);
+         if((weeklyWin || GlobalData.$gameEndAwardObj.data.multi_wave) && GameMapLayer.isAuto) GameMapLayer.setAuto(false);
          var _loc7_:Boolean = false;
          var _loc3_:Boolean = false;
          var _loc6_:int = 0;

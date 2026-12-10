@@ -35,7 +35,7 @@ CLIENT_PROFILE_SYNC_REQUIRED_FIELDS = (
  'create_time','add_time','friends','combat_main','combat_score','ploy_cids','tasks',
  'association','check_in','title','zone','spending',
 )
-CLIENT_PROFILE_SYNC_OPTIONAL_FIELDS = ('as_equips','pending_pve','pending_limit_break','task','boss_state','mod_state','abyss_account','abyss_run','abyss_relics')
+CLIENT_PROFILE_SYNC_OPTIONAL_FIELDS = ('as_equips','squad_equips','pending_pve','pending_limit_break','task','boss_state','mod_state','abyss_account','abyss_run','abyss_relics')
 
 class PlayerStore:
  def __init__(self,db,config,clock=None):
@@ -248,13 +248,21 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
    if missing:raise GameplayFault('InvalidProfileSyncProjection','Missing required client profile fields: '+','.join(missing))
    profile={key:raw_profile[key] for key in CLIENT_PROFILE_SYNC_REQUIRED_FIELDS}
    profile.update({key:raw_profile[key] for key in CLIENT_PROFILE_SYNC_OPTIONAL_FIELDS if key in raw_profile})
+   if 'pending_pve' in profile:
+    profile['pending_pve']=self._public_pve_intents(profile['pending_pve'])
    return {'uid':uid,'revision':int(revision),'profile':profile}
  def profile(self,uid):
   context=self.context_for(uid)
   if context is not self:return context.profile(uid)
   p,_,_=self._normalized_profile(uid)
+  if 'pending_pve' in p:
+   p['pending_pve']=self._public_pve_intents(p['pending_pve'])
   p['msg_num']=self.db.execute('SELECT COUNT(*) FROM gift_mail WHERE uid=? AND claimed=0',(uid,)).fetchone()[0]
   return native_dates(p)
+ @staticmethod
+ def _public_pve_intents(pending):
+  return {key:({field:row[field] for field in ('fight_id','cid','diff','kind','expires')} if isinstance(row,dict) and row.get('multi_wave') else row)
+          for key,row in pending.items()} if isinstance(pending,dict) else pending
  def _normalize_saved_vip(self,uid,profile):
   def payment_receipts():
    for row in self.db.execute("SELECT result FROM operation_ledger WHERE uid=? AND operation_key LIKE 'user.local_pay_test:%' ORDER BY created,operation_key",(str(uid),)):
@@ -450,6 +458,8 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
   normalize_account(p,self.config)
   from abyss_relics import normalize_relic_slots
   normalize_relic_slots(p)
+  from squad_roster import normalize_team
+  normalize_team(p,self.config)
   normalized=json.dumps(self._profile_json(p),ensure_ascii=False,separators=(',',':'))
   if normalized!=profile_row[0]:
    with self.lock:
@@ -621,6 +631,8 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
     normalize_account(profile,self.config)
     from abyss_relics import normalize_relic_slots
     normalize_relic_slots(profile)
+    from squad_roster import normalize_team
+    normalize_team(profile,self.config)
     normalize_daily_counters(profile,self.clock.now())
     updated,response=mutator(profile)
     from vip_reward_mail import queue_level_rewards

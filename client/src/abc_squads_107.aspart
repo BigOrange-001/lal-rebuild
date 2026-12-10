@@ -1,0 +1,16 @@
+      public static function getHeroSquadIndex(heroInstId:String) : int
+      {
+         return GlobalData.heroSquadIndex(heroInstId);
+      }
+
+      public static function isEquipUsedByOtherSquad(eqid:String, currentSquadIndex:int) : Boolean
+      {
+         var used:int = GlobalData.equippedSquadIndex(eqid);
+         return used >= 0 && used != currentSquadIndex;
+      }
+
+      public static function getSquadPower(squadIndex:int) : Number
+      {
+         if(!GlobalData.$userData || !GlobalData.$userData.team || squadIndex < 0 || squadIndex >= 3) return 0;
+         return getTeamPower(GlobalData.$userData.team[squadIndex]);
+      }

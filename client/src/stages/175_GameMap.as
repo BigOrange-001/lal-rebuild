@@ -20,6 +20,7 @@ package com.meng52.game.module.map
    import com.meng52.utils.Tools;
    import starling.animation.Tween;
    import starling.display.DisplayObject;
+   import starling.display.Sprite;
    import starling.events.Event;
 
    public class GameMap extends BaseModule
@@ -64,6 +65,9 @@ package com.meng52.game.module.map
       public var re:*;
       public var settlementPending:Boolean = false;
       public var settlementSent:Boolean = false;
+      public var campaignPreview:Object;
+      public var campaignStats:Array = [];
+      private var campaignOverlay:Sprite;
 
       public var initTeam1:Array;
 
@@ -182,10 +186,20 @@ package com.meng52.game.module.map
             return;
          }
          GlobalData.$setPVE();
-         m_data = GameMapManager.getOnlyExample().getData(param1);
+         campaignPreview = GlobalData.$campaignMap;
+         m_data = campaignPreview ? campaignMapData(param1) : GameMapManager.getOnlyExample().getData(param1);
          diff = param2;
          lastDiff = diff;
          initMap();
+      }
+
+      private function campaignMapData(cid:String) : GameMapData
+      {
+         var stage:Object = GlobalData.$config_combat_main[cid];
+         var mapData:Object = {};
+         for(var key:String in stage) mapData[key] = stage[key];
+         for(key in campaignPreview.wave) mapData[key] = campaignPreview.wave[key];
+         return new GameMapData(mapData);
       }
 
       public static function canHelp(param1:String) : Boolean
@@ -209,7 +223,8 @@ package com.meng52.game.module.map
          }
          if(_loc2_ && _loc2_.isMain && !_loc2_.isFinnal)
          {
-            return false;
+            var stage:Object = GlobalData.$config_combat_main[param1];
+            return stage && int(stage.wave_count) >= 2;
          }
          return true;
       }
@@ -408,14 +423,16 @@ package com.meng52.game.module.map
          GameMapLayer.gl.effectLayer.clear();
          var _loc3_:Number = GameMapConfig.MAX_POS_PER;
          var _loc2_:Number = GlobalData.$userData.lv >= GlobalData.$mConfig_simple.start_lv[1] ? 0 : 0.2;
-         var _loc7_:int = Math.min(param1,team1List.length);
+         var roster:Vector.<Avatar> = campaignPreview ? teamMyList.concat() : team1List;
+         if(campaignPreview && friendAvatar) roster.push(friendAvatar);
+         var _loc7_:int = Math.min(param1,roster.length);
          var _loc8_:int = Math.min(_loc7_,getLaneCount());
          _loc6_ = 0;
          while(_loc6_ < _loc7_)
          {
             team1Offset[_loc6_] = GameMapConfig.sideOffset / 2 - Math.random() * GameMapConfig.sideOffset;
             _loc4_ = _loc6_ < _loc8_ ? _loc6_ : int(Math.random() * getLaneCount());
-            myList[_loc6_] = [team1List[_loc6_].id,_loc4_,Math.round(Math.random() * (_loc3_ - _loc2_) * 100) / 100 + _loc2_];
+            myList[_loc6_] = [roster[_loc6_].id,_loc4_,Math.round(Math.random() * (_loc3_ - _loc2_) * 100) / 100 + _loc2_];
             _loc6_++;
          }
          clearAvatarList(true);
@@ -459,7 +476,7 @@ package com.meng52.game.module.map
          if(param1)
          {
             _loc5_ = int(param1.length);
-            _loc7_ = int(GlobalData.$isNoFriendToPVE ? _loc5_ : _loc5_ - 1);
+            _loc7_ = int(hasFormationHelper() ? _loc5_ - 1 : _loc5_);
             _loc9_ = 0;
             while(_loc9_ < _loc5_)
             {
@@ -529,8 +546,9 @@ package com.meng52.game.module.map
                }
                else
                {
-                  _loc7_ = int(GlobalData.$isNoFriendToPVE ? _loc5_ : _loc5_ - 1);
-                  if(_loc9_ < _loc7_)
+                  _loc7_ = int(hasFormationHelper() ? _loc5_ - 1 : _loc5_);
+                  var isHelper:Boolean = campaignPreview ? friendAvatar != null && _loc9_ == friendAvatar.actionNum : _loc9_ == _loc7_;
+                  if(!isHelper)
                   {
                      _loc2_ = getSameAvatar(_loc8_[0]);
                      if(!_loc2_)
@@ -540,7 +558,7 @@ package com.meng52.game.module.map
                      _loc2_.setEquips();
                      _loc2_.setDestinyAndDN();
                   }
-                  else if(_loc9_ == _loc7_)
+                  else
                   {
                      _loc2_ = friendAvatar;
                   }
@@ -1437,9 +1455,9 @@ package com.meng52.game.module.map
          }
          _obj = {};
          _team = ["","","","","",""];
-         if(myList.length > 0)
+         if(myList.length > 0 && !campaignPreview)
          {
-            if(GlobalData.$isPVE && !GlobalData.$isNoFriendToPVE && !GlobalData.$isExtreme)
+            if(GlobalData.$isPVE && hasFormationHelper() && !GlobalData.$isExtreme)
             {
                _myLength = myList.length - 1;
             }
@@ -1490,6 +1508,20 @@ package com.meng52.game.module.map
             }
          }
          _obj.team_num = GlobalData.$tempTeamID;
+         if(GlobalData.$isPVE && gameMapData.isMain) _obj.team_num = GlobalData.activeSquad();
+         else if(GlobalData.$isPVE) _obj.team_num = 0;
+         if(GlobalData.$isPVE && gameMapData.isMain && GlobalData.$campaignDraft)
+         {
+            var draft:Object = GlobalData.$campaignDraft;
+            if(draft.cid == _obj.cid)
+            {
+               _obj.squad_order = draft.order;
+               _obj.wave_teams = draft.formations;
+               _obj.assist_wave = draft.assist;
+               if(draft.assist != null) _obj.friend_uid = GlobalData.$tempHelpAvatar.uid;
+            }
+            GlobalData.$campaignDraft = null;
+         }
          if(GlobalData.$isPVP)
          {
             GlobalData.$isFightReplay = false;
@@ -1683,6 +1715,14 @@ package com.meng52.game.module.map
          {
             return;
          }
+         if(isLoad && param1 && param1.data && param1.data.multi_wave)
+         {
+            GameMapLayer.gl.clear();
+            campaignPreview = campaignMapFromBattle(param1.data);
+            m_data = campaignMapData(param1.data.cid);
+            isInit = false;
+            initMap();
+         }
          if(GlobalData.$isExploration && GlobalData.$abyss104)
          {
             // Abyss replies carry no exploration fields; never clobber exploration state.
@@ -1703,6 +1743,7 @@ package com.meng52.game.module.map
             SoundManager.getOnlyExample().playSound("sound01",1.3);
             re = param1;
             _loc3_ = re.data;
+            if(_loc3_.multi_wave) GameMapLayer.setAuto(false);
             randomSeed = _loc3_.seed;
             GlobalData.$poke_Data = re.data.poke_data;
             if(!GlobalData.$isPVE)
@@ -1711,7 +1752,7 @@ package com.meng52.game.module.map
             }
             else
             {
-               if(isLoad || GameMapLayer.isAuto || GlobalData.$tempPVE_type == "status_pve_guild" || GlobalData.$modRuntime.digest != null)
+               if(_loc3_.multi_wave || isLoad || GameMapLayer.isAuto || GlobalData.$tempPVE_type == "status_pve_guild" || GlobalData.$modRuntime.digest != null)
                {
                   initByOrgin(re);
                   if(GlobalData.$tempPVE_type == "status_pve_guild")
@@ -2320,7 +2361,7 @@ package com.meng52.game.module.map
          {
             _loc15_ = re.data;
             _loc11_ = true;
-            if(diff == 0 && !param2)
+            if(diff == 0 && !param2 && !_loc15_.multi_wave)
             {
                if(_loc15_.next_cid && gameMapData.battleId != GameMapData.getBattleId(_loc15_.next_cid))
                {
@@ -2432,7 +2473,7 @@ package com.meng52.game.module.map
          var self:GameMap = this;
          var snapshotCountA:int = team1List.length;
          var snapshotCountB:int = team2List.length;
-         if(re.data.fight_kind == "abyss")
+         if(re.data.fight_kind == "abyss" || re.data.multi_wave)
          {
             // initByOrgin puts the frozen roster first; addAvatar only appends
             // summons. Keep original heroes (including dead ones and duplicate
@@ -2460,6 +2501,23 @@ package com.meng52.game.module.map
          request.sign = winner;
          request.combat_star = winner == 1 ? Math.max(1,Math.min(3,survivors)) : 0;
          request.teams = snapshots;
+         var wave:Object = re.data.multi_wave;
+         var finishKey:String = "battle_finish_" + request.fight_kind + "_" + request.fight_id;
+         if(wave)
+         {
+            request.wave_index = int(wave.index);
+            finishKey += "_" + request.wave_index;
+            if(!campaignStats[wave.index])
+            {
+               var statistics:Array = [];
+               for each(var row:Object in Avatar.statisticsRows104)
+               {
+                  statistics.push({name:row.name,team:row.team,
+                     res:row.unit ? row.unit.resId : "",damage:row.damage,healing:row.healing,taken:row.taken});
+               }
+               campaignStats[wave.index] = statistics;
+            }
+         }
          var finishMethod:String = request.fight_kind == "main" || request.fight_kind == "main_hard" ? "user.pve_finish" : "user.battle_finish";
          SendServiceAMFFun.send_user_battle_finish(function(reply:Object):void
          {
@@ -2486,7 +2544,123 @@ package com.meng52.game.module.map
             self.settlementPending = false;
             var layer:GameMapLayer = GameMapLayer.gl;
             if(layer && layer.uiLayer) layer.uiLayer.setCanReturn();
-         },request,"battle_finish_" + request.fight_kind + "_" + request.fight_id,finishMethod);
+            if(wave && merged.multi_wave)
+            {
+               if(merged.multi_wave.continued) layer.delayCall(self.showCampaignTransition,1.6);
+               else merged.campaign_statistics = self.campaignStats;
+            }
+         },request,finishKey,finishMethod);
+      }
+
+      public function hasFormationHelper() : Boolean
+      {
+         return campaignPreview ? Boolean(campaignPreview.assist) : !GlobalData.$isNoFriendToPVE;
+      }
+
+      public function campaignFormation() : Array
+      {
+         var result:Array = [null,null,null,null,null,null];
+         for each(var hero:Avatar in teamMyList)
+         {
+            var row:Array = myList[hero.actionNum] as Array;
+            if(row) result[hero.indexID_s] = row.concat();
+         }
+         if(friendAvatar)
+         {
+            var helper:Array = myList[friendAvatar.actionNum] as Array;
+            if(helper) result[5] = helper.concat(GlobalData.$tempHelpAvatar.uid,GlobalData.$tempHelpAvatar.isF);
+         }
+         return result;
+      }
+
+      public function applyCampaignFormation(rows:Array) : void
+      {
+         myList = [];
+         // Keep actionNum aligned with the full roster's drag renderers.
+         for each(var hero:Avatar in teamMyList)
+         {
+            var row:Array = rows[hero.indexID_s] as Array;
+            myList[hero.actionNum] = row ? row.slice(0,3) : null;
+            if(!row) hero.line = -1;
+         }
+         if(friendAvatar)
+         {
+            var helper:Array = rows[5] as Array;
+            myList[friendAvatar.actionNum] = helper ? [friendAvatar.id,helper[1],helper[2]] : null;
+            if(!helper) friendAvatar.line = -1;
+         }
+         clearAvatarList(true);
+         initAvatar();
+         for(var i:int = 0; i < getLaneCount(); i++) autoPos(i);
+      }
+
+      public function showCampaignTransition() : void
+      {
+         if(campaignOverlay || !re || !re.data.multi_wave || !re.data.multi_wave.continued) return;
+         var wave:Object = re.data.multi_wave;
+         var next:Object = wave.next_battle;
+         var ui:Object = GlobalFunction.uiModal(GameMapLayer.gl.mapStage,"本战告捷 · " + re.data.combat_star + " 星",450,270);
+         campaignOverlay = ui.root;
+         var body:Sprite = ui.box;
+         var stats:Array = campaignStats[wave.index];
+         var details:starling.text.TextField = GlobalFunction.uiText("",17,0x2D2112,"left",388,104,body,30,82);
+         GlobalFunction.uiButton("本战战斗数据",175,43,"normal",body,27,202,function():void
+         {
+            if(details.text) { details.text = ""; return; }
+            var damage:Number = 0;
+            var healing:Number = 0;
+            var taken:Number = 0;
+            for each(var row:Object in stats)
+            {
+               if(row.team != 1) continue;
+               damage += row.damage;
+               healing += row.healing;
+               taken += row.taken;
+            }
+            details.text = "我方伤害 " + Tools.formateNum(damage) + "\n我方治疗 " + Tools.formateNum(healing)
+               + "\n我方承伤 " + Tools.formateNum(taken);
+         });
+         GlobalFunction.uiButton("下一战 · " + GlobalData.squadName(next.multi_wave.squad),204,43,"primary",body,220,202,
+            function():void { continueCampaign(next); });
+      }
+
+      private static function campaignMapFromBattle(next:Object) : Object
+      {
+         var stage:Object = GlobalData.$config_combat_main[next.cid];
+         var wave:Object = {};
+         var selected:Object = stage.waves[next.multi_wave.index];
+         for(var key:String in selected) wave[key] = selected[key];
+         wave.line = next.line;
+         wave.win = next.win;
+         wave.team1 = next.team1;
+         wave.team2 = next.team2;
+         wave.team2_by_diff = null;
+         var enemyStats:Array = [];
+         for(var i:int = 0; i < next.orgin_team_b.length; i++)
+         {
+            var unit:Object = next.orgin_team_b[i];
+            enemyStats.push({index:i,aid:wave.team2[i][0],hp:unit.hp_max,ap:unit.ap,
+               de_ph:unit.de_ph,de_ma:unit.de_ma,hit:unit.new_4attrs.hit,flee:unit.new_4attrs.flee,
+               crit:unit.new_4attrs.crit,tough:unit.new_4attrs.tough});
+         }
+         wave.enemy_unit_stats_by_diff = {};
+         wave.enemy_unit_stats_by_diff[String(next.diff)] = enemyStats;
+         return {wave:wave,squad:next.multi_wave.squad,assist:next.friend_avatar != null};
+      }
+
+      private function continueCampaign(next:Object) : void
+      {
+         if(!campaignOverlay || currentMap != this) return;
+         campaignOverlay.removeFromParent(true);
+         campaignOverlay = null;
+         var previousStats:Array = campaignStats;
+         var originalParams:Object = re.params;
+         clear(false);
+         GlobalData.$campaignMap = campaignMapFromBattle(next);
+         var map:GameMap = new GameMap(next.cid,next.diff);
+         GlobalData.$campaignMap = null;
+         map.campaignStats = previousStats;
+         map.reSend({return_code:0,data:next,params:originalParams});
       }
 
       public function isEnd(param1:int = -1) : Boolean
@@ -2687,6 +2861,11 @@ package com.meng52.game.module.map
 
       public function clear(param1:Boolean = true) : void
       {
+         if(campaignOverlay)
+         {
+            campaignOverlay.removeFromParent(true);
+            campaignOverlay = null;
+         }
          var _loc2_:* = null;
          GameMapLayer.gl.clear();
          if(param1)

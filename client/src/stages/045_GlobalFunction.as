@@ -1682,12 +1682,14 @@ package com.meng52.game.global
          else
          {
             _loc7_ = _loc10_[1] != null;
-            _loc6_ = (GlobalData.$userData.team[0] as Array).indexOf(param2);
+            var squadIndex:int = getHeroSquadIndex(param2);
+            var squad:Array = squadIndex >= 0 ? GlobalData.$userData.team[squadIndex] as Array : null;
+            _loc6_ = squad ? squad.indexOf(param2) : -1;
             if(_loc6_ > -1)
             {
                if(_loc7_)
                {
-                  GlobalData.$tempTeamSelectLS = GlobalFunction.getTeamLeaderShip(GlobalData.$userData.team[0]);
+                  GlobalData.$tempTeamSelectLS = GlobalFunction.getTeamLeaderShip(squad);
                   GlobalData.$tempUserLS = GlobalFunction.getLeaderShip();
                   _loc4_ = new Avatar(param2);
                   GlobalData.$tempTeamSelectLS -= _loc4_.getLeadership();
@@ -1704,15 +1706,25 @@ package com.meng52.game.global
                   }
                   else
                   {
-                     GlobalData.$userData.team[0][_loc6_] = _loc10_[1];
+                     squad[_loc6_] = _loc10_[1];
                      _loc10_[1] = param2;
                   }
                }
-               else if(_loc6_ > 0)
+               else if(_loc6_ > 0 || squadIndex > 0)
                {
-                  GlobalData.$userData.team[0][_loc6_] = null;
+                  squad[_loc6_] = null;
+                  if(_loc6_ == 0)
+                  {
+                     for(var position:int = 1; position < 5; position++)
+                     {
+                        if(!squad[position]) continue;
+                        squad[0] = squad[position];
+                        squad[position] = null;
+                        break;
+                     }
+                  }
                   _loc10_[1] = param2;
-                  GlobalData.$tempTeamSelectLS = GlobalFunction.getTeamLeaderShip(GlobalData.$userData.team[0]);
+                  GlobalData.$tempTeamSelectLS = GlobalFunction.getTeamLeaderShip(squad);
                }
                else
                {
@@ -1892,36 +1904,18 @@ package com.meng52.game.global
       
       public static function formateTeamToObj() : void
       {
-         var _loc1_:Object = null;
          $teamDataObj = {};
-         var _loc3_:Array = GlobalData.$userData.team;
-         var _loc5_:uint = 0;
-         var _loc4_:uint = 0;
-         var _loc2_:uint = 5;
-         _loc4_ = 0;
-         while(_loc4_ < _loc2_)
+         var teams:Array = GlobalData.$userData.team;
+         for(var squad:int = 0; squad < teams.length; squad++)
          {
-            if(_loc3_[_loc5_][_loc4_] != null)
+            for(var slot:int = 0; slot < 5; slot++)
             {
-               _loc1_ = $teamDataObj[_loc3_[_loc5_][_loc4_]];
-               if(_loc1_ != null)
-               {
-                  _loc1_.num += 1;
-               }
-               else
-               {
-                  $teamDataObj[_loc3_[_loc5_][_loc4_]] = {
-                     "id":_loc3_[_loc5_][_loc4_],
-                     "a":_loc5_,
-                     "b":_loc4_,
-                     "num":1
-                  };
-               }
+               var id:String = teams[squad][slot];
+               if(id) $teamDataObj[id] = {"id":id,"a":squad,"b":slot,"num":1};
             }
-            _loc4_++;
          }
       }
-      
+
       public static function changeTeamOneToOne(param1:String, param2:String) : void
       {
          var _loc4_:Array = GlobalData.$userData.team;
@@ -1950,7 +1944,7 @@ package com.meng52.game.global
       
       public static function checkIsTeamMember(param1:String) : Boolean
       {
-         return GlobalData.$userData.team[0].indexOf(param1) > -1;
+         return GlobalData.heroSquadIndex(param1) >= 0;
       }
       
       public static function checkIsActiveExplorationMember(param1:String) : Boolean
@@ -2055,12 +2049,13 @@ package com.meng52.game.global
          var profile:Object = GlobalData.$userData;
          if(!profile || !profile.avatars || !profile.avatars[id]) return 0;
          var avatar:Avatar = new Avatar(id);
-         var main:Array = profile.team && profile.team[0] is Array ? profile.team[0] as Array : [];
+         var squad:int = getHeroSquadIndex(id);
+         var main:Array = squad >= 0 ? profile.team[squad] as Array : [];
          var slot:int = main.indexOf(id);
          if(slot >= 0)
          {
-            var groups:Array = profile.as_equips is Array ? profile.as_equips as Array : [];
-            avatar.setEquips(slot < groups.length && groups[slot] is Array ? groups[slot] : []);
+            var groups:Array = GlobalData.squadEquipment(squad);
+            avatar.setEquips(slot < groups.length && groups[slot] is Array ? groups[slot].slice(0,6) : []);
             avatar.setDestinyAndDN(id,main);
             var preview:Object = avatar;
             preview.previewTeamTalentBonuses = getRosterTalentPreview(main);
@@ -2071,6 +2066,25 @@ package com.meng52.game.global
          return value;
       }
 
+      // BEGIN ABC SQUAD HELPERS
+      public static function getHeroSquadIndex(heroInstId:String) : int
+      {
+         return GlobalData.heroSquadIndex(heroInstId);
+      }
+
+      public static function isEquipUsedByOtherSquad(eqid:String, currentSquadIndex:int) : Boolean
+      {
+         var used:int = GlobalData.equippedSquadIndex(eqid);
+         return used >= 0 && used != currentSquadIndex;
+      }
+
+      public static function getSquadPower(squadIndex:int) : Number
+      {
+         if(!GlobalData.$userData || !GlobalData.$userData.team || squadIndex < 0 || squadIndex >= 3) return 0;
+         return getTeamPower(GlobalData.$userData.team[squadIndex]);
+      }
+      // END ABC SQUAD HELPERS
+
       public static function getTeamPower(param1:Array, param2:* = null) : Number
       {
          var _loc3_:Avatar = null;
@@ -2080,7 +2094,8 @@ package com.meng52.game.global
          var _loc4_:String = "";
          var _loc8_:Number = 0;
          if(param1 == null || !GlobalData.$userData || !GlobalData.$userData.avatars) return 0;
-         var _loc5_:Array = GlobalData.$userData.as_equips is Array ? GlobalData.$userData.as_equips as Array : [];
+         var ownerIndex:int = (GlobalData.$userData.team as Array).indexOf(param1);
+         var _loc5_:Array = GlobalData.squadEquipment(ownerIndex >= 0 ? ownerIndex : GlobalData.activeSquad()) || [];
          var talentPreview:Object = getRosterTalentPreview(param1,param2 ? param2.avatar : null);
          _loc9_ = 0;
          while(_loc9_ < _loc6_)
@@ -2089,7 +2104,7 @@ package com.meng52.game.global
             if(!Tools.strIsNull(_loc4_) && GlobalData.$userData.avatars[_loc4_] != null)
             {
                _loc3_ = new Avatar(_loc4_);
-               _loc3_.setEquips(_loc9_ < _loc5_.length && _loc5_[_loc9_] is Array ? _loc5_[_loc9_] : []);
+               _loc3_.setEquips(_loc9_ < _loc5_.length && _loc5_[_loc9_] is Array ? _loc5_[_loc9_].slice(0,6) : []);
                _loc3_.setDestinyAndDN(_loc4_,param1);
                var preview:Object = _loc3_;
                preview.previewTeamTalentBonuses = talentPreview;

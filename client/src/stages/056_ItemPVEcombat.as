@@ -324,7 +324,9 @@ package com.meng52.game.ui.element
          var _loc27_:uint = uint(mSrc == "UI_bg_pve_activity_0_0000" ? 16764006 : 1513239);
          var _loc10_:uint = uint(mSrc == "UI_bg_pve_activity_0_0000" ? 16777215 : 10027008);
          var _loc17_:uint = uint(mSrc == "UI_bg_pve_activity_0_0000" ? 16764006 : 4926491);
-         this.mTxt_title = GlobalTextStyle.getTextField(this.data.name,25,_loc27_,"left",_loc20_,35);
+         var waveLabel:String = int(this.data.wave_count) >= 2 ?
+            (int(this.data.wave_count) == 3 ? "【三队连战】" : "【双队连战】") : "";
+         this.mTxt_title = GlobalTextStyle.getTextField(this.data.name + waveLabel,waveLabel ? 20 : 25,_loc27_,"left",_loc20_,35);
          this.mTxt_title.x = _loc3_.x + _loc3_.width - 10;
          this.mTxt_title.y = _loc3_.y + 18;
          mBaseSpr.addChild(this.mTxt_title);

@@ -507,27 +507,19 @@ class ModService:
                 return True
 
             hero["equips"] = [eid for eid in assigned if not recoverable(eid)]
-            groups = profile.get("as_equips", [])
-            if not isinstance(groups, list):
-                raise GameplayFault("InvalidEquipment", "阵容装备记录损坏。")
-            slots = sorted({index for team in profile.get("team", []) if isinstance(team, list)
-                            for index, member in enumerate(team) if member == iid})
+            from squad_roster import hero_position, mirror_equipment
+            position = hero_position(profile, iid)
             affected = []
-            for slot in slots:
-                if slot >= len(groups):
-                    continue
-                group = groups[slot]
-                if not isinstance(group, list):
-                    raise GameplayFault("InvalidEquipment", "阵容位置装备记录损坏。")
-                cleared = [None if recoverable(eid) else eid for eid in group]
-                if cleared != group:
+            if position is not None:
+                squad, slot = position
+                row = profile["squad_equips"][squad][slot]
+                cleared = [None if recoverable(eid) else eid for eid in row[:6]] + row[6:]
+                if cleared != row:
                     affected.append(slot)
-                    groups[slot] = cleared
-            # Owned equipment already occupies the inventory. Detaching creates
-            # no item, so neither a full bag nor a retried request can mint gear.
+                    profile["squad_equips"][squad][slot] = cleared
             return profile, {"heroId": iid, "recovered": recovered, "remaining": hero["equips"],
-                             "affectedSlots": affected, "as_equips": copy.deepcopy(groups),
-                             "message": "位置装备在各套阵容间共享，已解除所列位置的正常装备归属。" if affected else "已取回正常装备。"}
+                             "affectedSlots": affected, **mirror_equipment(profile),
+                             "message": "已取回正常装备。"}
 
         return self.store.atomic_update(uid, mutate, "user.mods_reclaim_equipment:" + request_id, {"heroId": iid})[0]
 

@@ -27685,29 +27685,18 @@ package com.meng52.game.module.avatar
          var _loc8_:int = 0;
          var _loc5_:Equip = null;
          var _loc7_:* = undefined;
-         if(param1 == null && param2)
-         {
-            _loc6_ = GlobalData.$userData.as_equips;
-            _loc4_ = getIndex();
-            if(_loc4_ >= 0)
-            {
-               param1 = _loc6_[getIndex()];
-            }
-            else
-            {
-               param1 = null;
-            }
-         }
+         var squad:int = param2 ? GlobalData.heroSquadIndex(id) : -1;
+         var position:int = squad < 0 ? -1 : GlobalData.$userData.team[squad].indexOf(id);
+         var rows:Array = position < 0 ? null : GlobalData.squadEquipment(squad);
+         var equipped:Array = rows && rows[position] is Array ? rows[position] as Array : null;
+         if(param1 == null && equipped) param1 = equipped.slice(0,6);
          equips = new Vector.<Equip>();
-         // Abyss relic (7th slot) of this team position; only the player's own
-         // equipment rows carry it. Abyss battles use server snapshots (hpMax set).
          abyssRelic104 = null;
-         if(param2)
+         if(equipped && GlobalData.$userData.abyss_relics)
          {
-            var relicIndex:int = GlobalData.$userData && GlobalData.$userData.team is Array && GlobalData.$userData.team[0] is Array ? getIndex() : -1;
-            var relicSlots:Array = GlobalData.$userData && GlobalData.$userData.abyss_relic_slots is Array ? GlobalData.$userData.abyss_relic_slots as Array : null;
-            var relicItems:Object = GlobalData.$userData ? GlobalData.$userData.abyss_relics : null;
-            if(relicIndex >= 0 && relicSlots && relicItems && relicSlots[relicIndex]) abyssRelic104 = relicItems[relicSlots[relicIndex]];
+            var relicId:String = equipped.length > 6 ? equipped[6]
+               : GlobalData.$userData.abyss_relic_slots ? GlobalData.$userData.abyss_relic_slots[position] : null;
+            if(relicId) abyssRelic104 = GlobalData.$userData.abyss_relics[relicId];
          }
          if(!param1 || param1.length == 0)
          {
@@ -27783,8 +27772,8 @@ package com.meng52.game.module.avatar
 
       public function getIndex() : int
       {
-         var _loc1_:Array = GlobalData.$userData.team[0];
-         return _loc1_.indexOf(id);
+         var squad:int = GlobalData.heroSquadIndex(id);
+         return squad < 0 ? -1 : GlobalData.$userData.team[squad].indexOf(id);
       }
 
       public function get avatarData() : AvatarData

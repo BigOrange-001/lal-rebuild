@@ -63,11 +63,11 @@ def active_bonds(cfg, aid, aids):
 def profile_bonds(cfg, profile, iid, *, hero_only=False):
     if hero_only:
         return []
-    teams = profile.get('team', [])
-    selected = int(profile.get('attrs', {}).get('team_num', 0))
-    lineup = teams[selected] if 0 <= selected < len(teams) else []
-    if iid not in lineup:
+    from squad_roster import hero_position
+    position = hero_position(profile, iid)
+    if position is None:
         return []
+    lineup = profile['team'][position[0]]
     aid = str(profile['avatars'][iid].get('aid', iid)).split('|')[0]
     return active_bonds(cfg, aid, candidates(cfg, profile, lineup))
 

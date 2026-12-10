@@ -165,6 +165,8 @@ package com.meng52.game.ui.screen
       private var mPresetRows:Sprite;
       private var mPresetConfirm:Sprite;
       private var mPresetGeneration:int = 0;
+      private var mSquadButtons:Sprite;
+      private var mPresetSquads:Array = [0,0,0,0];
       private var mPresetBusy:Boolean = false;
       private var mPresetActionID:String = "";
       private var mPresetNotice:String = "";
@@ -292,6 +294,11 @@ package com.meng52.game.ui.screen
          presetButton.y = 169;
          presetButton.addEventListener("triggered",openTeamPresets);
          addChild(presetButton);
+         mSquadButtons = new Sprite();
+         mSquadButtons.x = 20;
+         mSquadButtons.y = presetButton.y;
+         addChild(mSquadButtons);
+         refreshSquadButtons();
          mBtn_casino = new LOL_Button("","UI_btn_mainFun0000",false,false);
          mBtn_casino.name = "center_casino";
          mBtn_casino.width = getConstProperty(mBtn_casino.name,ConfigManager.WIDTH);
@@ -529,12 +536,41 @@ package com.meng52.game.ui.screen
 
       private function onUpdateHomeTeamStats(param1:Event) : void
       {
-         if(mPanelTeamSet)
+         if(mPanelTeamSet) mPanelTeamSet.update();
+         refreshSquadButtons();
+      }
+
+      private function refreshSquadButtons() : void
+      {
+         if(!mSquadButtons || !GlobalData.$userData || !GlobalData.$userData.team) return;
+         mSquadButtons.removeChildren(0,-1,true);
+         for(var i:int = 0; i < 3; i++)
          {
-            mPanelTeamSet.update();
+            var label:String = GlobalData.squadName(i) + " " + Tools.formateNum(GlobalFunction.getSquadPower(i));
+            var button:LOL_Scale9Button = GlobalFunction.uiButton(label,112,30,
+               i == GlobalData.activeSquad() ? "primary" : "normal",mSquadButtons,i * 115,0);
+            button.fontSize = 14;
+            button.name = String(i);
+            button.addEventListener("triggered",selectSquad);
          }
       }
-      
+
+      private function selectSquad(event:Event) : void
+      {
+         var index:int = int(event.currentTarget.name);
+         if(index == GlobalData.activeSquad() || presetPending()) return;
+         var profile:Object = GlobalData.$userData;
+         SendServiceAMFFun.send_user_fix_team(function(receipt:Object):void
+         {
+            GlobalData.$tempTeamID = GlobalData.activeSquad();
+            GlobalData.$tempTeam = GlobalData.$userData.team[GlobalData.$tempTeamID];
+            GlobalFunction.formateTeamToObj();
+            GlobalData.$tempTeamPowerTemp = GlobalFunction.getSquadPower(GlobalData.$tempTeamID);
+            GlobalData.$mEventDispatcher.dispatchEventWith("update_center_main_teamset");
+            onUpdateHomeTeamStats(null);
+         },{"team":profile.team,"team_num":index});
+      }
+
       public function friendIcon() : void
       {
          if(GlobalData.$tempFriendRequest != null || GlobalData.$friendReques_new_num > 0)
@@ -814,18 +850,39 @@ package com.meng52.game.ui.screen
             var dnCount:int = 0;
             if(preset)
             {
-               for each(var group:Array in preset.as_equips)
-                  for each(var eqid:* in group) if(eqid) equipmentCount++;
+               var groups:Array = preset.squad_equips is Array ? preset.squad_equips as Array : [preset.as_equips];
+               for each(var squad:Array in groups)
+                  for each(var group:Array in squad)
+                     for each(var eqid:* in group) if(eqid) equipmentCount++;
+               for(var tab:int = 0; tab < 3; tab++)
+               {
+                  var previewTab:LOL_Scale9Button = GlobalFunction.uiButton("ABC".charAt(tab),32,25,
+                     mPresetSquads[i] == tab ? "primary" : "normal",row,94 + 34 * tab,7);
+                  previewTab.name = i + ":" + tab;
+                  previewTab.addEventListener("triggered",selectPresetSquad);
+               }
                for each(var binding:* in preset.dn_bindings) if(binding) dnCount++;
             }
-            if(preset) presetText(row,"装备 "+equipmentCount+"　德诺阵 "+dnCount,100,9,200,26,16,0x6B4A2B);
+            if(preset) presetText(row,"装备 "+equipmentCount+"　德诺阵 "+dnCount,198,9,108,26,13,0x6B4A2B);
             else presetText(row,"尚未保存，点击「保存当前」记录现在的阵容",20,58,532,30,18,0x6B4A2B).hAlign = "center";
             presetButton(row,preset ? "覆盖保存" : "保存当前","save:"+(i+1),306,3,!mPresetBusy);
             presetButton(row,"载入","load:"+(i+1),392,3,preset != null && !mPresetBusy);
             presetButton(row,"清空","delete:"+(i+1),478,3,preset != null && !mPresetBusy);
             for(var j:int = 0; preset && j < 5; j++)
             {
-               var hero:Object = preset && preset.preview && j < preset.preview.length ? preset.preview[j] : null;
+               var selected:int = mPresetSquads[i];
+               var preview:Array = preset.preview_squads ? preset.preview_squads[selected] as Array :
+                  selected == 0 ? preset.preview as Array : null;
+               var hero:Object = preview && j < preview.length ? preview[j] : null;
+               if(!preset.preview_squads && !hero && preset.team && preset.team[selected] && preset.team[selected][j])
+               {
+                  var savedId:String = String(preset.team[selected][j]);
+                  var savedAid:String = savedId.split("|")[0];
+                  var legacyHero:Object = GlobalData.$userData.avatars[savedId];
+                  if(legacyHero && legacyHero.aid) savedAid = String(legacyHero.aid).split("|")[0];
+                  var legacyCfg:Object = GlobalFunction.getAvatarCfg(savedAid);
+                  hero = {id:savedId,aid:savedAid,name:legacyCfg ? legacyCfg.name : savedAid};
+               }
                var x:int = 12 + j * 112;
                var frame:Image = GlobalFunction.createImage("UI_bg_card_2_0003");
                frame.width = 72;frame.height = 70;
@@ -860,6 +917,13 @@ package com.meng52.game.ui.screen
             }
          }
          presetText(mPresetRows,mPresetBusy ? "正在保存或载入，请稍候…" : mPresetNotice,22,635,456,40,15,11978439);
+      }
+
+      private function selectPresetSquad(event:Event) : void
+      {
+         var selection:Array = String(event.currentTarget.name).split(":");
+         mPresetSquads[int(selection[0])] = int(selection[1]);
+         renderTeamPresets();
       }
 
       private function onPresetCommand(event:Event) : void
@@ -944,7 +1008,7 @@ package com.meng52.game.ui.screen
                GlobalData.$tempTeamID = int(GlobalData.$userData.attrs.team_num);
                GlobalData.$tempTeam = GlobalData.$userData.team[GlobalData.$tempTeamID];
                GlobalFunction.formateTeamToObj();
-               GlobalData.$tempTeamPowerTemp = GlobalFunction.getTeamPower(GlobalData.$userData.team[0]);
+               GlobalData.$tempTeamPowerTemp = GlobalFunction.getSquadPower(GlobalData.$tempTeamID);
                GlobalData.$mEventDispatcher.dispatchEventWith("update_dn_team_ui");
                GlobalData.$mEventDispatcher.dispatchEventWith("update_team_power");
                GlobalData.$mEventDispatcher.dispatchEventWith("update_center_main_teamset");

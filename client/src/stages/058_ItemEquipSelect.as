@@ -391,6 +391,9 @@ package com.meng52.game.ui.element
                }
             }
          }
+         var owner:int = GlobalData.equippedSquadIndex(String(data.id));
+         if(owner >= 0 && owner != GlobalData.activeSquad())
+            GlobalFunction.uiText(GlobalData.squadName(owner) + "穿戴中",14,0xFFE290,"center",92,22,this,3,79);
          return _loc2_;
       }
       
@@ -555,7 +558,7 @@ package com.meng52.game.ui.element
          SendServiceAMFFun.send_user_equip_dress(function(param2:Object):void
          {
             re_equip_dress(param2,_request,_screen,_team,_slot,_expected);
-         },{"data":param1});
+         },{"data":param1,"squad_index":GlobalData.activeSquad(),"allow_swap":true});
       }
 
       private function re_equip_dress(param1:Object, param2:uint, param3:String, param4:int, param5:int, param6:*) : void

@@ -5,6 +5,7 @@ package com.meng52.game.ui.panel
    import com.meng52.game.global.GlobalLanguageStr;
    import com.meng52.game.global.GlobalTextStyle;
    import com.meng52.game.module.avatar.Avatar;
+   import com.meng52.game.module.map.GameMap;
    import com.meng52.game.ui.element.ItemTeamEmbattle;
    import com.meng52.game.ui.element.LOL_TextField;
    import com.meng52.utils.StarlingTools;
@@ -74,7 +75,37 @@ package com.meng52.game.ui.panel
 
       override public function setListCollection(param1:Array) : void
       {
+         var main:Array = campaignRoster();
+         if(main)
+         {
+            GlobalData.$tempTeam = main;
+            param1 = [];
+            var count:int = 0;
+            for(var slot:int = 0; slot < 5; slot++)
+            {
+               var id:String = main[slot];
+               var hero:Object = id ? GlobalData.$userData.avatars[id] : null;
+               var row:Object = {};
+               if(hero)
+               {
+                  for(var key:String in hero) row[key] = hero[key];
+                  count++;
+               }
+               row.id = id;
+               row.indexID_s = slot;
+               row.index_fight = count;
+               param1.push(row);
+            }
+         }
          setListTimer(this.mList,param1,ItemTeamEmbattle,false);
+      }
+
+      private function campaignRoster() : Array
+      {
+         var map:GameMap = GameMap.currentMap;
+         if(!GlobalData.$isPVE || !map || !map.gameMapData.isMain) return null;
+         var index:int = map.campaignPreview ? int(map.campaignPreview.squad) : GlobalData.activeSquad();
+         return GlobalData.$userData.team[index];
       }
 
       override public function setList(param1:int = 0, param2:int = 0) : void
@@ -97,7 +128,7 @@ package com.meng52.game.ui.panel
          if(this.mTxt_power)
          {
             _loc4_ = 0;
-            _loc1_ = !GlobalData.$isPVE || GlobalData.$isNoFriendToPVE ? null : GlobalData.$tempHelpAvatar;
+            _loc1_ = !GlobalData.$isPVE || !GameMap.currentMap || !GameMap.currentMap.hasFormationHelper() ? null : GlobalData.$tempHelpAvatar;
             // PvP submits five owned slots. A legacy/imported saved roster can
             // contain a sixth entry that the battle does not field.
             var previewTeam:Array = GlobalData.$tempTeam;
@@ -157,8 +188,10 @@ package com.meng52.game.ui.panel
          }
          mPower_spr = null;
          var _loc1_:Number = 125;
-         var _loc4_:Avatar = new Avatar(GlobalData.$userData.team[GlobalData.$tempTeamID][0]);
-         var _loc5_:String = _loc4_.skill1 ? _loc4_.skill1.skillSetData.name : GlobalLanguageStr.getLanguageStr(20139);
+         var draft:Array = campaignRoster() || GlobalData.$tempTeam;
+         var captain:String = draft && draft[0] ? draft[0] : null;
+         var _loc4_:Avatar = captain ? new Avatar(captain) : null;
+         var _loc5_:String = _loc4_ && _loc4_.skill1 ? _loc4_.skill1.skillSetData.name : GlobalLanguageStr.getLanguageStr(20139);
          if(GlobalData.$isBattleOfThePeak && !GlobalData.$userData.isAttTeam15v15)
          {
             if(GlobalData.$BattleOfThePeakTeam["team" + GlobalData.$BattleOfThePeakTeamSelect][0])
@@ -187,12 +220,12 @@ package com.meng52.game.ui.panel
          mTxt_leader.x = 41;
          mTxt_leader.y = this.mTxt_power.y;
          this.addChild(this.mTxt_leader);
-         _loc4_.clear();
+         if(_loc4_) _loc4_.clear();
          var _loc3_:String = GlobalLanguageStr.getLanguageStr(20037);
          var _loc6_:* = 12069411;
          if(GlobalData.$isPVE)
          {
-            if(!GlobalData.$isNoFriendToPVE)
+            if(GameMap.currentMap && GameMap.currentMap.hasFormationHelper())
             {
                if(GlobalData.$tempHelpAvatar.isF)
                {

@@ -827,6 +827,92 @@ def reward_texts(cfg, reward):
     return note + suffix, suffix
 
 
+# Title, backdrop, rule, lane composition and preferred thematic captains.
+# The same chapter uses the stage number to rotate the positions and leaders.
+EARLY_WAVES = {
+    'mist': ('亡魂先锋', 'm005', '两路', '英雄* 近战兵 英雄 | 英雄 炮车', ('伊芙琳', '雷恩加尔', '卡兹克')),
+    'ice': ('部落巡逻队', 'm002', '全歼', '英雄* 近战兵 超级兵 | 英雄 英雄 远程兵', ('泰达米尔', '纳尔', '瑟庄妮')),
+    'peak': ('登峰试炼官', 'm001', '两翼', '英雄* 近战兵 | 英雄 远程兵 | 英雄 炮车', ('贾克斯', '潘森', '赵信')),
+    'gate': ('凡尘试炼', 'm001', '全歼', '英雄* 近战兵 英雄 | 英雄 超级兵', ('易大师', '贾克斯', '赵信')),
+    'stairs': ('光暗双生卫', 'm004', '中路', '英雄 超级兵 | 英雄* 英雄 | 英雄 远程兵', ('拉克丝', '莫甘娜', '索拉卡')),
+    'river': ('外门巡山', 'm002', '全歼', '英雄* 英雄 近战兵 | 英雄 近战兵 远程兵', ('娜美', '阿木木', '菲兹')),
+    'ward': ('护法奇阵', 'm010', '全歼', '英雄* 英雄 超级兵 英雄 远程兵', ('劫', '阿卡丽', '李青')),
+    'finale_gate': ('旧日霸主防线', '', '两路', '英雄* 英雄 超级兵 | 英雄 炮车 远程兵', ('卡尔萨斯', '丽桑卓', '凯尔', '敖兴')),
+    'finale_guard': ('宿命近卫团', '', '中路', '英雄 超级兵 | 英雄* 英雄 | 英雄 炮车', ('莫甘娜', '塔里克', '婕拉')),
+}
+FINALE_BACKDROPS = {
+    56: ('m012', 'm011'), 57: ('m002', 'm005'), 58: ('m001', 'm014'),
+    59: ('m011', 'm013'), 60: ('m014', 'm013'),
+}
+WAVE_FIELDS = ('line', 'win', 'team1', 'team2', 'team2_by_diff', 'new_4attrs',
+               'enemy_unit_stats_by_diff', 'recommended_power_by_diff')
+
+
+def campaign_waves(cfg, chapter, number, stage, usage):
+    if chapter < 40:
+        return []
+    if chapter == 40:
+        templates = ('mist',)
+    elif chapter <= 45:
+        templates = ('ice',)
+    elif chapter < 50:
+        templates = ('peak',)
+    elif chapter == 50:
+        templates = ('gate', 'stairs')
+    elif chapter <= 55:
+        templates = ('river', 'ward')
+    else:
+        templates = ('finale_gate', 'finale_guard')
+    targets = (78,) if len(templates) == 1 else (72, 85)
+    waves = []
+    minions = set(MINIONS.values())
+    used = {diff: {r[0].rsplit('_', 1)[0] for r in team if r[0] not in minions}
+            for diff, team in (('0', stage['team2']), ('1', stage['team2_by_diff']['1']))}
+    for index, (template, percent) in enumerate(zip(templates, targets)):
+        title, backdrop, rule, lineup, captains = EARLY_WAVES[template]
+        if chapter in FINALE_BACKDROPS:
+            backdrop = FINALE_BACKDROPS[chapter][index]
+        if template == 'ward' and chapter in (52, 53):
+            backdrop = 'm003'
+        if template == 'finale_guard' and number % 2 == 0:
+            rule = '两翼'
+        lanes = lineup.split(' | ')
+        if len(lanes) == 2 and number % 2 == 0:
+            lanes.reverse()
+        if len(lanes) == 3 and rule == '两翼' and number % 2 == 0:
+            lanes[0], lanes[2] = lanes[2], lanes[0]
+        lineup = ' | '.join(lanes)
+        teams, fitted, display = {}, {}, {}
+        for diff in ('0', '1'):
+            count = usage.setdefault((templates, diff), Counter())
+            units = parse_lanes(lineup)
+            aids = []
+            elite_slot = max(i for i, (_, name, _) in enumerate(units) if name in MINIONS)
+            for slot, (_, name, leader) in enumerate(units):
+                aid = MINIONS.get(name)
+                if aid is None or diff == '1' and slot == elite_slot:
+                    candidates = [candidate for candidate in POOL if _eligible(cfg, candidate, chapter)
+                                  and candidate.rsplit('_', 1)[0] not in used[diff]]
+                    preferred = [HEROES[name] for name in captains if HEROES[name] in candidates] if leader else []
+                    aid = min(preferred or candidates,
+                              key=lambda candidate: (count[candidate],
+                                                     _tiebreak(f"{stage['id']}:{index}", diff, candidate)))
+                    used[diff].add(aid.rsplit('_', 1)[0])
+                    count[aid] += 1
+                aids.append(aid)
+            teams[diff] = build_roster(cfg, chapter, number, lineup, aids, diff)
+            display[diff] = round(stage['recommended_power_by_diff'][diff] * percent / 100)
+            fitted[diff], _ = fit_roster(cfg, teams[diff], display[diff])
+        waves.append({'wave_index': index, 'title': title, 'line': [len(lanes), [backdrop] * len(lanes)],
+                      'win': list(WIN_RULES[rule]), 'team1': [], 'team2': teams['0'],
+                      'team2_by_diff': {'1': teams['1']}, 'new_4attrs': [0, 0, 0, 0],
+                      'recommended_power_by_diff': display, 'enemy_unit_stats_by_diff': fitted,
+                      'note': OBSERVATIONS[rule]})
+    waves.append({'wave_index': len(waves), 'title': stage['name'], 'note': stage['campaign_scene'],
+                  **{key: stage[key] for key in WAVE_FIELDS}})
+    return waves
+
+
 def apply_campaign_expansion(document):
     cfg = document.get('cfg', document)
     if cfg.get('campaign_expansion_106', {}).get('schema') == SCHEMA:
@@ -838,7 +924,7 @@ def apply_campaign_expansion(document):
                if cid.startswith(f'M_{FIRST_CHAPTER - 1:03d}_'))[1]
     start = {diff: last['recommended_power_by_diff'][diff] for diff in FINALE_POWER}
     plans = plan_rosters(cfg)
-    stages, battle, report = {}, {}, []
+    stages, battle, report, wave_usage = {}, {}, [], {}
     for chapter, (chapter_name, boss, _, rows) in enumerate(CHAPTERS, FIRST_CHAPTER):
         chapter_id = f'M_{chapter:03d}'
         battle[chapter_id] = {'id': chapter_id, 'name': chapter_name, 'combat': STAGES, 'story': [],
@@ -883,6 +969,10 @@ def apply_campaign_expansion(document):
                 'campaign_elite_observation': '精英难度敌方技能等级更高，其余英雄另行抽取，并由一名英雄顶替一名小兵。',
                 'team2_by_diff': {'1': elite},
             }
+            stage = stages[stage_id]
+            waves = campaign_waves(cfg, chapter, number, stage, wave_usage)
+            if waves:
+                stage.update(wave_count=len(waves), waves=waves)
             serialize_stage_team(cfg, normal, team=2)
             serialize_stage_team(cfg, elite, team=2)
         report.append({'chapter': chapter, 'name': chapter_name, 'boss': boss,

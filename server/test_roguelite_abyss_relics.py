@@ -64,7 +64,7 @@ class RelicTests(unittest.TestCase):
         self.assertEqual((item['relic_id'],item['name'],item['schema']),(40,'血誓狂怒',1))
 
     def test_slot_migration_preserves_six_and_is_idempotent(self):
-        p = {'as_equips':[[str(j) for j in range(6)] for _ in range(6)]}
+        p = {'as_equips':[[str(i * 6 + j) for j in range(6)] for i in range(6)]}
         old = copy.deepcopy(p['as_equips'])
         normalize_relic_slots(p)
         self.assertEqual([r[:6] for r in p['as_equips']],old)
@@ -162,7 +162,7 @@ class RelicTests(unittest.TestCase):
             p = self.store.profile_raw(self.uid);iid = p['team'][0][0]
             roster = GameplayRosterEquipment(self.store,self.document)
             worn = roster.battle_attributes(p,iid)
-            neutral = copy.deepcopy(p); neutral['as_equips'][0][6]=None
+            neutral = copy.deepcopy(p); neutral['squad_equips'][0][0][6]=None
             bare = roster.battle_attributes(neutral,iid)
             self.assertNotEqual(worn['skill']['skid'],bare['skill']['skid'])
             self.assertEqual(worn['skill']['skills'],bare['skill']['skills'])

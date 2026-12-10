@@ -233,6 +233,12 @@ package com.meng52.game.ui.panel
                _loc3_ = GlobalFunction.checkEquipHasUsed(_loc7_);
                _loc12_["sort_2"] = _loc3_ > -1 ? _loc3_ : 2147483647;
                _loc12_["sort_4"] = _loc3_ > -1 ? 0 : 2147483647;
+               var owner:int = GlobalData.equippedSquadIndex(_loc7_);
+               if(owner >= 0 && owner != GlobalData.activeSquad())
+               {
+                  _loc12_["squad_owner"] = GlobalData.squadName(owner);
+                  _loc12_["sort_4"] = 0;
+               }
                _loc12_["tag"] = 0;
                _loc2_.push(_loc12_);
             }

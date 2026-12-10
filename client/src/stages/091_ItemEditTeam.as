@@ -233,7 +233,7 @@ package com.meng52.game.ui.element
          else
          {
             _loc3_ = GlobalFunction.changeEquipGroupAll(GlobalData.$tempTeamSelect["indexID_s"],_data["indexID_s"]);
-            SendServiceAMFFun.send_user_equip_dress(re_equip_dress,{"data":_loc3_});
+            SendServiceAMFFun.send_user_equip_dress(re_equip_dress,{"data":_loc3_,"squad_index":GlobalData.activeSquad()});
             if(_data.id == "" || _data.id == null)
             {
                LOL_TeamSet.$mCurrIndex = this.index;

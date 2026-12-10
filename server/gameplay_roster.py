@@ -4,6 +4,8 @@ All writes pass through PlayerStore.atomic_update so validation and mutation
 share one SQLite transaction. Price values come from the configured roster.
 """
 from __future__ import annotations
+
+from squad_roster import active_squad, all_equipment_rows, ensure_captain, hero_equipment, hero_family, mirror_equipment, normalize_team
 import copy, hashlib, json, math, random, time
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
@@ -509,7 +511,7 @@ class GameplayRosterEquipment:
 
     def _check_consumable_equipment(self, p, eqid, item, action):
         """Worn, locked (including preset-protected) and pending-wash items stay."""
-        if any(eqid in squad for squad in p.get("as_equips", [])):
+        if any(eqid in squad for squad in all_equipment_rows(p)):
             self._fail("EquipmentInUse", f"Unequip an item before {action}")
         if item.get("lock"):
             self._fail("EquipmentLocked", f"Unlock an item before {action}")
@@ -602,11 +604,11 @@ class GameplayRosterEquipment:
                         continue
                 except (TypeError, ValueError, OverflowError):
                     continue
-                team_a = pending.get("team_a", [])
-                if isinstance(team_a, list) and any(
+                squads = pending.get("multi_wave", {}).get("teams") or [pending.get("team_a", [])]
+                if any(
                     isinstance(unit, dict)
                     and (unit.get("instance_id") == hero_id or unit.get("id") == hero_id)
-                    for unit in team_a
+                    for team_a in squads if isinstance(team_a, list) for unit in team_a
                 ):
                     return True
         return False
@@ -827,22 +829,10 @@ class GameplayRosterEquipment:
     def _team_response(self, p):
         from abyss_relics import normalize_relic_slots
         normalize_relic_slots(p)
-        groups = p.setdefault("as_equips", [[] for _ in range(6)])
-        while len(groups) < 6: groups.append([])
-        for i in range(6):
-            if not isinstance(groups[i], list): groups[i] = []
-            groups[i] = (groups[i] + [None] * 7)[:7]
-        teams = p.setdefault("team", [[], [], []])
-        if not isinstance(teams, list): teams = []
-        normalized = []
-        for i in range(3):
-            row = teams[i] if i < len(teams) and isinstance(teams[i], list) else []
-            row = [None if member in (None, "") else member for member in row[:6]]
-            normalized.append(row + [None] * (6 - len(row)))
-        p["team"] = normalized
+        normalize_team(p, self.full_config)
         return p
 
-    def _validate_dn_assignment(self, p, submitted, main_team):
+    def _validate_dn_assignment(self, p, submitted, members):
         """Validate the native ``fix_team`` destiny snapshot without trusting it.
 
         The client sends the complete unlocked-node map alongside team changes.
@@ -887,8 +877,8 @@ class GameplayRosterEquipment:
 
         bound = {node[1] for node in candidate.values()
                  if isinstance(node, list) and len(node) > 1 and node[1] is not None}
-        if any(hero_id in bound for hero_id in main_team if hero_id is not None):
-            self._fail("InvalidDN", "A destiny hero cannot also occupy the main squad")
+        if any(hero_id in bound for hero_id in members if hero_id is not None):
+            self._fail("InvalidDN", "A destiny hero cannot also occupy a squad")
         p.setdefault("attrs", {})["dn"] = candidate
         return candidate
 
@@ -1161,16 +1151,23 @@ class GameplayRosterEquipment:
         # The native response data itself is the new gold balance.
         return p["gold"]
 
-    def _mutate(self, p, m, x):
+    def _mutate(self, p, m, x, *, restore_legacy_slot=False):
         if m == 'user.inventory_lock':
             kind, locked = x.get('kind'), x.get('locked')
-            if kind not in ('hero', 'equipment') or type(locked) is not bool:
+            fields = {'hero': ('avatars', 'UnknownHero'),
+                      'equipment': ('my_equips', 'UnknownEquipment'),
+                      'relic': ('abyss_relics', 'AbyssUnknownRelic')}
+            if not isinstance(kind, str) or kind not in fields or type(locked) is not bool:
                 self._fail('InvalidSelection', 'Lock kind and boolean state are required')
             key = self._id(x.get('id'), 'id')
-            field = 'avatars' if kind == 'hero' else 'my_equips'
-            if key not in p.get(field, {}):
-                self._fail('UnknownHero' if kind == 'hero' else 'UnknownEquipment', 'Inventory instance does not belong to this account')
-            key, item = self._hero(p, key) if kind == 'hero' else self._equip(p, key)
+            field, unknown = fields[kind]
+            item = p.get(field, {}).get(key)
+            if not isinstance(item, dict):
+                self._fail(unknown, 'Inventory instance does not belong to this account')
+            if kind == 'hero':
+                key, item = self._hero(p, key)
+            elif kind == 'equipment':
+                key, item = self._equip(p, key)
             item['lock'] = 1 if locked else 0
             if 'locked' in item:
                 item['locked'] = bool(locked)
@@ -1236,14 +1233,17 @@ class GameplayRosterEquipment:
             if not isinstance(team, list) or len(team) != 3 or any(not isinstance(t, list) or len(t) > 6 for t in team): self._fail("InvalidTeam", "Team must contain three squads of at most six heroes")
             owned = p.get("avatars", {})
             norm = []
-            old_teams = p.get("team", [])
+            self._team_response(p)
+            old_teams = p["team"]
             for squad_index, squad in enumerate(team):
                 row = []
                 for slot_index, hid in enumerate(squad):
                     if hid in (None, ""):
                         row.append(None)
                         continue
-                    old = old_teams[squad_index] if squad_index < len(old_teams) and isinstance(old_teams[squad_index], list) else []
+                    old = old_teams[squad_index]
+                    if slot_index == 5 and hid != old[slot_index] and not restore_legacy_slot:
+                        self._fail("InvalidTeam", "第六位仅用于助战。")
                     owned_hero = owned.get(hid) if isinstance(hid, str) else None
                     if (mod_runtime(self.full_config) and slot_index < len(old) and old[slot_index] == hid
                             and isinstance(owned_hero, dict) and not hero_available(self.full_config, owned_hero.get("aid", hid))):
@@ -1253,15 +1253,36 @@ class GameplayRosterEquipment:
                 nonempty = [v for v in row if v is not None]
                 if len(set(nonempty)) != len(nonempty): self._fail("DuplicateHero", "A hero cannot occupy two slots in one squad")
                 row += [None] * (6 - len(row)); norm.append(row[:6])
-            self._team_response(p); p["team"] = norm; p["attrs"]["team_num"] = index
-            dn = self._validate_dn_assignment(p, x.get("dn"), norm[0])
-            return {"team": norm, "attrs": p["attrs"], "dn": dn}
+            # An editor can submit the destination while still showing the
+            # old source in its snapshot. Only resolve an unambiguous move
+            # from a previously occupied source to the active squad.
+            for slot, hid in enumerate(norm[index][:5]):
+                if not hid or hid in old_teams[index]:
+                    continue
+                for other, row in enumerate(norm):
+                    if (other == index or hid not in row or hid not in old_teams[other]
+                            or row.index(hid) != old_teams[other].index(hid)):
+                        continue
+                    previous = old_teams[index][slot]
+                    row[row.index(hid)] = previous if previous and not any(previous in t for t in norm) else None
+            members = [hid for row in norm for hid in row if hid]
+            families = [hero_family(self.full_config, p, hid) for hid in members]
+            if len(families) != len(set(families)):
+                self._fail("DuplicateHero", "同一英雄家族只能在 A、B、C 队中上阵一次。")
+            for row in norm:
+                ensure_captain(row)
+            dn = self._validate_dn_assignment(p, x.get("dn"), members)
+            p["team"] = norm
+            p["attrs"]["team_num"] = index
+            return {"team": norm, "attrs": p["attrs"], "dn": dn, **mirror_equipment(p)}
         if m == "user.equip_dress":
             data = x.get("data")
             if not isinstance(data, list) or len(data) != 6 or any(not isinstance(row, list) or len(row) not in (6,7) for row in data): self._fail("InvalidEquipmentGroup", "Expected six squads with six or seven equipment slots")
             from abyss_relics import normalize_relic_slots
             normalize_relic_slots(p)
-            data = [list(row) + ([p['as_equips'][i][6]] if len(row)==6 else []) for i,row in enumerate(data)]
+            index = self._num(x.get("squad_index", active_squad(p)), "squad_index", 0, 2)
+            groups = p["squad_equips"][index]
+            data = [list(row) + ([groups[i][6]] if len(row) == 6 else []) for i, row in enumerate(data)]
             seen = set()
             for si, row in enumerate(data):
                 for slot, eqid in enumerate(row):
@@ -1280,8 +1301,17 @@ class GameplayRosterEquipment:
                     gear_type = int(cfg.get("type", 0)) if cfg else 0
                     valid_slots = (0, 1) if gear_type == 1 else (gear_type - 1,)
                     if cfg and slot not in valid_slots: self._fail("WrongEquipmentSlot", "Equipment does not fit this slot")
-            self._team_response(p); p["as_equips"] = copy.deepcopy(data)
-            return {"as_equips": p["as_equips"], "my_equips": p["my_equips"]}
+            for other, squad in enumerate(p["squad_equips"]):
+                if other == index:
+                    continue
+                for row in squad:
+                    for slot, eqid in enumerate(row):
+                        if eqid in seen:
+                            if x.get("allow_swap") is not True:
+                                self._fail("EquipmentInUse", "该装备已由其他分队穿戴。")
+                            row[slot] = None
+            p["squad_equips"][index] = data
+            return {**mirror_equipment(p), "my_equips": p["my_equips"]}
         if m == "user.equip_rune_up":
             eqid, item = self._equip(p, self._id(x.get("eqid"), "eqid"))
             color = item.get("symp", -1)
@@ -1564,7 +1594,7 @@ class GameplayRosterEquipment:
                 eid, material = self._equip(p, value)
                 if eid == tid or eid in ids:
                     self._fail("InvalidMaterials", "Target and duplicate books cannot be consumed")
-                if any(eid in squad for squad in p.get("as_equips", [])):
+                if any(eid in squad for squad in all_equipment_rows(p)):
                     self._fail("EquipmentInUse", "Unequip material first")
                 if material.get("lock") or material.get("locked"):
                     self._locked(p, "my_equips", eid, material, "book")
@@ -2056,7 +2086,7 @@ class GameplayRosterEquipment:
                 eqid, item = self._equip(p, v)
                 if eqid in unique: self._fail("InvalidSelection", "Duplicate equipment")
                 unique.add(eqid)
-                if any(eqid in squad for squad in p.get("as_equips", [])): self._fail("EquipmentInUse", "Unequip an item before selling")
+                if any(eqid in squad for squad in all_equipment_rows(p)): self._fail("EquipmentInUse", "Unequip an item before selling")
                 if item.get("lock"):
                     self._locked(p, "my_equips", eqid, item, "sell")
                 if isinstance(pending_wash, dict) and pending_wash.get("eqid") == eqid:
@@ -2161,7 +2191,7 @@ class GameplayRosterEquipment:
             max_star = min(8, int(self.simple.get("equip_alchemy", {}).get("star_lv", 7)))
             if self._equip_star(target) >= max_star:
                 self._fail("MaxGrowth", "Equipment has reached its alchemy limit")
-            if any(mat_id in squad for squad in p.get("as_equips", [])): self._fail("EquipmentInUse", "Unequip material first")
+            if any(mat_id in squad for squad in all_equipment_rows(p)): self._fail("EquipmentInUse", "Unequip material first")
             if mat.get("lock"):
                 self._locked(p, "my_equips", mat_id, mat, "alchemy")
             if target.get("eid") != mat.get("eid"): self._fail("IncompatibleEquipment", "Only matching equipment can be combined")
@@ -2610,16 +2640,14 @@ class GameplayRosterEquipment:
             talent_id = raw_talent
         if not isinstance(talent_id, str) or not talent_id:
             talent_id = None
-        equips = profile.get("my_equips", {}); groups = profile.get("as_equips", [])
+        equips = profile.get("my_equips", {})
         equip_simple = self.simple
         equip_cfg = equip_simple.get("equip_config", [])
         equip_wash = equip_simple.get("equipwash", [])
-        from equipment_bonds_104 import equipment_slot
-        slot = None if hero_only else equipment_slot(profile, key)
         book_skill = None
         symp_counts = [0, 0, 0, 0]
-        if slot is not None and slot < len(groups):
-            for eqid in groups[slot] or []:
+        if not hero_only:
+            for eqid in hero_equipment(profile, key)[:6]:
                 if not eqid or eqid not in equips: continue
                 inst = equips[eqid]; ecfg = self.equipment.get(inst.get("eid"), {})
                 symp = inst.get("symp", -1)
@@ -2703,7 +2731,7 @@ class GameplayRosterEquipment:
         from abyss_relics import equipped_relic, apply_panel, A_TYPES, variant_id
         # Exploration excludes the original six slots, but relics apply in
         # every mode except Abyss (which uses its own clean serializer).
-        relic = equipped_relic(profile,equipment_slot(profile,key))
+        relic = equipped_relic(profile,key)
         if relic:
             delta = apply_panel(stats,relic)
             effect = copy.deepcopy(relic['main'])

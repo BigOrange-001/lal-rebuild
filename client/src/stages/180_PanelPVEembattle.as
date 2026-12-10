@@ -99,6 +99,11 @@ package com.meng52.game.ui.panel
       public var mMap:Sprite;
 
       private var m9x9_bg:Scale9Image;
+      private var mCampaign:Object;
+      private var mWaveIndex:int = 0;
+      private var mWaveFormations:Array = [];
+      private var mWaveBar:Sprite;
+      private var mAssistWave:int = 0;
 
       public function PanelPVEembattle()
       {
@@ -313,7 +318,149 @@ package com.meng52.game.ui.panel
          addChild(mPanelMap);
          mMap = new Sprite();
          mPanelMap.addChild(mMap);
+         if(GlobalData.$isPVE && GlobalData.$config_combat_main)
+         {
+            var stageInfo:Object = GlobalData.$config_combat_main[GlobalData.$tempPVE_combatID];
+            if(stageInfo && int(stageInfo.wave_count) >= 2)
+            {
+               mCampaign = {stage:stageInfo,order:stageInfo.wave_count == 3 ? [0,1,2] : [0,1]};
+               mBtn_team.text = "调换队伍";
+            }
+         }
          onUPDATE_PVE_DRAG_TEAM(null);
+         refreshWaveBar();
+      }
+
+      private function refreshWaveBar() : void
+      {
+         if(!mCampaign) return;
+         if(!mWaveBar)
+         {
+            mWaveBar = new Sprite();
+            mWaveBar.x = m9x9_bg.x;
+            mWaveBar.y = 39;
+            addChild(mWaveBar);
+         }
+         mWaveBar.removeChildren(0,-1,true);
+         for(var i:int = 0; i < mCampaign.order.length; i++)
+         {
+            var button:LOL_Scale9Button = GlobalFunction.uiButton("第" + (i + 1) + "战 · "
+               + GlobalData.squadName(mCampaign.order[i]),116,36,i == mWaveIndex ? "primary" : "normal",
+               mWaveBar,9 + i * 120,0);
+            button.fontSize = 16;
+            button.name = String(i);
+            button.addEventListener("triggered",onWaveSelected);
+         }
+         var wave:Object = mCampaign.stage.waves[mWaveIndex];
+         var summary:String = wave.title + "  战力 " + Tools.formateNum(GlobalFunction.getSquadPower(mCampaign.order[mWaveIndex]))
+            + " / " + Tools.formateNum(Number(wave.recommended_power_by_diff[String(GlobalData.$diff)]));
+         this.changeStr_header(summary);
+         if(!GlobalData.$isNoFriendToPVE && mAssistWave != mWaveIndex)
+         {
+            var helper:LOL_Scale9Button = GlobalFunction.uiButton("助战在第" + (mAssistWave + 1) + "战 · 移至本战",211,36,
+               "normal",mWaveBar,375,0,function():void { moveCampaignAssist(); });
+            helper.fontSize = 15;
+         }
+      }
+
+      private function onWaveSelected(event:Event) : void
+      {
+         changeCampaignWave(int(event.currentTarget.name));
+      }
+
+      private function changeCampaignWave(index:int) : void
+      {
+         mWaveFormations[mWaveIndex] = GameMap.currentMap.campaignFormation();
+         mWaveIndex = index;
+         onUPDATE_PVE_DRAG_TEAM(null);
+         refreshWaveBar();
+      }
+
+      private function moveCampaignAssist() : void
+      {
+         var previous:int = mAssistWave;
+         var current:Array = GameMap.currentMap.campaignFormation();
+         if(mWaveFormations[previous]) mWaveFormations[previous][5] = null;
+         mAssistWave = mWaveIndex;
+         var lanes:int = int(mCampaign.stage.waves[mWaveIndex].line[0]);
+         var covered:Array = [];
+         for each(var row:Array in current) if(row) covered[row[1]] = true;
+         var lane:int = 0;
+         while(lane < lanes - 1 && covered[lane]) lane++;
+         var helper:Object = GlobalData.$tempHelpAvatar;
+         var hero:Object = helper.avatar;
+         var id:String = hero.id ? String(hero.id) : String(hero.aid).split("|")[0];
+         current[5] = [id,lane,0.20,helper.uid,helper.isF];
+         mWaveFormations[mWaveIndex] = current;
+         onUPDATE_PVE_DRAG_TEAM(null);
+         refreshWaveBar();
+      }
+
+      private function rotateCampaignSquad() : void
+      {
+         // Treat the unused C squad as a third slot in two-wave stages.
+         var order:Array = mCampaign.order;
+         var next:int = (int(order[mWaveIndex]) + 1) % 3;
+         var other:int = order.indexOf(next);
+         if(other >= 0)
+         {
+            order[other] = order[mWaveIndex];
+            mWaveFormations[other] = null;
+         }
+         order[mWaveIndex] = next;
+         mWaveFormations[mWaveIndex] = null;
+         onUPDATE_PVE_DRAG_TEAM(null);
+         refreshWaveBar();
+      }
+
+      private function startCampaign() : void
+      {
+         mWaveFormations[mWaveIndex] = GameMap.currentMap.campaignFormation();
+         var forms:Array = [];
+         var assist:Object = null;
+         var order:Array = mCampaign.order;
+         for(var i:int = 0; i < order.length; i++)
+         {
+            var rows:Array = mWaveFormations[i] as Array;
+            var members:Array = GlobalData.$userData.team[order[i]];
+            var count:int = int(mCampaign.stage.waves[i].line[0]);
+            var present:int = 0;
+            for(var slot:int = 0; slot < 5; slot++) if(members[slot]) present++;
+            var hasHelper:Boolean = !GlobalData.$isNoFriendToPVE && i == mAssistWave;
+            if(!rows && hasHelper)
+            {
+               changeCampaignWave(i);
+               rows = GameMap.currentMap.campaignFormation();
+               mWaveFormations[i] = rows;
+            }
+            if(!members[0] || present + (hasHelper ? 1 : 0) < count || (rows && !coversCampaignLanes(rows,count)))
+            {
+               changeCampaignWave(i);
+               LayoutUIAnimation.getOnlyExample().popWords(!members[0] ? "本战分队需要上阵队长。" : "本战需要覆盖全部 " + count + " 条路线。");
+               return;
+            }
+            if(hasHelper && rows && rows[5]) assist = i;
+            forms.push(rows);
+         }
+         if(mWaveIndex != 0) changeCampaignWave(0);
+         GlobalData.$campaignDraft = {cid:mCampaign.stage.id,order:order.concat(),formations:forms,assist:assist};
+         GlobalData.$mEventDispatcher.dispatchEventWith("stage_game");
+      }
+
+      private static function coversCampaignLanes(rows:Array, count:int) : Boolean
+      {
+         var seen:Array = [];
+         for each(var row:Array in rows)
+         {
+            if(row && row[1] >= 0 && row[1] < count) seen[row[1]] = true;
+         }
+         for(var i:int = 0; i < count; i++) if(!seen[i]) return false;
+         return rows[0] != null;
+      }
+
+      private function campaignHasHelper() : Boolean
+      {
+         return !GlobalData.$isNoFriendToPVE && (!mCampaign || mWaveIndex == mAssistWave);
       }
 
       private function popLaneCoverageError() : void
@@ -426,6 +573,8 @@ package com.meng52.game.ui.panel
          var _loc5_:Object = null;
          var _loc3_:Array = null;
          var _loc10_:LOL_Scale9Button = param1.currentTarget as LOL_Scale9Button;
+         if(mCampaign && _loc10_.name == "btn_name_team") { rotateCampaignSquad(); return; }
+         if(mCampaign && _loc10_.name == "btn_name_play") { startCampaign(); return; }
          if(_loc10_.name == "btn_name_random")
          {
             if(Math.abs(lastTime - new Date().getTime()) > 500)
@@ -753,11 +902,11 @@ package com.meng52.game.ui.panel
          }
          if(GlobalData.$isPVE)
          {
-            if(GameMap.canHelp(GlobalData.$tempPVE_combatID))
+            if(GameMap.canHelp(GlobalData.$tempPVE_combatID) && (!mCampaign || campaignHasHelper() || GlobalData.$isNoFriendToPVE))
             {
                _loc1_ = new Rectangle(this.mPanelTeamSet.x,this.mPanelTeamSet.y,GlobalData.$mStageWidth,0);
                this.mFriend = new ItemTeamEmbattle();
-               if(!GlobalData.$isNoFriendToPVE)
+               if(campaignHasHelper())
                {
                   this.mFriend.data = GlobalData.$tempHelpAvatar.avatar;
                }
@@ -791,6 +940,17 @@ package com.meng52.game.ui.panel
          }
          this.mPanelTeamSet.x = 15;
          this.setFriendUI();
+         var rows:Array = mCampaign ? mWaveFormations[mWaveIndex] as Array : null;
+         if(rows)
+         {
+            GameMap.currentMap.applyCampaignFormation(rows);
+            var roster:Array = GlobalData.$userData.team[mCampaign.order[mWaveIndex]];
+            for(var slot:int = 0; slot < 5; slot++)
+            {
+               if(roster[slot]) setItemMask(roster[slot],rows[slot] != null);
+            }
+            setItemMask("",rows[5] != null);
+         }
       }
 
       private function onUPDATE_PVE_DRAG(param1:Event) : void
@@ -925,7 +1085,9 @@ package com.meng52.game.ui.panel
          {
             _loc3_ = 5;
             _loc4_ = GlobalData.$userData.team as Array;
-            _loc6_ = GlobalData.$tempTeam = _loc4_[0];
+            var squad:int = mCampaign ? int(mCampaign.order[mWaveIndex]) :
+               GlobalData.$isPVE && GameMap.currentMap.gameMapData.isMain ? GlobalData.activeSquad() : 0;
+            _loc6_ = GlobalData.$tempTeam = _loc4_[squad];
             _loc5_ = {};
             _loc7_ = 0;
             while(_loc7_ < _loc3_)
@@ -946,9 +1108,9 @@ package com.meng52.game.ui.panel
          }
          if(GlobalData.$isPVE)
          {
-            if(GameMap.canHelp(GlobalData.$tempPVE_combatID))
+            if(GameMap.canHelp(GlobalData.$tempPVE_combatID) && (!mCampaign || campaignHasHelper() || GlobalData.$isNoFriendToPVE))
             {
-               if(!GlobalData.$isNoFriendToPVE)
+               if(campaignHasHelper())
                {
                   _loc5_ = GlobalData.$tempHelpAvatar.avatar;
                   _loc5_["isF"] = GlobalData.$tempHelpAvatar["isF"];
@@ -1029,7 +1191,6 @@ package com.meng52.game.ui.panel
          var _loc7_:Point = null;
          var _loc2_:Avatar = null;
          var _loc3_:Boolean = false;
-         var _loc6_:Array = null;
          var _loc9_:int = 0;
          _loc5_ = param1.getTouch(this);
          var _loc8_:GameMapLayer = GameMapLayer.gl;
@@ -1123,8 +1284,7 @@ package com.meng52.game.ui.panel
                         _loc7_.y = Math.round(Math.min(GameMapConfig.LINE_POS,Math.max((1 - GameMapConfig.MAX_POS_PER) * GameMapConfig.LINE_POS,_loc7_.y)));
                         if(!_loc2_.isOthers && !GlobalData.$abyss104)
                         {
-                           _loc6_ = GlobalData.$userData.as_equips;
-                           _loc2_.setEquips(_loc6_[_loc2_.indexID_s]);
+                           _loc2_.setEquips();
                         }
                         _loc2_.goFight(1,_loc9_,Avatar.getPosPer(_loc7_.y),_loc3_);
                         GameMap.actionDelay = 0;
@@ -1226,7 +1386,14 @@ package com.meng52.game.ui.panel
             _loc1_ = -1;
          }
          GameMap.isLoad = GameMap.isLoadFile = false;
+         if(mCampaign)
+         {
+            GlobalData.$tempTeam = GlobalData.$userData.team[mCampaign.order[mWaveIndex]];
+            GlobalData.$campaignMap = {wave:mCampaign.stage.waves[mWaveIndex],
+               squad:mCampaign.order[mWaveIndex],assist:campaignHasHelper()};
+         }
          new GameMap(_loc5_,_loc1_);
+         GlobalData.$campaignMap = null;
          if(GlobalData.$isPVE)
          {
             this.changeStr_header(GameMap.currentMap.gameMapData.name);

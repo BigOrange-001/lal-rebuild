@@ -252,6 +252,10 @@ def build_static_config(path):
  # After every text overlay: purify and curse are layered, not timed.
  from purify_curse_text_106 import apply_purify_curse_text
  apply_purify_curse_text(document)
+ from copy_polish_104 import apply_ui_terminology
+ apply_ui_terminology(document)
+ from daily_exchange_105 import apply_summon_exchange_copy
+ apply_summon_exchange_copy(document['cfg'])
  # Last: mechanic names are matched against the final skill texts.
  from hero_mechanic_terms_105 import apply_hero_mechanic_terms
  apply_hero_mechanic_terms(document)

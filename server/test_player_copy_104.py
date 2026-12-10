@@ -3,6 +3,23 @@ import unittest
 from player_copy_104 import apply_player_copy_104, clean_player_text
 
 class PlayerCopyTests(unittest.TestCase):
+    def test_ui_terminology_changes_labels_and_keeps_skill_names(self):
+        from copy_polish_104 import apply_ui_terminology
+
+        cfg = {
+            'skill': {'R': {'name': '精准弹幕', 'info': '提升精准后施放精准弹幕。', 'skill': [['hitup', 1500]]}},
+            'equip': {'E': {'name': '精準符印', 'info': '消耗炼金印记升级。'}},
+            'msg': {'90497': '战绩', 'record': '战绩 @0 胜 @1 负'},
+        }
+        apply_ui_terminology({'cfg': cfg})
+        self.assertEqual(cfg['skill']['R'], {'name': '精准弹幕', 'info': '提升命中后施放精准弹幕。',
+                                            'skill': [['hitup', 1500]]})
+        self.assertEqual(cfg['equip']['E'], {'name': '命中符印', 'info': '消耗洗练印记升级。'})
+        self.assertEqual(cfg['msg']['record'], '战绩 @0 胜 @1 负')
+        for key in ('20272', '90443', '90497', '98214'):
+            self.assertEqual(cfg['msg'][key], '洗练印记')
+            self.assertEqual(cfg['return_msg_config'][key], '洗练印记')
+
     def test_legacy_copy_keeps_actual_effects_and_trigger_limits(self):
         from hero_copy_unification_106 import polish_skill_text_106
 

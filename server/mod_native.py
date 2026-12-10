@@ -131,7 +131,7 @@ ARG_LABELS.update({'cat_passive':['动作','实际攻击真伤倍率','每次触
     'nurse_healing':['动作','实际恢复反击比例','过量治疗反击比例'],
     'book_passive':['动作','属性比例','被动属性'],
     'book_bonus':['动作','属性比例','增益属性','持续回合']})
-MANUAL_103_LABELS={'cat_n':['精准固定值','群体真伤攻击倍率','主目标追加真伤倍率','实际扣血恢复比例'],
+MANUAL_103_LABELS={'cat_n':['命中固定值','群体真伤攻击倍率','主目标追加真伤倍率','实际扣血恢复比例'],
     'polar_n':['暴击固定值','破甲百分比','物理伤害倍率'],'santa_n':['魔法伤害倍率'],'nurse_n':['攻击治疗倍率']}
 
 BOOK_PASSIVE_STATS = ('ap','de_ph','de_ma','shield_damage','tough','hit','flee','crit','penetration','attack_burn','healing','attack_curse')

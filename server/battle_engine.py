@@ -815,6 +815,18 @@ class ReferenceBattle:
             return multiplier
         return 1
 
+    def _hostile_effect_lands(self, source, target):
+        if source['hp'] <= 0 or target['hp'] <= 0:
+            return False
+        return (self._team_number(source) == self._team_number(target) or not self._attack
+                or bool(self._roll_attack(source, target, no_crit=True)))
+
+    def _status_action_lands(self, source, target, coefficient, damage_type):
+        if coefficient and damage_type:
+            self._native_damage(source, target, coefficient, damage_type)
+            return True
+        return self._hostile_effect_lands(source, target)
+
     def _crit_damage_rate(self, unit):
         return 1
 
@@ -1959,9 +1971,8 @@ class ReferenceBattle:
         else:
             targets = self._skill_targets(attacker, enemies, pl)
         for target in targets:
-            if action[1]:
-                self._native_damage(attacker, target, action[1], action[2])
-            self._add_buff(target, "stun", int(action[3]), 0)
+            if self._status_action_lands(attacker, target, action[1], action[2]):
+                self._add_buff(target, "stun", int(action[3]), 0)
         if targets:
             context["targets"][index] = targets[0]
 
@@ -1973,8 +1984,8 @@ class ReferenceBattle:
             rounds = int(action[3])
             if self._condition_matches(str(action[4]), target, context, skill, index):
                 rounds += int(action[5])
-            self._native_damage(attacker, target, action[1], action[2])
-            self._add_buff(target, "stun", rounds, 0)
+            if self._status_action_lands(attacker, target, action[1], action[2]):
+                self._add_buff(target, "stun", rounds, 0)
         context["kills"][index] = self._kill_record(
             [u for u in enemies if int(u.get("hp", 0)) > 0])
 
@@ -1988,9 +1999,8 @@ class ReferenceBattle:
         else:
             targets = self._six_locked_targets(context,self._skill_targets(attacker,enemies,pl))
         for target in targets:
-            if action[1]:
-                self._native_damage(attacker, target, action[1], action[2])
-            self._add_buff(target, "silence", int(action[3]), 0)
+            if self._status_action_lands(attacker, target, action[1], action[2]):
+                self._add_buff(target, "silence", int(action[3]), 0)
         if targets:
             context["targets"][index] = targets[0]
 
@@ -2001,8 +2011,8 @@ class ReferenceBattle:
         pl = skill.get("pl") or []
         targets = self._skill_targets(attacker, enemies, pl)
         for target in targets:
-            self._native_damage(attacker, target, action[1], action[2])
-            self._add_buff(target, "weak", int(action[4]), float(action[3]))
+            if self._status_action_lands(attacker, target, action[1], action[2]):
+                self._add_buff(target, "weak", int(action[4]), float(action[3]))
         if targets:
             context["targets"][index] = targets[0]
 
@@ -2018,8 +2028,8 @@ class ReferenceBattle:
         damage_type = action[2]
         coefficient = self._true_skill_coefficient(action[1]) if damage_type == 3 else action[1]
         for target in targets:
-            self._native_damage(attacker, target, coefficient, damage_type)
-            self._add_buff(target, "weak", int(action[4]), converted)
+            if self._status_action_lands(attacker, target, coefficient, damage_type):
+                self._add_buff(target, "weak", int(action[4]), converted)
         if targets:
             context["targets"][index] = targets[0]
 
@@ -2029,8 +2039,8 @@ class ReferenceBattle:
         pl = skill.get("pl") or []
         targets = self._skill_targets(attacker, enemies, pl)
         for target in targets:
-            self._native_damage(attacker, target, action[1], action[2])
-            self._add_buff(target, "sunder", int(action[4]), float(action[3]))
+            if self._status_action_lands(attacker, target, action[1], action[2]):
+                self._add_buff(target, "sunder", int(action[4]), float(action[3]))
         if targets:
             context["targets"][index] = targets[0]
 
@@ -2046,9 +2056,8 @@ class ReferenceBattle:
         candidates = self._skill_targets(attacker, enemies, pl, skill=skill, index=index) if reaction else self._skill_targets(attacker, enemies, pl)
         targets = context.get('six_axe_targets', []) if axe else self._six_locked_targets(context, candidates) if reaction else candidates
         for target in targets:
-            if action[1] or not (axe or reaction):
-                self._native_damage(attacker, target, action[1], action[2])
-            self._add_buff(target, "sunder", int(action[4]), converted)
+            if self._status_action_lands(attacker, target, action[1], action[2]):
+                self._add_buff(target, "sunder", int(action[4]), converted)
         if targets:
             context["targets"][index] = targets[0]
 
@@ -2066,9 +2075,12 @@ class ReferenceBattle:
         targets = self._six_locked_targets(context,self._skill_targets(attacker,enemies,pl))
         total = 0
         for target in targets:
-            total += self._native_damage(attacker, target, action[1], action[2])
+            if action[1] and action[2]:
+                total += self._native_damage(attacker, target, action[1], action[2])
+            elif not self._hostile_effect_lands(attacker, target):
+                continue
             definition=self._config.get('avatar',{}).get(attacker.get('aid'),{})
-            if self._six_star_setting(skill,'ZedRandom') and not getattr(self,'_ability_last_hit',True):
+            if action[1] and action[2] and self._six_star_setting(skill,'ZedRandom') and not getattr(self,'_ability_last_hit',True):
                 continue
             pack=definition.get('builtin_pack_104')
             rate=float(self._config.get('system_simple',{}).get('hero_skill_output_rate_104',1)) if pack or str(attacker.get('aid','')).startswith('A_1') else 1
@@ -2095,7 +2107,8 @@ class ReferenceBattle:
         magnitude = _to_int(float(action[1]) * self._ap_with_talent(attacker))
         targets = self._skill_targets(attacker, enemies, pl)
         for target in targets:
-            self._add_buff(target, "burn", int(action[2]), magnitude, source=attacker)
+            if self._hostile_effect_lands(attacker, target):
+                self._add_buff(target, "burn", int(action[2]), magnitude, source=attacker)
         if targets:
             context["targets"][index] = targets[0]
 
@@ -2165,7 +2178,8 @@ class ReferenceBattle:
         """
         pl = skill.get("pl") or []
         for target in self._skill_targets(attacker, enemies, pl):
-            self._add_buff(target, "evil", _to_int(action[1]), 0)
+            if self._hostile_effect_lands(attacker, target):
+                self._add_buff(target, "evil", _to_int(action[1]), 0)
 
     def _act_curse(self, attacker, enemies, allies, skill, action, index, context):
         """Block positive buffs through the target's next owner-turn window."""
@@ -2182,7 +2196,8 @@ class ReferenceBattle:
             targets = self._skill_targets(
                 attacker, enemies, skill.get("pl") or [], skill=skill, index=index)
         for target in targets:
-            self._add_buff(target, "curse", _to_int(action[1]), 0)
+            if self._hostile_effect_lands(attacker, target):
+                self._add_buff(target, "curse", _to_int(action[1]), 0)
         if targets:
             context["targets"][index] = targets[0]
 
@@ -2986,8 +3001,9 @@ class ReferenceBattle:
         stacked = len(action) >= 9 and bool(action[7])
         key = "%s:%s" % (attacker.get("aid", "?"), refresh)
         for target in targets:
-            self._add_manual_skill_dot(target, key, kind, ap_tick, fraction, rounds,
-                                       attacker, damage_type, stacked)
+            if self._hostile_effect_lands(attacker, target):
+                self._add_manual_skill_dot(target, key, kind, ap_tick, fraction, rounds,
+                                           attacker, damage_type, stacked)
         context["targets"][index] = targets[0]
 
     def _act_battle_stack(self, attacker, enemies, allies, skill, action, index, context):

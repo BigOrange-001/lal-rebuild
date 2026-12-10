@@ -85,7 +85,7 @@ class SixStarBalanceTests(TestCase):
             (1001,10):(1,2), (1002,13):(0,0), (1003,10):(1,1), (1007,10):(0,2), (1007,11):(1,3),
             (1009,10):(1,1), (1010,10):(1,1), (1011,10):(1,1), (1011,11):(1,1),
             (1012,10):(1,2), (1012,11):(0,3), (1012,13):(0,0), (1013,11):(2,2), (1013,13):(0,5),
-            (1015,10):(0,3), (1015,11):(0,0), (1015,13):(0,1), (1016,10):(1,1), (1016,13):(0,0),
+            (1015,10):(0,3), (1015,11):(0,0), (1015,13):(0,0), (1016,10):(1,1), (1016,13):(0,0),
             (1017,10):(0,2), (1018,13):(0,0), (1020,10):(1,2), (1021,13):(0,0),
             (1022,10):(1,1), (1022,11):(0,0), (1025,10):(0,3), (1025,11):(2,2),
         }
@@ -159,6 +159,41 @@ class SixStarBalanceTests(TestCase):
             battle._add_buff(target, 'burn', 2, 100, source=owner)
         self.assertEqual(target['hp'], 97780)
         self.assertIsNone(battle._buff(target, 'burn'))
+
+    def test_pure_dot_rolls_on_application_per_target(self):
+        battle, annie, (dodges, hit) = self.arena(1029, [(0,1300,100000), (1,1300,100000)])
+        battle.rng.get_random = lambda *args: 0
+        dodges['new_4attrs']['flee'] = 100000
+        self.assertTrue(self.cast(battle, annie))
+        self.assertFalse(battle._has_manual_dot_kind(dodges, 'burn'))
+        self.assertTrue(battle._has_manual_dot_kind(hit, 'burn'))
+        self.assertGreater(battle._get_manual_battle_stack(annie, 'flee'), 0)
+        hit['new_4attrs']['flee'] = 100000
+        battle._tick_manual_skill_dots(hit)
+        self.assertLess(hit['hp'], 100000)
+
+        battle, malzahar, (target,) = self.arena(1103, [(0,1300,100000)])
+        battle.rng.get_random = lambda *args: 0
+        target['new_4attrs']['flee'] = 100000
+        self.assertTrue(self.cast(battle, malzahar))
+        self.assertFalse(battle._has_manual_dot_kind(target, 'burn'))
+        self.assertIsNone(battle._buff(target, 'silence'))
+        self.assertEqual(target['hp'], 100000)
+
+        battle.rng.get_random = lambda *args: 99
+        self.assertTrue(self.cast(battle, malzahar))
+        self.assertTrue(battle._has_manual_dot_kind(target, 'burn'))
+        self.assertIsNotNone(battle._buff(target, 'silence'))
+
+    def test_nurse_retribution_rolls_dodge_per_enemy_in_her_lane(self):
+        battle, nurse, (dodges, hit, off_lane) = self.arena(1208, [
+            (0,1300,100000), (0,1000,100000), (1,1300,100000)])
+        battle.rng.get_random = lambda *args: 0
+        dodges['new_4attrs']['flee'] = 100000
+        battle._on_healing_received(nurse, 1000, overheal=1000)
+        self.assertEqual(dodges['hp'], 100000)
+        self.assertEqual(hit['hp'], 100000 - battle._fixed_true_amount(hit, 700))
+        self.assertEqual(off_lane['hp'], 100000)
 
     def test_reaction_miss_fortune_sustain_and_barrage(self):
         from six_star_reaction_battle_105 import MF_SHIELD
@@ -531,7 +566,10 @@ class SixStarBalanceTests(TestCase):
         b, owner, enemies = self.arena(1015, [(0,1400,100000)])
         foe=enemies[0]
         self.assertFalse(b._emit_mod_event(owner,'damage_taken',foe,owner,1))
-        self.assertTrue(b._emit_mod_event(owner,'dodge',foe,owner))
+        for _ in range(3):
+            self.assertTrue(b._emit_mod_event(owner,'dodge',foe,owner))
+        passive = self.cfg['skill'][owner['skillB']['skid']]
+        self.assertNotIn('次', passive['rankInfoTemplate'])
 
     def test_defense_and_formation(self):
         b, owner, enemies = self.arena(1007, [(0,1400,100000),(0,100,100000),(1,1400,100000)])

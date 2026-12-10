@@ -59,6 +59,34 @@ RULES = [
 ]
 
 TEXT_KEYS = {'info', 'info_tw', 'description', 'short_info', 'desc', 'tips'}
+_HIT_TERMS = re.compile(r'精[准準](?![弹彈]幕)')
+_WASH_MARK_TERMS = re.compile(r'(?:炼金|煉金|洗[练炼練煉鍊])印[记記]')
+
+
+def apply_ui_terminology(document):
+    """Unify visible names after the overlays have finished writing UI copy."""
+    def rewrite(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                node[key] = rewrite(value)
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                node[index] = rewrite(value)
+        elif isinstance(node, str):
+            return _WASH_MARK_TERMS.sub('洗练印记', _HIT_TERMS.sub('命中', node))
+        return node
+
+    cfg = document['cfg']
+    for holder in (cfg, document.get('pve', {}), document):
+        for table in ('skill', 'equip', 'talent', 'system_simple', 'battle_main', 'combat_main',
+                      'battle_ploy', 'combat_ploy', 'msg', 'return_msg_config'):
+            if table in holder:
+                rewrite(holder[table])
+
+    # These IDs label the same mark balance and reward in different native panels.
+    labels = dict.fromkeys(('20272', '90443', '90497', '98214'), '洗练印记')
+    for table in ('msg', 'return_msg_config'):
+        cfg.setdefault(table, {}).update(labels)
 
 
 def polish_text(text):

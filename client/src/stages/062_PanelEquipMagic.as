@@ -354,7 +354,7 @@ package com.meng52.game.ui.panel
          var _name:Array = GlobalLanguageStr.getLanguageStr(90197).split("$");
          var _gains:Array = _rules.rune_stat_per_level as Array;
          var _gain:int = _gains == null || _gains.length <= _color ? 0 : int(_gains[_color]);
-         var _message:String = "强化" + RUNE_STAT_NAMES[_color] + "符文至 Lv." + (_level + 1) + "，本件" + RUNE_STAT_NAMES[_color] + "+" + _gain + "。消耗" + _name[_color] + "粉尘 " + _dustCost + "、炼金印记 " + _markCost + "。";
+         var _message:String = "强化" + RUNE_STAT_NAMES[_color] + "符文至 Lv." + (_level + 1) + "，本件" + RUNE_STAT_NAMES[_color] + "+" + _gain + "。消耗" + _name[_color] + "粉尘 " + _dustCost + "、" + GlobalLanguageStr.getStr(20272,"洗练印记") + " " + _markCost + "。";
          if(_dust == null || _dust.length <= _color || int(_dust[_color]) < _dustCost || int(GlobalData.$userData.mark) < _markCost)
          {
             GlobalFunction.popAlert("",_message + "\n材料不足。");

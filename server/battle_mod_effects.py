@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+from battle_engine import _DEBUFFS
 from combat_rules import ratio_enabled
 from new_skin_bonds_104 import mechanic_value
 
@@ -119,6 +120,7 @@ def execute(battle,owner,enemies,allies,skill,action,index,context):
             elif action[16]==3:battle._native_damage(owner,unit,battle._true_skill_coefficient(action[5]),3)
             else:battle._native_damage(owner,unit,action[5],action[16])
         elif kind=='buff':
+            if action[8] in _DEBUFFS and not battle._hostile_effect_lands(owner, unit):continue
             value=action[7]
             if action[8]=='shield':value=int(battle._get_damage(owner)*action[5]+owner['hp_max']*action[6]+value+event_value)
             battle._add_buff(unit,'bless' if action[8]=='timed_bless' else action[8],action[9],1 if action[8]=='timed_bless' else value,

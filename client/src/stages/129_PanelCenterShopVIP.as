@@ -839,7 +839,7 @@ package com.meng52.game.ui.screen
          _loc29_.addEventListener("touch",onTOUCH);
          btn_Medal.addEventListener("triggered",onClick_Trigged);
          btn_Score.addEventListener("triggered",onClick_Trigged);
-         var _loc13_:String = "普通召唤使用友情积分，高级召唤使用金砖。<br/><br/>召唤勋章：80枚兑换一张橙卡，每日更新20名非皮肤英雄。<br/><br/>召唤积分：100分兑换40个指定皮肤的橙色碎片。<br/>当前开放：二郎真君赵信、钢铁侠提莫。";
+         var _loc13_:String = GlobalLanguageStr.getStr(99107,"勋章可兑换装备或英雄，召唤积分可兑换橙卡。兑换名单每日0点更新。");
          var _loc32_:Number = int(GlobalData.centerRealHeight() - _loc16_.y - _loc16_.height - 10 - 15);
          var _loc21_:Scale9Image = GlobalFunction.createScale9Image("UI_bg_9slice_0_0000",618,_loc32_ - 40,new Rectangle(110,55,70,20));
          _loc21_.x = int((GlobalData.$mStageWidth - _loc21_.width) * 0.5);

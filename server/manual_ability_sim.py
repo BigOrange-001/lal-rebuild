@@ -582,8 +582,7 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                 enemies=en(600)
                 if not enemies:return False
                 target=enemies[0]
-                if self._status_immune(target):pass
-                else:
+                if self._hostile_effect_lands(owner, target) and not self._status_immune(target):
                     self.state(target)[('malz',state['index'])]=dict(owner=owner,until=self.state(target)['serial']+1,ticks=3,tick_damage=self._get_damage(owner)*scale*damage*self.hero_output_rate_104(owner),hops=0,debuff=True)
                     self._status_received(target,'poison')
             case 'malzahar_c':
@@ -761,7 +760,8 @@ class SkillCompleteBattle(SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattl
                     for victim in self.opponents(target):
                         if victim['line']!=target['line']:continue
                         if target.get('hp',0)<=0:break
-                        # Fixed true damage: no AP coefficient, miss or crit.
+                        if not self._hostile_effect_lands(target, victim):continue
+                        # The hit roll does not alter the fixed true damage amount.
                         amount=self._fixed_true_amount(victim,raw)
                         self._event('nurse_retribution',target,victim,amount=amount)
                         self._injured(victim,amount,3,source=target)

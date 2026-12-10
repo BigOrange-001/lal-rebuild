@@ -383,7 +383,8 @@ class SixStarRangedBattle(MasterRangedKits):
             self._remove_all_debuff(owner)
             self.ranged_state(owner, 'ranged_pool', 1, reduction=.65)
             for target in targets:
-                if self.ranged_state(target, ('ranged_plague', owner['_owner_token']), 2, debuff=True):
+                if self._hostile_effect_lands(owner, target) and self.ranged_state(
+                        target, ('ranged_plague', owner['_owner_token']), 2, debuff=True):
                     self.ranged_delay(target, 'vladimir', 2, dict(owner=owner, ratio=values[0], hp_ratio=values[1]))
             return True
         target = next(iter(self.ranged_foes(owner)), None)
@@ -417,7 +418,8 @@ class SixStarRangedBattle(MasterRangedKits):
         else:
             self._add_buff(owner, 'strong', 2, .35)
             self._add_buff(owner, 'critup', 2, 3000)
-            self.ranged_state(target, key, 2, debuff=True, owner=owner, layers=1, values=values)
+            if self._hostile_effect_lands(owner, target):
+                self.ranged_state(target, key, 2, debuff=True, owner=owner, layers=1, values=values)
         return True
 
     def _ranged_twitch(self, owner, captain, values):
@@ -778,8 +780,9 @@ class SixStarRangedBattle(MasterRangedKits):
 
     def ranged_fear(self, owner):
         for enemy in self.ranged_foes(owner, radius=400):
-            self.ranged_status(owner, enemy, 'silence', 1)
-            self.ranged_status(owner, enemy, 'sunder', 2, .30)
+            if self._hostile_effect_lands(owner, enemy):
+                self.ranged_status(owner, enemy, 'silence', 1)
+                self.ranged_status(owner, enemy, 'sunder', 2, .30)
         self.ranged_cd(owner, CAPTAIN_CD, 1)
 
     def ranged_dice(self, owner, *, kill=False):
@@ -991,7 +994,8 @@ class SixStarRangedBattle(MasterRangedKits):
                                    if self.ranged_eye(owner, u)]
             entered = any(abs(mover['pos']-u['pos']) <= 350
                           and (old_line != u['line'] or abs(old_pos-u['pos']) > 350) for u in protected)
-            if entered and self.ranged_limit(owner, ('ranged_tornado', mover['_owner_token']), 1):
+            if (entered and self.ranged_limit(owner, ('ranged_tornado', mover['_owner_token']), 1)
+                    and self._hostile_effect_lands(owner, mover)):
                 self.ranged_push(mover, 320)
                 self.ranged_status(owner, mover, 'weak', 2, .30)
 

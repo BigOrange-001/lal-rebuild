@@ -253,7 +253,7 @@ package com.meng52.game.ui.panel
          _bgInfo.x = int((GlobalData.$mStageWidth - _bgInfo.width) * 0.5);
          _bgInfo.y = this.mImg9_baseBg.y + this.mImg9_baseBg.height - _bgInfo.height - 30 - 5;
          mBox.addChild(_bgInfo);
-         txt_Inf = GlobalTextStyle.getTextField(GlobalLanguageStr.getLanguageStr(97925),40,4926491,"left",500,60);
+         txt_Inf = GlobalTextStyle.getTextField(GlobalLanguageStr.getStr(97925,"每次VIP召唤获得1点召唤积分。\n可在积分兑换页换取橙卡。"),22,4926491,"left",500,60);
          txt_Inf.x = _bgInfo.x + (_bgInfo.width - txt_Inf.width) * 0.5;
          txt_Inf.y = _bgInfo.y + (_bgInfo.height - txt_Inf.height) * 0.5;
          mBox.addChild(txt_Inf);

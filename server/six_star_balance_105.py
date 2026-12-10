@@ -245,9 +245,10 @@ def apply_six_star_balance(document):
     endpoint(row, 5, 1, 1)
     row['skill'].pop()
     row = passive(1015)
-    row['modCondition'] = dict(kind='event', event='dodge', relation='enemy', maxPerRound=1, allowChain=False)
+    timing(row, cooldown=0)
+    row['modCondition'] = dict(kind='event', event='dodge', relation='enemy', maxPerRound=0, allowChain=False)
     endpoint(row, 0, 5, 9)
-    text(row, '闪避敌方攻击时，对攻击者造成{rank:0:5}攻击力魔法伤害，并恢复{rank:1:5}攻击力生命。每回合最多触发1次。')
+    text(row, '闪避敌方攻击时，对攻击者造成{rank:0:5}攻击力魔法伤害，并恢复{rank:1:5}攻击力生命。')
     compound(captain(1015), 'akali_c', 0, 0, 3000, MAGIC, [1.2],
              '对本路攻击最高的敌人造成{rank:0:4}魔法伤害，并眩晕1回合。')
 

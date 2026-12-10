@@ -54,6 +54,20 @@ class DailyExchangeTests(unittest.TestCase):
                 self.assertEqual(replay["score"], first["score"])
                 self.assertEqual(self.store.profile_raw(self.uid), profile)
 
+    def test_summon_page_copy_matches_daily_offers(self):
+        messages = self.config['cfg']['msg']
+        description = messages['99107']
+        medal_rows = self.economy.recruit_exchange_info(self.uid, {})['items']
+        for kind, quality, label in (('avatar', 6, '橙卡'), ('equip', 6, '橙装'), ('equip', 5, '紫装')):
+            price = next(row['medal'] for row in medal_rows if row['kind'] == kind and row['quality'] == quality)
+            self.assertIn(f'{label}{price}枚', description)
+        _, points_rows = daily_integral_offers(self.config, self.clock.now())
+        prices = sorted({row[1] for row in points_rows})
+        self.assertIn(f'普通橙卡{prices[0]}分', description)
+        self.assertIn(f'皮肤橙卡{prices[1]}分', description)
+        self.assertIn('每日0点更新', description)
+        self.assertNotIn('碎片', description)
+
     def test_medal_heroes_split_purchase_and_midnight_replay(self):
         day, heroes=daily_medal_hero_offers(self.config,self.clock.now())
         skin_ids=set(self.config['cfg']['ploy_system_simple']['extract_avatar']['permanent_exchange_hero_ids'])

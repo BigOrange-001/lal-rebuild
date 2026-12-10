@@ -24,6 +24,21 @@ MEDAL_HERO_SKINS = 2
 MEDAL_HERO_ORDINARY = 8
 
 
+def apply_summon_exchange_copy(cfg):
+    from recruit_exchange import MEDAL_PRICE
+
+    orange_equipment_price, purple_equipment_price = (tier[2] for tier in MEDAL_EQUIPMENT)
+    info = (
+        '普通召唤使用友情积分。高级召唤使用金砖，可获得召唤勋章。VIP召唤每次获得1点召唤积分。<br/><br/>'
+        f'勋章兑换：橙卡{MEDAL_PRICE}枚、橙装{orange_equipment_price}枚、紫装{purple_equipment_price}枚。<br/><br/>'
+        f'积分兑换：皮肤橙卡{INTEGRAL_SKINS[1]}分、普通橙卡{INTEGRAL_ORDINARY[1]}分。<br/><br/>'
+        '两类兑换名单每日0点更新，具体可兑换内容见对应页面。'
+    )
+    labels = {'99107': info, '97925': '每次VIP召唤获得1点召唤积分。\n可在积分兑换页换取橙卡。'}
+    for table in ('msg', 'return_msg_config'):
+        cfg.setdefault(table, {}).update(labels)
+
+
 def _rng(kind, day):
     return random.Random(int.from_bytes(hashlib.sha256(f"{kind}:{day}".encode()).digest(), "big"))
 

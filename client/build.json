@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "b277a19d0bf9a43bded2bce9a6f82bcda24f94076360643203c4fc2176c50569"
+      "source_sha256": "3118dbef40135a702f390946eb072b3f3d93f6564ee9dc6e63475266205a5d62"
     },
     {
       "index": 141,
@@ -975,7 +975,7 @@
       "index": 162,
       "class": "com.meng52.game.command.avatar.AvatarData",
       "source": "client/src/stages/161_AvatarData.as",
-      "source_sha256": "038abc78b3fe992ae417903e8c975093e00c3811334cd269867e03b8abbef946"
+      "source_sha256": "3248826b951427d193fa57950fb3bfe55041e527db478af0a74320bc27627e4b"
     },
     {
       "index": 163,

@@ -94,6 +94,9 @@ def base_unit(config, aid, level=1, slv=1, line=0, pos=0.2, leader=False, team=1
     leader_skill = _native_skill_snapshot(config, pl[11] if len(pl) > 11 else None) if leader else None
     skill_b = _native_skill_snapshot(config, pl[13] if len(pl) > 13 else None)
     result = {"aid":str(aid),"ap":stats["attack"],"morph":0,"buffs":{},"de_ma":stats["magic_defense"],"de_ph":stats["physical_defense"],"hp":stats["health"],"hp_max":stats["health"],"isme":team==1,"leader":1 if leader else 0,"line":int(line),"lv":level,"new_4attrs":{"hit":0,"flee":0,"crit":0,"tough":0},"pos":native_pos,"slv":int(slv),"tpl":[int(tl[i]) if len(tl)>i else 0 for i in range(3)]+[int(pl[8]) if len(pl)>8 else 0,int(pl[9]) if len(pl)>9 else 0],"talent":None,"skill":skill,"leader_skill":leader_skill,"book_skill":None,"skillB":skill_b,"skill_diff":_to_int(avatar.get("skill_diff", 0)),"modUnitType":avatar.get("modUnitType","hero")}
+    for key in ("critRateMultiplier104", "critDamageMultiplier104"):
+        if key in avatar:
+            result[key] = avatar[key]
     if instance_id: result["instance_id"] = instance_id
     if mod_runtime(config):
         result["mod_digest"] = effective_digest(config)
@@ -804,6 +807,8 @@ class ReferenceBattle:
             return 0
         if no_crit:
             return 1
+        # Apply the hero multiplier only during combat, keeping origin snapshots raw.
+        critical = to_int(critical * attacker.get("critRateMultiplier104", 1))
         chance = min(100, crit_chance(critical, tough, attack, rules) * crit_rate + crit_bonus)
         if force_crit or roll_percent(self.rng, chance, rules):
             if force_crit:
@@ -812,7 +817,7 @@ class ReferenceBattle:
             if ratio_enabled(rules):
                 # Scale only the part above the base x2 that comes from the crit stat.
                 multiplier = 2 + (multiplier - 2) * self._crit_damage_rate(attacker)
-            return multiplier
+            return multiplier * attacker.get("critDamageMultiplier104", 1)
         return 1
 
     def _hostile_effect_lands(self, source, target):
@@ -2915,7 +2920,8 @@ class ReferenceBattle:
         if len(action) < 5:
             raise ValueError("pull_group needs a coefficient, type, distance and gap")
         axe = self._six_star_setting(skill,'Axe')
-        targets = context['six_axe_targets'] if axe else self._skill_targets(attacker,enemies,skill.get('pl') or [])
+        targets = context['six_axe_targets'] if axe else self._skill_targets(
+            attacker, enemies, skill.get('pl') or [], skill=skill, index=index)
         if not targets:
             return
         maximum = _to_int(action[3])

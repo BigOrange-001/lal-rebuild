@@ -1,0 +1,78 @@
+{
+  "schema": "1.0.6",
+  "bonds": [
+    {
+      "id": "yone_wind_105",
+      "name": "风起双刃",
+      "relation": "fan",
+      "families": ["A_1811", "A_1119"],
+      "benefits": {
+        "A_1811": {"stats": {"ap": 0.10}, "flat_by_quality": {"6": {"crit": 2000}}, "skill_rate": 0.10,
+                   "info": "第三段斩击转为真实伤害"},
+        "A_1119": {"stats": {"ap": 0.10}, "skill_rate": 0.10}
+      },
+      "focus": "A_1811",
+      "slot": "normal",
+      "priority": 1,
+      "numeric": {
+        "A_1811": {"normal_true_actions": [3]},
+        "info": "双方攻击力+10%、技能伤害+10%；永恩第三段斩击转为真实伤害。"
+      }
+    },
+    {
+      "id": "yone_night_105",
+      "name": "永夜双刃",
+      "relation": "fan",
+      "families": ["A_1811", "A_1802"],
+      "benefits": {
+        "A_1811": {"stats": {"ap": 0.12}, "flat_by_quality": {"6": {"crit": 3000}}, "skill_rate": 0.12,
+                   "info": "队长技能无准备回合，起手即可释放"},
+        "A_1802": {"stats": {"ap": 0.12}, "info": "队长技能无准备回合，起手即可释放"}
+      },
+      "focus": "A_1811",
+      "slot": "captain",
+      "priority": 3,
+      "numeric": {
+        "A_1811": {"prep_zero": true},
+        "A_1802": {"prep_zero": true},
+        "info": "双方攻击力+12%；双方队长技能准备回合变为0，起手即可释放；永恩技能伤害+12%。"
+      }
+    },
+    {
+      "id": "yone_soul_105",
+      "name": "阴阳摄魂",
+      "relation": "fan",
+      "families": ["A_1811", "A_1022"],
+      "benefits": {
+        "A_1811": {"stats": {"ap": 0.08}, "skill_rate": 0.10, "info": "第一段斩击转为真实伤害"},
+        "A_1022": {"stats": {"ap": 0.10, "hp": 0.10}, "skill_rate": 0.10}
+      },
+      "focus": "A_1811",
+      "slot": "normal",
+      "priority": 2,
+      "numeric": {
+        "A_1811": {"normal_true_actions": [1]},
+        "info": "永恩攻击力+8%、技能伤害+10%，第一段斩击转为真实伤害；阿狸攻击力+10%、生命+10%、技能伤害+10%。"
+      }
+    },
+    {
+      "id": "yone_judgment_105",
+      "name": "三刃断罪",
+      "relation": "fan",
+      "families": ["A_1811", "A_1119", "A_1056"],
+      "benefits": {
+        "A_1811": {"stats": {"ap": 0.12}, "flat_by_quality": {"6": {"crit": 2500}}, "skill_rate": 0.12,
+                   "info": "队长技能斩击段转为真实伤害"},
+        "A_1119": {"stats": {"ap": 0.12}, "skill_rate": 0.12},
+        "A_1056": {"stats": {"ap": 0.12}, "skill_rate": 0.12}
+      },
+      "focus": "A_1811",
+      "slot": "captain",
+      "priority": 4,
+      "numeric": {
+        "A_1811": {"captain_true_actions": [3]},
+        "info": "三人攻击力和技能伤害+12%；永恩队长技能的斩击段转为真实伤害。"
+      }
+    }
+  ]
+}

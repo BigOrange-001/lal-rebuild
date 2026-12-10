@@ -1,0 +1,89 @@
+{
+  "digest": "d6daebb962d660146fffdef1b105b71f7ede2091cc5d38347577c82beeeaa6d6",
+  "assets": [
+    {
+      "alias": "MOD_YONE104",
+      "kind": "image",
+      "path": "portraits/yone.png",
+      "sha256": "93d9b86c518aa6bbebdc9710614ae5e68b8bb23473c7b05e91c1ee5a457856b5",
+      "bytes": 292126,
+      "width": 600,
+      "height": 300,
+      "role": "portrait",
+      "packageId": "builtin.yone-105",
+      "version": "1.0.5",
+      "contentDigest": "d6daebb962d660146fffdef1b105b71f7ede2091cc5d38347577c82beeeaa6d6"
+    },
+    {
+      "alias": "MOD_YONE104_icon0000",
+      "kind": "image",
+      "path": "cards/yone.png",
+      "sha256": "4b9d658f02998990f02860d889135db281efb120080217b40b193a3b9ac3d8d8",
+      "bytes": 34002,
+      "width": 160,
+      "height": 160,
+      "role": "icon",
+      "packageId": "builtin.yone-105",
+      "version": "1.0.5",
+      "cardFrame": [
+        24,
+        16,
+        112,
+        128
+      ],
+      "contentDigest": "d6daebb962d660146fffdef1b105b71f7ede2091cc5d38347577c82beeeaa6d6"
+    },
+    {
+      "alias": "MOD_YONE_VORTEX105_0",
+      "kind": "image",
+      "path": "effects/yone_vortex_0.png",
+      "sha256": "dccf9f230a6cf5d57723fda8de1aa1582e87864877badfe93973e5ffb09db243",
+      "bytes": 80270,
+      "width": 256,
+      "height": 256,
+      "role": "effect",
+      "packageId": "builtin.yone-105",
+      "version": "1.0.5",
+      "contentDigest": "d6daebb962d660146fffdef1b105b71f7ede2091cc5d38347577c82beeeaa6d6"
+    },
+    {
+      "alias": "MOD_YONE_VORTEX105_1",
+      "kind": "image",
+      "path": "effects/yone_vortex_1.png",
+      "sha256": "17d3549ebf4c61e55206f303e71f83a5541647b9ceab037acf0a0ab98a31c19e",
+      "bytes": 81640,
+      "width": 256,
+      "height": 256,
+      "role": "effect",
+      "packageId": "builtin.yone-105",
+      "version": "1.0.5",
+      "contentDigest": "d6daebb962d660146fffdef1b105b71f7ede2091cc5d38347577c82beeeaa6d6"
+    },
+    {
+      "alias": "MOD_YONE_VORTEX105_2",
+      "kind": "image",
+      "path": "effects/yone_vortex_2.png",
+      "sha256": "25f5ff902eb7192ad67e26480b8280e245a1dd517e261fa9a6c694745304a92f",
+      "bytes": 80354,
+      "width": 256,
+      "height": 256,
+      "role": "effect",
+      "packageId": "builtin.yone-105",
+      "version": "1.0.5",
+      "contentDigest": "d6daebb962d660146fffdef1b105b71f7ede2091cc5d38347577c82beeeaa6d6"
+    },
+    {
+      "alias": "MOD_YONE_VORTEX105_3",
+      "kind": "image",
+      "path": "effects/yone_vortex_3.png",
+      "sha256": "29b4f5203117687fb03e4ce292fe64d14bea982dc6a2c0ed1596293d80f8e970",
+      "bytes": 81790,
+      "width": 256,
+      "height": 256,
+      "role": "effect",
+      "packageId": "builtin.yone-105",
+      "version": "1.0.5",
+      "contentDigest": "d6daebb962d660146fffdef1b105b71f7ede2091cc5d38347577c82beeeaa6d6"
+    }
+  ]
+}

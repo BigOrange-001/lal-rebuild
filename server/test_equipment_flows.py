@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from equipment_magic import apply_equipment_magic_config
 from equipment_growth_v2 import wash_stats
+from equipment_upgrade_cost import apply_equipment_upgrade_config
 from gameplay_roster import GameplayRosterEquipment
 from player_store import GameplayFault, PlayerStore
 
@@ -83,10 +84,12 @@ class EquipmentFlowTest(unittest.TestCase):
     def test_mark_wash_price_is_fixed_for_single_and_ten(self):
         before = self.store.profile_raw(self.uid)['mark']
         self.call('user.equip_wash', 'mark-single', eqid='eq0', num=1, ttype='mark')
-        self.assertEqual(self.store.profile_raw(self.uid)['mark'], before - 1000)
+        self.assertEqual(self.store.profile_raw(self.uid)['mark'], before - 300)
         self.call('user.equip_wash_save', 'mark-single-save')
+        apply_equipment_upgrade_config(self.config)
+        self.assertEqual(self.config['cfg']['system_simple']['equip_wash_mark_cost'], 300)
         self.call('user.equip_wash', 'mark-ten', eqid='eq0', num=10, ttype='mark')
-        self.assertEqual(self.store.profile_raw(self.uid)['mark'], before - 11000)
+        self.assertEqual(self.store.profile_raw(self.uid)['mark'], before - 3300)
 
     def test_level_one_wash_keeps_fixed_halo_budget_and_replay(self):
         for kind, eqid in (('coin', 'eq0'), ('mark', 'eq1')):
@@ -115,7 +118,7 @@ class EquipmentFlowTest(unittest.TestCase):
         before = self.store.profile_raw(self.uid)
         self.call('user.equip_wash', 'halo-finish', eqid='eq0', num=1, ttype='mark')
         after = self.store.profile_raw(self.uid)
-        self.assertEqual(after['mark'], before['mark'] - 1000)
+        self.assertEqual(after['mark'], before['mark'] - 300)
         self.assertEqual(after['my_equips']['eq0']['halo'], {'lv': 5, 'exp': 0})
         self.assertEqual(after['attrs']['equip_wash']['rolled'],
                          {'hit': 0, 'crit': 0, 'flee': 0, 'tough': 0})

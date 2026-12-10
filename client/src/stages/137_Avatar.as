@@ -294,7 +294,7 @@ package com.meng52.game.module.avatar
          var definitions:Array = GlobalData.$mConfig_simple.bonds_104 as Array;
          var family:String = String(avatarData.id).split("_").slice(0,2).join("_");
          var active:Array = getBondRows104();
-         var labels:Object = {hp:"生命",ap:"攻击",de_ph:"物防",de_ma:"法防",hit:"精准",flee:"闪避",crit:"暴击",tough:"韧性"};
+         var labels:Object = {hp:"生命",ap:"攻击",de_ph:"物防",de_ma:"法防",hit:"命中",flee:"闪避",crit:"暴击",tough:"韧性"};
          for each(var bond:Object in definitions)
          {
             if(bond.families.indexOf(family)<0) continue;
@@ -347,7 +347,7 @@ package com.meng52.game.module.avatar
          var family:String = String(avatarData.id).split("_").slice(0,2).join("_");
          var active:Array = getBondRows104();
          var text:String = "";
-         var labels:Object = {hp:"生命",ap:"攻击",de_ph:"物防",de_ma:"法防",hit:"精准",flee:"闪避",crit:"暴击",tough:"韧性"};
+         var labels:Object = {hp:"生命",ap:"攻击",de_ph:"物防",de_ma:"法防",hit:"命中",flee:"闪避",crit:"暴击",tough:"韧性"};
          for each(var bond:Object in definitions)
          {
             if(bond.families.indexOf(family)<0) continue;
@@ -2140,8 +2140,9 @@ package com.meng52.game.module.avatar
                removeAllDebuff();
                rangedState106(this,"rangedPool",1,{reduction:.65});
                for each(unit in targets)
-                  rangedState106(unit,"rangedDelay_vladimir_"+abilityIndex,2,
-                     {owner:this,ratio:action[4],hpRatio:action[5],effect:effect},true);
+                  if(hostileEffectLands(unit))
+                     rangedState106(unit,"rangedDelay_vladimir_"+abilityIndex,2,
+                        {owner:this,ratio:action[4],hpRatio:action[5],effect:effect},true);
                return true;
 
             case "six_ranged_tristana_n":
@@ -2149,8 +2150,9 @@ package com.meng52.game.module.avatar
                context.volleyArmed=true;
                addBuff("strong",2,.35);
                addBuff("critup",2,3000);
-               rangedState106(target,"rangedFirework_"+abilityIndex,2,
-                  {owner:this,layers:1,base:action[4],layer:action[5],effect:effect},true);
+               if(hostileEffectLands(target))
+                  rangedState106(target,"rangedFirework_"+abilityIndex,2,
+                     {owner:this,layers:1,base:action[4],layer:action[5],effect:effect},true);
                return true;
             case "six_ranged_tristana_c":
                checkMove(false,200);
@@ -2599,6 +2601,7 @@ package com.meng52.game.module.avatar
       {
          for each(var unit:Avatar in rangedFoes106(this,400))
          {
+            if(!hostileEffectLands(unit)) continue;
             rangedStatus106(unit,"silence",1);
             rangedStatus106(unit,"sunder",2,.30);
          }
@@ -2852,7 +2855,7 @@ package com.meng52.game.module.avatar
             {
                if(ally !== owner && !owner.rangedEye106(ally)) continue;
                if(Math.abs(pos-ally.pos) > 350 || oldLine == ally.line && Math.abs(oldPos-ally.pos) <= 350) continue;
-               if(owner.rangedLimit106("rangedTornado_"+abilityIndex,1))
+               if(owner.rangedLimit106("rangedTornado_"+abilityIndex,1) && owner.hostileEffectLands(this))
                {
                   owner.heroFx106("c:ywhirl",this,{from:ally});
                   owner.rangedPush106(this,320);
@@ -3694,13 +3697,6 @@ package com.meng52.game.module.avatar
             if(overheal > 0) {heroFx106("b:fb_shield",target);rangedShield106(target,.60*overheal);}
             if(slot === skill1 && target.hp-amount < .45*target.hpMax)
                rangedState106(target,"rangedMonsoon_"+abilityIndex,1,{reduction:.30});
-         }
-         else if(event == "damage_taken" && hero == 1139 && skillB && hp < .55*hpMax && hp+amount >= .55*hpMax &&
-                 abilitySerial >= int(abilityState.masterKarmaReady))
-         {
-            heroFx106("a:karmaShield",this);
-            abilityState.masterKarmaReady = abilitySerial+2;
-            skillB.useSkill();
          }
          else if(event == "kill" && hero == 1010 && skillB && target && target.getType() == 1 && !target.isManualSummonUnit)
             rangedReduce106(skill1,1);
@@ -24266,7 +24262,7 @@ package com.meng52.game.module.avatar
 
       private static var readingDjStats106:Boolean=false;
       private static var djFocus106:Boolean=false;
-      private static const DJ_NAMES106:Array=["精准旋律","暴击旋律","韧性旋律","闪避旋律"];
+      private static const DJ_NAMES106:Array=["命中旋律","暴击旋律","韧性旋律","闪避旋律"];
 
       private function djStats106() : Array
       {
@@ -26315,7 +26311,7 @@ package com.meng52.game.module.avatar
                break;
             case "malzahar_n":
                enemies=abilityEnemies(nativeAbilityNumber(sourceSkill,kind,"cast_0",600)); if(!enemies.length) return false; target=enemies[0];
-               if(target.s2AnnieImmune()) break;
+               if(!hostileEffectLands(target) || target.s2AnnieImmune()) break;
                target.abilityState["malz_"+abilityIndex]={owner:this,until:target.abilitySerial+nativeAbilityNumber(sourceSkill,kind,"cast_4",1),ticks:nativeAbilityNumber(sourceSkill,kind,"cast_5",3),tickDamage:getDamage()*nativeAbilityNumber(sourceSkill,kind,"cast_6",1)*scale*manualDamageMultiplier*heroSkillOutputRate104(),hops:0,debuff:true};
                target.s2AnnieStatus("poison");
                break;
@@ -26509,7 +26505,8 @@ package com.meng52.game.module.avatar
                   {
                      if(target.line != line) continue;
                      if(hp <= 0) break;
-                     // Fixed true damage enters after AP/armor/miss/crit math.
+                     if(!hostileEffectLands(target)) continue;
+                     // The hit roll does not alter the fixed true damage amount.
                      target.injured(damage,1,DisplayTools.getAttrs("FX_S9150_TRUE"),3,this,false,this);
                   }
                }
@@ -28570,7 +28567,7 @@ package com.meng52.game.module.avatar
          var total:Number=getManualBattleStack(param1)+param2;
          manualBattleStacks[param1] = param3 == -1 ? total : Math.min(Number(param3)*param2,total);
          var flat:Boolean = ["hit","flee","crit","tough"].indexOf(param1) >= 0;
-         var labels:Object = {hit:"精准",flee:"闪避",crit:"暴击",tough:"韧性"};
+         var labels:Object = {hit:"命中",flee:"闪避",crit:"暴击",tough:"韧性"};
          abilityFeedback(flat ? labels[param1]+"叠加：+"+Math.round(getManualBattleStack(param1)) : "永久成长："+Math.round(getManualBattleStack(param1)*100)+"%",flat ? "FX_S9140_FLEE" : "FX_S9160_STRONG");
       }
 
@@ -31894,6 +31891,11 @@ package com.meng52.game.module.avatar
          return null;
       }
 
+      public function hostileEffectLands(target:Avatar, effect:* = null) : Boolean
+      {
+         return hp > 0 && target && target.hp > 0 && (target.team == team || !checkMiss(this,target,effect));
+      }
+
       public function checkMiss(param1:Avatar, param2:Avatar, param3:* = null) : Boolean
       {
          var fighterAttack:Object = currentAbilityAttack();
@@ -32219,6 +32221,9 @@ package com.meng52.game.module.avatar
          var _loc22_:int = otherTeam;
          var _loc44_:int = 0;
          var _loc13_:Boolean = AvatarData.isAttack(param2);
+         var statusOnly:Boolean = param7 && param2 >= 0 && _loc13_ && rawOverride < 0 &&
+            (param2 == 0 || param3 == 0) && Buff.LIST_DEBUFF.indexOf(param7.type) >= 0;
+         if(statusOnly) { param2 = 0; _loc14_ = 0; }
          var _loc42_:Boolean = AvatarData.canMiss(param2);
          var primaryContact106:Number = GameMap.actionDelay;
          var _loc31_:Boolean = false;
@@ -32272,7 +32277,7 @@ package com.meng52.game.module.avatar
             for each(var contactTarget104:Avatar in param1)
             {
                if(!contactTarget104 || contactTarget104.hp<=0) continue;
-               if(_loc42_ && checkMiss(this,contactTarget104,_loc25_)) continue;
+               if(statusOnly ? !hostileEffectLands(contactTarget104,_loc25_) : _loc42_ && checkMiss(this,contactTarget104,_loc25_)) continue;
                _loc46_ = _loc42_ ? countDamage(this,contactTarget104,_loc14_,param2,param9,defenseBase) : [_loc14_,false];
                _loc20_ = _loc42_ ? checkCrit(this,contactTarget104) : 1;
                if(sixCritical105 && param2==1 && _loc20_>1) _loc46_ = sixStarCriticalDamage105(contactTarget104,_loc14_,param9);
@@ -32308,7 +32313,7 @@ package com.meng52.game.module.avatar
             for each(var waveTarget:Avatar in param1)
             {
                GameMap.actionDelay = waveHitDelay;
-               if(_loc42_ && checkMiss(this,waveTarget,_loc25_))
+               if(statusOnly ? !hostileEffectLands(waveTarget,_loc25_) : _loc42_ && checkMiss(this,waveTarget,_loc25_))
                {
                   if(skillB && avatarData.skill_diff == 1) GlobalData.skillBoo = true;
                }
@@ -32358,7 +32363,7 @@ package com.meng52.game.module.avatar
                _loc10_ = param1[_loc34_];
                _loc23_ = _loc28_ * (_loc10_.pos - _loc26_) / param8;
                GameMap.actionDelay += _loc23_;
-               if(_loc42_ && checkMiss(this,_loc10_))
+               if(statusOnly ? !hostileEffectLands(_loc10_) : _loc42_ && checkMiss(this,_loc10_))
                {
                   if(skillB)
                   {
@@ -32446,7 +32451,7 @@ package com.meng52.game.module.avatar
                _loc47_ = _loc28_;
             }
             primaryContact106 = GameMap.actionDelay;
-            if(_loc42_ && checkMiss(this,_loc10_,_loc27_.h))
+            if(statusOnly ? !hostileEffectLands(_loc10_,_loc27_.h) : _loc42_ && checkMiss(this,_loc10_,_loc27_.h))
             {
                if(skillB)
                {
@@ -32527,7 +32532,7 @@ package com.meng52.game.module.avatar
                if(_loc10_ != _loc12_)
                {
                   GameMap.actionDelay = primaryContact106;
-                  if(_loc42_ && checkMiss(this,_loc12_))
+                  if(statusOnly ? !hostileEffectLands(_loc12_) : _loc42_ && checkMiss(this,_loc12_))
                   {
                      if(skillB)
                      {
@@ -32606,7 +32611,7 @@ package com.meng52.game.module.avatar
                      GameMap.actionDelay += _loc23_;
                   }
                   _loc11_ = _loc12_;
-                  if(_loc42_ && checkMiss(this,_loc12_,_loc27_.h))
+                  if(statusOnly ? !hostileEffectLands(_loc12_,_loc27_.h) : _loc42_ && checkMiss(this,_loc12_,_loc27_.h))
                   {
                      if(skillB)
                      {

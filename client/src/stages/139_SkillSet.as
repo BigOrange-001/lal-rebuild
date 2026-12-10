@@ -1163,6 +1163,7 @@ package com.meng52.game.module.skill
             }
             else if(kind == "buff")
             {
+               if(Buff.LIST_DEBUFF.indexOf(step[8]) >= 0 && !avatar.hostileEffectLands(unit)) continue;
                value = Number(step[7]);
                if(step[8] == "shield") value += int(avatar.getDamage()*Number(step[5])+avatar.getHpMax()*Number(step[6])+eventValue);
                unit.addBuff(step[8] == "timed_bless" ? "bless" : String(step[8]),int(step[9]),step[8] == "timed_bless" ? 1 : value,0,-1,step[8] == "shield" && Avatar.ratioDamage104() ? avatar : null);
@@ -1554,12 +1555,18 @@ package com.meng52.game.module.skill
                      var manualDotRefreshKey:String = _loc20_.length >= 8 && String(_loc20_[6]).length > 0 ? String(_loc20_[6]) : (_loc20_.length == 7 && String(_loc20_[5]).length > 0 ? String(_loc20_[5]) : String(skillSetData.id) + ":" + _loc14_);
                      var manualDotEffect:String = String(_loc20_[_loc20_.length - 1]);
                      var dotIndex:int = 0;
+                     var dotContact:Avatar = null;
                      while(dotIndex < _loc3_.length)
                      {
-                        _loc3_[dotIndex].addManualSkillDot(String(avatar.id) + ":" + manualDotRefreshKey,String(_loc20_[1]),Number(_loc20_[2]) * avatar.getDamage(),Number(_loc20_[3]),int(_loc20_[4]),avatar,manualDotDamageType,_loc20_.length >= 9 && Boolean(_loc20_[7]));
+                        var dotTarget:Avatar = _loc3_[dotIndex];
+                        if(avatar.hostileEffectLands(dotTarget))
+                        {
+                           dotTarget.addManualSkillDot(String(avatar.id) + ":" + manualDotRefreshKey,String(_loc20_[1]),Number(_loc20_[2]) * avatar.getDamage(),Number(_loc20_[3]),int(_loc20_[4]),avatar,manualDotDamageType,_loc20_.length >= 9 && Boolean(_loc20_[7]));
+                           if(!dotContact) dotContact = dotTarget;
+                        }
                         dotIndex++;
                      }
-                     queueDirectActionEffect(manualDotEffect,_loc3_[0],"b");
+                     if(dotContact) queueDirectActionEffect(manualDotEffect,dotContact,"b");
                      actionTargets[_loc14_] = _loc3_[0];
                   }
                   break;
@@ -2330,7 +2337,7 @@ package com.meng52.game.module.skill
                   if(captainRow && captainRow.sixStarLaneStun105 && _loc14_==2)
                   {
                      for each(var stunned105:Avatar in _loc26_.getAliveList(avatar.otherTeam))
-                        if(stunned105.hp>0 && stunned105.line==avatar.line) stunned105.addBuff("stun",int(_loc20_[3]));
+                        if(stunned105.line==avatar.line && avatar.hostileEffectLands(stunned105)) stunned105.addBuff("stun",int(_loc20_[3]));
                      break;
                   }
                   _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;

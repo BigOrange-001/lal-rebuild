@@ -208,10 +208,6 @@ def apply_skin_tuning(normal, captain, passive):
     text(row,
          '优先锁定全场最低血比的3名敌方英雄（不足时由召唤物补足），驱散增益，造成{rank:1:1}攻击魔伤并眩晕{flat:1:3}回合，'
          '同时施加中毒{flat:2:4}回合（每回合{rank:2:3}攻击毒伤）。')
-    row = passive(1139)
-    row['sixStarMasterKarma106'] = True
-    old_karma_p = row.get('rankInfoTemplate', row.get('info', ''))
-    text(row, old_karma_p.replace('受到弱化效果时触发：', '受到弱化效果或生命跌破55%时触发（低血触发冷却2回合）：', 1))
 
     timing(captain(1226), cooldown=3)
     row = passive(1226)

@@ -46,6 +46,8 @@ package com.meng52.game.global
          {
             return "";
          }
+         _loc4_ = _loc4_.replace(/精[准準](?![弹彈]幕)/g,"命中");
+         _loc4_ = _loc4_.replace(/(?:炼金|煉金|洗[练炼練煉鍊])印[记記]/g,"洗练印记");
          return replaceStrArr(_loc4_,rest);
       }
 

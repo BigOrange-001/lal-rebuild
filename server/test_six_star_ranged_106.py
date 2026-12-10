@@ -182,13 +182,19 @@ class RangedReworkTests(TestCase):
     def test_tristana_fourth_hit_explodes_and_reduces_normal_cooldown(self):
         battle, owner = self.battle(1083)
         primary, neighbor = battle.b[:2]
+        mark = ('ranged_firework', owner['_owner_token'])
+        with patch.object(battle, '_roll_attack', return_value=0) as roll:
+            self.assertTrue(self.cast(battle, owner))
+            roll.assert_called_once_with(owner, primary, no_crit=True)
+        self.assertNotIn(mark, battle.state(primary))
+        self.assertIsNotNone(battle._buff(owner, 'strong'))
         with patch.object(battle, '_roll_attack', return_value=1):
             self.assertTrue(self.cast(battle, owner))
             for _ in range(3):
                 battle._basic_attack(owner, primary)
         self.assertLess(neighbor['hp'], neighbor['hp_max'])
         self.assertEqual(owner['_skill_cd'], 0)
-        self.assertNotIn(('ranged_firework', owner['_owner_token']), battle.state(primary))
+        self.assertNotIn(mark, battle.state(primary))
 
     def test_twitch_caps_stacks_and_detonates_without_consuming_them(self):
         battle, owner = self.battle(1099)

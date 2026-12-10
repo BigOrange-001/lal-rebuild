@@ -154,6 +154,25 @@ class MasterHeroBalanceTests(TestCase):
                 targets = battle._skill_targets(owner, [summon, *heroes], [0,0,9999,0,3], skill=skill, index=0)
                 self.assertEqual([target['hp'] for target in targets], [60, 70, 80])
 
+    def test_karma_passive_requires_weakness_even_at_low_health(self):
+        battle = self.battle(1139)
+        owner, = battle.a
+        enemy = battle.b[0]
+        with patch.object(battle, '_apply_native_skill', wraps=battle._apply_native_skill) as cast:
+            battle._injured(owner, 50_000, 2, source=enemy)
+            self.assertEqual(cast.call_count, 0)
+        self.assertLess(owner['hp'], 55_000)
+
+        battle._add_buff(owner, 'sunder', 2, .25, source=enemy)
+        self.assertFalse(battle._use_turn_start_passive(owner, battle.b))
+        battle._add_buff(owner, 'weak', 2, .25, source=enemy)
+        self.assertTrue(battle._use_turn_start_passive(owner, battle.b))
+        self.assertIsNotNone(battle._buff(owner, 'shield'))
+
+        row = self.cfg['skill'][owner['skillB']['skid']]
+        for field in ('info', 'rankInfoTemplate'):
+            self.assertTrue(row[field].startswith('受到弱化效果时触发'))
+
     def test_clone_pays_out_once_on_expiry_and_replacement(self):
         for removal in ('expiry', 'replacement'):
             with self.subTest(removal=removal):

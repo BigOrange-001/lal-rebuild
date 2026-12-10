@@ -902,7 +902,7 @@ package com.meng52.game.module.equip
       public function getWashMark(param1:int = -1, param2:int = 1) : int
       {
          var price:Number = Number(GlobalData.$mConfig_simple.equip_wash_mark_cost);
-         if(!isFinite(price) || price <= 0) price = 1000;
+         if(!isFinite(price) || price <= 0) price = 300;
          return int(price * param2);
       }
       

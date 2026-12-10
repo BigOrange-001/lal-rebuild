@@ -134,7 +134,7 @@ def apply_hero_calibration_104(document):
             set_text(s,'召唤继承自身100%面板的影分身，复制自身小技能，持续5次自身行动。')
         elif family=='A_1208':
             p=private_skill(cfg,h,13);p['skill'][0][2]=.7
-            set_text(p,'受到治疗时，对本路全体敌人造成真实伤害，数值为有效治疗量的{rank:0:1}与溢出治疗量的70%。')
+            set_text(p,'受到治疗时，对本路全体敌人造成真实伤害，数值为有效治疗量的{rank:0:1}与溢出治疗量的70%。敌人可以闪避这次伤害。')
         elif family=='A_1212':
             replace_sequence(cfg,h,13,sequence('粽香回甘','治疗友军后，为本路友军提供{rank:0:5}攻击力护盾，持续2回合，并净化1回合。',[
                 effect('buff','ally_radius',1.2,radius=9999,buff='shield',duration=2),

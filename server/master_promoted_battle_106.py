@@ -168,11 +168,6 @@ class MasterPromotedKits(MasterSkinKits):
                 self.ranged_shield(owner, target, .60*overheal)
             if self.promoted_slot(owner) == 'leader_skill' and target['hp']-amount < .45*target['hp_max']:
                 self.ranged_state(target, ('ranged_monsoon', owner['_owner_token']), 1, reduction=.30)
-        elif event == 'damage_taken' and hero == 1139 and owner.get('skillB') and amount > 0:
-            if (owner['hp'] < .55*owner['hp_max'] <= owner['hp']+amount
-                    and state['serial'] >= state.get('master_karma_ready', 0)):
-                state['master_karma_ready'] = state['serial']+2
-                self._apply_native_skill(owner, self.opponents(owner), 'skillB')
         elif event == 'damage_dealt' and hero in (1010, 1217) and owner.get('skillB') and target and (owner['aid']=='A_1217_6' or self.hero(target)):
             self.state(target).setdefault('master_assists', {})[state['index']] = owner
         elif event == 'death':

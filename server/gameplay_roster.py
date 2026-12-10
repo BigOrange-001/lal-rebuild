@@ -50,7 +50,7 @@ from equipment_stardust import (
     merge_inheritance as stardust_merge_inheritance,
     set_balance as stardust_set_balance,
 )
-from equipment_upgrade_cost import cost_table as equipment_upgrade_cost_table, MAX_EQUIPMENT_LEVEL
+from equipment_upgrade_cost import EQUIP_WASH_MARK_COST, MAX_EQUIPMENT_LEVEL, cost_table as equipment_upgrade_cost_table
 from halo_progression import halo_rank_threshold
 from cultivation_rules import (
     SCHEMA as WEIGHTED_CULTURE_SCHEMA,
@@ -2056,7 +2056,7 @@ class GameplayRosterEquipment:
             if not isinstance(equip_cfg, list) or len(equip_cfg) <= 9:
                 self._fail("InvalidConfig", "Equipment wash price configuration is incomplete")
             star = self._equip_star(item)
-            price = (int(self.simple.get("equip_wash_mark_cost", 1000)) if kind == "mark"
+            price = (int(self.simple.get("equip_wash_mark_cost", EQUIP_WASH_MARK_COST)) if kind == "mark"
                      else int(equip_cfg[8]) + int(equip_cfg[9]) * star) * n
             spent = {kind: price}
             self._cost(p, spent)

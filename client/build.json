@@ -236,7 +236,7 @@
       "index": 39,
       "class": "com.meng52.game.ui.panel.PanelCasinoVIP",
       "source": "client/src/stages/037_PanelCasinoVIP.as",
-      "source_sha256": "201d3280072aeae109a88626b69f4581c0fea4f5c5f040333961501923646d54"
+      "source_sha256": "dbde3e151bcef038f280f039674445f468649dd39f5496fcb0821785c56fc69f"
     },
     {
       "index": 40,
@@ -344,7 +344,7 @@
       "index": 57,
       "class": "com.meng52.game.ui.screen.PanelCenterShopVIP",
       "source": "client/src/stages/055_PanelCenterShopVIP.as",
-      "source_sha256": "0ed878b7245fd33e528e88734181be31a2669044713731d1cae385aa18ae6b54"
+      "source_sha256": "eefc3520b926f22853f84d159d508a27c427287ff5b2c788f030af17ab576763"
     },
     {
       "index": 58,
@@ -362,7 +362,7 @@
       "index": 60,
       "class": "com.meng52.game.module.equip.Equip",
       "source": "client/src/stages/084_Equip.as",
-      "source_sha256": "0229e25ea0cb8d2688033202c35b72ee62a58c7082a162a70c456ce27c2e5834"
+      "source_sha256": "902421357bdb00239c0779dc2bdd02325a507775faf16c1e2908a31acaf32299"
     },
     {
       "index": 61,
@@ -392,7 +392,7 @@
       "index": 65,
       "class": "com.meng52.game.ui.panel.PanelEquipMagic",
       "source": "client/src/stages/062_PanelEquipMagic.as",
-      "source_sha256": "52c219350b6b90661940c6eb6cb79fb0b21e4b690dd9db306e05ddd0323a6249"
+      "source_sha256": "cb659edbc23245778e709f5e4f898eb194df81d32a6fc8721d32d5bb0310f049"
     },
     {
       "index": 66,
@@ -789,7 +789,7 @@
       "index": 131,
       "class": "com.meng52.game.ui.screen.PanelCenterShopVIP",
       "source": "client/src/stages/129_PanelCenterShopVIP.as",
-      "source_sha256": "b0a6beeddf4b119e025d17f3cb3b523e7eef93218f581fdfec4c529f8343ea19"
+      "source_sha256": "aa2695cb7975b5af0e1b753981b4b8032ddff2a134196e677b8eb6c0c2dc7ad0"
     },
     {
       "index": 132,
@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "a62d81f63f74384bf36c55aa779ce729902a9b7ad919cf4f55711e3acce9e7b7"
+      "source_sha256": "b277a19d0bf9a43bded2bce9a6f82bcda24f94076360643203c4fc2176c50569"
     },
     {
       "index": 141,
@@ -855,7 +855,7 @@
       "index": 142,
       "class": "com.meng52.game.module.skill.SkillSet",
       "source": "client/src/stages/139_SkillSet.as",
-      "source_sha256": "9ac71c4e924f7a57c8307a2d09806b68616e3686465158656f40e81ef523cff4"
+      "source_sha256": "a03c14c38aab8ec5af14a13f8efd53732d6506876b2344ddfef91b7b0985ecb4"
     },
     {
       "index": 143,
@@ -951,7 +951,7 @@
       "index": 158,
       "class": "com.meng52.game.global.GlobalLanguageStr",
       "source": "client/src/stages/157_GlobalLanguageStr.as",
-      "source_sha256": "96f80d1f446872e5f1ce8e7394383d98ed94a1a54acfb38cf0fbc3f15776400f"
+      "source_sha256": "4c465bcd8f8701901d60ac899b79ab844c48b987e98f1dc3918ecefbf118a9a2"
     },
     {
       "index": 159,

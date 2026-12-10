@@ -1771,6 +1771,22 @@ package com.meng52.game.module.map
                   {
                      friendAvatar.reInit(_loc3_.friend_avatar);
                   }
+                  // Manual PvE keeps the local formation. Load its relic effects from the battle snapshot.
+                  if(_loc3_.orgin_team_a is Array)
+                  {
+                     var originsById:Object = {};
+                     for each(var origin:Object in _loc3_.orgin_team_a)
+                     {
+                        if(origin && origin.instance_id) originsById[String(origin.instance_id)] = origin;
+                     }
+                     for each(var fighter:Avatar in team1List)
+                     {
+                        if(fighter != friendAvatar && originsById[fighter.id])
+                        {
+                           fighter.loadAbyssPassives104(originsById[fighter.id]);
+                        }
+                     }
+                  }
                   addRandom();
                }
                if(!GlobalData.$currentGuide)

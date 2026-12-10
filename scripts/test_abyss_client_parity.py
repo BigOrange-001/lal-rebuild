@@ -12,6 +12,7 @@ from pathlib import Path
 
 from test_skin_revision_native_104 import balanced
 from test_avatar_passive import method_body
+from test_mod_client import install
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -58,6 +59,7 @@ class ParityTests(unittest.TestCase):
             docs.append(doc)
         self.assertEqual(len(docs),59)
         script=(ROOT/'scripts/abyss_client_parity_fixture.js').read_text('utf-8').replace('/*METHODS*/',translate_methods())
+        script=script.replace('/*BATTLE_REPLY*/',install('175_GameMap.as','reSend','param1=null','map'))
         summon_source=(ROOT/'client/src/stages/139_SkillSet.as').read_text('utf-8')
         summon_body=re.sub(r'\bvar (\w+)\s*:\w+',r'var \1',method_body(summon_source,'isManualSummonPolicyAllowed'))
         script=script.replace('/*SUMMON_POLICY*/','const summonAllowed=function(){with(this){'+summon_body+'}};')

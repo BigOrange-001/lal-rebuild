@@ -31,7 +31,7 @@ class SkinRevisionTests(unittest.TestCase):
   for pool in ['advanced','vip']:
    cards=c['summon_calibration']['pools'][pool]['qualities']['orange']['cards'];self.assertEqual(sum(x['id']=='A_1140_6' for x in cards),1)
   bonds=[x for x in c['system_simple']['bonds_104'] if 'A_1140' in x['families']];self.assertEqual(len(bonds),2)
- def test_purple_ekko_has_same_ranked_kit_as_orange(self):
+ def test_purple_ekko_retains_legacy_kit_after_orange_rework(self):
   c=self.cfg;purple=c['avatar']['A_1140_5'];orange=c['avatar']['A_1140_6']
   self.assertEqual(purple['name'],'艾克')
   self.assertEqual(purple['skin_revision_v2_104'],1140)
@@ -40,13 +40,10 @@ class SkinRevisionTests(unittest.TestCase):
   self.assertNotEqual(purple['pl'][13], orange['pl'][13])
   for slot in (10,11):
    psid,osid=purple['pl'][slot],orange['pl'][slot]
-   self.assertEqual(psid,osid)
-   prow,orow=c['skill'][psid],c['skill'][osid]
-   for field in ('name','pl','skin_v2_keys','info','rankInfoTemplate'):
-    self.assertEqual(prow[field],orow[field],(slot,field))
-   for rank in (1,10):
-    p,o=(_native_skill_snapshot(c,sid,rank) for sid in (psid,osid))
-    self.assertEqual(p['skills'],o['skills'],(slot,rank))
+   self.assertNotEqual(psid,osid)
+   p,o=(_native_skill_snapshot(c,sid,10) for sid in (psid,osid))
+   self.assertEqual(p['skills'][0][1],f'skin2_1140_{slot-10}')
+   self.assertEqual(o['skills'][0][1],f'skin_rework_1140_{slot-10}')
  def test_purple_ekko_keeps_purple_panel_art_and_acquisition(self):
   document=json.loads((ROOT/'config/reconstruction/full-config.json').read_text('utf8'))
   c=document['cfg'];before=copy.deepcopy(c['avatar']['A_1140_5'])

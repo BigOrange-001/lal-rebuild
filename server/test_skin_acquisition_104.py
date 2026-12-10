@@ -43,7 +43,10 @@ class SkinAcquisition104Tests(unittest.TestCase):
 
     def test_exact_weights_membership_and_quality_rates(self):
         self.assertEqual(list(self.tiers.values()).count('T1'), 19)
-        self.assertEqual(list(self.tiers.values()).count('T2'), 16)
+        self.assertEqual(list(self.tiers.values()).count('T2'), 17)
+        self.assertEqual(self.tiers['A_1097_6'], 'T2')
+        self.assertIn('A_1097_6', self.cfg['system_simple']['skin_hero_ids'])
+        self.assertEqual(self.cfg['avatar']['A_1097_6']['hero_category_104'], 'skin')
         for pool in ('normal', 'advanced', 'vip'):
             qualities = self.cfg['summon_calibration']['pools'][pool]['qualities']
             self.assertEqual(qualities['orange']['probability_percent'],

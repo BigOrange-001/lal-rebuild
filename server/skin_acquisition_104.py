@@ -28,7 +28,7 @@ def apply_skin_acquisition_104(document):
     policy = json.loads(PLAN.read_text(encoding='utf8'))
     heroes = cfg['avatar']
     tiers = {row['id']: row['tier'] for row in policy['heroes']}
-    if len(tiers) != 35 or any(aid not in heroes or tier not in ('T1', 'T2')
+    if len(tiers) != len(policy['heroes']) or any(aid not in heroes or tier not in ('T1', 'T2')
                                for aid, tier in tiers.items()):
         raise ValueError('Skin orange ranking does not match hero definitions')
     family_tiers = {aid.rsplit('_', 1)[0]: tier for aid, tier in tiers.items()}
@@ -66,6 +66,11 @@ def apply_skin_acquisition_104(document):
     cfg['system_simple']['skin_acquisition_blocked_heroes'] = []
     for aid, tier in tiers.items():
         heroes[aid]['acquisition_tier_104'] = tier
+        heroes[aid]['hero_category_104'] = 'skin'
+    skins = cfg['system_simple'].setdefault('skin_hero_ids', [])
+    skins.extend(aid for aid in tiers if aid not in skins)
+    calibrated['normalization']['skin_hero_ids'] = sorted(
+        set(calibrated['normalization']['skin_hero_ids']) | set(tiers))
     extract = cfg['ploy_system_simple']['extract_avatar']
     extract['exchange'] = [[{'avatar': {aid: 1}}, policy['t2_point_price']] for aid in t2]
     extract['permanent_exchange_hero_ids'] = t2

@@ -228,6 +228,8 @@ def build_static_config(path):
  apply_relic_config(document)
  from attack_range_105 import apply_attack_ranges
  apply_attack_ranges(document)
+ from skin_reworks import apply_skin_rework_ranges
+ apply_skin_rework_ranges(document)
  # After the final attack ranges: the new stage rows carry them and their
  # recommended power is measured with them.
  from campaign_expansion_106 import apply_campaign_expansion
@@ -266,6 +268,8 @@ def build_static_config(path):
  apply_hero_mechanic_terms(document)
  from hero_active_quality_106 import synchronize_five_star_kits
  synchronize_five_star_kits(document)
+ from skin_reworks import apply_skin_reworks
+ apply_skin_reworks(document)
  from panel_balance_106 import apply_action_types
  apply_action_types(document["cfg"])
  return document

@@ -797,11 +797,18 @@ class ReferenceBattle:
             critical, tough = max(0, self._get_crit(attacker)), max(0, self._get_tough(target))
         ctx = self._context(attacker) if hasattr(self, '_context') else None
         blind = ctx and ctx['kind'] == 'basic' and self.state(attacker).get('ranged_blind')
+        skin_rules = hasattr(self, 'rework_blind_attack')
+        if skin_rules:
+            blind = self.rework_blind_attack(attacker, ctx) or blind
+            if self.rework_wanted(target, attacker):
+                crit_bonus += 15
         sure_hit = attacker.get('_champ_kaisa_sure_hit') or ctx and ctx.get('ranged_sure')
         from champion_rakan_battle import dodge_points
-        if not guaranteed_hit and (blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(
+        forced_miss = bool(skin_rules and ctx and ctx.get('skin_blind'))
+        if forced_miss or not guaranteed_hit and (blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(
                 self.rng, min(100, miss_chance(hit, flee, attack, rules) + dodge_points(self, target)
-                              + (15 if target.pop('_dj_dodge', False) else 0)), rules)):
+                              + (15 if target.pop('_dj_dodge', False) else 0)
+                              + (self.rework_dodge(target) if skin_rules else 0)), rules)):
             self._emit_mod_event(attacker, 'miss', attacker, target)
             self._emit_mod_event(target, 'dodge', attacker, target)
             return 0
@@ -817,7 +824,8 @@ class ReferenceBattle:
             if ratio_enabled(rules):
                 # Scale only the part above the base x2 that comes from the crit stat.
                 multiplier = 2 + (multiplier - 2) * self._crit_damage_rate(attacker)
-            return multiplier * attacker.get("critDamageMultiplier104", 1)
+            aura = self.rework_crit_damage(attacker) if skin_rules else 1
+            return multiplier * attacker.get("critDamageMultiplier104", 1) * aura
         return 1
 
     def _hostile_effect_lands(self, source, target):
@@ -854,6 +862,8 @@ class ReferenceBattle:
         from abyss_equip_passives import penetration
         getter = self._get_de_ph if damage_type == 1 else self._get_de_ma
         book_pen = self._book_bonus(source,'penetration') if source else 0
+        if damage_type == 1 and source and hasattr(self, 'rework_wanted') and self.rework_wanted(target, source):
+            book_pen = max(book_pen, .35)
         if book_pen > 0:
             sunder = max(0,float(self._buff_value(target,'sunder')))
             reduction = max(book_pen,sunder/(1+sunder))

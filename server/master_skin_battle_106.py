@@ -96,7 +96,7 @@ class MasterSkinKits:
         family = owner.get('aid')
         state = self.state(owner)
         if event == 'turn_end':
-            if family in ('A_1201_5', 'A_1201_6') and owner.get('skillB'):
+            if family in ('A_1201_5', 'A_1201_6') and owner.get('skillB') and not self.rework_kind(owner):
                 state['master_knight_guard'] = self.ranged_low(self.ranged_allies(owner,exclude=True))
             elif family in ('A_1219_5', 'A_1219_6') and state.pop('master_wind_return', False):
                 state['master_wind'] = 2
@@ -108,7 +108,7 @@ class MasterSkinKits:
                         self.master_ball_return(ally,target,1)
 
     def master_skin_turn(self, owner):
-        if owner.get('aid') not in ('A_1216_5', 'A_1216_6'):
+        if owner.get('aid') not in ('A_1216_5', 'A_1216_6') or self.rework_kind(owner):
             return
         state = self.state(owner)
         egg = state.get('master_egg')

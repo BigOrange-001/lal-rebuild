@@ -193,13 +193,15 @@ class MasterHeroBalanceTests(TestCase):
     def test_egg_skips_action_until_rebirth(self):
         battle = self.battle(1216)
         owner = battle.a[0]
-        battle.state(owner)['master_egg'] = {'until': 2}
+        owner['hp'] = 0
+        self.assertTrue(battle.rework_lethal(owner))
         before = [(e['hp'], e['pos']) for e in battle.b]
         battle._run_unit_turn_base(owner, [battle.a, battle.b], 0)
         self.assertEqual(before, [(e['hp'], e['pos']) for e in battle.b])
         self.assertEqual(battle.state(owner)['serial'], 1)
-        battle.turn_start(owner)
-        self.assertNotIn('master_egg', battle.state(owner))
+        self.assertTrue(battle.rework_state(owner)['anivia_egg'])
+        battle._run_unit_turn_base(owner, [battle.a, battle.b], 0)
+        self.assertNotIn('anivia_egg', battle.rework_state(owner))
 
     def test_azir_summons_and_refreshes_two_real_sand_soldiers(self):
         battle = self.battle(1124)

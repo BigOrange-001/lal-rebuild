@@ -41,6 +41,8 @@ class RangedReworkTests(TestCase):
 
     def test_every_slot_executes_in_native_dispatch_for_both_sides(self):
         for number, key, *_ in KITS+SECONDARY_KITS:
+            if number == 1097:
+                continue  # The promoted skin is covered by test_skin_reworks.
             for team in (1, 2):
                 with self.subTest(number=number, team=team):
                     battle, hero = self.battle(number, team)
@@ -51,6 +53,8 @@ class RangedReworkTests(TestCase):
 
     def test_design_coefficients_and_timing_are_preserved_at_the_rank_endpoint(self):
         for number, _, _, _, values_n, values_c in KITS+SECONDARY_KITS:
+            if number == 1097:
+                continue
             avatar = self.cfg['avatar'][f'A_{number}_6']
             for slot, rank, values, data in zip(
                 (10, 11), (10, 1), (values_n, values_c), DESCRIPTIONS[number], strict=False,
@@ -86,6 +90,8 @@ class RangedReworkTests(TestCase):
     def test_all_equipment_variants_rebind_a_live_coefficient(self):
         definitions = self.cfg['system_simple']['equipment_bonds_104']
         for aid, eid, slot, _, index, expected, fields, _ in EQUIP_REBINDS:
+            if aid == 'A_1097_6':
+                continue
             with self.subTest(hero=aid, item=eid):
                 entry = next(row for row in definitions[aid] if row['equipment'] == eid)
                 native = self.cfg['avatar'][aid]['pl'][10 if slot == 'normal' else 11]

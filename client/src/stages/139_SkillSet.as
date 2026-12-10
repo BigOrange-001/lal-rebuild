@@ -1398,7 +1398,8 @@ package com.meng52.game.module.skill
                   var abilityBeforeLane:int = avatar.line;
                   var compoundCast105:Boolean=avatar.executeAbility(String(_loc20_[1]),Number(_loc20_[2]),String(_loc20_[3]),this);
                   if(String(_loc20_[1]).indexOf("six_")==0 || String(_loc20_[1]).indexOf("dec_")==0 ||
-                     String(_loc20_[1]).indexOf("champion_rakan_")==0) _loc4_ = _loc4_ || compoundCast105;
+                     String(_loc20_[1]).indexOf("champion_rakan_")==0 ||
+                     String(_loc20_[1]).indexOf("skin_rework_")==0) _loc4_ = _loc4_ || compoundCast105;
                   _loc4_ = _loc4_ || avatar.pos != abilityBeforePosition || avatar.line != abilityBeforeLane;
                   break;
                case "damage":
@@ -1777,6 +1778,7 @@ package com.meng52.game.module.skill
                   if(_loc3_.length > 0 && _loc20_.length >= 2)
                   {
                      var focusTarget:Avatar = _loc3_[0];
+                     focusTarget.skinReworkFocus();
                      var focusAllies:Vector.<Avatar> = _loc26_.getAliveList(avatar.team) as Vector.<Avatar>;
                      var focusIndex:int = 0;
                      var focusAttackCount:int = 0;

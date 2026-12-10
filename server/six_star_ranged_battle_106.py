@@ -741,7 +741,7 @@ class SixStarRangedBattle(MasterRangedKits):
             self.ranged_shield(target, target, target['hp_max']*.30)
             self.ranged_cd(target, NORMAL_CD)
             self.ranged_cd(target, CAPTAIN_CD)
-        elif target.get('aid') in ('A_1216_5', 'A_1216_6') and target.get('skillB') and not state.get('master_reborn'):
+        elif target.get('aid') in ('A_1216_5', 'A_1216_6') and target.get('skillB') and not state.get('master_reborn') and not self.rework_kind(target):
             state['master_reborn'] = True
             passive = self.master_skin_values(target.get('skillB'))
             target['hp'] = max(1,int(target['hp_max']*passive.get('eggHp',.3)))

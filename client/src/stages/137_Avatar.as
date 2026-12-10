@@ -27502,6 +27502,7 @@ package com.meng52.game.module.avatar
          var _loc7_:Number = Number(NaN);
          var _loc6_:* = damageAttack104();
          var _loc5_:int = Tools.toInt(param1.getCrit() + param1.getCrit() * param1.checkTalent(6));
+         if(param1.avatarData) _loc5_ = Tools.toInt(_loc5_ * param1.avatarData.critRateMultiplier104);
          var _loc8_:int = Tools.toInt(param2.getTough() + param2.getTough() * param2.checkTalent(7));
          trace("oldCrit" + param1.getCrit() + "|||||||||||||||newCrit" + _loc5_);
          trace("oldTough" + param2.getTough() + "|||||||||||||||newTough" + param2.getTough());
@@ -27530,6 +27531,7 @@ package com.meng52.game.module.avatar
             _loc7_ = ratioDamage104() ? 2 * opposedPower105(force ? Math.max(0,_loc5_) : delta) : _loc6_[3] + _loc5_ * _loc6_[16] / (_loc5_ + _loc6_[12]);
             if(ratioDamage104()) _loc7_ = 2 + (_loc7_ - 2) * param1.demonCritDamageRate105();
             _loc7_ *= 1+.08*param1.rangedGrowth106();
+            if(param1.avatarData) _loc7_ *= param1.avatarData.critDamageMultiplier104;
             GameMapTools.gameTrace("暴击倍数",_loc7_);
             return _loc7_;
          }
@@ -32266,6 +32268,7 @@ package com.meng52.game.module.avatar
          // Keep the steel-impact presentation alive even when a device is
          // running an older effect table that does not know the custom marker.
          var isSteelLaneWave:Boolean = param5 == "FX_STEEL_LANE_WAVE";
+         var isYoneVortex105:Boolean = param5 == "FX_YONE_VORTEX105";
          var _loc25_:* = _loc41_.h;
          if(!_loc25_)
          {
@@ -32299,9 +32302,10 @@ package com.meng52.game.module.avatar
             _loc30_.delayCall(DisplayTools.addEffects,GameMap.actionDelay - 0.3 / 2,_loc27_);
             GameMap.actionDelay += _loc23_;
          }
-         if(_loc41_.laneWave || isSteelLaneWave)
+         if(_loc41_.laneWave || isSteelLaneWave || isYoneVortex105)
          {
-            _loc30_.delayCall(showLaneShockwave,GameMap.actionDelay,effectSource || this);
+            if(isYoneVortex105) _loc30_.delayCall(showYoneVortex105,GameMap.actionDelay,effectSource || this,param1);
+            else _loc30_.delayCall(showLaneShockwave,GameMap.actionDelay,effectSource || this);
             if(playBatchAttack && (!effectSource || effectSource === this))
             {
                _loc30_.delayCall(attackTween,GameMap.actionDelay,this,param1[0]);
@@ -32695,6 +32699,72 @@ package com.meng52.game.module.avatar
       public function get hpRate() : Number
       {
          return hp / hpMax;
+      }
+
+      private static function showYoneVortex105(source:Avatar, targets:Vector.<Avatar>) : void
+      {
+         var layer:GameMapLayer = GameMapLayer.gl;
+         if(!layer || !source || !source.fightRes || !source.fightRes.parent) return;
+         var texture:starling.textures.Texture = GlobalData.$assetManager.getTexture("MOD_YONE_VORTEX105_0");
+         if(!texture) return;
+         var battle:GameMap = GameMap.currentMap;
+         var origin:Point = layer.effectLayer.globalToLocal(source.fightRes.localToGlobal(
+            new Point(source.fightRes.pivotX,source.fightRes.pivotY)));
+         var lane:int = source.line;
+         var endPos:int = source.team == 1 ? -150 : GameMapConfig.LINE_POS + 150;
+         if(targets && targets.length > 0)
+         {
+            var farthest:Avatar = null;
+            for each(var candidate:Avatar in targets)
+            {
+               if(!candidate || candidate.hp <= 0) continue;
+               if(!farthest) { farthest = candidate; continue; }
+               if(source.team == 1)
+               {
+                  if(candidate.pos < farthest.pos) farthest = candidate;
+               }
+               else if(candidate.pos > farthest.pos) farthest = candidate;
+            }
+            if(farthest) { lane = farthest.line; endPos = farthest.pos; }
+         }
+         var finish:Point = layer.effectLayer.globalToLocal(layer.getLineSpr(lane).localToGlobal(
+            new Point(0,GameMapConfig.posToPixel(endPos))));
+         var art:Image = new Image(texture);
+         art.touchable = false;
+         art.pivotX = texture.width * 0.5;
+         art.pivotY = texture.height * 0.5;
+         var baseScale:Number = 108 / Math.max(1,texture.width);
+         art.scaleX = art.scaleY = baseScale;
+         art.x = origin.x;
+         art.y = origin.y;
+         layer.effectLayer.addChild(art);
+         var state:Object = {t:0,cancelled:false};
+         var travel:Tween = new Tween(state,0.34,"easeOut");
+         travel.animate("t",1);
+         travel.onUpdate = function():void
+         {
+            if(state.cancelled) return;
+            if(GameMap.currentMap !== battle)
+            {
+               state.cancelled = true;
+               art.removeFromParent(true);
+               return;
+            }
+            var progress:Number = Number(state.t);
+            art.x = origin.x + (finish.x - origin.x) * progress;
+            art.y = origin.y + (finish.y - origin.y) * progress;
+            art.rotation = progress * Math.PI * 3;
+            art.scaleX = art.scaleY = baseScale * (1 + progress * 0.35);
+            var frameTex:starling.textures.Texture =
+               GlobalData.$assetManager.getTexture("MOD_YONE_VORTEX105_" + (int(progress * 12) % 4));
+            if(frameTex) art.texture = frameTex;
+         };
+         travel.onComplete = function():void
+         {
+            if(!state.cancelled) art.removeFromParent(true);
+         };
+         travel.onUpdate();
+         layer.addTween(travel);
       }
 
       private static function showLaneShockwave(source:Avatar) : void

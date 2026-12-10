@@ -89,6 +89,10 @@ def apply_orange_ascension_104(document):
 
 
 def builtin_asset(cfg, content_digest, path):
+    from yone_105 import builtin_asset as yone_asset
+    custom = yone_asset(cfg, content_digest, path)
+    if custom is not None:
+        return custom
     from champion_rakan import builtin_asset as rakan_asset
     custom = rakan_asset(cfg, content_digest, path)
     if custom is not None:

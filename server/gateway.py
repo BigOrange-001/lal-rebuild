@@ -143,8 +143,11 @@ def build_static_config(path):
  apply_energy_purchase_103(document)
  from hero_packs_104 import apply_hero_packs_104
  apply_hero_packs_104(document)
+ from yone_105 import apply_yone_105, attach_yone_media_105
+ apply_yone_105(document)
  from orange_ascension_104 import apply_orange_ascension_104
  apply_orange_ascension_104(document)
+ attach_yone_media_105(document)
  from hero_revision_104 import apply_hero_revision_104
  apply_hero_revision_104(document)
  from hero_calibration_104 import apply_hero_calibration_104
@@ -214,6 +217,8 @@ def build_static_config(path):
  apply_champion_rakan(document)
  from new_skin_bonds_104 import apply_new_skin_bonds_104
  apply_new_skin_bonds_104(document)
+ from yone_bonds_105 import apply_yone_bonds_105
+ apply_yone_bonds_105(document)
  abyss_placeholders.discard(LAUGHING_BATMAN_FAMILY)
  from hero_catalog_105 import apply_hero_catalog
  apply_hero_catalog(document)

@@ -106,9 +106,17 @@ package com.meng52.game.command.avatar
 
       public var skill_diff:uint;
 
+      public var critRateMultiplier104:Number = 1;
+
+      public var critDamageMultiplier104:Number = 1;
+
       public function AvatarData(param1:*)
       {
          super(param1);
+         var rate:Number = Number(param1.critRateMultiplier104);
+         var damage:Number = Number(param1.critDamageMultiplier104);
+         if(isFinite(rate) && rate > 0) critRateMultiplier104 = rate;
+         if(isFinite(damage) && damage > 0) critDamageMultiplier104 = damage;
          var _loc3_:Array = param1["tl"];
          var _loc2_:Array = param1["pl"];
          signType = _loc3_[0];

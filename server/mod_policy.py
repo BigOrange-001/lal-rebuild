@@ -108,6 +108,10 @@ def ensure_available(config, aid):
 def channel_enabled(config, aid, channel):
     if not hero_available(config, aid):
         return False
+    if channel.startswith("acquisition."):
+        avatar = config_tables(config)["avatar"][base_aid(config, aid)]
+        if avatar.get("acquisitionDisabled"):
+            return False
     if channel.startswith(('appearance.','acquisition.')):
         from hero_catalog_105 import is_abandoned
         from hero_workshop import is_test_hero

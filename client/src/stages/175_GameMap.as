@@ -2579,7 +2579,8 @@ package com.meng52.game.module.map
          myList = compact;
          clearAvatarList(true);
          initAvatar();
-         for(var i:int = 0; i < getLaneCount(); i++) autoPos(i);
+         for(var i:int = 0; i < team1List.length; i++) team1List[i].actionNum = i;
+         for(i = 0; i < getLaneCount(); i++) autoPos(i);
       }
 
       public function showCampaignTransition() : void

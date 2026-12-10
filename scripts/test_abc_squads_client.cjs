@@ -20,7 +20,7 @@ function extractMethods(file, names) {
         }
         return source.slice(start, end)
             .replace(/\)\s*:\s*\w+\s*\{/g, ') {')
-            .replace(/:\s*(?:Array|Object|String|Boolean|int|void)\b/g, '')
+            .replace(/:\s*(?:Array|Object|String|Boolean|int|void|Avatar)\b/g, '')
             .replace(/\bas Array\b/g, '')
             .replace(/\bis Array\b/g, 'instanceof Array')
             .replace(/for each\(var (\w+) in ([^)]+)\)/g, 'for (var $1 of $2)');
@@ -30,8 +30,9 @@ function extractMethods(file, names) {
 const context = vm.createContext({ int: (n) => Number(n) | 0 });
 const run = (source) => vm.runInContext(source, context);
 run(extractMethods('001_GlobalData.as', ['normalizeAbyssSlots104', 'heroSquadIndex', 'equippedSquadIndex']));
-run(extractMethods('170_GlobalFunction.as', ['isEquipUsedByOtherSquad']));
+run(extractMethods('170_GlobalFunction.as', ['isEquipUsedByOtherSquad', 'getHeroSquadIndex', 'changeDNteam']));
 run(extractMethods('180_PanelPVEembattle.as', ['coversCampaignLanes', 'startCampaign']));
+run(extractMethods('175_GameMap.as', ['applyCampaignFormation']));
 run(`
     var $userData = {
         attrs: { team_num: 1 },
@@ -42,7 +43,7 @@ run(`
             [['gear-c',null,null,null,null,null,'relic-c']]
         ]
     };
-    var GlobalData = {$userData, equippedSquadIndex, $isNoFriendToPVE: true};
+    var GlobalData = {$userData, heroSquadIndex, equippedSquadIndex, $isNoFriendToPVE: true};
     normalizeAbyssSlots104($userData);
 `);
 assert.equal(run('$userData.as_equips[0].length'), 6);
@@ -80,4 +81,45 @@ run('mWaveFormations[1] = [["c",0,.2]]; startCampaign();');
 assert.equal(run('dispatches.length'), 1);
 assert.equal(run('notices.length'), 1);
 assert.equal(run('mWaveIndex'), 1);
-console.log('ABC client equipment mirrors, occupancy, and campaign requests passed.');
+run(`
+    var savedTeam;
+    var savedNodes;
+    var Tools = {strIsNull: (value) => !value};
+    var GlobalFunction = {getTeamLeaderShip: (members) => members.filter(Boolean).length, getLeaderShip: () => 5};
+    var SendAndSelect = {checkRepeat: () => false};
+    var GlobalLanguageStr = {getLanguageStr: (code) => code};
+    function Avatar() { this.getLeadership = () => 1; this.clear = () => {}; }
+    function popError() {}
+    function check_dn_had_avatarID(id) { return -1; }
+    function formateTeamToObj() {}
+    function copyDnSaveTeam(value) { return value.map(row => row.slice()); }
+    function copyDnSaveNodes(value) { return JSON.parse(JSON.stringify(value)); }
+    function sendFixTeamWithRollback() {
+        savedTeam = copyDnSaveTeam($userData.team);
+        savedNodes = copyDnSaveNodes($userData.attrs.dn);
+    }
+    $userData.attrs.dn = {"1":[1,null], "2":[1,"bench"], "3":[1,null]};
+`);
+assert.equal(run('changeDNteam("1","c")'), true);
+assert.equal(run('savedTeam[1][0]'), 'd');
+assert.equal(run('savedTeam[1].includes("c")'), false);
+assert.equal(run('savedNodes[1][1]'), 'c');
+assert.equal(run('changeDNteam("2","g")'), true);
+assert.equal(run('savedTeam[2][1]'), 'bench');
+assert.equal(run('savedNodes[2][1]'), 'g');
+assert.equal(run('changeDNteam("3","a")'), false);
+
+run(`
+    var myList = [];
+    var team1List;
+    function clearAvatarList() { team1List = []; }
+    function initAvatar() { team1List = [{id:"a",actionNum:0}, {id:"e",actionNum:2}]; }
+    function getLaneCount() { return 2; }
+    function autoPos() {}
+    applyCampaignFormation([["a",0,.2], null, ["e",1,.2]]);
+    myList[team1List[1].actionNum] = ["e",0,.35];
+`);
+assert.equal(run('myList.length'), 2);
+assert.equal(run('myList[1][0]'), 'e');
+assert.equal(run('myList[1][2]'), .35);
+console.log('ABC equipment mirrors, campaign requests, Destiny transfers, and restored formations passed.');

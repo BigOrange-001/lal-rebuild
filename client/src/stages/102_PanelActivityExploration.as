@@ -2606,7 +2606,20 @@ class AbyssRelicInfoPanel104 extends AbyssPanel104
       var mainAncient:Boolean = item.main && item.main.ancient;
       addText(AbyssCore104.relicName(item),lx + 150,100,iw - 180,32,24,mainAncient ? AbyssCore104.COLOR_ANCIENT : AbyssCore104.COLOR_TITLE);
       var worn:int = AbyssCore104.relicSlotOf(itemId);
-      addText(worn >= 0 ? "已穿戴：" + AbyssCore104.positionName(worn) : "未穿戴",lx + 150,136,iw - 180,26,18,worn >= 0 ? AbyssCore104.COLOR_GREEN : AbyssCore104.COLOR_DIM);
+      var squad:int = GlobalData.equippedSquadIndex(itemId);
+      var wornText:String = worn >= 0 ? "已穿戴：" + AbyssCore104.positionName(worn)
+         : squad >= 0 ? GlobalData.squadName(squad) + "穿戴中" : "未穿戴";
+      addText(wornText,lx + 150,136,iw - 300,26,18,squad >= 0 || worn >= 0 ? AbyssCore104.COLOR_GREEN : AbyssCore104.COLOR_DIM);
+      var locked:Boolean = int(item.lock) == 1;
+      addButton(locked ? "解锁" : "锁定",lx + iw - 133,128,102,38,function():void
+      {
+         AbyssCore104.send("user.inventory_lock",{kind:"relic",id:itemId,locked:!locked},function(d:Object):void
+         {
+            var current:Object = AbyssCore104.relics[itemId];
+            if(current) current.lock = d.locked ? 1 : 0;
+            GlobalData.$mEventDispatcher.dispatchEventWith("abyss_relic_changed_104");
+         });
+      });
       addText("不可强化、不可出售；在深渊回廊以外的玩法生效",lx + 150,164,iw - 180,24,15,AbyssCore104.COLOR_DIM);
       var boxY:Number = 206;
       var bg:DisplayObject = GlobalFunction.createScale9Image("UI_bg_9slice_0_0000",iw - 60,150,new Rectangle(110,55,70,20));
@@ -2865,7 +2878,9 @@ class AbyssRerollView104 extends Sprite
          targetId = null;
          index = -1;
       }
-      if(materialId && (!items[materialId] || AbyssCore104.relicSlotOf(materialId) >= 0 || materialId == targetId)) materialId = null;
+      if(materialId && (!items[materialId] || int(items[materialId].lock) == 1 ||
+         AbyssCore104.relicSlotOf(materialId) >= 0 || GlobalData.equippedSquadIndex(materialId) >= 0 ||
+         materialId == targetId)) materialId = null;
       var y:Number = 0;
       txt("消耗另一件深渊遗物，只重随所选的 1 条副词条；主词条和另外 2 条不变",20,y,w - 40,26,17,AbyssCore104.COLOR_DIM,"center");
       y += 34;

@@ -1682,12 +1682,14 @@ package com.meng52.game.global
          else
          {
             _loc7_ = _loc10_[1] != null;
-            _loc6_ = (GlobalData.$userData.team[0] as Array).indexOf(param2);
+            var squadIndex:int = getHeroSquadIndex(param2);
+            var squad:Array = squadIndex >= 0 ? GlobalData.$userData.team[squadIndex] as Array : null;
+            _loc6_ = squad ? squad.indexOf(param2) : -1;
             if(_loc6_ > -1)
             {
                if(_loc7_)
                {
-                  GlobalData.$tempTeamSelectLS = GlobalFunction.getTeamLeaderShip(GlobalData.$userData.team[0]);
+                  GlobalData.$tempTeamSelectLS = GlobalFunction.getTeamLeaderShip(squad);
                   GlobalData.$tempUserLS = GlobalFunction.getLeaderShip();
                   _loc4_ = new Avatar(param2);
                   GlobalData.$tempTeamSelectLS -= _loc4_.getLeadership();
@@ -1704,15 +1706,25 @@ package com.meng52.game.global
                   }
                   else
                   {
-                     GlobalData.$userData.team[0][_loc6_] = _loc10_[1];
+                     squad[_loc6_] = _loc10_[1];
                      _loc10_[1] = param2;
                   }
                }
-               else if(_loc6_ > 0)
+               else if(_loc6_ > 0 || squadIndex > 0)
                {
-                  GlobalData.$userData.team[0][_loc6_] = null;
+                  squad[_loc6_] = null;
+                  if(_loc6_ == 0)
+                  {
+                     for(var position:int = 1; position < 5; position++)
+                     {
+                        if(!squad[position]) continue;
+                        squad[0] = squad[position];
+                        squad[position] = null;
+                        break;
+                     }
+                  }
                   _loc10_[1] = param2;
-                  GlobalData.$tempTeamSelectLS = GlobalFunction.getTeamLeaderShip(GlobalData.$userData.team[0]);
+                  GlobalData.$tempTeamSelectLS = GlobalFunction.getTeamLeaderShip(squad);
                }
                else
                {

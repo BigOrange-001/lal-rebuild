@@ -139,6 +139,33 @@ class ABCMultiSquadTests(unittest.TestCase):
         self.assertEqual(raised.exception.code,'PresetMissingAssets')
         self.assertEqual(self.profile(),before)
 
+    def test_relic_unlocked_after_preset_can_be_used_as_reroll_material(self):
+        rng = random.Random(124)
+        cfg = self.config['cfg']
+        frozen = new_relic(cfg, rng, kind=1)
+        target = new_relic(cfg, rng, kind=2)
+        iid = frozen['id']
+        self.edit(lambda p: p['abyss_relics'].update({iid:frozen, target['id']:target}))
+        def equip(p):
+            mutate_relic(p, 'user.abyss_relic_equip',
+                         {'item_id':iid, 'slot':0, 'squad_index':2}, cfg)
+        self.edit(equip)
+        self.roster.dispatch(self.uid,'user.team_preset_save',{'slot':1})
+        def unequip(p):
+            mutate_relic(p, 'user.abyss_relic_unequip', {'item_id':iid, 'squad_index':2}, cfg)
+        self.edit(unequip)
+        self.roster.dispatch(self.uid,'user.team_preset_delete',{'slot':1})
+        def reroll(p):
+            mutate_relic(p, 'user.abyss_relic_reroll',
+                         {'item_id':target['id'], 'substat_index':0, 'material_id':iid}, cfg)
+        with self.assertRaises(GameplayFault) as raised:
+            self.edit(reroll)
+        self.assertEqual(raised.exception.code,'EquipmentLocked')
+        receipt = self.roster.dispatch(self.uid,'user.inventory_lock',{'kind':'relic','id':iid,'locked':False})
+        self.assertFalse(receipt['locked'])
+        self.edit(reroll)
+        self.assertNotIn(iid,self.profile()['abyss_relics'])
+
     def test_single_team_default_for_legacy_mainline(self):
         self.edit(lambda p: p['attrs'].update(team_num=2))
         cid = 'M_039_1'

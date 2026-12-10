@@ -1154,13 +1154,20 @@ class GameplayRosterEquipment:
     def _mutate(self, p, m, x, *, restore_legacy_slot=False):
         if m == 'user.inventory_lock':
             kind, locked = x.get('kind'), x.get('locked')
-            if kind not in ('hero', 'equipment') or type(locked) is not bool:
+            fields = {'hero': ('avatars', 'UnknownHero'),
+                      'equipment': ('my_equips', 'UnknownEquipment'),
+                      'relic': ('abyss_relics', 'AbyssUnknownRelic')}
+            if not isinstance(kind, str) or kind not in fields or type(locked) is not bool:
                 self._fail('InvalidSelection', 'Lock kind and boolean state are required')
             key = self._id(x.get('id'), 'id')
-            field = 'avatars' if kind == 'hero' else 'my_equips'
-            if key not in p.get(field, {}):
-                self._fail('UnknownHero' if kind == 'hero' else 'UnknownEquipment', 'Inventory instance does not belong to this account')
-            key, item = self._hero(p, key) if kind == 'hero' else self._equip(p, key)
+            field, unknown = fields[kind]
+            item = p.get(field, {}).get(key)
+            if not isinstance(item, dict):
+                self._fail(unknown, 'Inventory instance does not belong to this account')
+            if kind == 'hero':
+                key, item = self._hero(p, key)
+            elif kind == 'equipment':
+                key, item = self._equip(p, key)
             item['lock'] = 1 if locked else 0
             if 'locked' in item:
                 item['locked'] = bool(locked)

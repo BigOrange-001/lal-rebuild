@@ -25,9 +25,9 @@ class YoneTests(unittest.TestCase):
         unit["new_4attrs"] = dict(hit=1000000, flee=0, crit=0, tough=0)
         return unit
 
-    def battle(self, leader=False):
+    def battle(self, leader=False, *, enemy_aid="A_1001_6"):
         owner = self.unit(AID, 1, 2400, leader)
-        enemies = [self.unit("A_1001_6", 2, 1400 - i * 300) for i in range(3)]
+        enemies = [self.unit(enemy_aid, 2, 1400 - i * 300) for i in range(3)]
         battle = SkillCompleteBattle([owner], enemies, config=self.cfg, trace_abilities=True)
         return battle, battle.a[0], battle.b
 
@@ -82,21 +82,19 @@ class YoneTests(unittest.TestCase):
         self.assertGreater(enemies[1]["pos"], 1100)
         self.assertGreater(enemies[2]["pos"], 800)
 
-    def test_passive_basic_attack_adds_magic_damage(self):
-        battle, owner, enemies = self.battle()
-        battle.rng.get_random = lambda *args: 99
-        battle._basic_attack(owner, enemies[0])
-        with_passive = 100000 - enemies[0]["hp"]
-        battle2, owner2, enemies2 = self.battle()
-        owner2["skillB"] = None
-        battle2.rng.get_random = lambda *args: 99
-        battle2._basic_attack(owner2, enemies2[0])
-        without_passive = 100000 - enemies2[0]["hp"]
-        self.assertGreater(with_passive, without_passive)
-        # 被动按配置倍率造成额外魔法伤害；平衡层会把 35% 缩放到当前展示值。
-        ratio = float(self.cfg["skill"][PASSIVE]["skill"][0][5])
-        self.assertGreater(ratio, 0)
-        self.assertGreater(with_passive - without_passive, 0)
+    def test_passive_adds_magic_damage_to_heroes_and_creeps(self):
+        for enemy_aid in ("A_1001_6", "A_2001_3"):
+            with self.subTest(enemy_aid=enemy_aid):
+                damage = []
+                for has_passive in (True, False):
+                    battle, owner, enemies = self.battle(enemy_aid=enemy_aid)
+                    if not has_passive:
+                        owner["skillB"] = None
+                    battle.rng.get_random = lambda *args: 99
+                    before = enemies[0]["hp"]
+                    battle._basic_attack(owner, enemies[0])
+                    damage.append(before - enemies[0]["hp"])
+                self.assertGreater(damage[0], damage[1])
 
     def test_crit_rate_doubled_and_crit_damage_reduced(self):
         battle, owner, enemies = self.battle()

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from battle_engine import base_unit, _native_skill_snapshot
 from bonds_104 import active_bonds, apply_stats, skill_ids
+from equipment_bonds_104 import equipped_bonds, skill_id
 from gateway import load_game_config
 from manual_ability_sim import SkillCompleteBattle
 from yone_105 import AID, CAPTAIN, NORMAL
@@ -142,6 +143,48 @@ class YoneBondTests(unittest.TestCase):
         variant = self.cfg["skill"][combined["skill"]]
         self.assertEqual(len(baseline["skill"]), len(variant["skill"]))
         self.assertAlmostEqual(variant["bond_power_rate_104"], baseline["bond_power_rate_104"] * 1.1 * 1.12)
+
+    def test_manual_skills_scale_damage_but_leave_utility_unchanged(self):
+        for aid, partners, slot, field, ratio, damage_fields, utility_fields in (
+            ("A_1022_6", [AID], 11, "leader_skill", 1.10, (4, 5), ()),
+            ("A_1056_6", [AID, "A_1119_6"], 10, "skill", 1.12, (4, 5, 6), (7, 8)),
+            ("A_1056_6", [AID, "A_1119_6"], 11, "leader_skill", 1.12, (4, 5), (6, 7)),
+        ):
+            with self.subTest(aid=aid, field=field):
+                base_id = self.cfg["avatar"][aid]["pl"][slot]
+                bonds = active_bonds(self.cfg, aid, [aid, *partners])
+                variant_id = skill_ids(self.cfg, aid, bonds)[field]
+                for rank in (1, 10):
+                    base = _native_skill_snapshot(self.cfg, base_id, rank)["skills"][0]
+                    variant = _native_skill_snapshot(self.cfg, variant_id, rank)["skills"][0]
+                    for index in damage_fields:
+                        self.assertAlmostEqual(variant[index], base[index] * ratio)
+                    for index in utility_fields:
+                        self.assertEqual(variant[index], base[index])
+
+    def test_team_bonds_keep_equipment_affinities(self):
+        for aid, partners, equipment, fields in (
+            ("A_1119_6", [AID], ["E_1001_6"], ((2, 1),)),
+            ("A_1022_6", [AID], ["E_1002_5", "E_4014_6"], ((1, 1), (2, 1))),
+            ("A_1056_6", [AID, "A_1119_6"], ["E_1003_6", "E_3003_6"], ((0, 6), (0, 8))),
+        ):
+            with self.subTest(aid=aid):
+                base_id = self.cfg["avatar"][aid]["pl"][10]
+                bonds = active_bonds(self.cfg, aid, [aid, *partners])
+                variant_id = skill_ids(self.cfg, aid, bonds)["skill"]
+                items = equipped_bonds(self.cfg, aid, equipment)
+                equipment_id = skill_id(self.cfg, aid, base_id, items)
+                combined_id = skill_id(self.cfg, aid, variant_id, items)
+                self.assertNotEqual(combined_id, variant_id)
+                self.assertEqual(self.cfg["skill"][combined_id]["equipment_bonds_104"], sorted(equipment))
+                for rank in (1, 10):
+                    base, bonded, equipped, combined = (
+                        _native_skill_snapshot(self.cfg, sid, rank)["skills"]
+                        for sid in (base_id, variant_id, equipment_id, combined_id)
+                    )
+                    for index, position in fields:
+                        self.assertAlmostEqual(combined[index][position] / bonded[index][position],
+                                               equipped[index][position] / base[index][position])
 
     def test_idempotent(self):
         fresh = copy.deepcopy(self.cfg)

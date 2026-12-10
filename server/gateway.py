@@ -143,7 +143,7 @@ def build_static_config(path):
  apply_energy_purchase_103(document)
  from hero_packs_104 import apply_hero_packs_104
  apply_hero_packs_104(document)
- from yone_105 import apply_yone_105, attach_yone_media_105
+ from yone_105 import AID as YONE_AID, apply_yone_105, attach_yone_media_105
  apply_yone_105(document)
  from orange_ascension_104 import apply_orange_ascension_104
  apply_orange_ascension_104(document)
@@ -193,7 +193,7 @@ def build_static_config(path):
  apply_skill_tips(document)
  from shyvana_dragon_media_105 import apply_dragon_media
  apply_dragon_media(document)
- from skin_acquisition_104 import apply_skin_acquisition_104
+ from skin_acquisition_104 import apply_skin_acquisition_104, register_orange_skin
  apply_skin_acquisition_104(document)
  from loot_rates_104 import apply_loot_rates_104
  apply_loot_rates_104(document)
@@ -213,6 +213,7 @@ def build_static_config(path):
  apply_empyrean_varus(document)
  apply_corporate_mundo(document)
  apply_rune_wars_volibear(document)
+ register_orange_skin(document['cfg'], document['cfg']['avatar'][YONE_AID])
  from champion_rakan import apply_champion_rakan
  apply_champion_rakan(document)
  from new_skin_bonds_104 import apply_new_skin_bonds_104

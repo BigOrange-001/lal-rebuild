@@ -20,7 +20,7 @@ function extractMethods(file, names) {
         }
         return source.slice(start, end)
             .replace(/\)\s*:\s*\w+\s*\{/g, ') {')
-            .replace(/:\s*(?:Array|Object|String|Boolean|int|void|Avatar)\b/g, '')
+            .replace(/:\s*(?:Array|Object|String|Boolean|int|void|Avatar|Event|LOL_Scale9Button|Quad|TextField|ItemEquip|Sprite)\b/g, '')
             .replace(/\bas Array\b/g, '')
             .replace(/\bis Array\b/g, 'instanceof Array')
             .replace(/for each\(var (\w+) in ([^)]+)\)/g, 'for (var $1 of $2)');
@@ -29,10 +29,11 @@ function extractMethods(file, names) {
 
 const context = vm.createContext({ int: (n) => Number(n) | 0 });
 const run = (source) => vm.runInContext(source, context);
-run(extractMethods('001_GlobalData.as', ['normalizeAbyssSlots104', 'heroSquadIndex', 'equippedSquadIndex']));
+run(extractMethods('001_GlobalData.as', ['normalizeAbyssSlots104', 'heroSquadIndex', 'equippedSquadIndex', 'activeSquad', 'squadName']));
 run(extractMethods('170_GlobalFunction.as', ['isEquipUsedByOtherSquad', 'getHeroSquadIndex', 'changeDNteam']));
 run(extractMethods('180_PanelPVEembattle.as', ['coversCampaignLanes', 'startCampaign']));
 run(extractMethods('175_GameMap.as', ['applyCampaignFormation', 'campaignFormation']));
+run(extractMethods('028_PanelCenterMain.as', ['refreshSquadButtons', 'onUpdateHomeTeamStats']));
 run(`
     var $userData = {
         attrs: { team_num: 1 },
@@ -150,4 +151,116 @@ assert.equal(run('campaignFormation()[2][2]'), .35);
 run('applyCampaignFormation([["a",0,.2],null,["e",1,.2],null,null,["helper-card",1,.2,"account",1]]);');
 assert.equal(run('rendered.join(",")'), 'a,e,helper');
 assert.equal(run('campaignFormation()[5].join(",")'), 'helper,1,0.2,account,1');
-console.log('ABC equipment mirrors, campaign requests, Destiny transfers, and restored formations passed.');
+run(`
+    var mSquadButtons = {
+        children: [],
+        addChild(button) { this.children.push(button); },
+        removeChildren() { this.children = []; }
+    };
+    var mPanelTeamSet = { update() {} };
+    function LOL_Scale9Button(label, width, height, skin, highlight = true, autoDispose = true) {
+        Object.assign(this, {label, skin, autoDispose, drawn: true});
+        this.addEventListener = (type, handler) => { this.trigger = handler; };
+    }
+    function selectSquad() {}
+    function homeLeavesStage() {
+        // The native button clears its background and text on removedFromStage by default.
+        for (const button of mSquadButtons.children) {
+            if (button.autoDispose) button.drawn = false;
+        }
+    }
+    GlobalData.activeSquad = activeSquad;
+    GlobalData.squadName = squadName;
+    Tools.formateNum = String;
+    GlobalFunction.getSquadPower = (index) => $userData.team[index].filter(Boolean).length * 100;
+    GlobalFunction.uiButton = (label, width, height, kind, parent) => {
+        const button = new LOL_Scale9Button(label, width, height, kind);
+        parent.addChild(button);
+        return button;
+    };
+    $userData.team = [['a','b'], ['c'], []];
+    $userData.attrs.team_num = 0;
+    refreshSquadButtons();
+    homeLeavesStage();
+`);
+assert.equal(run('mSquadButtons.children.filter(button => button.drawn).length'), 3,
+    'Returning to a cached homepage must not leave disposed buttons');
+run(`
+    $userData.team = [['a'], ['c','d'], []];
+    $userData.attrs.team_num = 1;
+    onUpdateHomeTeamStats(null);
+`);
+assert.equal(run('mSquadButtons.children.map(button => button.label).join(",")'), 'A队 100,B队 200,C队 0');
+assert.equal(run('mSquadButtons.children.filter(button => button.skin === "UI_btn_enterGame_0_0000")[0].name'), '1');
+assert.equal(run('mSquadButtons.children.every(button => button.trigger === selectSquad)'), true);
+
+run(extractMethods('187_PanelTeamListInfo.as', ['getTeamData', 'UPDATE_PANELINFO']));
+run(extractMethods('143_LOL_DetailAvatar.as', ['updatePower', 'updateEquip']));
+run(`
+    var _index = 0;
+    var detailHero;
+    var _detailAvatar = {bind(avatar) { detailHero = avatar.id; }, updatePower};
+    function checkGuide() {}
+    function updateAvatar() {}
+    $userData.avatars = {a: {name: '安妮'}, b: {name: '盖伦'}, c: {name: '艾希'}, replacement: {name: '赵信'}};
+    $userData.team = [['a'], ['b'], ['c']];
+    $userData.attrs.team_num = 1;
+    GlobalData.$tempTeamSelect = getTeamData(0);
+    GlobalData.$tempTeamPowerTemp = 200;
+    GlobalFunction.getSquadPower = (index) => [900, 250, 500][index];
+    GlobalLanguageStr.getLanguageStr = () => '战力';
+`);
+assert.equal(run('getTeamData(0).name'), '盖伦');
+assert.equal(run('getTeamData(1).id'), undefined);
+run('$userData.team[1][0] = "replacement"; UPDATE_PANELINFO({data: {id: "a"}});');
+assert.equal(run('detailHero'), 'replacement');
+assert.equal(run('GlobalData.$tempTeamPowerTemp'), 250);
+assert.equal(run('notices.at(-1)'), '战力[+50]');
+run('$userData.attrs.team_num = 2');
+assert.equal(run('getTeamData(0).name'), '艾希');
+
+run(`
+    $userData.attrs.team_num = 1;
+    $userData.as_equips = [['other-slot-gear'], []];
+    $userData.my_equips = {'other-slot-gear': {}};
+    GlobalData.$tempTeamSelect = {indexID_s: 0};
+    GlobalData.$mConfig = {system_simple: {equip_show: [1,1,1,1,1,1]}};
+    var _type = 'show_type_team';
+    var _data = {indexID_s: 1};
+    var _avatar = null;
+    var _icon = {y: 300};
+    var _topXY = {y: 0, height: 70};
+    var _width = 640;
+    var _euqipMain = {children: [], addChild(child) { this.children.push(child); }};
+    var StarlingTools = {removeChildrenClear(container) { container.children = []; }};
+    var mTxt_destiny = {reInit() {}};
+    var RELIC_SLOT_TOP_GAP_104 = 70;
+    var PanelActivityExploration = {createRelicSlotView104: slot => ({slot})};
+    function setDestinyTxts() {}
+    function ItemEquip() {}
+    updateEquip();
+`);
+assert.equal(run('_euqipMain.children.filter(item => item.data && item.data.id === null).length'), 6);
+assert.equal(run('_euqipMain.children.at(-1).slot'), 1);
+
+const badgeSource = fs.readFileSync(path.join(__dirname, '../client/src/stages/186_ItemAvatarForTeam.as'), 'utf8');
+const palette = badgeSource.match(/SQUAD_COLORS:Array\s*=\s*(\[[^\]]+\])/)[1];
+run(extractMethods('186_ItemAvatarForTeam.as', ['showSquadBadge']));
+run(`
+    var SQUAD_COLORS = ${palette};
+    var W_H_MAX = 104;
+    var badge = {children: [], addChild(child) { this.children.push(child); }, showSquadBadge};
+    function addChild(child) { badge.addChild(child); }
+    function Quad(width, height, color) { Object.assign(this, {width, height, color}); }
+    GlobalFunction.uiText = (text, size, color, align, width, height, target, x, y) => {
+        const label = {text, size, color, align, width, height, x, y};
+        target.addChild(label);
+        return label;
+    };
+    [0, 1, 2].forEach(index => badge.showSquadBadge(index));
+    var labels = badge.children.filter(child => child.text);
+`);
+assert.equal(run('labels.map(label => label.text).join("")'), 'ABC');
+assert.equal(run('new Set(labels.map(label => label.color)).size'), 3);
+assert.equal(run('labels.every(label => label.bold && label.size > 16 && label.x + label.width === 100 && label.y === 3)'), true);
+console.log('ABC equipment mirrors, campaign requests, Destiny transfers, restored formations, home buttons, hero details, and squad badges passed.');

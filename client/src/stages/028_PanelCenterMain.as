@@ -544,14 +544,18 @@ package com.meng52.game.ui.screen
       {
          if(!mSquadButtons || !GlobalData.$userData || !GlobalData.$userData.team) return;
          mSquadButtons.removeChildren(0,-1,true);
+         var active:int = GlobalData.activeSquad();
          for(var i:int = 0; i < 3; i++)
          {
             var label:String = GlobalData.squadName(i) + " " + Tools.formateNum(GlobalFunction.getSquadPower(i));
-            var button:LOL_Scale9Button = GlobalFunction.uiButton(label,112,30,
-               i == GlobalData.activeSquad() ? "primary" : "normal",mSquadButtons,i * 115,0);
+            var skin:String = i == active ? "UI_btn_enterGame_0_0000" : "UI_btn_normalFun_0000";
+            // The home panel is cached when it leaves the stage.
+            var button:LOL_Scale9Button = new LOL_Scale9Button(label,112,30,skin,true,false);
             button.fontSize = 14;
+            button.x = i * 115;
             button.name = String(i);
             button.addEventListener("triggered",selectSquad);
+            mSquadButtons.addChild(button);
          }
       }
 
@@ -1070,7 +1074,7 @@ package com.meng52.game.ui.screen
          var _loc5_:MovieClip = null;
          var _loc1_:Date = null;
          GlobalData.$mEventDispatcher.addEventListener("update_team_power",onUpdateHomeTeamStats);
-         mPanelTeamSet.update();
+         onUpdateHomeTeamStats(null);
          TimeManager.instance().regsiter("panelbosstime",time_Tick);
          getSoulIcon(PanelCenterSoul.checkSoulIcon().x);
          GlobalData.$mGameClassObject.setBgImg("png_bg_center_main_");

@@ -7,7 +7,8 @@ from pathlib import Path
 from battle_engine import base_unit
 from gateway import load_game_config
 from manual_ability_sim import SkillCompleteBattle
-from mod_policy import CHANNELS, channel_enabled
+from mod_policy import channel_enabled
+from roguelite_abyss import is_skin, unlocked_pool
 from yone_105 import AID, CAPTAIN, NORMAL, PASSIVE, apply_yone_105, attach_yone_media_105
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,20 +42,37 @@ class YoneTests(unittest.TestCase):
         self.assertEqual(self.cfg["skill"][CAPTAIN]["pl"][:2], [2, 3])
         self.assertEqual(self.cfg["skill"][PASSIVE]["modCondition"]["event"], "basic_attack")
         self.assertEqual(self.cfg["skill"][PASSIVE]["modCondition"]["relation"], "enemy")
-        # 获取渠道按用户要求暂不接入，先确认没有被顺手塞进卡池。
-        for pool in ("normal", "advanced", "vip"):
-            cards = self.cfg.get("summon_calibration", {}).get("pools", {}).get(pool, {}).get(
-                "qualities", {}).get("orange", {}).get("cards", [])
-            self.assertFalse(any(card.get("id") == AID for card in cards))
         self.assertEqual(self.cfg["avatar"]["A_1144_6"]["name"], "赛娜")
-        for channel in CHANNELS:
-            if channel.startswith("acquisition."):
-                self.assertFalse(channel_enabled(self.cfg, AID, channel))
         self.assertTrue(channel_enabled(self.cfg, AID, "usage.destiny"))
         fresh = copy.deepcopy(self.cfg)
         apply_yone_105(fresh)
         attach_yone_media_105(fresh)
         self.assertEqual(fresh, self.cfg)
+
+    def test_standalone_skin_recruitment_and_abyss_unlock(self):
+        cfg = self.cfg
+        simple = cfg["system_simple"]
+        calibration = cfg["summon_calibration"]
+        self.assertEqual(cfg["avatar"][AID]["hero_category_104"], "skin")
+        self.assertEqual(simple["skin_hero_ids"].count(AID), 1)
+        self.assertIn(AID, calibration["normalization"]["skin_hero_ids"])
+        for pool, channel in (("advanced", "advanced"), ("vip", "activity")):
+            self.assertTrue(channel_enabled(cfg, AID, f"acquisition.summon.{channel}"))
+            cards = calibration["pools"][pool]["qualities"]["orange"]["cards"]
+            senna_weight = next(card["weight"] for card in cards if card["id"] == "A_1144_6")
+            self.assertGreater(senna_weight, 0)
+            self.assertEqual([card["weight"] for card in cards if card["id"] == AID], [senna_weight])
+        normal = calibration["pools"]["normal"]["qualities"]
+        self.assertFalse(any(card["id"] == AID for quality in normal.values() for card in quality["cards"]))
+        activity = cfg["ploy_system_simple"]["extract_avatar"]["activity_pool"]
+        self.assertEqual([row for row in activity if row["aid"] == AID],
+                         [{"kind": "avatar", "aid": AID, "weight": senna_weight}])
+        self.assertIn(AID, simple["vip_daily_pack_pools_105"]["skin_orange"])
+        self.assertNotIn(AID, simple["vip_daily_pack_pools_105"]["ordinary_orange"])
+        self.assertTrue(is_skin(AID, cfg))
+        self.assertIn(AID, simple["roguelite_abyss"]["enemy_skin_orange"])
+        self.assertNotIn(AID, unlocked_pool({}, cfg)[2])
+        self.assertIn(AID, unlocked_pool({"avatars": {AID + "|1": {"aid": AID + "|1"}}}, cfg)[2])
 
     def test_normal_skill_dash_combo_stun_shield_return(self):
         battle, owner, enemies = self.battle()

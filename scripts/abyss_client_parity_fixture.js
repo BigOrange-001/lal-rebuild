@@ -292,6 +292,39 @@ for(const ancient of [false,true]) for(const kind of [21,22,23,24]) {
 console.log('New A affixes: both qualities, penetration, shared delayed admission, purify and RNG thresholds passed.');
 
 {
+ const normalSkill={pl:[0,1]};
+ const snapshots=[
+  {aid:'A_1003_5',instance_id:'A_1003_5|1',hp:1000,hp_max:1000,ap:100,skill:{...normalSkill,abyss_relic_A:{id:11,value:.4}}},
+  {aid:'A_1103_5',instance_id:'A_1103_5|2',hp:1000,hp_max:1000,ap:100,skill:{...normalSkill,abyss_relic_A:{id:11,value:.5}}},
+  {aid:'A_1001_5',instance_id:'A_1001_5|3',hp:1000,hp_max:1000,ap:100,skill:normalSkill}
+ ];
+ const SoundManager={getOnlyExample:()=>({playSound:noop})};
+ Object.assign(GlobalData,{$isExploration:false,$modRuntime:{}});
+ for(const isPve of [true,false]){
+  GlobalData.$isPVE=isPve;
+  const fighters=snapshots.map(data=>Object.assign(unit(data),{id:data.instance_id}));
+  const map={re:null,isLoad:false,team1List:fighters,friendAvatar:null,
+   initByOrgin(reply){
+    this.team1List=reply.data.orgin_team_a.map(data=>{const hero=unit(data);hero.loadAbyssPassives104(data);return hero;});
+   },addRandom:noop,checkOrginTeam:noop,readyFight:noop};
+  /*BATTLE_REPLY*/
+  map.reSend({data:{seed:1,sign:0,orgin_team_a:snapshots.slice().reverse()}});
+  assert.equal(map.team1List===fighters,isPve,'manual PvE keeps its local formation');
+  for(const hero of map.team1List){
+   const enemy=unit({...docs[0].input.team_b[0],team:2});
+   methods.abyssEvents104=[];
+   context={owner:hero,kind:'active',skill:hero.skill0};
+   enemy.injured(10,1,null,2,null,false,hero);
+   context=null;
+   for(let turn=0;turn<3;turn++) enemy.abyssTickDots104();
+   const ticks=methods.abyssEvents104.filter(event=>event.event==='dot_tick').map(event=>event.amount);
+   assert.deepEqual(ticks,({'A_1003_5':[40,40],'A_1103_5':[50,50]})[hero.avatarData.id]||[]);
+  }
+ }
+ console.log('Manual PvE and PvP battle initialization: Ryze and Malzahar each apply two relic poison ticks.');
+}
+
+{
  const own=unit(docs.find(d=>d.kind===27&&!d.ancient).input.team_a[0]);
  const enemy=unit({...docs[0].input.team_b[0],team:2});
  own.hp=500;enemy.hp=50;own.skill0.m_cooldownNum=3;own.abyssNormalCastDepth104=1;

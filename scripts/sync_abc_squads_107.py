@@ -6,8 +6,9 @@ import json
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "client/build.json"
 RECOVERED = {
-    185: "LOL_TeamSet",
-    186: "ItemAvatarForTeam",
+    185: "com.meng52.game.ui.element.LOL_TeamSet",
+    186: "com.meng52.game.ui.element.ItemAvatarForTeam",
+    187: "com.meng52.game.ui.panel.PanelTeamListInfo",
 }
 
 
@@ -32,9 +33,10 @@ def main():
     sync_helpers()
     settings = json.loads(MANIFEST.read_bytes())
     stages = settings["stages"]
-    for index, name in RECOVERED.items():
+    for index, qualified_name in RECOVERED.items():
         if not any(stage["index"] == index for stage in stages):
-            stages.append({"index": index, "class": "com.meng52.game.ui.element." + name,
+            name = qualified_name.rsplit(".", 1)[1]
+            stages.append({"index": index, "class": qualified_name,
                            "source": f"client/src/stages/{index}_{name}.as"})
     for stage in stages:
         stage["source_sha256"] = hashlib.sha256((ROOT / stage["source"]).read_bytes()).hexdigest()

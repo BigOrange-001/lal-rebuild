@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from skin_acquisition_104 import register_orange_skin
+
 AID = 'A_1810_6'
 NORMAL = 'S_98618100_6'
 CAPTAIN = 'S_98618101_6'
@@ -30,13 +32,14 @@ def apply_champion_rakan(document):
     panel = [value for start, end in ((20500, 69865), (1950, 6646), (1100, 3749), (1150, 3919))
              for value in (start, (end - start) / 59)]
     panel.extend([320, 420, NORMAL, CAPTAIN, source['pl'][12], PASSIVE])
-    cfg['avatar'][AID] = dict(
+    hero = dict(
         id=AID, name='冠军-洛', res='MOD_CHAMPION_RAKAN_6', role='功能型',
         info='中近距离功能型英雄，聚敌开团、滑步回援，以羽裳守护队友。', tl=traits, pl=panel,
         skillup=source['skillup'], love=source['love'], stat_profile=copy.deepcopy(source['stat_profile']),
-        modUnitType='hero', ranged_skill=False, hero_category_104='skin', voiceDisabled104=True,
-        test_hero=True, tipTerms105=dict(TIP_TERMS),
+        modUnitType='hero', ranged_skill=False, voiceDisabled104=True, tipTerms105=dict(TIP_TERMS),
     )
+    cfg['avatar'][AID] = hero
+    register_orange_skin(cfg, hero)
 
     def skill(sid, name, icon, warmup, cooldown, info, action, *, growth=(), notes=()):
         base_info = info

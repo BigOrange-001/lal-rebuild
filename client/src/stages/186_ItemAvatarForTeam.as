@@ -10,12 +10,16 @@ package com.meng52.game.ui.element
    import com.meng52.utils.Tools;
    import feathers.controls.renderers.IListItemRenderer;
    import starling.display.Image;
+   import starling.display.Quad;
    import starling.events.Event;
+   import starling.text.TextField;
 
    public class ItemAvatarForTeam extends ItemBase implements IListItemRenderer
    {
 
       public static const W_H_MAX:Number = 104;
+
+      private static const SQUAD_COLORS:Array = [0x7CB5A8,0x93A2D8,0xD193AE];
 
       private var mTLS:int = 0;
 
@@ -53,11 +57,6 @@ package com.meng52.game.ui.element
             this.mTLS = GlobalData.$tempTeamSelectLS;
             this.setAvatar(this.data.id,3);
             this.addChild(this.mAvatar);
-            var squad:int = GlobalData.heroSquadIndex(String(this.data.id));
-            if(squad >= 0 && squad != GlobalData.$tempTeamID)
-            {
-               GlobalFunction.uiText(GlobalData.squadName(squad),16,0xFFE290,"right",78,20,this,1,2);
-            }
             this.visibleMask(false);
             this.visibleTeam(0);
             _loc4_ = GlobalData.$tempTeam;
@@ -108,8 +107,24 @@ package com.meng52.game.ui.element
                this.visibleTeam(_type,_loc6_);
                this.visibleLock(GlobalFunction.checkLock(this.data.id));
             }
+            var squad:int = GlobalData.heroSquadIndex(String(this.data.id));
+            if(squad >= 0) showSquadBadge(squad);
             _loc4_ = null;
          }
+      }
+
+      private function showSquadBadge(squad:int) : void
+      {
+         var background:Quad = new Quad(28,28,0x252630);
+         background.x = W_H_MAX - background.width - 4;
+         background.y = 3;
+         background.alpha = 0.9;
+         background.touchable = false;
+         addChild(background);
+         var label:TextField = GlobalFunction.uiText("ABC".charAt(squad),22,SQUAD_COLORS[squad],
+            "center",background.width,background.height,this,background.x,background.y);
+         label.vAlign = "center";
+         label.bold = true;
       }
 
       override public function onTRIGGERED(param1:Event) : void

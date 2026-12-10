@@ -11,6 +11,7 @@ from champion_rakan_battle import DODGE, SHIELD, SHIELD_PREFIX, charmed, dodge_p
 from combat_math import level_stats
 from gateway import load_game_config
 from manual_ability_sim import SkillCompleteBattle
+from roguelite_abyss import unlocked_pool
 from rune_wars_volibear import AID as VOLIBEAR
 
 
@@ -39,6 +40,29 @@ class ChampionRakanTests(unittest.TestCase):
     @staticmethod
     def rakan_shields(unit):
         return [buff for key, buff in unit['_buffs'].items() if key.startswith(SHIELD_PREFIX)]
+
+    def test_recruitment_matches_other_six_star_skins(self):
+        cfg = self.cfg
+        simple = cfg['system_simple']
+        pools = cfg['summon_calibration']['pools']
+        self.assertEqual(cfg['avatar'][AID]['hero_category_104'], 'skin')
+        self.assertEqual(simple['skin_hero_ids'].count(AID), 1)
+        self.assertFalse(any(card['id'] == AID for row in pools['normal']['qualities'].values()
+                             for card in row['cards']))
+        for pool in ('advanced', 'vip'):
+            with self.subTest(pool=pool):
+                cards = pools[pool]['qualities']['orange']['cards']
+                peer_weight = next(card['weight'] for card in cards if card['id'] == VOLIBEAR)
+                self.assertGreater(peer_weight, 0)
+                self.assertEqual([card['weight'] for card in cards if card['id'] == AID], [peer_weight])
+        activity = cfg['ploy_system_simple']['extract_avatar']['activity_pool']
+        self.assertEqual([row for row in activity if row['aid'] == AID],
+                         [{**next(row for row in activity if row['aid'] == VOLIBEAR), 'aid': AID}])
+        self.assertIn(AID, simple['vip_daily_pack_pools_105']['skin_orange'])
+        self.assertIn(AID, simple['roguelite_abyss']['enemy_skin_orange'])
+        self.assertNotIn(AID, unlocked_pool({}, cfg)[2])
+        iid = AID + '|1'
+        self.assertIn(AID, unlocked_pool({'avatars': {iid: {'aid': iid}}}, cfg)[2])
 
     def test_derived_relic_damage_can_trigger_aid(self):
         for source_tag in ('relic_reflect', 'relic_burst'):

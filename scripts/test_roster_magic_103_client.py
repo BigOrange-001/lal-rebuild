@@ -130,9 +130,9 @@ out.push(unit.magicUpgradeQuote(0,10));console.log(JSON.stringify(out));'''
     def test_ui_refresh_exception_cannot_reject_an_applied_profile_or_block_power_refresh(self):
         for filename in ('002_GlobalFunction.as', '017_GlobalFunction.as', '045_GlobalFunction.as'):
             script = '''const events=[],logs=[],Tools={getElementNum:o=>Object.keys(o).length},trace=v=>logs.push(v);
-const GlobalData={$userData:{avatars:{h:{}},team:[['h']]},$tempTeamPowerTemp:1,$mConfig_avatar:{h:{}},$mConfig_simple:{},
+const GlobalData={$userData:{avatars:{h:{},g:{}},team:[['h'],['g']]},activeSquad:()=>1,$tempTeamPowerTemp:1,$mConfig_avatar:{h:{}},$mConfig_simple:{},
 applyProfileSnapshot:()=>true,rosterSlotCount:()=>1,$mEventDispatcher:{dispatchEventWith:name=>{events.push(name);if(name==='profile_state_sync')throw Error('closed panel');}}};
-const unit={getTeamPower:()=>12345,refreshProfileTopBar:()=>{throw Error('closed top bar');}};
+const unit={getTeamPower:team=>team[0]==='g'?12345:100,refreshProfileTopBar:()=>{throw Error('closed top bar');}};
 '''
             script += method(filename, 'refreshOwnedTeamPower')
             script += method(filename, 'applyProfileStateSync', 'param1')

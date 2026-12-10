@@ -99,9 +99,8 @@ class TestHeroWorkshop(unittest.TestCase):
         self.assertFalse(self.rpc(CLAIM, aid=HERO)["data"]["granted"])
 
     def test_built_in_champion_rakan(self):
-        self.assertEqual(self.workshop_offer(RAKAN), {"aid": RAKAN, "name": "冠军-洛", "claimed": False})
-        self.assertTrue(self.rpc(CLAIM, aid=RAKAN)["data"]["granted"])
-        self.assertTrue(self.workshop_offer(RAKAN)["claimed"])
+        self.assertIsNone(self.workshop_offer(RAKAN))
+        self.assertEqual(self.rpc(CLAIM, aid=RAKAN)["data"]["error_code"], "TestHeroUnavailable")
         self.assertNotIn(RAKAN, daily_orange_pool(self.cfg))
         hero = self.cfg["avatar"][RAKAN]
         self.assertEqual(hero["role"], "功能型")

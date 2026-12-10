@@ -1064,7 +1064,7 @@
       "index": 176,
       "class": "com.meng52.game.module.map.GameMap",
       "source": "client/src/stages/175_GameMap.as",
-      "source_sha256": "3cb52a2c6df8bbd628e81487e9a3a33104fc2c40571da742097ec0525f13cee4"
+      "source_sha256": "ef8d582139c23a1df27ba84ecce3a34dac6ab7094c1a3486e511966e124f4131"
     },
     {
       "index": 177,
@@ -1088,7 +1088,7 @@
       "index": 180,
       "source": "client/src/stages/180_PanelPVEembattle.as",
       "class": "com.meng52.game.ui.panel.PanelPVEembattle",
-      "source_sha256": "9ac42fc9ef32944fe5fdc25b717b1a6dcf8d4173160d9e53ab63c43d698c6672"
+      "source_sha256": "ab0401e78f79d2a3c9dfb12428577bbedf3ae1ee6fc4294851057bf4ee2bdedf"
     },
     {
       "index": 181,

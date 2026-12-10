@@ -417,6 +417,7 @@ package com.meng52.game.ui.panel
       {
          mWaveFormations[mWaveIndex] = GameMap.currentMap.campaignFormation();
          var forms:Array = [];
+         var assist:Object = null;
          var order:Array = mCampaign.order;
          for(var i:int = 0; i < order.length; i++)
          {
@@ -438,11 +439,11 @@ package com.meng52.game.ui.panel
                LayoutUIAnimation.getOnlyExample().popWords(!members[0] ? "本战分队需要上阵队长。" : "本战需要覆盖全部 " + count + " 条路线。");
                return;
             }
+            if(hasHelper && rows && rows[5]) assist = i;
             forms.push(rows);
          }
          if(mWaveIndex != 0) changeCampaignWave(0);
-         GlobalData.$campaignDraft = {cid:mCampaign.stage.id,order:order.concat(),formations:forms,
-            assist:GlobalData.$isNoFriendToPVE ? null : mAssistWave};
+         GlobalData.$campaignDraft = {cid:mCampaign.stage.id,order:order.concat(),formations:forms,assist:assist};
          GlobalData.$mEventDispatcher.dispatchEventWith("stage_game");
       }
 
@@ -937,10 +938,19 @@ package com.meng52.game.ui.panel
          {
             this.mPanelTeamSet.update();
          }
-         if(mCampaign && mWaveFormations[mWaveIndex])
-            GameMap.currentMap.applyCampaignFormation(mWaveFormations[mWaveIndex]);
          this.mPanelTeamSet.x = 15;
          this.setFriendUI();
+         var rows:Array = mCampaign ? mWaveFormations[mWaveIndex] as Array : null;
+         if(rows)
+         {
+            GameMap.currentMap.applyCampaignFormation(rows);
+            var roster:Array = GlobalData.$userData.team[mCampaign.order[mWaveIndex]];
+            for(var slot:int = 0; slot < 5; slot++)
+            {
+               if(roster[slot]) setItemMask(roster[slot],rows[slot] != null);
+            }
+            setItemMask("",rows[5] != null);
+         }
       }
 
       private function onUPDATE_PVE_DRAG(param1:Event) : void
@@ -1181,7 +1191,6 @@ package com.meng52.game.ui.panel
          var _loc7_:Point = null;
          var _loc2_:Avatar = null;
          var _loc3_:Boolean = false;
-         var _loc6_:Array = null;
          var _loc9_:int = 0;
          _loc5_ = param1.getTouch(this);
          var _loc8_:GameMapLayer = GameMapLayer.gl;
@@ -1275,8 +1284,7 @@ package com.meng52.game.ui.panel
                         _loc7_.y = Math.round(Math.min(GameMapConfig.LINE_POS,Math.max((1 - GameMapConfig.MAX_POS_PER) * GameMapConfig.LINE_POS,_loc7_.y)));
                         if(!_loc2_.isOthers && !GlobalData.$abyss104)
                         {
-                           _loc6_ = GlobalData.$userData.as_equips;
-                           _loc2_.setEquips(_loc6_[_loc2_.indexID_s]);
+                           _loc2_.setEquips();
                         }
                         _loc2_.goFight(1,_loc9_,Avatar.getPosPer(_loc7_.y),_loc3_);
                         GameMap.actionDelay = 0;

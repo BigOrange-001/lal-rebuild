@@ -423,14 +423,16 @@ package com.meng52.game.module.map
          GameMapLayer.gl.effectLayer.clear();
          var _loc3_:Number = GameMapConfig.MAX_POS_PER;
          var _loc2_:Number = GlobalData.$userData.lv >= GlobalData.$mConfig_simple.start_lv[1] ? 0 : 0.2;
-         var _loc7_:int = Math.min(param1,team1List.length);
+         var roster:Vector.<Avatar> = campaignPreview ? teamMyList.concat() : team1List;
+         if(campaignPreview && friendAvatar) roster.push(friendAvatar);
+         var _loc7_:int = Math.min(param1,roster.length);
          var _loc8_:int = Math.min(_loc7_,getLaneCount());
          _loc6_ = 0;
          while(_loc6_ < _loc7_)
          {
             team1Offset[_loc6_] = GameMapConfig.sideOffset / 2 - Math.random() * GameMapConfig.sideOffset;
             _loc4_ = _loc6_ < _loc8_ ? _loc6_ : int(Math.random() * getLaneCount());
-            myList[_loc6_] = [team1List[_loc6_].id,_loc4_,Math.round(Math.random() * (_loc3_ - _loc2_) * 100) / 100 + _loc2_];
+            myList[_loc6_] = [roster[_loc6_].id,_loc4_,Math.round(Math.random() * (_loc3_ - _loc2_) * 100) / 100 + _loc2_];
             _loc6_++;
          }
          clearAvatarList(true);
@@ -545,7 +547,8 @@ package com.meng52.game.module.map
                else
                {
                   _loc7_ = int(hasFormationHelper() ? _loc5_ - 1 : _loc5_);
-                  if(_loc9_ < _loc7_)
+                  var isHelper:Boolean = campaignPreview ? friendAvatar != null && _loc9_ == friendAvatar.actionNum : _loc9_ == _loc7_;
+                  if(!isHelper)
                   {
                      _loc2_ = getSameAvatar(_loc8_[0]);
                      if(!_loc2_)
@@ -555,7 +558,7 @@ package com.meng52.game.module.map
                      _loc2_.setEquips();
                      _loc2_.setDestinyAndDN();
                   }
-                  else if(_loc9_ == _loc7_)
+                  else
                   {
                      _loc2_ = friendAvatar;
                   }
@@ -1452,7 +1455,7 @@ package com.meng52.game.module.map
          }
          _obj = {};
          _team = ["","","","","",""];
-         if(myList.length > 0)
+         if(myList.length > 0 && !campaignPreview)
          {
             if(GlobalData.$isPVE && hasFormationHelper() && !GlobalData.$isExtreme)
             {
@@ -2557,30 +2560,38 @@ package com.meng52.game.module.map
       public function campaignFormation() : Array
       {
          var result:Array = [null,null,null,null,null,null];
-         for(var i:int = 0; i < myList.length; i++)
+         for each(var hero:Avatar in teamMyList)
          {
-            var row:Array = myList[i] as Array;
-            if(!row || i >= team1List.length) continue;
-            var hero:Avatar = team1List[i];
-            if(hero == friendAvatar && hasFormationHelper())
-               result[5] = row.concat(GlobalData.$tempHelpAvatar.uid,GlobalData.$tempHelpAvatar.isF);
-            else if(hero.indexID_s >= 0 && hero.indexID_s < 5)
-               result[hero.indexID_s] = row.concat();
+            var row:Array = myList[hero.actionNum] as Array;
+            if(row) result[hero.indexID_s] = row.concat();
+         }
+         if(friendAvatar)
+         {
+            var helper:Array = myList[friendAvatar.actionNum] as Array;
+            if(helper) result[5] = helper.concat(GlobalData.$tempHelpAvatar.uid,GlobalData.$tempHelpAvatar.isF);
          }
          return result;
       }
 
       public function applyCampaignFormation(rows:Array) : void
       {
-         if(!rows) return;
-         var compact:Array = [];
-         for each(var row:Array in rows) if(row) compact.push(row.slice(0,3));
-         if(!compact.length) return;
-         myList = compact;
+         myList = [];
+         // Keep actionNum aligned with the full roster's drag renderers.
+         for each(var hero:Avatar in teamMyList)
+         {
+            var row:Array = rows[hero.indexID_s] as Array;
+            myList[hero.actionNum] = row ? row.slice(0,3) : null;
+            if(!row) hero.line = -1;
+         }
+         if(friendAvatar)
+         {
+            var helper:Array = rows[5] as Array;
+            myList[friendAvatar.actionNum] = helper ? [friendAvatar.id,helper[1],helper[2]] : null;
+            if(!helper) friendAvatar.line = -1;
+         }
          clearAvatarList(true);
          initAvatar();
-         for(var i:int = 0; i < team1List.length; i++) team1List[i].actionNum = i;
-         for(i = 0; i < getLaneCount(); i++) autoPos(i);
+         for(var i:int = 0; i < getLaneCount(); i++) autoPos(i);
       }
 
       public function showCampaignTransition() : void

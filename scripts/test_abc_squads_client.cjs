@@ -32,7 +32,7 @@ const run = (source) => vm.runInContext(source, context);
 run(extractMethods('001_GlobalData.as', ['normalizeAbyssSlots104', 'heroSquadIndex', 'equippedSquadIndex']));
 run(extractMethods('170_GlobalFunction.as', ['isEquipUsedByOtherSquad', 'getHeroSquadIndex', 'changeDNteam']));
 run(extractMethods('180_PanelPVEembattle.as', ['coversCampaignLanes', 'startCampaign']));
-run(extractMethods('175_GameMap.as', ['applyCampaignFormation']));
+run(extractMethods('175_GameMap.as', ['applyCampaignFormation', 'campaignFormation']));
 run(`
     var $userData = {
         attrs: { team_num: 1 },
@@ -110,16 +110,44 @@ assert.equal(run('savedNodes[2][1]'), 'g');
 assert.equal(run('changeDNteam("3","a")'), false);
 
 run(`
+    $userData.team = [['a','b'], ['c','d','e'], ['f','g']];
+    mWaveIndex = 0;
+    GlobalData.$isNoFriendToPVE = false;
+    mWaveFormations[1] = [['c',0,.2],['d',1,.2],['e',2,.2]];
+    startCampaign();
+`);
+assert.equal(run('dispatches.length'), 2);
+assert.equal(run('GlobalData.$campaignDraft.assist'), null);
+
+run(`
     var myList = [];
-    var team1List;
-    function clearAvatarList() { team1List = []; }
-    function initAvatar() { team1List = [{id:"a",actionNum:0}, {id:"e",actionNum:2}]; }
+    var teamMyList = [
+        {id:"a",indexID_s:0,actionNum:0},
+        {id:"b",indexID_s:1,actionNum:1},
+        {id:"e",indexID_s:2,actionNum:2}
+    ];
+    var mArr_drag = ['a','b','e','helper'];
+    var friendAvatar = {id:"helper",actionNum:3};
+    GlobalData.$tempHelpAvatar = {uid:"account",isF:1};
+    var rendered = [];
+    function clearAvatarList() { rendered = []; }
+    function initAvatar() { rendered = myList.filter(Boolean).map(row => row[0]); }
     function getLaneCount() { return 2; }
     function autoPos() {}
-    applyCampaignFormation([["a",0,.2], null, ["e",1,.2]]);
-    myList[team1List[1].actionNum] = ["e",0,.35];
+    applyCampaignFormation([["a",0,.2], null, ["e",1,.2], null, null, null]);
+    var restoredWithoutHelper = campaignFormation();
+    var restoredUnits = rendered.join(",");
+    // Native dragging uses actionNum both for the renderer and the board row.
+    var surviving = teamMyList[2];
+    var dragged = mArr_drag[surviving.actionNum];
+    myList[surviving.actionNum] = [dragged,0,.35];
 `);
-assert.equal(run('myList.length'), 2);
-assert.equal(run('myList[1][0]'), 'e');
-assert.equal(run('myList[1][2]'), .35);
+assert.equal(run('restoredUnits'), 'a,e');
+assert.equal(run('restoredWithoutHelper[5]'), null);
+assert.equal(run('myList[1]'), null);
+assert.equal(run('dragged'), 'e');
+assert.equal(run('campaignFormation()[2][2]'), .35);
+run('applyCampaignFormation([["a",0,.2],null,["e",1,.2],null,null,["helper-card",1,.2,"account",1]]);');
+assert.equal(run('rendered.join(",")'), 'a,e,helper');
+assert.equal(run('campaignFormation()[5].join(",")'), 'helper,1,0.2,account,1');
 console.log('ABC equipment mirrors, campaign requests, Destiny transfers, and restored formations passed.');

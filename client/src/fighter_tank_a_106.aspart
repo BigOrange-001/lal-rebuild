@@ -122,7 +122,9 @@
          {
             case "six_fta_trynd_n":
                primary = sixStarLane105(reach,true)[0] as Avatar;
-               if(!abilityDash(primary)) return false;
+               if(!primary) return false;
+               if(hp>hpMax*.5) {hp-=int(hp*.15);queueVitalBar104();}
+               if(!abilityDash(primary)) return true;
                fxPulse104("ft_trynd_spin",primary);
                if(attack)
                {
@@ -334,7 +336,7 @@
             {
                var slash:Number = Number(state.base) + Number(state.stack) * int(state.stacks);
                fxPulse104("ft_trynd_finale");
-               resolveAreaImpact106(sixStarLane105(300,false,true),function(foe:Avatar):void {
+               resolveAreaImpact106(sixStarLane105(380,false,true),function(foe:Avatar):void {
                   ftHit106(foe,slash,1,"FX_FT_TRYND_END");
                });
                ftFixedHeal106(hpMax * Number(state.heal));

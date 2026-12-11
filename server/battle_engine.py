@@ -1811,7 +1811,14 @@ class ReferenceBattle:
             self._reline(attacker, attacker['line'], edge)
         manual_seen=any(isinstance(a,list) and a and a[0]=='manual_ability' for a in actions)
         settled=False
-        for index, action in enumerate(actions):
+        row = self._config.get('skill',{}).get(skill.get('skid'),{})
+        first = 0
+        if row.get('adjustedCast107') and hasattr(self,'six_star_lane'):
+            from hero_adjustment_battle_107 import execute
+            if not execute(self,attacker,skill,row['adjustedCast107']): return False
+            first = row['adjustedActionCount107']
+            settled = True
+        for index, action in enumerate(actions[first:],start=first):
             if self._skill_motion_interrupted(attacker):
                 return True
             if not isinstance(action, list) or not action:

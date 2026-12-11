@@ -84,6 +84,7 @@
          rangedOpening106();
          sennaOpening();
          voliOpening();
+         if(avatarData.id=="A_1310_6" && !abilityState.overloadGranted) {abilityState.overloadGranted=true;abilityState.overload=3;addPurifyCharges(1);}
       }
 
       public function ftCastInterrupted106() : Boolean

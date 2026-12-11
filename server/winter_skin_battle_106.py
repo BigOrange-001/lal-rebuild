@@ -119,7 +119,7 @@ def event(battle, owner, name, target, overflow):
                     battle._remove_buff(unit, 'shield')
                     battle._add_buff(unit, 'curse', 1, source=owner)
                 else:
-                    battle._native_damage(owner, unit, battle._true_skill_coefficient(1.2), 3)
+                    battle._native_damage(owner, unit, battle._true_skill_coefficient(2.4), 3)
                     if unit['hp'] > 0:
                         battle._add_buff(unit, 'silence', 2, source=owner)
         elif name == 'healed' and overflow and has_passive(owner,'dec_fiddle_p') and not state.get('fiddle_sharing'):
@@ -220,7 +220,10 @@ def tour_cast(battle, owner, kind, skill):
             return True
         battle._native_damage(owner,target,battle._true_skill_coefficient(coefficient(skill,4,1)),3)
     if target['hp']>0:
-        battle._check_move(target,True,500,forced=True)
+        from hero_adjustment_battle_107 import pull
+        front = battle.six_star_lane(owner, front=True)
+        if front:
+            pull(battle, owner, target, 500, front[0])
         if kind=='dec_idol_n':
             battle._strip_earliest_good(target)
             battle._strip_earliest_good(target)

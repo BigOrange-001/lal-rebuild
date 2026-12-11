@@ -97,7 +97,7 @@ class WinterSkinTests(unittest.TestCase):
                 self.assertGreater(shield.value,0)
             self.assertEqual(sum(u is bear for u in b.a),1)
 
-    def test_white_opening_checks_purify_and_uses_lowest_ratio_in_lane(self):
+    def test_white_opening_requires_ready_normal_and_a_cursed_enemy_in_lane(self):
         b=self.battle(1227)
         owner=b.a[0]
         front,target,remote=b.b
@@ -106,7 +106,10 @@ class WinterSkinTests(unittest.TestCase):
         owner['_skill_cd_b']=-1
         b.add_purify_charges(owner,1)
         self.assertFalse(b._use_turn_start_passive(owner,b.b))
-        b._remove_buff(owner,'purify')
+        b._add_buff(target,'curse',2,source=owner)
+        owner['_skill_cd']=1
+        self.assertFalse(b._use_turn_start_passive(owner,b.b))
+        owner['_skill_cd']=-1
         self.assertTrue(b._use_turn_start_passive(owner,b.b))
         self.assertLess(target['hp'],400000)
         self.assertEqual(front['hp'],800000)

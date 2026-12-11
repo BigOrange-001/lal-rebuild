@@ -97,6 +97,13 @@ def blend_panel(template, original, premium=1):
                  for base, value, headroom in zip(template, authored, room, strict=True))
 
 
+EXACT_PANELS = {
+    1053: ('juggernaut', (22500, 2150, 1480, 1420)),
+    1086: ('battle_mage', (21500, 1880, 1420, 1450)),
+    1811: ('skirmisher', (17500, 2329, 1120, 1060)),
+}
+
+
 def apply_panel_balance(document, authored_avatars):
     cfg = document['cfg']
     if cfg.get('panel_balance_106'):
@@ -108,15 +115,20 @@ def apply_panel_balance(document, authored_avatars):
             continue
         number = int(aid[2:-2])
         role = ROLES.get(number)
+        exact = EXACT_PANELS.get(number)
+        if exact:
+            role = exact[0]
         if not role or row.get('modUnitType') == 'summon':
             continue
         panel = row['pl']
         original = authored_avatars.get(aid, panel)
         skin = (1201 <= number <= 1228 and number != 1205) or 1309 <= number <= 1311 or 1801 <= number <= 1806
-        values = blend_panel(PANELS[role], tuple(original[i] for i in SLOTS), 1.03 if skin else 1)
+        values = exact[1] if exact else blend_panel(PANELS[role], tuple(original[i] for i in SLOTS), 1.03 if skin else 1)
         for i, value in zip(SLOTS, values, strict=True):
             panel[i:i+2] = [value, round(value/24.5, 9)]
-        if number in SKIN_REWORK_RANGES:
+        if number == 1811:
+            panel[9] = 520
+        elif number in SKIN_REWORK_RANGES:
             panel[9] = SKIN_REWORK_RANGES[number]
         elif number in REACH:
             panel[9] = REACH[number]

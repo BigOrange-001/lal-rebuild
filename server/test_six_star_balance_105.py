@@ -70,8 +70,8 @@ class SixStarBalanceTests(TestCase):
             (1018,10,0,4,.5), (1018,13,0,4,.5), (1018,13,0,5,.7),
             (1019,10,3,1,.22), (1019,10,3,2,.66), (1019,13,0,4,1),
             (1020,10,3,1,3), (1021,10,1,1,1.45), (1021,10,2,2,.15), (1021,11,3,1,3.25),
-            (1021,13,0,5,1.5), (1022,11,0,4,1.5), (1022,11,0,5,1.25), (1022,13,0,4,3000),
-            (1023,10,0,4,2), (1023,13,0,4,1.25),
+            (1021,13,0,5,1.5), (1022,11,0,4,2.8), (1022,11,0,5,1.4), (1022,13,0,4,3000),
+            (1023,10,0,4,2.2), (1023,13,0,4,1.35),
             (1025,10,0,4,.25), (1025,10,0,5,7), (1025,11,0,4,8), (1025,13,0,4,2.5),
         ]
         for ident, slot, action, field, value in endpoints:
@@ -87,7 +87,7 @@ class SixStarBalanceTests(TestCase):
             (1012,10):(1,2), (1012,11):(0,3), (1012,13):(0,0), (1013,11):(2,2), (1013,13):(0,5),
             (1015,10):(0,3), (1015,11):(0,0), (1015,13):(0,0), (1016,10):(1,1), (1016,13):(0,0),
             (1017,10):(0,2), (1018,13):(0,0), (1020,10):(1,2), (1021,13):(0,0),
-            (1022,10):(1,1), (1022,11):(0,0), (1025,10):(0,3), (1025,11):(2,2),
+            (1022,10):(1,1), (1022,11):(1,2), (1025,10):(0,3), (1025,11):(2,2),
         }
         for key, value in timing.items():
             with self.subTest(hero=key[0],slot=key[1]):
@@ -131,14 +131,18 @@ class SixStarBalanceTests(TestCase):
             (1124,10,0,4,.60), (1124,11,0,4,8), (1125,10,0,4,1.2), (1125,11,0,4,5.5),
             (1126,11,1,3,.8), (1126,11,8,1,1.25), (1128,10,3,4,.8), (1128,11,0,1,1),
             (1136,11,0,4,.95), (1214,10,0,4,3), (1214,11,0,4,2.75), (1214,13,0,4,1.7),
-            (1223,10,4,1,.95), (1223,13,0,12,.85), (1227,10,0,12,1), (1227,13,0,5,3),
+            (1223,10,0,4,1.1), (1227,10,2,5,1.813), (1227,13,0,5,2.6),
             (1998,10,0,1,1.65), (1998,11,1,1,6), (1998,11,3,1,.75),
         )
         for aid, slot, i, j, number in endpoints:
             with self.subTest(aid=aid, slot=slot, action=i, field=j):
                 self.assertAlmostEqual(self.snapshot(aid, slot)['skills'][i][j], number)
                 if slot == 10:
-                    self.assertAlmostEqual(self.snapshot(aid, slot, 1)['skills'][i][j], number/2)
+                    low = .907 if aid == 1227 else number/2
+                    self.assertAlmostEqual(self.snapshot(aid, slot, 1)['skills'][i][j], low)
+        self.assertEqual(self.snapshot(1223,13)['skills'][0][1], 'dec_hunter_p')
+        for level in (1,10):
+            self.assertAlmostEqual(self.snapshot(1227,level=level)['skills'][0][12],.75)
 
     def test_reaction_annie_global_and_mixed_burn_layers(self):
         self.assertAlmostEqual(self.snapshot(1029)['skills'][0][2], .65)
@@ -246,23 +250,21 @@ class SixStarBalanceTests(TestCase):
         self.assertEqual((battle._get_de_ph(owner), battle._get_de_ma(owner)),
                          (owner_before[0]+200, owner_before[1]+100))
 
-    def test_reaction_evelynn_target_gate_and_no_normal_dash(self):
+    def test_evelynn_targets_lowest_health_in_lane_and_retreats_after_cast(self):
         battle, owner, foes = self.arena(1033, [(0,1200,100000), (0,700,52000),(1,1100,100)])
-        self.assertFalse(self.cast(battle, owner, 'leader_skill'))
         self.assertTrue(self.cast(battle, owner))
         self.assertEqual(owner['pos'], 1700)
         self.assertEqual(foes[0]['hp'], 100000)
         self.assertLess(foes[1]['hp'], 52000)
-        foes[1]['hp'] = 40000
-        self.assertFalse(self.cast(battle, owner, 'leader_skill'))
-        foes[1]['hp'] = 39999
-        owner['hp'] = 45000
-        with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
-            self.assertTrue(self.cast(battle, owner, 'leader_skill'))
-        self.assertEqual([call.args[2] for call in hit.call_args_list], [9, 2.75])
-        self.assertEqual(owner['hp'], owner['hp_max'])
-        self.assertEqual(owner['pos'], 3000)
-        self.assertIsNotNone(battle._buff(foes[0], 'silence'))
+        for hp,ratio,position in ((40000,4.5,2100),(39999,9,2500)):
+            foes[1]['hp'] = hp
+            owner['hp'] = 45000
+            with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
+                self.assertTrue(self.cast(battle, owner, 'leader_skill'))
+            self.assertEqual([call.args[2] for call in hit.call_args_list], [ratio, 2.75])
+            self.assertEqual(owner['hp'], owner['hp_max'])
+            self.assertEqual(owner['pos'], position)
+            self.assertIsNotNone(battle._buff(foes[0], 'silence'))
         self.assertEqual(foes[2]['hp'], 100)
 
     def test_reaction_elise_protection_and_execution(self):
@@ -699,7 +701,7 @@ class SixStarBalanceTests(TestCase):
         b, owner, enemies = self.arena(1023, [(0,1490,100000),(0,1800,100000)])
         self.assertTrue(self.cast(b,owner))
         self.assertEqual(enemies[1]['hp'],100000)
-        self.assertFalse(enemies[0].get('_manual_dots'))
+        self.assertEqual(len(enemies[0]['_manual_dots']),1)
         self.assertTrue(self.cast(b,owner))
         self.assertEqual(len(enemies[0]['_manual_dots']),1)
 
@@ -740,7 +742,7 @@ class SixStarBalanceTests(TestCase):
             (1008,10):(1,1), (1008,11):(2,0), (1024,10):(0,1), (1024,11):(2,2),
             (1026,10):(1,2), (1026,11):(2,2), (1130,10):(0,1), (1130,11):(2,3),
             (1131,10):(1,2), (1131,11):(2,2), (1132,11):(3,3), (1133,10):(0,3),
-            (1133,11):(0,4), (1135,10):(2,1), (1135,11):(3,2), (1142,10):(0,1),
+            (1133,11):(0,4), (1135,10):(1,1), (1135,11):(2,2), (1142,10):(0,1),
         }
         for key, value in expected.items():
             with self.subTest(hero=key[0],slot=key[1]):

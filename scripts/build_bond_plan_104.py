@@ -178,8 +178,10 @@ def build():
                 keys = ['hp','de_ph','de_ma'] if style in ('guard','banner') else ['ap','hp'] if style in ('light','tide') else ['ap']
                 budget = {2:.28,3:.40,4:.52,5:.64}[n]
                 benefits[family] = {'stats': {key: budget / len(keys) for key in keys}}
-        values_only = name == '赏金猎团'
-        if values_only:
+        values_only = name in ('赏金猎团', '暗夜追猎')
+        if name == '暗夜追猎':
+            benefits[families[0]] = {'stats': {'ap': .24}}
+        elif name == '赏金猎团':
             benefits[families[0]] = {'skill_rate': .44, 'passive_skill_rate': .44}
         if name == '武道争锋':
             # Yi has no orange card: use the quality-independent panel budget.
@@ -218,13 +220,6 @@ def customize_rework(bond, hero):
         put('captain','光盾壁垒', [['damage',4.8,1,slash],['caster_hp_shield',.4,2,shield],['purify',1,'FX60_PURIFY']],
             ['enemy_lane_frontmost','ally_all_lowest_hp_ratio','ally_all_lowest_hp_ratio'],[3,3,3],
             '对本路3名敌人造成480%攻击物伤；为全场生命比例最低的3名友军净化并赋予施法者40%最大生命护盾2回合。',[2,3,9999,0,99,1])
-    elif hero==1023:
-        put('normal','割喉追猎', [['dispel_good',1,'FX60_PURIFY'],['damage',3.6,1,slash],['stat_flat','flee',1500,1,'FX60_HIT']],
-            ['enemy_global_lowest_hp_ratio_hero','enemy_global_lowest_hp_ratio_hero','ally_self'],[1,1,1],
-            '跨路锁定最低生命比例英雄，驱散其增益后造成360%攻击物伤；自身闪避+1500持续1回合。强化每级伤害+36%。',[0,2,9999,0,0,1],[[1,1,.36]])
-        put('captain','群鸦刃幕', [['sunder_percent',0,1,.35,2,'FX60_SUNDER'],['locked_combo_group',3,4,1.5,1,0,slash]],
-            ['enemy_global_highest_attack_hero','enemy_global_highest_attack_hero'],[3,3],
-            '跨路压制攻击最高的3名英雄，先降低35%双防2回合，再逐人四连击，每击150%攻击物伤。专克多核心后排。',[2,3,9999,0,99,1])
     elif hero==1139:
         put('normal','灵链救赎', [['cure',1.8,heal],['purify',1,'FX60_PURIFY'],['caster_hp_shield',.15,2,shield]],
             ['ally_all_lowest_hp_ratio']*3,[2]*3,

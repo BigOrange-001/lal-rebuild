@@ -34,6 +34,13 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
         action = skill['skills'][0]
         ratio = action[4]
         state = self.state(owner)
+        if kind == 'six_adjust_karthus_n':
+            foes = self.six_star_lane(owner,600,front=True)
+            if not foes: return False
+            group = [foes[0], *self.six_next_radius(owner,foes[0],200,3,(foes[0],))]
+            factor = self.equipment_part(skill,'isolated_hit',2) if len(group)==1 else 1
+            for foe in group: self._native_damage(owner,foe,ratio*factor,2)
+            return True
         if kind == 'six_yi_c':
             self._remove_buff(owner, 'weak')
             self._add_buff(owner, 'strong', 2, ratio)
@@ -83,16 +90,21 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
                 self.control(owner, primary, 'stun', 1)
                 self._native_damage(owner, primary, ratio, 2)
             else:
-                self._check_move(owner, False, 300)
-                self._check_move(primary, True, 500, forced=True)
+                from hero_adjustment_battle_107 import pull
+                if any(abs(u['pos']-owner['pos'])<=500 for u in targets): self._check_move(owner,False,300)
+                pull(self,owner,primary,500,targets[0])
                 self._native_damage(owner, primary, ratio, 2)
+                if primary['hp']>0: self.control(owner,primary,'charm',2,.25)
                 for target in [u for u in targets if u is not primary][:2]:
                     self._native_damage(owner, target, action[5], 2)
         elif kind == 'six_talon_n':
+            primary = max((u for u in targets if self.hero(u)),key=self._get_damage,default=targets[0])
+            reach = abs(primary['pos']-owner['pos'])
             for coefficient in action[4:6]:
-                for target in targets:
-                    if target['hp'] > 0:
-                        self._native_damage(owner, target, coefficient, 1)
+                if primary['hp']>0: self._native_damage(owner,primary,coefficient,1)
+            for target in targets:
+                if target is not primary and abs(target['pos']-owner['pos'])<=reach:
+                    self._native_damage(owner,target,ratio/2,1)
         elif kind == 'six_caitlyn_n':
             primary = targets[0]
             self._check_move(owner, False, 500)
@@ -230,7 +242,7 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
                     self.six_star_bleed(owner, target, action[4], action[5])
             elif kind == 'six_talon_p' and ctx['kind'] == 'active' and ctx.get('six_slot') != 'skillB':
                 key = (owner['_owner_token'], 'talon_hits')
-                hits = (self.state(target).get(key, 0)+1) % 3
+                hits = (self.state(target).get(key, 0)+1) % 2
                 self.state(target)[key] = hits
                 if not hits:
                     self._add_manual_skill_dot(target, (owner['_owner_token'], 'talon'), 'bleed',

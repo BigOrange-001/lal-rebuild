@@ -121,8 +121,12 @@ class SixStarFtaBattle:
         ctx = self._context(owner)
         if kind == 'six_fta_trynd_n':
             foes = self.six_star_lane(owner, abs(skill['pl'][2]), front=True)
-            if not foes or not self.dash(owner, foes[0]):
+            if not foes:
                 return False
+            if owner['hp'] > owner['hp_max'] * .5:
+                owner['hp'] -= int(owner['hp'] * .15)
+            if not self.dash(owner, foes[0]):
+                return True
             targets = self.six_fta_group(owner, foes[0], 250, 3)
             if ctx is not None:
                 ctx['fta_trynd_spinning'] = True
@@ -395,7 +399,7 @@ class SixStarFtaBattle:
                 if allow_actions and owner.get('hp', 0) > 0:
                     ratio = undying['base_ratio'] + undying['stack_ratio'] * stacks
                     with self.context(owner, 'active'):
-                        for foe in self.six_star_lane(owner, 300, forward=True):
+                        for foe in self.six_star_lane(owner, 380, forward=True):
                             if owner['hp'] > 0 and foe['hp'] > 0:
                                 self._native_damage(owner, foe, ratio, 1)
                     self.six_fta_heal(owner, owner['hp_max'] * undying['heal_ratio'])

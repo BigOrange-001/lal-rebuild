@@ -267,6 +267,8 @@ def build_static_config(path):
  # Last: mechanic names are matched against the final skill texts.
  from hero_mechanic_terms_105 import apply_hero_mechanic_terms
  apply_hero_mechanic_terms(document)
+ from hero_adjustments_107 import apply_hero_adjustments
+ apply_hero_adjustments(document)
  from hero_active_quality_106 import synchronize_five_star_kits
  synchronize_five_star_kits(document)
  from skin_reworks import apply_skin_reworks

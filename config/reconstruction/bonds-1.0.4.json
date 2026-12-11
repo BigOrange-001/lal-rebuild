@@ -379,7 +379,11 @@
         "A_1033"
       ],
       "benefits": {
-        "A_1023": {},
+        "A_1023": {
+          "stats": {
+            "ap": 0.24
+          }
+        },
         "A_1010": {
           "secondary": [
             "flee",
@@ -393,100 +397,6 @@
           "stats": {
             "ap": 0.52
           }
-        }
-      },
-      "focus": "A_1023",
-      "mechanism": {
-        "normal": {
-          "replace": true,
-          "name": "割喉追猎",
-          "actions": [
-            [
-              "dispel_good",
-              1,
-              "FX60_PURIFY"
-            ],
-            [
-              "damage",
-              3.6,
-              1,
-              "FX60_SLASH_COMBO"
-            ],
-            [
-              "stat_flat",
-              "flee",
-              1500,
-              1,
-              "FX60_HIT"
-            ]
-          ],
-          "policies": [
-            "enemy_global_lowest_hp_ratio_hero",
-            "enemy_global_lowest_hp_ratio_hero",
-            "ally_self"
-          ],
-          "caps": [
-            1,
-            1,
-            1
-          ],
-          "info": "跨路锁定最低生命比例英雄，驱散其增益后造成360%攻击物伤；自身闪避+1500持续1回合。强化每级伤害+36%。",
-          "pl": [
-            0,
-            2,
-            9999,
-            0,
-            0,
-            1
-          ],
-          "upgrades": [
-            [
-              1,
-              1,
-              0.36
-            ]
-          ]
-        },
-        "captain": {
-          "replace": true,
-          "name": "群鸦刃幕",
-          "actions": [
-            [
-              "sunder_percent",
-              0,
-              1,
-              0.35,
-              2,
-              "FX60_SUNDER"
-            ],
-            [
-              "locked_combo_group",
-              3,
-              4,
-              1.5,
-              1,
-              0,
-              "FX60_SLASH_COMBO"
-            ]
-          ],
-          "policies": [
-            "enemy_global_highest_attack_hero",
-            "enemy_global_highest_attack_hero"
-          ],
-          "caps": [
-            3,
-            3
-          ],
-          "info": "跨路压制攻击最高的3名英雄，先降低35%双防2回合，再逐人四连击，每击150%攻击物伤。专克多核心后排。",
-          "pl": [
-            2,
-            3,
-            9999,
-            0,
-            99,
-            1
-          ],
-          "upgrades": null
         }
       }
     },

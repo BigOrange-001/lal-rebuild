@@ -88,10 +88,8 @@ class SixStarNextBattle:
             targets = self.six_star_lane(owner, 600)
             if not targets or not self.dash(owner, targets[0]):
                 return False
-            if not state.get('next_graves_basic'):
-                state['next_graves_basic'] = a[5]
-                for stat in ('de_ph', 'de_ma'):
-                    owner[stat] += int(owner[stat]*a[4])
+            state['next_graves_basic'] = state.get('next_graves_basic',0)+a[5]
+            self._add_manual_battle_stack(owner,'defense',a[4],-1)
             self._basic_attack(owner, targets[0])
         elif kind == 'six_next_shyvana_c':
             targets = self.opponents(owner) if state.get('next_dragon') else foes
@@ -142,7 +140,7 @@ class SixStarNextBattle:
             if not foes:
                 return False
             team = self._team_number(owner)
-            self._reline(owner, owner['line'], 0 if team == 1 else self._LINE_POS)
+            if not self.dash(owner,foes[0]): return False
             anchor = owner['pos'] + (-200 if team == 1 else 200)
             hits = 1
             for target in foes:
@@ -370,7 +368,7 @@ class SixStarNextBattle:
         if not self.six_next_passive(owner, 'karthus') or state.get('next_last_cast') or not owner.get('skill'):
             return
         allies = owner.get('_team', [])
-        if not any(u is not owner and u['line']==owner['line'] and u['hp']>0 for u in allies):
+        if not any(u is not owner and u['hp']>0 and self.hero(u) for u in allies):
             return
         state['next_last_cast'] = True
         self.six_next_interrupt(owner)
@@ -427,6 +425,9 @@ class SixStarNextBattle:
                 if (direct and ctx['kind']=='basic' and not ctx.get('six_derived')
                         and not ctx.get('six_next_lunar')
                         and (passive := self.six_next_passive(source, 'diana'))):
+                    if not ctx.get('lunar_cooldown'):
+                        self._tick_slot_cd(source,'_skill_cd')
+                        ctx['lunar_cooldown'] = True
                     ctx['six_next_lunar'] = True
                     try:
                         defenses = self._get_de_ph(source)+self._get_de_ma(source)

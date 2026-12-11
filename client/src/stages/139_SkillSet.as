@@ -902,6 +902,7 @@ package com.meng52.game.module.skill
       {
          if(!avatar || (avatar.hp <= 0 && (!modEventContext || modEventContext.event != "death")) || !GameMap.currentMap || !skills || skills.length == 0) return false;
          var row105:Object=GlobalData.$mConfig_skill[skillSetData.id];
+         if(row105 && row105.adjustedCast107) return avatar.adjustedReady107(String(row105.adjustedCast107),getCastRange());
          if(row105 && (row105.sixStarShenTeleport105 || row105.sixStarAdvance105 ||
             row105.sixStarTurret105 && skills[0][0]=="summon_turret" && skills[1] && skills[1][0]=="damage")) return true;
          if(isModEffectSequence())
@@ -1359,6 +1360,12 @@ package com.meng52.game.module.skill
          }
          GameMap.actionDelay += 0.5 / 2;
          _loc14_ = 0;
+         if(captainRow && captainRow.adjustedCast107)
+         {
+            _loc4_ = avatar.adjustedCast107(String(captainRow.adjustedCast107),this);
+            if(!_loc4_) return false;
+            _loc14_ = int(captainRow.adjustedActionCount107);
+         }
          while(_loc14_ < skills.length && !wholeAttack.ftMoveInterrupted106)
          {
             var nativeNodeRow:Object = GlobalData.$mConfig_skill[skillSetData.id];

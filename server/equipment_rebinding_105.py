@@ -96,6 +96,7 @@ def rebind_six_star_components(cfg, plan):
 # (hero, equipment, slot, component, action index, expected action, path, output share)
 # Shares below one keep a focused hit or secondary effect within the original budget.
 SIX_STAR_REDESIGNS = (
+    ('A_1310_6', 'E_4020_6', 'normal', '钢铁冲击首轮飞弹伤害', 0, 'damage', (1,), 1/3),
     ('A_1311_6', 'E_1032_6', 'captain', '龟派气功冲击波伤害', 0, 'six_ranged_super_wukong_c', (4,), .8),
     ('A_1053_6', 'E_5001_5', 'normal', '快速拔枪的普攻增伤幅度', 0, 'six_next_graves_n', (5,), 1),
     ('A_1119_6', 'E_1001_6', 'normal', '疾风斩第二段伤害', 2, 'damage', (1,), .56),

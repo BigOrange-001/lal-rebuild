@@ -888,26 +888,7 @@
             "damage"
           ],
           "info": "《飞叶联动》：飞叶回收段伤害提高16%。",
-          "reworks": {
-            "割喉追猎": {
-              "index": 1,
-              "path": [
-                1
-              ],
-              "part": "割喉追猎斩击伤害",
-              "strength": 0.1142857142857143,
-              "benefit_share": 0.7,
-              "benefit_curve": 1,
-              "skill_budget": 0.08,
-              "signature": [
-                "dispel_good",
-                "damage",
-                "stat_flat"
-              ],
-              "operator": "damage",
-              "info": "《割喉追猎》：割喉追猎斩击伤害提高11.43%。"
-            }
-          }
+          "reworks": {}
         },
         {
           "slot": "captain",
@@ -930,25 +911,7 @@
             "damage"
           ],
           "info": "《真·暗影袭》：暗影袭弹射伤害提高17.14%。",
-          "reworks": {
-            "群鸦刃幕": {
-              "index": 1,
-              "path": [
-                3
-              ],
-              "part": "刃幕每段伤害",
-              "strength": 0.15,
-              "benefit_share": 0.8,
-              "benefit_curve": 1,
-              "skill_budget": 0.12,
-              "signature": [
-                "sunder_percent",
-                "locked_combo_group"
-              ],
-              "operator": "locked_combo_group",
-              "info": "《群鸦刃幕》：刃幕每段伤害提高15%。"
-            }
-          }
+          "reworks": {}
         }
       ]
     },

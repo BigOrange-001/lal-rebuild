@@ -35,7 +35,7 @@ class YoneTests(unittest.TestCase):
     def test_config_identity_skills_and_idempotency(self):
         hero = self.cfg["avatar"][AID]
         self.assertEqual((hero["name"], hero["role"], hero["res"]), ("永恩", "战士", "MOD_YONE104"))
-        self.assertEqual((hero["critRateMultiplier104"], hero["critDamageMultiplier104"]), (2.0, 0.9))
+        self.assertEqual((hero["critRateMultiplier104"], hero["critDamageMultiplier104"]), (2.0, 1.0))
         self.assertTrue(hero["voiceDisabled104"])
         self.assertEqual(hero["pl"][10:14], [NORMAL, CAPTAIN, "E_008", PASSIVE])
         self.assertEqual(self.cfg["skill"][NORMAL]["pl"][:2], [0, 2])
@@ -92,13 +92,14 @@ class YoneTests(unittest.TestCase):
         battle, owner, enemies = self.battle(True)
         self.assertTrue(battle._use_skill_slot(owner, enemies, "leader_skill", "_skill_cd_leader"))
         losses = [100000 - enemy["hp"] for enemy in enemies]
-        self.assertGreater(losses[0], losses[1])
+        self.assertGreater(losses[0], 0)
         self.assertGreater(losses[1], 0)
         self.assertEqual(battle._buff(enemies[0], "stun").round, 1)
         self.assertEqual(owner["_skill_cd_leader"], 3)
         # 拉拽应把后排向永恩方向拉近，而不是只结算最前排。
         self.assertGreater(enemies[1]["pos"], 1100)
-        self.assertGreater(enemies[2]["pos"], 800)
+        self.assertEqual(enemies[2]["pos"], 800)
+        self.assertEqual(losses[2], 0)
 
     def test_passive_adds_magic_damage_to_heroes_and_creeps(self):
         for enemy_aid in ("A_1001_6", "A_2001_3"):
@@ -114,7 +115,7 @@ class YoneTests(unittest.TestCase):
                     damage.append(before - enemies[0]["hp"])
                 self.assertGreater(damage[0], damage[1])
 
-    def test_crit_rate_doubled_and_crit_damage_reduced(self):
+    def test_crit_rate_doubled_and_standard_crit_damage(self):
         battle, owner, enemies = self.battle()
         enemy = enemies[0]
         owner["new_4attrs"]["crit"] = 100
@@ -122,14 +123,14 @@ class YoneTests(unittest.TestCase):
         with patch("battle_engine.crit_chance", return_value=0) as chance:
             battle._roll_attack(owner, enemy, guaranteed_hit=True)
         self.assertEqual(chance.call_args.args[0], 200)
-        # 强制暴击后，0.9 的暴击伤害倍率应恰好作用在最终暴击倍数上。
+        # 和使用标准暴击伤害倍率的同一次攻击比较。
         owner["new_4attrs"]["crit"] = 1000000
         enemy["new_4attrs"]["tough"] = 0
         battle.rng.get_random = lambda *args: 0
-        reduced = battle._roll_attack(owner, enemy)
+        actual = battle._roll_attack(owner, enemy)
         owner["critDamageMultiplier104"] = 1
         normal = battle._roll_attack(owner, enemy)
-        self.assertAlmostEqual(reduced / normal, 0.9, places=6)
+        self.assertAlmostEqual(actual, normal, places=6)
 
     def test_media_manifest_and_dispatch(self):
         media = self.cfg["yone_105"]["media"]

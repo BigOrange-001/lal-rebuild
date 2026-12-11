@@ -59,6 +59,7 @@ class SixStarExtendedBattle:
                 return False
             unit = self._spawn_summon(owner, 'A_2019_5', action[4], 3, skill_level=1)
             if unit:
+                self.state(unit)['box_curse'] = True
                 unit['line'], unit['pos'] = origin
                 return True
             return False

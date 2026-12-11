@@ -28,17 +28,16 @@ class SixStarReactionBattle:
             return True
         if kind == 'six_reaction_evelynn_c':
             targets = self.six_star_lane(owner)
-            candidates = [u for u in targets if u['hp'] < u['hp_max']*.4]
-            if not candidates:
+            if not targets:
                 return False
-            target = min(candidates, key=lambda u: (u['hp']/u['hp_max'], self.state(u)['index']))
-            self.six_followup_hit(owner, target, action[4], 2)
+            target = min(targets, key=lambda u: (u['hp']/u['hp_max'], self.state(u)['index']))
+            self.six_followup_hit(owner,target,action[4] if target['hp']<target['hp_max']*.4 or self._has_manual_dot_kind(target,'poison') else action[4]*.5,2)
             for foe in targets:
                 if foe is not target and self.six_followup_hit(owner, foe, action[5], 2):
                     self.control(owner, foe, 'silence', 1)
             if owner['hp'] > 0:
                 owner['hp'] = owner['hp_max']
-                self._check_move(owner, False, self._LINE_POS, forced=True)
+                self._check_move(owner,False,400)
                 self._add_buff(owner, 'purify', 1, source=owner)
             return True
         if kind == 'six_reaction_elise_c':

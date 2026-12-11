@@ -26,7 +26,10 @@ class NextSixStarTests(TestCase):
             foes[0]['pos'] = owner['pos']-distance
             with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
                 battle._basic_attack(owner, foes[0])
-                self.assertAlmostEqual(hit.call_args.args[2], expected)
+                self.assertEqual([(call.args[1]['pos'],call.args[2]) for call in hit.call_args_list
+                                  if call.args[1] is foes[0]], [(foes[0]['pos'],expected)])
+                self.assertEqual(len(hit.call_args_list),sum(foe['line']==owner['line'] and
+                                 abs(foe['pos']-owner['pos'])<=500 for foe in foes))
         self.assertEqual(battle._get_range(owner),500)
         owner['_skill_cd'] = 4
         for _ in range(3):
@@ -84,7 +87,7 @@ class NextSixStarTests(TestCase):
             foes[0]['pos'] = owner['pos'] - distance
             with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
                 battle._basic_attack(owner, foes[0])
-                self.assertAlmostEqual(hit.call_args.args[2], coefficient * 1.704)
+                self.assertAlmostEqual(next(call.args[2] for call in hit.call_args_list if call.args[1] is foes[0]), coefficient * 1.704)
 
     def test_shyvana_transforms_once_and_shields_from_cross_lane_burn(self):
         battle, owner, foes = self.arena(1054)
@@ -206,7 +209,7 @@ class NextSixStarTests(TestCase):
         self.assertIsNone(owner['leader_skill'])
 
     def test_karthus_waits_or_interrupts_and_casts_twice_on_death_once(self):
-        battle, owner, foes = self.arena(1098, allies=[(0,1850,100000)])
+        battle, owner, foes = self.arena(1098, allies=[(1,1850,100000)])
         self.assertTrue(self.fixture.cast(battle,owner,'leader_skill'))
         self.assertTrue(all(f['hp']==100000 for f in foes))
         battle._add_buff(owner,'silence',1,source=foes[0])

@@ -875,6 +875,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         finally:state.update(cat_busy=False,cat_pending=0)
 
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1):
+        if self.state(unit).get('fta_trynd_undying') and kind=='stun': return
         if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
         if mundo.intercept_control(self, unit, kind):return
         if voli.intercept_control(self, unit, kind):return
@@ -895,6 +896,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         relic_value = relic_origin=='relic_status' or kind=='shield' and relic_origin=='relic_shield'
         # Purify layers and curse charges are counts, not scaled amounts.
         if ctx and value and kind not in ('summon','purify','curse') and not relic_value:value*=ctx['effect_factor']
+        accepts_poison = kind=='poison' and not self._buff(unit,'purify')
         result=super()._add_buff(unit,kind,rounds,value,source=source if source is not None else (ctx['owner'] if ctx else None),poison_hp_rate_104=poison_hp_rate_104)
         if shield_before is not None and (self._buff_value(unit, 'shield') > shield_before
                                           or kind == 'shield' and self._buff(unit, kind) is not previous):
@@ -915,6 +917,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 self.six_reaction_stun(unit)
                 self.six_next_stun(unit)
                 self.ranged_stunned(unit)
+        if accepts_poison and self._buff(unit,'poison'):
+            from hero_adjustment_battle_107 import poison_reaction
+            poison_reaction(self,unit)
         if kind == 'burn':
             burn = self._buff(unit, 'burn')
             if burn and burn.layers > burn_layers:
@@ -925,12 +930,17 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def _status_received(self, target, kind):
         super()._status_received(target, kind)
+        if kind=='poison':
+            from hero_adjustment_battle_107 import poison_reaction
+            poison_reaction(self,target)
         if kind == 'burn':
             self.six_reaction_burn_changed(target)
         if kind in rakan.CONTROL:
             rakan.try_aid(self, target)
 
     def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0, *, shield_hit=False):
+        if owner is not None and event=='hit' and self.state(owner).pop('box_curse',False) and target and target['hp']>0:
+            self.control(owner,target,'curse',1)
         if owner is not None and event == 'skill_cast':
             rakan.grant_feather(self, owner)
         if owner is not None:
@@ -1021,6 +1031,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             return 0
         ctx = self._context(source) if source else None
         state = self.state(target)
+        if (not dot_kind and ctx and ctx['kind'] in ('active','passive') and source['aid']=='A_1033_6'
+                and source.get('skillB') and damage_type in (1,2,3) and self._has_manual_dot_kind(target,'poison')):
+            amount *= 1.3
         # Relic white damage bypasses native modifiers, but its settled damage
         # still reaches the regular bookkeeping and post-hit reactions below.
         guards = []
@@ -1059,6 +1072,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         shield_damage = (receipt['shield_absorbed'] if relic_hit
                          else max(0, shield_before-self._buff_value(target, 'shield')))
         taken = lost + shield_damage
+        if taken and (dot_kind=='poison' or damage_type==6 and not dot_kind):
+            from hero_adjustment_battle_107 import poison_reaction
+            poison_reaction(self,target)
         self._record_tour_output(source, target, damage_type, before, dealt, shield_damage)
         if damage_type in (1, 2, 3, 6, 7, 8):
             empyrean.after_damage(self, source, target, taken, before > 0 >= target['hp'])
@@ -1179,7 +1195,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return target
 
     def _basic_attack(self, attacker, target, *, focus=False, lucian_second=False):
-        if self.state(attacker).get('empyrean_channel') or self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm'):
+        if (attacker.get('_iron_mushroom') or self.state(attacker).get('empyrean_channel') or
+                self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm')):
             return
         if self._buff(attacker, 'camille_wild'):
             with self.context(attacker, 'basic'):
@@ -1210,10 +1227,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             if (demon_ratio:=self.demon_basic_ratio(attacker)) is not None:
                 ratio=demon_ratio
                 if self.demon_take_force_crit(attacker):ctx['six_force_crit']=True
-            if passive:=self.six_next_passive(attacker,'graves'):
-                gap=abs(attacker['pos']-target['pos'])
-                ratio=passive[4 if gap<=200 else 5 if gap<=350 else 6]
-                ratio*=1+self.state(attacker).get('next_graves_basic',0)
+            graves=self.six_next_passive(attacker,'graves')
             shen=self.state(attacker).get('six_shen')
             if shen and shen['charges']>0:
                 ctx['six_shen_strike']=True
@@ -1224,11 +1238,15 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 targets=[target]
                 if self.state(attacker).get('ranged_spray'):
                     targets = [target, *(u for u in self.ranged_foes(attacker) if u is not target)]
+                if graves: targets=self.six_star_lane(attacker,500,front=True)
                 if self.six_next_passive(attacker,'diana'):
                     targets=self.six_star_lane(attacker,350,forward=True) or targets
                 for victim in targets:
                     before=victim['hp']
                     shot_ratio = mechanic_value(self._config, attacker, 'lucian_second_shot_ratio', .75) if lucian_second else ratio
+                    if graves:
+                        gap=abs(attacker['pos']-victim['pos'])
+                        shot_ratio=graves[4 if gap<=200 else 5 if gap<=350 else 6]*(1+state.get('next_graves_basic',0))
                     self._native_damage(attacker, victim, shot_ratio, 1 if lucian_second else damage_type)
                     if self._ability_last_hit:
                         self._book_attack_effects(attacker,victim,max(0,before-victim['hp']))
@@ -1449,6 +1467,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         super()._set_slot_cooldown(attacker,slot,cd_key,cooldown if override is None else override)
 
     def _use_turn_start_passive(self, attacker, enemies):
+        if attacker['aid']=='A_1033_6': return False
+        if self.six_star_row(attacker.get('skillB')).get('adjustedCast107')=='snake_p':
+            return self._apply_native_skill(attacker,enemies,'skillB')
         if self.six_star_row(attacker.get('skillB')).get('sixStarMasterAuto106'):
             return self._use_skill_slot(attacker,enemies,'skillB','_skill_cd_b')
         if self.six_ftb_turn_start_passive(attacker, mark_opening=True):
@@ -1578,6 +1599,14 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             return True
         before_action(self, attacker)
         if attacker['hp'] <= 0:
+            return True
+        if attacker.get('_iron_mushroom'):
+            pool=self.six_star_lane(attacker,1500)
+            if pool:
+                target=min(pool,key=lambda u:u['hp']/u['hp_max'])
+                with self.context(attacker,'active'):
+                    for _ in range(5):
+                        if target['hp']>0: self._native_damage(attacker,target,.95,1)
             return True
         if self.state(attacker).get('fiddle_drain'):
             if attacker.get('leader') and not self._buff(attacker,'silence'):

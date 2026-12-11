@@ -619,7 +619,7 @@ package com.meng52.game.ui.element
             {
                if(_avatar.id.indexOf("|") > -1)
                {
-                  if(GlobalData.$userData.team[0].indexOf(_avatar.id) < 0)
+                  if(GlobalData.heroSquadIndex(_avatar.id) < 0)
                   {
                      _avatar.clearDNdata();
                   }
@@ -1043,7 +1043,7 @@ package com.meng52.game.ui.element
          var _loc1_:String = null;
          var _loc2_:String = null;
          var _loc3_:int = GlobalData.$tempTeamPowerTemp;
-         GlobalData.$tempTeamPowerTemp = GlobalFunction.getTeamPower(GlobalData.$userData.team[0]);
+         GlobalData.$tempTeamPowerTemp = GlobalFunction.getSquadPower(GlobalData.activeSquad());
          _loc3_ = GlobalData.$tempTeamPowerTemp - _loc3_;
          if(_loc3_ != 0)
          {
@@ -1184,7 +1184,7 @@ package com.meng52.game.ui.element
             {
                if(_avatar.id.indexOf("|") > -1)
                {
-                  if(GlobalData.$userData.team[0].indexOf(_avatar.id) < 0)
+                  if(GlobalData.heroSquadIndex(_avatar.id) < 0)
                   {
                      _avatar.clearDNdata();
                   }
@@ -1919,9 +1919,9 @@ package com.meng52.game.ui.element
          var _loc5_:Object = null;
          if(_type == "show_type_team")
          {
-            _loc2_ = int(GlobalData.$tempTeamSelect["indexID_s"]);
+            _loc2_ = int(_data["indexID_s"]);
             _loc7_ = int(GlobalData.$userData.lv);
-            _loc9_ = GlobalData.$userData.as_equips[_loc2_];
+            _loc9_ = GlobalData.$userData.as_equips[_loc2_] || [];
             _loc5_ = GlobalData.$userData.my_equips;
             if(_avatar)
             {

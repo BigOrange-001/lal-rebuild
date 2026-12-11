@@ -1,8 +1,8 @@
 {
   "schema": "lal-client-build-v2",
   "version": "1.0.7",
-  "stage_count": 186,
-  "unique_class_count": 159,
+  "stage_count": 187,
+  "unique_class_count": 160,
   "stages": [
     {
       "index": 1,
@@ -14,7 +14,7 @@
       "index": 2,
       "class": "com.meng52.game.global.GlobalFunction",
       "source": "client/src/stages/002_GlobalFunction.as",
-      "source_sha256": "e9af9d49b93193372cdabeda36e0ee78c8c07ff24cf3a93861bd8e92a4334f51"
+      "source_sha256": "3cb68781ad68594fcc423370436a8f1882e8275595424c09cf0a203911f8f756"
     },
     {
       "index": 3,
@@ -104,7 +104,7 @@
       "index": 17,
       "class": "com.meng52.game.global.GlobalFunction",
       "source": "client/src/stages/017_GlobalFunction.as",
-      "source_sha256": "d223c351f9f32ff36fa7a1c7d5a336a878fe78dde6b50abb4541ac690a9a0bd1"
+      "source_sha256": "71bf8f4a0f81135b0821486189ab729d31040f58bd4ca56d5d355676ea764897"
     },
     {
       "index": 18,
@@ -170,7 +170,7 @@
       "index": 28,
       "class": "com.meng52.game.ui.screen.PanelCenterMain",
       "source": "client/src/stages/028_PanelCenterMain.as",
-      "source_sha256": "3ea7277999ed38340c872aea32eafab2ee4c982e4275a47f2d504fd7d12b0fc9"
+      "source_sha256": "5f8e9d6246681db27db434935a95ea2e2a94b0d5a533f1216f8eeb5a674248c7"
     },
     {
       "index": 29,
@@ -284,7 +284,7 @@
       "index": 47,
       "class": "com.meng52.game.global.GlobalFunction",
       "source": "client/src/stages/045_GlobalFunction.as",
-      "source_sha256": "21c08370666b57b6c96157940be39b7faeb364f92f7d0c7285d91f5a392c5cc8"
+      "source_sha256": "cb07444c88f9e4d4eabdfa2b9ed3471b244e72e3f16c1adda1968a67f7c349ed"
     },
     {
       "index": 48,
@@ -879,7 +879,7 @@
       "index": 146,
       "class": "com.meng52.game.ui.element.LOL_DetailAvatar",
       "source": "client/src/stages/143_LOL_DetailAvatar.as",
-      "source_sha256": "8bc4a844dc5a72c26d7a97e6089de1198c0527b18a1d82c5acb63b2f780fa691"
+      "source_sha256": "544d0f087ee5e518ad3ae5826a796d174a2965eed5920aa3cf86c76f60a6a69a"
     },
     {
       "index": 147,
@@ -1029,7 +1029,7 @@
       "index": 171,
       "source": "client/src/stages/170_GlobalFunction.as",
       "class": "com.meng52.game.global.GlobalFunction",
-      "source_sha256": "990e53d9d936020462a2c6594d6b1f30fc9cfc96ae047b708b9b11ffccac16dd",
+      "source_sha256": "ef009176c6f33ff9458f62fe32b518a7d1e0f9c98538cfb7b6b383f30f6dcf17",
       "methods": [
         "getTeamPower",
         "getUserCombat"
@@ -1124,7 +1124,13 @@
       "index": 186,
       "class": "com.meng52.game.ui.element.ItemAvatarForTeam",
       "source": "client/src/stages/186_ItemAvatarForTeam.as",
-      "source_sha256": "2ddd4e624faa0cb68d251117bb9af5f861e41ba3e9060fcfafeb529e72633f87"
+      "source_sha256": "08bbb9e6248a0a5e6427764a5c341838f99da758b7c31bb2572b45840ef981bb"
+    },
+    {
+      "index": 187,
+      "class": "com.meng52.game.ui.panel.PanelTeamListInfo",
+      "source": "client/src/stages/187_PanelTeamListInfo.as",
+      "source_sha256": "06b3be62d4c74b460660bf414c59a5287cad04eafe2e4d62cdc649a530f58ff2"
     }
   ],
   "template_swf": {

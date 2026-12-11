@@ -62,9 +62,7 @@ def apply_yone_105(document):
         name="永恩",
         res="MOD_YONE104",
         role="战士",
-        hero_category_104="ordinary",
         voiceDisabled104=True,
-        acquisitionDisabled=True,
         critRateMultiplier104=2.0,
         critDamageMultiplier104=0.9,
     )

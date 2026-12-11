@@ -4823,8 +4823,9 @@ package com.meng52.game.global
       public static function refreshOwnedTeamPower() : void
       {
          var profile:Object = GlobalData.$userData;
-         if(!profile || !(profile.team is Array) || !(profile.team[0] is Array) || !GlobalData.$mConfig_avatar || !GlobalData.$mConfig_simple) return;
-         GlobalData.$tempTeamPowerTemp = getTeamPower(profile.team[0]);
+         var squad:Array = profile && profile.team is Array ? profile.team[GlobalData.activeSquad()] as Array : null;
+         if(!squad || !GlobalData.$mConfig_avatar || !GlobalData.$mConfig_simple) return;
+         GlobalData.$tempTeamPowerTemp = getTeamPower(squad);
          if(GlobalData.$mEventDispatcher) GlobalData.$mEventDispatcher.dispatchEventWith("update_team_power");
       }
 

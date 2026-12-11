@@ -29,6 +29,7 @@ package com.meng52.game.module.avatar
    import com.meng52.utils.Tools;
    import flash.geom.Point;
    import flash.geom.Rectangle;
+   import flash.utils.Dictionary;
    import starling.animation.Tween;
    import starling.display.DisplayObject;
    import starling.display.Image;
@@ -3907,6 +3908,7 @@ package com.meng52.game.module.avatar
          rangedOpening106();
          sennaOpening();
          voliOpening();
+         skinReworkOpening();
       }
 
       public function ftCastInterrupted106() : Boolean
@@ -6112,6 +6114,7 @@ package com.meng52.game.module.avatar
       {
          if(avatarData.id=="A_1134_6" && sourceSkill===skill1 && hp>0) decemberRight106();
          if(hp<=0 || sourceSkill === skillB) return;
+         skinReworkFinished(sourceSkill);
          ftaFinished106(sourceSkill);
          promotedFinished106(sourceSkill,attack);
          if(sourceSkill === skill0 || sourceSkill === skill1)
@@ -24842,6 +24845,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaCanCast106(kind.substr(15));
          if(kind.indexOf("champion_rakan_")==0) return rakanCastTarget(kind.substr(15))!=null;
          if(hp <= 0 || !GameMap.currentMap) return false;
+         if(kind.indexOf("skin_rework_")==0) return skinReworkCan(kind);
          if(kind.indexOf("six_")==0) return sixStarCanCast105(kind,distance);
          if(kind.indexOf("demon_trynd_")==0) return demonCanCast105(kind);
          if(kind.indexOf("night_yasuo_")==0) return yasuoCanCast104(kind);
@@ -24996,10 +25000,811 @@ package com.meng52.game.module.avatar
          }
       }
 
+      private function skinReworkKind() : int
+      {
+         var action:Array = skillB && skillB.skills && skillB.skills.length ? skillB.skills[0] : null;
+         var key:String = action ? String(action[1]) : "";
+         return key.indexOf("skin_rework_") == 0 ? int(key.split("_")[2]) : 0;
+      }
+
+      private function skinReworkHero(unit:Avatar) : Boolean
+      {
+         return unit && unit.getType() == 1 && !unit.isManualSummonUnit;
+      }
+
+      private function skinReworkAllies(local:Boolean = true) : Array
+      {
+         var result:Array = [];
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            if(ally.hp > 0 && (!local || ally.line == line)) result.push(ally);
+         return result;
+      }
+
+      private function skinReworkFront(radius:int, maxTargets:int = -1, lane:int = -1) : Array
+      {
+         var foes:Array = abilityCandidates(otherTeam,lane < 0 ? line : lane,pos,GameMapConfig.LINE_POS+1,-1,false,"front");
+         if(!foes.length) return foes;
+         var origin:int = foes[0].pos;
+         var result:Array = [];
+         for each(var target:Avatar in foes)
+         {
+            if(Math.abs(target.pos-origin) <= radius) result.push(target);
+            if(result.length == maxTargets) break;
+         }
+         return result;
+      }
+
+      private function skinReworkHit(target:Avatar, ratio:Number, kind:int = 2, effect:String = "",
+              sure:Boolean = false, critical:Boolean = false, penetration:Number = 0, bonus:Number = 0) : Boolean
+      {
+         if(!target || target.hp <= 0 || hp <= 0) return false;
+         var context:Object = currentAbilityAttack();
+         var reaction:Object = context && context.owner === this ? null : beginAbilityAttack(this,"reaction");
+         try
+         {
+            if(!effect)
+            {
+               heroFxClaim106("strike",String(skinReworkKind()),target);
+               effect = "FX60_MAGIC";
+            }
+            return rangedHit106(target,ratio,kind,effect,bonus,-1,-1,sure,critical,penetration);
+         }
+         finally { if(reaction) endAbilityAttack(reaction); }
+      }
+
+      private function skinReworkRetreat(radius:int, distance:int) : void
+      {
+         if(rangedFoes106(this,radius,1).length) checkMove(false,distance);
+      }
+
+      private function skinReworkDispel(target:Avatar, limit:int) : void
+      {
+         if(target.hp <= 0) return;
+         var keys:Array = [];
+         for(var key:String in target.buffs)
+            if(key != "shield" && Buff.LIST_BUFF.indexOf(key) >= 0) keys.push(key);
+         keys.sort();
+         for each(key in keys.slice(0,limit)) target.removeBuff(key,key == "purify");
+      }
+
+      private function skinReworkWanted(attacker:Avatar) : Boolean
+      {
+         var mark:Object = abilityState["skinWanted"+attacker.team];
+         return mark && manualOwnerActionSerial <= mark.until;
+      }
+
+      private static var skinReworkMarkSerial:uint;
+
+      private function skinReworkMark(target:Avatar) : void
+      {
+         if(target.hp <= 0) return;
+         var key:String = "skinWanted"+team;
+         target.abilityState[key] = {until:target.manualOwnerActionSerial+2,order:++skinReworkMarkSerial};
+         var marked:Array = [];
+         for each(var enemy:Avatar in abilityAllEnemies())
+            if(enemy.skinReworkWanted(this)) marked.push(enemy);
+         if(marked.length > 2)
+         {
+            marked.sort(function(a:Avatar,b:Avatar):Number {return a.abilityState[key].order-b.abilityState[key].order;});
+            delete marked[0].abilityState[key];
+         }
+         fxPulse104("wanted",target);
+      }
+
+      private function skinReworkDodge() : Number
+      {
+         var result:Number = 0;
+         for each(var key:String in ["skinDodge","skinTeamDodge"])
+         {
+            var entry:Object = abilityState[key];
+            if(entry && manualOwnerActionSerial <= entry.until) result += entry.points;
+         }
+         return result;
+      }
+
+      private function skinReworkTeemo(slot:int, v:Array, foes:Array) : void
+      {
+         var target:Avatar;
+         var ally:Avatar;
+         var shot:int;
+         if(slot == 0)
+         {
+            skinReworkRetreat(550,450);
+            abilityState.skinDodge = {points:20,until:manualOwnerActionSerial+1};
+            target = rangedPick106(foes,"attack");
+            for(shot=0;shot<3;++shot)
+               if(skinReworkHit(target,v[4],2))
+               {
+                  rangedDot106(target,"skin_teemo"+shot,"poison",v[5],2);
+                  if(shot == 2) rangedState106(target,"skinBlind",1,{},true);
+               }
+            return;
+         }
+         for each(ally in skinReworkAllies())
+         {
+            ally.addPurifyCharges(1);
+            ally.abilityState.skinTeamDodge = {points:15,until:ally.manualOwnerActionSerial+2};
+            ally.addBuff("strong",2,.20);
+         }
+         var counts:Dictionary = new Dictionary();
+         for(shot=0;shot<6;++shot)
+         {
+            target = rangedPick106(foes,"ratio");
+            if(skinReworkHit(target,v[4]))
+            {
+               counts[target] = int(counts[target])+1;
+               if(counts[target] % 3 == 0) skinReworkHit(target,v[5],3,"",true);
+            }
+         }
+      }
+
+      private function skinReworkCaitlynTarget() : Avatar
+      {
+         var marked:Array = [];
+         var heroes:Array = [];
+         for each(var foe:Avatar in abilityAllEnemies())
+         {
+            if(foe.skinReworkWanted(this)) marked.push(foe);
+            if(skinReworkHero(foe)) heroes.push(foe);
+         }
+         return rangedPick106(marked,"ratio") || rangedPick106(heroes,"ratio");
+      }
+
+      private function skinReworkCaitlyn(slot:int, v:Array, foes:Array, skill:SkillSet) : void
+      {
+         var target:Avatar;
+         if(slot == 0)
+         {
+            skinReworkRetreat(850,550);
+            target = rangedPick106(foes,"attack");
+            if(skinReworkHit(target,v[4],1,String(v[3])))
+            {
+               rangedStatus106(target,"root",1);
+               skinReworkMark(target);
+               if(skill.getNativeSetting("skinReworkBond",false)) skinReworkDispel(target,1);
+            }
+            target.skinReworkFocus();
+            for each(var ally:Avatar in skinReworkAllies()) ally.respondFocus106(target);
+            skinReworkCaitlynCount(target);
+            return;
+         }
+         target = skinReworkCaitlynTarget();
+         if(!target) return;
+         abilityState.skinExecution = {target:target,round:rangedRound106(),skill:skill};
+         var shield:Number = target.shieldValue104() > 0 ? .35 : 0;
+         var finish:Number = target.hp < .40*target.hpMax || target.buffs.root || target.buffs.stun ? .30 : 0;
+         skinReworkHit(target,v[4]*(1+shield+finish),1,String(v[3]),true);
+      }
+
+      private function skinReworkCaitlynShot(target:Avatar) : void
+      {
+         if(target && target.hp > 0 && hp > 0 && skinReworkKind() == 1211)
+         {
+            var reaction:Object = beginAbilityAttack(this,"reaction");
+            try {skinReworkHit(target,skillB.skills[0][4],1,"FX_A_1025_ACE",false,target.skinReworkWanted(this));}
+            finally {endAbilityAttack(reaction);}
+         }
+      }
+
+      private function skinReworkCaitlynCount(target:Avatar) : void
+      {
+         if(skinReworkKind() != 1211) return;
+         abilityState.skinCaitlynCasts = (int(abilityState.skinCaitlynCasts)+1)%3;
+         if(!abilityState.skinCaitlynCasts)
+            skinReworkCaitlynShot(target && target.hp > 0 ? target :
+                 skinReworkCaitlynTarget() || rangedPick106(s2Lane(),"attack"));
+      }
+
+      public function skinReworkFocus() : void
+      {
+         if(hp <= 0 || !GameMap.currentMap) return;
+         for each(var enemy:Avatar in abilityAllEnemies())
+            if(enemy.skinReworkKind() == 1211 && skinReworkWanted(enemy) && enemy.rangedLimit106("skinCaitlynFollow",2))
+               enemy.skinReworkCaitlynShot(this);
+      }
+
+      private function skinReworkLeeShields() : void
+      {
+         var v:Array = skillB.skills[0];
+         var allies:Array = skinReworkAllies();
+         allies.splice(allies.indexOf(this),1);
+         var ally:Avatar = rangedPick106(allies,"ratio");
+         var value:Number = hpMax*v[4]+getDamage()*v[5];
+         rangedShield106(this,value*(ally ? 1 : 1.5));
+         if(ally) rangedShield106(ally,value);
+      }
+
+      private function skinReworkLee(slot:int, v:Array, foes:Array) : void
+      {
+         var target:Avatar = foes[0];
+         if(slot == 0)
+         {
+            skinReworkHit(target,v[4],1);
+            if(target.hp > 0)
+            {
+               abilityDash(target);
+               if(skinReworkHit(target,v[5]*(1+.40*(1-target.hp/target.hpMax)),1)) rangedPush106(target,300);
+            }
+            return;
+         }
+         abilityDash(target);
+         if(ftCastInterrupted106()) return;
+         var home:int = target.team == 1 ? GameMapConfig.LINE_POS : 0;
+         var beginning:int = target.pos;
+         if(Math.abs(beginning-home) <= 200)
+         {
+            if(!hostileEffectLands(target)) return;
+            heroFxClaim106("strike","1215_ult",target);
+            target.hp = 0;
+            target.abilityState.deathHandled = true;
+            target.queueVitalBar104(GameMap.actionDelay);
+            target.dead();
+         }
+         else
+         {
+            if(!skinReworkHit(target,v[4],1)) return;
+            var destination:int = beginning+(home ? 1 : -1)*Math.min(800,Math.abs(home-beginning));
+            if(target.hp > 0)
+            {
+               rangedStatus106(target,"stun",1);
+               rangedPush106(target,800);
+               destination = target.pos;
+            }
+            var low:int = Math.min(beginning,destination)-400;
+            var high:int = Math.max(beginning,destination)+400;
+            for each(var other:Avatar in foes.slice(1))
+               if(other.pos >= low && other.pos <= high && skinReworkHit(other,v[5],1)) rangedStatus106(other,"stun",1);
+         }
+         checkMove(false,500);
+      }
+
+      private function skinReworkRiven(slot:int, v:Array, foes:Array, skill:SkillSet) : void
+      {
+         var target:Avatar;
+         if(slot == 1)
+         {
+            removeAllDebuff();
+            addBuff("strong",2,.35);
+            addBuff("critup",2,3000);
+            rangedShield106(this,hpMax*v[6]);
+            abilityState.skinRivenUlt = {until:manualOwnerActionSerial+2,ratio:v[5]};
+            for each(target in foes) skinReworkHit(target,v[4],1);
+            return;
+         }
+         rangedShield106(this,hpMax*v[6]+getDamage()*v[7]);
+         abilityDash(foes[0]);
+         if(ftCastInterrupted106()) return;
+         var targets:Array = abilityState.skinRivenUlt ? foes : skinReworkFront(450);
+         var stacks:Dictionary = new Dictionary();
+         for(var swing:int=0;swing<3;++swing)
+         {
+            var parallel:Object = beginParallelVisualBatch();
+            try
+            {
+               for each(target in targets)
+                  if(skinReworkHit(target,v[swing < 2 ? 4 : 5],1))
+                  {
+                     if(swing == 2) rangedStatus106(target,"stun",1);
+                     else
+                     {
+                        stacks[target] = int(stacks[target])+1;
+                        rangedStatus106(target,"sunder",2,.15*stacks[target]);
+                     }
+                  }
+            }
+            finally {endParallelVisualBatch(parallel);}
+         }
+         if(skill.getNativeSetting("skinReworkBond",false))
+         {
+            addPurifyCharges(1);
+            rangedShield106(this,getDamage()*1.2);
+         }
+      }
+
+      private function skinReworkIsolated(target:Avatar) : Boolean
+      {
+         if(!skinReworkHero(target)) return false;
+         if(target.hp < .35*target.hpMax) return true;
+         for each(var foe:Avatar in rangedFoes106(target,400))
+            if(foe !== target && skinReworkHero(foe)) return false;
+         return true;
+      }
+
+      private function skinReworkEvolve() : void
+      {
+         if(!abilityState.skinEvolutionOrder)
+         {
+            var stats:Array = [getCrit(),getHit(),getFlee(),getTough()];
+            var order:Array = [0,1,2,3];
+            order.sort(function(a:int,b:int):Number {return stats[b]-stats[a] || a-b;});
+            var choices:Array = [];
+            for each(var stat:int in order)
+            {
+               var evolution:int = Math.min(stat,2);
+               if(choices.indexOf(evolution) < 0) choices.push(evolution);
+            }
+            abilityState.skinEvolutionOrder = choices;
+         }
+         if(abilityState.skinEvolutionOrder.length)
+            abilityState.skinEvolutions = int(abilityState.skinEvolutions) | (1 << int(abilityState.skinEvolutionOrder.shift()));
+      }
+
+      private function skinReworkKhaTarget() : Avatar
+      {
+         var target:Avatar;
+         if((int(abilityState.skinEvolutions) & 4) != 0)
+         {
+            for(var lane:int=0;lane<GameMap.currentMap.getLaneCount();++lane)
+            {
+               if(lane == line || GameMap.currentMap.isEnd(lane) ||
+                  !abilityCandidates(team,lane,pos,GameMapConfig.LINE_POS+1,1).length) continue;
+               target = abilityCandidates(otherTeam,lane,pos,GameMapConfig.LINE_POS+1,1,true,"front")[0] as Avatar;
+               if(skinReworkIsolated(target)) return target;
+            }
+         }
+         return abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS+1,1,true,"front")[0] as Avatar;
+      }
+
+      private function skinReworkKha(slot:int, v:Array) : void
+      {
+         var flags:int = int(abilityState.skinEvolutions);
+         var target:Avatar;
+         var foe:Avatar;
+         if(slot == 1)
+         {
+            target = skinReworkKhaTarget();
+            if(!target) return;
+            addPurifyCharges(1);
+            addBuff("fleeup",1,6000);
+            abilityDash(target);
+            if(skinReworkHit(target,v[4],1,String(v[3]),false,skinReworkIsolated(target)))
+            {
+               rangedStatus106(target,"root",1);
+               for each(foe in rangedFoes106(target,450))
+                  if(foe !== target) rangedPush106(foe,550);
+            }
+            if(skinReworkKind()) skinReworkEvolve();
+            return;
+         }
+         var passive:Array = skinReworkKind() ? skillB.skills[0] : null;
+         if((flags & 2) != 0)
+         {
+            for each(foe in rangedFoes106(this,900,3,true))
+               if(skinReworkHit(foe,passive[5],1,String(v[3])))
+               {
+                  rangedStatus106(foe,"sunder",2,.25);
+                  rangedState106(foe,"rangedWound_"+abilityIndex,2,{reduction:.50},true);
+               }
+         }
+         var front:Avatar = skinReworkFront(0,1)[0] as Avatar;
+         if(!front) return;
+         abilityDash(front);
+         var close:Array = rangedFoes106(this,450);
+         target = close[0] as Avatar;
+         for each(foe in close) if(skinReworkIsolated(foe)) {target=foe;break;}
+         if(!target) return;
+         var isolated:Boolean = skinReworkIsolated(target);
+         var adapt:Boolean = isolated && (flags & 1) != 0;
+         var bonus:Number = adapt ? Math.min((target.hpMax-target.hp)*passive[4],2*getDamage()) : 0;
+         var before:int = target.hp;
+         if(skinReworkHit(target,isolated ? v[5] : v[4],1,String(v[3]),false,false,isolated ? .45 : 0,bonus) && adapt)
+            rangedHeal106(this,.35*Math.max(0,before-target.hp),true);
+      }
+
+      private function skinReworkStunned() : Array
+      {
+         var result:Array = [];
+         for each(var foe:Avatar in abilityAllEnemies()) if(foe.buffs.stun) result.push(foe);
+         return result;
+      }
+
+      private function skinReworkAnivia(slot:int, v:Array, foes:Array) : void
+      {
+         var stunned:Array = skinReworkStunned();
+         var target:Avatar;
+         if(slot == 0)
+         {
+            var high:Avatar = rangedPick106(foes,"attack");
+            var targets:Array = high === foes[0] ? [high] : [foes[0],high];
+            for each(target in targets)
+               if(skinReworkHit(target,v[4]))
+               {
+                  rangedStatus106(target,"weak",2,.25);
+                  rangedStatus106(target,"sunder",2,.25);
+               }
+            var sent:int = 0;
+            for each(target in stunned)
+               if(target.hp > 0 && sent < 2) {++sent;skinReworkHit(target,v[5],2,"",true,true);}
+            return;
+         }
+         removeAllDebuff();
+         var allies:Array = skinReworkAllies();
+         allies.splice(allies.indexOf(this),1);
+         rangedShield106(this,hpMax*v[6]);
+         rangedShield106(rangedPick106(allies,"ratio"),hpMax*v[6]);
+         for each(target in stunned) if(foes.indexOf(target)<0) foes.push(target);
+         var parallel:Object = beginParallelVisualBatch();
+         try
+         {
+            for each(target in foes)
+            {
+               var shield:Boolean = target.shieldValue104() > 0;
+               if(skinReworkHit(target,v[4]))
+               {
+                  skinReworkDispel(target,2);
+                  if(stunned.indexOf(target)>=0) skinReworkHit(target,v[5]*(shield ? 1.4 : 1),3,"",true);
+               }
+            }
+         }
+         finally {endParallelVisualBatch(parallel);}
+      }
+
+      private function skinReworkEkko(slot:int, v:Array) : void
+      {
+         var target:Avatar;
+         if(slot == 0)
+         {
+            var targets:Array = skinReworkFront(600,2);
+            var phase:Number = Number(abilityState.skinEkkoPhase || 0);
+            delete abilityState.skinEkkoPhase;
+            if(phase && targets.length)
+            {
+               abilityDash(targets[0]);
+               if(skinReworkHit(targets[0],phase)) skinReworkEkkoRing(targets[0]);
+            }
+            for(var pass:int=0;pass<2;++pass)
+               for each(target in targets) if(skinReworkHit(target,v[4])) skinReworkEkkoRing(target);
+            return;
+         }
+         var record:Object = abilityState.skinEkkoPrevious || abilityState.skinEkkoRecord || {lane:line,pos:pos,lost:0};
+         reline(record.lane,record.pos);
+         removeAllDebuff();
+         var restore:Number = Math.min(.45*hpMax,Math.max(0,Number(abilityState.skinEkkoLost || 0)-record.lost)*v[6]);
+         rangedShield106(this,.5*rangedHeal106(this,restore));
+         var key:String = "skinEkkoRing_"+abilityIndex;
+         for each(target in skinReworkFront(600,-1,record.lane))
+         {
+            var marked:Boolean = Boolean(target.abilityState[key]);
+            if(skinReworkHit(target,v[4]))
+            {
+               skinReworkEkkoRing(target);
+               if(marked) rangedStatus106(target,"stun",1);
+            }
+         }
+         abilityState.skinEkkoPhase = v[5];
+      }
+
+      private function skinReworkEkkoRing(target:Avatar) : void
+      {
+         if(skinReworkKind() != 1140 || target.hp <= 0 || hp <= 0) return;
+         var key:String = "skinEkkoRing_"+abilityIndex;
+         var count:int = (int(target.abilityState[key])+1)%3;
+         target.abilityState[key] = count;
+         if(count) return;
+         var v:Array = skillB.skills[0];
+         fxPulse104("time_rings",target);
+         skinReworkHit(target,v[4],2,"",true);
+         rangedStatus106(target,"weak",1,.15);
+         rangedShield106(this,v[5]*getDamage());
+         addBuff("fleeup",1,2500);
+         var acting:Avatar = GameMap.currentAvatar || this;
+         if(abilityState.skinEkkoRetreatOwner !== acting || abilityState.skinEkkoRetreat != acting.manualOwnerActionSerial)
+         {
+            abilityState.skinEkkoRetreatOwner = acting;
+            abilityState.skinEkkoRetreat = acting.manualOwnerActionSerial;
+            checkMove(false,350);
+         }
+         abilityState.skinEkkoBursts = (int(abilityState.skinEkkoBursts)+1)%3;
+         if(!abilityState.skinEkkoBursts) rangedReduce106(skill1,1);
+      }
+
+      private function skinReworkCharge() : void
+      {
+         if(hp > 0) abilityState.skinGarenCharge = Math.min(3,int(abilityState.skinGarenCharge)+1);
+      }
+
+      private function skinReworkGaren(slot:int, v:Array, foes:Array) : void
+      {
+         var target:Avatar;
+         if(slot == 0)
+         {
+            var front:Array = skinReworkFront(400,2);
+            for each(target in front)
+               if(skinReworkHit(target,v[4],1) && target === front[0]) rangedStatus106(target,"silence",1);
+            rangedShield106(this,hpMax*v[5]+getDamage()*v[6]);
+            return;
+         }
+         addPurifyCharges(1);
+         var ally:Avatar = abilityState.skinGarenGuard as Avatar;
+         if(ally && ally.hp > 0 && ally.line == line) ally.addPurifyCharges(1);
+         target = rangedPick106(foes,"ratio");
+         var ratio:Number = v[4]*(1+.80*(1-target.hp/target.hpMax))*(1+.25*int(abilityState.skinGarenCharge));
+         delete abilityState.skinGarenCharge;
+         if(target.shieldValue104() > 0) ratio *= 1.35;
+         if(skinReworkHit(target,ratio,3) && target.hp <= 0 && skinReworkHero(target))
+            for each(ally in skinReworkAllies())
+            {
+               ally.addPurifyCharges(1);
+               rangedShield106(ally,.15*hpMax);
+            }
+      }
+
+      private function skinReworkCan(key:String) : Boolean
+      {
+         if(hp <= 0 || abilityState.skinAniviaEgg || !GameMap.currentMap) return false;
+         if(key == "skin_rework_1211_1") return skinReworkCaitlynTarget() != null;
+         if(key == "skin_rework_1097_1") return skinReworkKhaTarget() != null;
+         if(key == "skin_rework_1216_1" && skinReworkStunned().length) return true;
+         return key.charAt(key.length-1) != "2" && s2Lane().length > 0;
+      }
+
+      private function skinReworkCast(key:String, skill:SkillSet) : Boolean
+      {
+         if(!skinReworkCan(key)) return false;
+         var parts:Array = key.split("_");
+         var slot:int = int(parts[3]);
+         var v:Array = skill.skills[0];
+         var foes:Array = s2Lane();
+         switch(int(parts[2]))
+         {
+            case 1209: skinReworkTeemo(slot,v,foes); break;
+            case 1211: skinReworkCaitlyn(slot,v,foes,skill); break;
+            case 1215: skinReworkLee(slot,v,foes); break;
+            case 1210: skinReworkRiven(slot,v,foes,skill); break;
+            case 1097: skinReworkKha(slot,v); break;
+            case 1216: skinReworkAnivia(slot,v,foes); break;
+            case 1140: skinReworkEkko(slot,v); break;
+            case 1201: skinReworkGaren(slot,v,foes); break;
+         }
+         return true;
+      }
+
+      private function skinReworkOpening() : void
+      {
+         if(skinReworkKind() == 1215) skinReworkLeeShields();
+         if(skinReworkKind() == 1097) skinReworkEvolve();
+      }
+
+      private function skinReworkShieldReceived() : void
+      {
+         if(skinReworkKind() == 1210) abilityState.skinRivenBasic = Math.min(2,int(abilityState.skinRivenBasic)+1);
+      }
+
+      private function skinReworkFinished(skill:SkillSet) : void
+      {
+         if(skill !== skill0 && skill !== skill1) return;
+         if(skinReworkKind() == 1215)
+         {
+            skinReworkLeeShields();
+            abilityState.skinLeeBasic = true;
+         }
+         skinReworkShieldReceived();
+      }
+
+      private function skinReworkBasic(target:Avatar, hit:Boolean, damage:Number, blinded:Boolean) : void
+      {
+         var kind:int = skinReworkKind();
+         if(hp <= 0 || !kind) return;
+         if(kind == 1211)
+         {
+            skinReworkCaitlynCount(target);
+            return;
+         }
+         var extra:Object = beginAbilityAttack(this,"reaction");
+         try
+         {
+            if(kind == 1209)
+            {
+               var darts:int = int(abilityState.skinTeemoDarts);
+               delete abilityState.skinTeemoDarts;
+               if(!blinded) for(var i:int=0;i<darts;++i) skinReworkHit(target,skillB.skills[0][4]);
+            }
+            else if(kind == 1215 && abilityState.skinLeeBasic)
+            {
+               delete abilityState.skinLeeBasic;
+               if(hit)
+               {
+                  skinReworkHit(target,skillB.skills[0][6],1,"",true);
+                  rangedHeal106(this,.35*(damage+extra.damage),true);
+               }
+            }
+            else if(kind == 1210 && int(abilityState.skinRivenBasic) > 0)
+            {
+               --abilityState.skinRivenBasic;
+               if(!blinded)
+               {
+                  for each(var foe:Avatar in rangedFoes106(this,420,-1,true)) skinReworkHit(foe,skillB.skills[0][4],1);
+                  rangedHeal106(this,.35*(damage+extra.damage),true);
+               }
+            }
+            else if(kind == 1140 && hit) skinReworkEkkoRing(target);
+         }
+         finally {endAbilityAttack(extra);}
+      }
+
+      private function skinReworkMoved(oldLane:int, oldPos:int, forced:Boolean) : void
+      {
+         if(oldLane == line && oldPos == pos) return;
+         if(forced) skinReworkFocus();
+         else if(Math.abs(pos-oldPos) >= 300)
+            for each(var ally:Avatar in skinReworkAllies())
+               if(ally.skinReworkKind() == 1209)
+                  ally.abilityState.skinTeemoDarts = Math.min(3,int(ally.abilityState.skinTeemoDarts)+1);
+      }
+
+      private function skinReworkCritDamage() : Number
+      {
+         if(GameMap.currentMap)
+            for each(var ally:Avatar in skinReworkAllies())
+               if(ally.skinReworkKind() == 1210 && ally.shieldValue104() > 0) return 1.18;
+         return 1;
+      }
+
+      private function skinReworkGuardian() : Avatar
+      {
+         for each(var ally:Avatar in skinReworkAllies())
+            if(ally.skinReworkKind() == 1201 && ally.abilityState.skinGarenGuard === this && ally.abilityState.skinGarenActive) return ally;
+         return null;
+      }
+
+      private function skinReworkIncoming(amount:Number, source:Avatar, kind:int, dot:String, guards:Array) : Number
+      {
+         if(!GameMap.currentMap || !source || source.team == team) return amount;
+         if(source.skinReworkKind() == 1211 && (kind >= 1 && kind <= 3 || kind >= 6 && kind <= 8) && Math.abs(source.pos-pos)>1000)
+            amount *= 1.2;
+         if(kind < 1 || kind > 3 || dot) return amount;
+         var hero:int = skinReworkKind();
+         if(abilityState.skinAniviaEgg) amount *= .50;
+         if(hero == 1210 && shieldValue104() > 0 || hero == 1201 && skinReworkAllies().length == 1) amount *= .80;
+         var guardian:Avatar = skinReworkGuardian();
+         if(guardian)
+         {
+            amount *= .85;
+            var attack:Object = currentAbilityAttack();
+            if(attack && attack.owner === source && attack.kind == "active" && !guardian.abilityState.skinGarenUsed)
+            {
+               guardian.abilityState.skinGarenUsed = true;
+               guardian.skinReworkCharge();
+               guardian.injured(int(amount*.20),1,null,8,source,false,source,null,"",true);
+               guards.push(guardian);
+               amount *= .60;
+            }
+         }
+         return amount;
+      }
+
+      private function skinReworkLethal() : void
+      {
+         if(hp > 0 || skinReworkKind() != 1216 || abilityState.skinAniviaUsed) return;
+         abilityState.skinAniviaUsed = true;
+         abilityState.skinAniviaEgg = true;
+         hp = Math.max(1,int(.45*hpMax));
+         fxPulse104("rebirth");
+         rangedHealthDisplay106();
+      }
+
+      private function skinReworkTurn() : Boolean
+      {
+         var kind:int = skinReworkKind();
+         if(kind == 1140)
+         {
+            abilityState.skinEkkoPrevious = abilityState.skinEkkoRecord;
+            abilityState.skinEkkoRecord = {lane:line,pos:pos,lost:Number(abilityState.skinEkkoLost || 0)};
+         }
+         else if(kind == 1201)
+            abilityState.skinGarenActive = false;
+         else if(kind == 1216 && abilityState.skinAniviaEgg)
+         {
+            if(!abilityState.skinAniviaSkipped)
+            {
+               abilityState.skinAniviaSkipped = true;
+               return true;
+            }
+            delete abilityState.skinAniviaEgg;
+            hp = Math.max(1,int(.60*hpMax));
+            rangedHealthDisplay106();
+            fxPulse104("rebirth");
+            addPurifyCharges(1);
+            rangedReduce106(skill0);
+            for each(var enemy:Avatar in s2Lane())
+               if(skinReworkHit(enemy,skillB.skills[0][5])) rangedStatus106(enemy,"weak",2,.35);
+         }
+         return false;
+      }
+
+      private function skinReworkEvent(event:String, source:Avatar, target:Avatar, amount:Number) : void
+      {
+         var kind:int = skinReworkKind();
+         var ally:Avatar;
+         if(event == "turn_end" && hp > 0)
+         {
+            if(kind == 1201)
+            {
+               var allies:Array = skinReworkAllies();
+               allies.splice(allies.indexOf(this),1);
+               abilityState.skinGarenGuard = rangedPick106(allies,"ratio");
+               abilityState.skinGarenUsed = false;
+               abilityState.skinGarenActive = true;
+            }
+            var ult:Object = abilityState.skinRivenUlt;
+            if(kind == 1210 && ult && manualOwnerActionSerial >= ult.until)
+            {
+               delete abilityState.skinRivenUlt;
+               for each(var foe:Avatar in s2Lane()) skinReworkHit(foe,ult.ratio*(1+.60*(1-foe.hp/foe.hpMax)),1);
+            }
+         }
+         else if(event == "damage_taken" && kind == 1140)
+            abilityState.skinEkkoLost = Number(abilityState.skinEkkoLost || 0)+amount;
+         else if(event == "dodge" && source && source.hp > 0)
+         {
+            for each(ally in skinReworkAllies())
+               if(ally.skinReworkKind() == 1209 && ally.rangedLimit106("skinTeemoCounter",3))
+               {
+                  var v:Array = ally.skillB.skills[0];
+                  ally.skinReworkHit(source,v[4],2,"",true);
+                  ally.skinReworkHit(source,v[4],2,"",true);
+                  ally.rangedHeal106(this,ally.getDamage()*v[5]);
+               }
+         }
+         else if(event == "hit" && target && target.hp > 0 && target.buffs.stun)
+         {
+            var current:Object = currentAbilityAttack();
+            if(current && current.skinIceAssist) return;
+            for each(ally in skinReworkAllies(false))
+               if(ally !== this && ally.skinReworkKind() == 1216 && !ally.abilityState.skinAniviaEgg && ally.rangedLimit106("skinAniviaFollow",4))
+               {
+                  var reaction:Object = beginAbilityAttack(ally,"reaction");
+                  reaction.skinIceAssist = true;
+                  try {ally.skinReworkHit(target,ally.skillB.skills[0][4]);}
+                  finally {endAbilityAttack(reaction);}
+               }
+         }
+         else if(event == "shield_break")
+         {
+            if(kind == 1201) skinReworkCharge();
+            var guardian:Avatar = skinReworkGuardian();
+            if(guardian) guardian.skinReworkCharge();
+         }
+         else if(event == "damage_dealt" && kind == 1097 && skinReworkHero(target))
+         {
+            if(!target.abilityState.skinKhaContributors) target.abilityState.skinKhaContributors = new Dictionary();
+            target.abilityState.skinKhaContributors[this] = true;
+         }
+         else if(event == "death")
+         {
+            var contributors:Dictionary = abilityState.skinKhaContributors as Dictionary;
+            delete abilityState.skinKhaContributors;
+            for(var contributor:Object in contributors)
+            {
+               var kha:Avatar = contributor as Avatar;
+               if(kha.hp > 0 && (int(kha.abilityState.skinEvolutions) & 4) != 0)
+               {
+                  kha.rangedReduce106(kha.skill0);
+                  kha.rangedHeal106(kha,kha.hpMax*.20);
+               }
+            }
+            for each(var enemy:Avatar in abilityAllEnemies())
+            {
+               var watch:Object = enemy.abilityState.skinExecution;
+               if(watch && watch.target === this && watch.round == rangedRound106())
+               {
+                  delete enemy.abilityState.skinExecution;
+                  enemy.rangedReduce106(watch.skill,1);
+                  for each(ally in enemy.skinReworkAllies(false))
+                  {
+                     enemy.rangedHeal106(ally,.90*enemy.getDamage());
+                     ally.addBuff("strong",2,.20);
+                  }
+               }
+            }
+         }
+      }
+
+
       private function s2Family() : int
       {
          var row:Object = GlobalData.$mConfig_avatar[avatarData.id];
-         return row ? int(row.skin_revision_v2_104 || 0) : 0;
+         return row && !skinReworkKind() ? int(row.skin_revision_v2_104 || 0) : 0;
       }
       private function s2Value(skill:*, key:String) : Number
       {
@@ -26054,6 +26859,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("rune_wars_volibear_")==0) return voliCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaExecute106(kind.substr(15),sourceSkill as SkillSet);
          if(kind.indexOf("champion_rakan_")==0) return rakanExecute(kind.substr(15),sourceSkill as SkillSet);
+         if(kind.indexOf("skin_rework_")==0) return skinReworkCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("six_")==0) return sixStarExecute105(kind,effect,sourceSkill);
          if(kind.indexOf("demon_trynd_")==0) return demonExecute105(kind,sourceSkill);
          if(kind.indexOf("night_yasuo_")==0) return yasuoExecute104(kind,sourceSkill);
@@ -27015,7 +27821,11 @@ package com.meng52.game.module.avatar
             var hunterContext:Object=currentAbilityAttack();
             if(hunterContext && hunterContext.owner===this && hunterContext.kind=="basic") hunterKnock106(target);
          }
-         if(GameMap.currentMap) rangedEvent106(event,source,target,amount,overheal);
+         if(GameMap.currentMap)
+         {
+            skinReworkEvent(event,source,target,amount);
+            rangedEvent106(event,source,target,amount,overheal);
+         }
          if(event=="death")
          {
             ftDeath106();
@@ -27524,13 +28334,14 @@ package com.meng52.game.module.avatar
          var specialCrit:Number = sixAttack && sixAttack.owner === param1 ? Number(sixAttack.masterCritBonus106 || 0) : 0;
          if(sixAttack && sixAttack.owner === param1 && sixAttack.kind == "active" && param1.orangeNumber106() == 1017 &&
              param2.hp < .35*param2.hpMax) force = true;
+         if(param2.skinReworkWanted(param1)) specialCrit += 15;
          chance=Math.min(100,chance+param1.demonCritBonus105()+specialCrit);
          var _loc3_:Boolean = force || (ratioDamage104() ? rollPercent105(chance) : Random.getRandom() < chance);
          if(_loc3_)
          {
             _loc7_ = ratioDamage104() ? 2 * opposedPower105(force ? Math.max(0,_loc5_) : delta) : _loc6_[3] + _loc5_ * _loc6_[16] / (_loc5_ + _loc6_[12]);
             if(ratioDamage104()) _loc7_ = 2 + (_loc7_ - 2) * param1.demonCritDamageRate105();
-            _loc7_ *= 1+.08*param1.rangedGrowth106();
+            _loc7_ *= (1+.08*param1.rangedGrowth106())*param1.skinReworkCritDamage();
             if(param1.avatarData) _loc7_ *= param1.avatarData.critDamageMultiplier104;
             GameMapTools.gameTrace("暴击倍数",_loc7_);
             return _loc7_;
@@ -29155,6 +29966,7 @@ package com.meng52.game.module.avatar
          }
          if(_loc9_ && _loc11_.type=="shield")
          {
+            if(_loc11_.value > 0) skinReworkShieldReceived();
             queueVitalBar104(param4);
             if(hp>0 && _loc11_.value>0) ftaEnemySustain106();
          }
@@ -29962,6 +30774,7 @@ package com.meng52.game.module.avatar
       {
          var penetration:Number = source ? source.getBookCombatBonus("penetration") : 0;
          if(source && damageType==1) {
+            if(skinReworkWanted(source)) penetration=Math.max(penetration,.35);
             if(s2LiveMark(this,"wanted") && skin2.wanted.owner===source) penetration=Math.max(penetration,source.s2Value(source.skill0,"penetration"));
             if(source.skin2.penetrationEnd && source.manualOwnerActionSerial<=source.skin2.penetrationEnd) penetration=Math.max(penetration,source.s2Value(source.skill1,"penetration"));
          }
@@ -31074,7 +31887,8 @@ package com.meng52.game.module.avatar
          // The lane-end guard below stops normal attacks, skills and movement.
          var batExplosion:Boolean = laughingBatmanAction(skill0,"explosion") != null;
          var rakanGlobal:Boolean=isLeader && rakanAction(skill1,"quickness")!=null;
-         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker") || laughingBatmanAction(skill0,"grenade") || rakanGlobal);
+         var skinGlobal:Boolean = isLeader && (skinReworkKind() == 1211 || skinReworkKind() == 1216 || skinReworkKind() == 1097);
+         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker") || laughingBatmanAction(skill0,"grenade") || rakanGlobal || skinGlobal);
          if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.empyreanChains && !abilityState.empyreanChannel && !abilityState.nextRequiem &&
             !abilityState.nextStorm && (!skillB || skillB.getCastRange() <= GameMapConfig.LINE_POS)))
          {
@@ -31174,6 +31988,7 @@ package com.meng52.game.module.avatar
          rangedTurn106();
          ftaTurn106();
          var fighterSkipped:Boolean = hp>0 && ftcTurn106();
+         var skinReworkSkipped:Boolean = hp>0 && skinReworkTurn();
          if(checkBuff())
          {
             dead();
@@ -31181,7 +31996,7 @@ package com.meng52.game.module.avatar
             return true;
          }
          var cocoon:Object=abilityState.sixReactionElise105;
-         if(requiemSpent || fighterSkipped || hp<=0)
+         if(requiemSpent || fighterSkipped || skinReworkSkipped || hp<=0)
          {
             _gl.delayCall(_currentMap.endAction,GameMap.actionDelay);
             return true;
@@ -31628,6 +32443,7 @@ package com.meng52.game.module.avatar
          }
          skin2Moved();
          rangedMoved106(line,_loc9_,param5,param1);
+         skinReworkMoved(line,_loc9_,param5);
          if(_loc9_!=pos)
          {
             if(param5) rakanAid();
@@ -31794,6 +32610,7 @@ package com.meng52.game.module.avatar
          }
          skin2Moved();
          rangedMoved106(_loc6_,rangedOldPos,forced,_loc6_ != line || (team == 1 ? pos < rangedOldPos : pos > rangedOldPos));
+         skinReworkMoved(_loc6_,rangedOldPos,forced);
          if(_loc6_ != param1 && !forced)
          {
             champKaisaRelined106(_loc6_,param1,false);
@@ -31903,6 +32720,17 @@ package com.meng52.game.module.avatar
          var fighterAttack:Object = currentAbilityAttack();
          var rangedBlind:Boolean = fighterAttack && fighterAttack.owner === param1 &&
              fighterAttack.kind == "basic" && param1.abilityState.rangedBlind;
+         var skinBlind:Boolean = false;
+         if(fighterAttack && fighterAttack.owner === param1 && fighterAttack.kind == "basic")
+         {
+            if(!fighterAttack.hasOwnProperty("skinBlind"))
+            {
+               fighterAttack.skinBlind = Boolean(param1.abilityState.skinBlind);
+               delete param1.abilityState.skinBlind;
+            }
+            skinBlind = Boolean(fighterAttack.skinBlind);
+         }
+         rangedBlind = rangedBlind || skinBlind;
          if(!rangedBlind && (param1.abilityState.champKaisaSureHit106 ||
             fighterAttack && fighterAttack.owner===param1 && fighterAttack.ftGuaranteed106)) return false;
          if(!rangedBlind && param2.getEffectiveActionType() == 3)
@@ -31918,7 +32746,7 @@ package com.meng52.game.module.avatar
          var _loc5_:Number = ratioDamage104() ? opposedMissChance105(delta) :
              Tools.toInt(Math.min(_loc9_[6],Math.max(0,_loc9_[4]+100*delta/(_loc6_+_loc7_+_loc9_[9]))));
          if(param2.abilityState.djDodge) {_loc5_=Math.min(100,_loc5_+15);delete param2.abilityState.djDodge;}
-         _loc5_=Math.min(100,_loc5_+param2.rakanDodgePoints());
+         _loc5_=Math.min(100,_loc5_+param2.rakanDodgePoints()+param2.skinReworkDodge());
          GameMapTools.gameTrace("闪避判定",param1.id,param2.id);
          var _loc4_:Boolean = rangedBlind || (ratioDamage104() ? rollPercent105(_loc5_) : Random.getRandom() < _loc5_);
          var _loc8_:GameMapLayer = GameMapLayer.gl;
@@ -32665,6 +33493,7 @@ package com.meng52.game.module.avatar
                 {
                    sixNextRivenAttack105(rivenTargets105,basicPassive105);
                    var primaryHit:Boolean = basicContext.hits.indexOf(aimTarget) >= 0;
+                   skinReworkBasic(aimTarget,primaryHit,basicContext.damage,Boolean(basicContext.skinBlind));
                    if(lucianShot) lucianShot.hit=primaryHit;
                    abilityState.rangedBasicHit=primaryHit;
                    sennaAfterBasic(aimTarget,abilityState.rangedBasicHit,basicContext.damage);
@@ -32889,6 +33718,7 @@ package com.meng52.game.module.avatar
             skillB && avatarData.id=="A_1119_6" || param7 && param7.skillB && param7.avatarData.id=="A_1126_6"))
             param1=sixBatchIncoming105(param1,param7,param4,dotKind);
          var modShieldBefore:Number = shieldValue104();
+         var skinReworkGuards:Array = [];
          var nurseHealAmount:int = 0;
          var abilityDamageTaken:Number = 0;
          var statisticsShield104:Number = 0;
@@ -33069,6 +33899,7 @@ package com.meng52.game.module.avatar
                   param1 = sixFollowupIncoming105(param1,param7,param4,dotKind);
             }
             if(relicDerived) param1 = relicRaw;
+            else param1 = int(skinReworkIncoming(param1,param7 || param5,param4,dotKind,skinReworkGuards));
             param1 = abyssModifyDamage104(param1,param7,param4,dotKind,param2>1,derivedDamage104);
             settledCriticalDamage104=Math.max(0,param1);
             _loc9_ = buffs["shield"] as Buff;
@@ -33233,6 +34064,7 @@ package com.meng52.game.module.avatar
             }
          }
          if(hp<=0 && param4!=4) decemberRescue106();
+         if(hp<=0 && param4!=4) skinReworkLethal();
          if(hp<=0 && rangedLethal106()) rangedHealthDisplay106();
          if(hp<=0 && ftaLethal106())
             _loc19_.delayCall(refreshHp,GameMap.actionDelay,hp,false,shieldValue104(),hpMax);
@@ -33357,6 +34189,9 @@ package com.meng52.game.module.avatar
                emitModEvent("death",param7,this,modActualDamage);
             }
          }
+         for each(var skinGuard:Avatar in skinReworkGuards)
+            if(skinGuard.hp > 0)
+               skinGuard.rangedShield106(this,skinGuard.hpMax*skinGuard.skillB.skills[0][4]+skinGuard.getDamage()*skinGuard.skillB.skills[0][5]);
          if(param4 == 6 || param4 == 7 || param4 == 8)
          {
             GameMap.actionDelay += 1;

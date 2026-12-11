@@ -71,7 +71,7 @@ class HeroMechanicTermTests(unittest.TestCase):
                 self.assertIn('最多3层', notes[0][1])
 
     def test_caitlyn_wanted_note_uses_the_normal_skill_for_penetration(self):
-        for quality, percentage in ((5, '25%'), (6, '100%')):
+        for quality, percentage in ((5, '100%'), (6, '35%')):
             hero = self.cfg['avatar'][f'A_1211_{quality}']
             normal = self.cfg['skill'][hero['pl'][SLOTS['N']]]
             captain = self.cfg['skill'][hero['pl'][SLOTS['C']]]
@@ -86,7 +86,9 @@ class HeroMechanicTermTests(unittest.TestCase):
         equipment = simple['equipment_skill_variants_104'][aid]
         sources = {self.cfg['avatar'][aid]['pl'][SLOTS['C']]}
         sources.update(row['leader_skill'] for row in bonds.values() if 'leader_skill' in row)
-        self.assertGreater(len(sources), 1)
+        self.assertEqual(len(sources), 1)
+        self.assertTrue(any(row.get('skill') != self.cfg['avatar'][aid]['pl'][10]
+                            for row in bonds.values() if 'skill' in row))
         variants = {sid for source in sources for sid in equipment.get(source, {}).values()}
         self.assertTrue(variants)
         for sid in sources | variants:

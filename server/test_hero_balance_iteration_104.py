@@ -115,7 +115,7 @@ class MechanismTextTests(unittest.TestCase):
         zongzi = self.row('A_1212_6',11)['info']
         self.assertIn('为全队生命比例最低的友军恢复生命',zongzi)
         self.assertIn('为本路全体友军分别附加',zongzi)
-        self.assertIn('施放时净化自身。',self.row('A_1210_6',11)['info'])
+        self.assertTrue(self.row('A_1210_6',11)['info'].startswith('净化自身'))
 
     def test_erlang_skills_state_numbers(self):
         for slot in (10,11,13):

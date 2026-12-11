@@ -1,6 +1,7 @@
 """Role-normalized level-one panels for the 131 playable orange heroes."""
 
 from power_balance_104 import POWER_STAT_WEIGHTS
+from skin_reworks import RANGES as SKIN_REWORK_RANGES
 
 
 PANELS = {
@@ -115,7 +116,9 @@ def apply_panel_balance(document, authored_avatars):
         values = blend_panel(PANELS[role], tuple(original[i] for i in SLOTS), 1.03 if skin else 1)
         for i, value in zip(SLOTS, values, strict=True):
             panel[i:i+2] = [value, round(value/24.5, 9)]
-        if number in REACH:
+        if number in SKIN_REWORK_RANGES:
+            panel[9] = SKIN_REWORK_RANGES[number]
+        elif number in REACH:
             panel[9] = REACH[number]
         elif number not in SPECIAL_REACH and (number in MELEE or role in ('juggernaut', 'tank', 'armor_tank', 'health_tank')):
             panel[9] = 350

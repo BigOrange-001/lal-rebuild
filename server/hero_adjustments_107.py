@@ -72,6 +72,8 @@ def adjust_row(cfg, key, row, source, spec):
     description = spec['info']
     if spec.get('timing'):
         prep, cooldown, reach = spec['timing']
+        if 0 < reach < 3000:
+            row['fixedCastRange107'] = True
         row['pl'][:3] = [prep if row['pl'][0] == source['pl'][0] else row['pl'][0], cooldown, reach]
     if key == (1098,10):
         action = actions[0]
@@ -140,6 +142,8 @@ def adjust_row(cfg, key, row, source, spec):
         row['captainSummonMultiplier'] = 1
     if key == (1310,13):
         row['pl'][1] = 1
+    if key == (1022,10):
+        row['actionTargetPolicyArgs'][2]['maxRange'] = 300
     if key == (1022,11):
         row['tipNotes105'] = copy.deepcopy(cfg['skill'][cfg['avatar']['A_1810_6']['pl'][11]]['tipNotes105'])
     if key == (1227,13):

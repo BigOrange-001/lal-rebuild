@@ -118,11 +118,19 @@
          }
          if(kind=="snake_c")
          {
-            var snake:Avatar=winterSnake106();
+            var snake:Avatar;
+            for each(unit in GameMap.currentMap.getAliveList(team))
+               if(unit.statisticsOwner104===this && GlobalData.baseModHeroId(unit.avatarData.id)=="A_2904007_6")
+               {snake=unit;break;}
             if(!snake || snake.line!=line)
             {
+               var previousSnake:Avatar=snake;
                snake=adjustedSummon107("A_2904007_6",.75,5);
-               if(snake) registerManualSummon("mod:"+skill0.skillSetData.id+":0",snake,1);
+               if(snake)
+               {
+                  if(previousSnake) {previousSnake.hp=0;previousSnake.dead();}
+                  if(skill0) registerManualSummon("mod:"+skill0.skillSetData.id+":0",snake,1);
+               }
             }
             for each(victim in foes) s2Hit(victim,Number(a[0][4]));
             for each(unit in s2Lane(true)) s2Heal(unit,Number(a[0][5]));
@@ -137,9 +145,9 @@
          if(kind=="mushroom")
          {
             var old:Avatar=abilityState.ironMushroom as Avatar;
-            if(old && old.hp>0) {old.hp=0;old.dead();}
             unit=adjustedSummon107("A_2018_2",1,2);
             if(!unit) return false;
+            if(old && old.hp>0) {old.hp=0;old.dead();}
             abilityState.ironMushroom=unit;
             unit.abilityState.ironMissiles=true;
             unit.manualAttackRangeOverride=1500;

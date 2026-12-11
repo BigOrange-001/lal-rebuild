@@ -3297,6 +3297,7 @@ package com.meng52.game.module.skill
          var row105:Object=skillSetData.id && GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
          if(avatar && row105 && row105.sixStarTahmRange105) return avatar.getRange();
          var distance:int = Math.abs(skillSetData.range);
+         if(row105 && row105.fixedCastRange107) return distance;
          var rangeAction:Array = getNativeAction() || (skills && skills.length ? skills[0] as Array : null);
          if(avatar && rangeAction && rangeAction[0] == "manual_ability" && rangeAction[1] == "jayce_n") return avatar.abilityState.form && avatar.abilityState.form.hammer ? 1500 : GameMapConfig.LINE_POS;
          if(distance > 0 && distance <= GameMapConfig.LINE_POS && avatar && avatar.isRangedSkillCaster()) return GameMapConfig.LINE_POS;
@@ -3310,7 +3311,8 @@ package com.meng52.game.module.skill
          var args:Object = Tools.clone(_loc1_[param1]);
          var policy:String = getActionPolicy(param1);
          var cap:Object = skillSetData.actionTargetMaxTargets && param1 < skillSetData.actionTargetMaxTargets.length ? skillSetData.actionTargetMaxTargets[param1] : null;
-         if(avatar && avatar.isRangedSkillCaster() && !args.hasOwnProperty("centerActionIndex"))
+         var definition:Object=GlobalData.$mConfig_skill[skillSetData.id];
+         if(avatar && avatar.isRangedSkillCaster() && !(definition && definition.fixedCastRange107) && !args.hasOwnProperty("centerActionIndex"))
          {
             if(typeof args.maxRange == "number") args.maxRange = getCastRange();
             if(typeof args.radius == "number") args.radius = getCastRange();

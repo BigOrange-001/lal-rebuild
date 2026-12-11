@@ -1513,6 +1513,9 @@ class ReferenceBattle:
         if not isinstance(raw, (int, float)) or isinstance(raw, bool) or not math.isfinite(float(raw)):
             return 0
         distance = _to_int(abs(float(raw)))
+        row = self._config.get('skill', {}).get(skill.get('skid'), {})
+        if row.get('fixedCastRange107'):
+            return distance
         if 0 < distance <= self._LINE_POS and self._is_ranged_skill_caster(unit):
             return self._LINE_POS
         return distance
@@ -1772,6 +1775,9 @@ class ReferenceBattle:
                    "precast_dot": {id(u) for u in enemies if any(
                        self._has_manual_dot_kind(u, kind) for kind in ("burn", "bleed", "poison", "phantasm"))},
                    "precast_burn": {id(u) for u in enemies if self._has_manual_dot_kind(u, "burn")}}
+        if self._six_star_setting(skill, 'Orb') and not self._skill_targets(
+                attacker, enemies, skill['pl'], skill=skill, index=0):
+            return False
         if self._six_star_setting(skill, 'ReactionEvelynnTarget'):
             reach = self._get_cast_range(attacker, skill)
             target = min((u for u in enemies if u['hp'] > 0 and u['line'] == attacker['line']

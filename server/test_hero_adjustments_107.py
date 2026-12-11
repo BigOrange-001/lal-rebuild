@@ -49,6 +49,16 @@ class HeroAdjustmentTests(TestCase):
             self.assertEqual(equipped['skill'][:len(original['skill'])], original['skill'])
             self.assertGreater(len(equipped['skill']),len(original['skill']))
 
+    def test_ranged_heroes_cannot_cast_beyond_their_authored_reach(self):
+        for hero, slot, reach in ((1022,'skill',1200),(1053,'leader_skill',750),(1811,'skill',1500)):
+            battle, owner, foes = self.fixture.arena(hero, [(0,1700-reach-1,100000)])
+            owner['_skill_cd']=-1
+            self.assertEqual(battle._get_cast_range(owner,owner[slot]),reach)
+            self.assertFalse(battle._use_skill_slot(owner,foes,slot,'_skill_cd'))
+            foes[0]['pos']+=1
+            owner['_skill_cd']=-1
+            self.assertTrue(battle._use_skill_slot(owner,foes,slot,'_skill_cd'))
+
     def test_pulls_and_splash_respect_lane_and_front(self):
         targets = [(0,1000,100000),(0,750,100000),(0,620,100000),(1,1000,100000)]
         battle, owner, foes = self.fixture.arena(1053, targets)
@@ -113,6 +123,23 @@ class HeroAdjustmentTests(TestCase):
                 self.assertTrue(active[bid]['benefits'][aid[:-2]]['stats'])
             incomplete = {row['id'] for row in active_bonds(self.cfg,roster[0],roster[:-1])}
             self.assertNotIn(bid,incomplete)
+
+    def test_white_snake_captain_replaces_its_previous_lane_summon(self):
+        battle, owner, foes = self.fixture.arena(1227, [(0,1300,100000),(1,1300,100000)])
+        self.assertTrue(self.fixture.cast(battle, owner))
+        def live_snakes():
+            return [u for u in battle.a if u['aid']=='A_2904007_6' and u['hp']>0]
+        original, = live_snakes()
+        owner['line'] = 1
+        self.assertTrue(self.fixture.cast(battle, owner, 'leader_skill'))
+        replacement, = live_snakes()
+        self.assertEqual(original['hp'], 0)
+        self.assertEqual(replacement['line'], 1)
+        self.assertTrue(self.fixture.cast(battle, owner, 'leader_skill'))
+        self.assertIs(live_snakes()[0], replacement)
+        self.assertTrue(self.fixture.cast(battle, owner))
+        final, = live_snakes()
+        self.assertIsNot(final, replacement)
 
     def test_iron_mushroom_uses_owners_panel_and_last_two_turns(self):
         battle, owner, foes = self.fixture.arena(1310, [(0,1300,100000),(0,1050,50000),(1,1380,100)])

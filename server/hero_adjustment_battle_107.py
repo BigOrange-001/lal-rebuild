@@ -73,13 +73,17 @@ def execute(b, owner, skill, kind):
         victim = min(cursed,key=lambda u:u['hp']/u['hp_max'])
         b._native_damage(owner,victim,steps[0][5],2)
     elif kind == 'snake_c':
-        snake = next((u for u in owner['_team'] if u['hp']>0 and u['line']==owner['line']
-                      and u['aid']=='A_2904007_6' and u.get('summon_owner_token')==owner.get('_owner_token')),None)
-        if snake is None:
+        snake = next((u for u in owner['_team'] if u['hp'] > 0 and u['aid'] == 'A_2904007_6'
+                      and u.get('summon_owner_token') == owner.get('_owner_token')), None)
+        if snake is None or snake['line'] != owner['line']:
+            previous_snake = snake
             snake = b._spawn_summon(owner,'A_2904007_6',.75,5,spawn_distance=0,skill_level=1)
             if snake:
+                if previous_snake:
+                    previous_snake['hp'] = 0
                 snake['_effect_summon_owner'] = owner.get('_owner_token')
-                snake['_effect_summon_family'] = owner['skill']['skid']+':0'
+                if owner.get('skill'):
+                    snake['_effect_summon_family'] = owner['skill']['skid']+':0'
         hit, heal, wave, shield, recovery = steps[0][4:9]
         for foe in lane: b._native_damage(owner,foe,hit,2)
         allies = [u for u in owner['_team'] if u['hp']>0 and u['line']==owner['line']]
@@ -91,9 +95,9 @@ def execute(b, owner, skill, kind):
             b._injured(snake,int(snake['hp_max']*recovery),4,source=owner)
     elif kind == 'mushroom':
         old = state.get('iron_mushroom')
-        if old and old['hp']>0: old['hp']=0
         unit = b._spawn_summon(owner,'A_2018_2',1,2,skill_level=1,spawn_distance=0)
         if not unit: return False
+        if old and old['hp']>0: old['hp']=0
         state['iron_mushroom'] = unit
         unit['_iron_mushroom'] = True
         unit['range'] = 1500

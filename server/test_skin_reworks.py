@@ -106,6 +106,15 @@ class SkinReworkTests(TestCase):
         battle._emit_mod_event(ally, 'dodge', target, ally)
         self.assertEqual(battle.state(owner)['skin_teemo_counter'][1], 1)
 
+    def test_ally_movement_charges_teemos_next_basic_attack(self):
+        battle, (teemo, ally, _), (target, *_) = self.battle(1209)
+        battle._check_move(ally, False, 350)
+        self.assertEqual(battle.rework_state(teemo)['teemo_darts'], 1)
+        self.assertNotIn('teemo_darts', battle.rework_state(ally))
+        with patch.object(battle, '_roll_attack', return_value=1):
+            battle._basic_attack(teemo, target)
+        self.assertNotIn('teemo_darts', battle.rework_state(teemo))
+
     def test_caitlyn_receives_reward_for_cross_lane_death_and_shortens_cooldown(self):
         battle, (owner, _, remote_ally), (*_, target) = self.battle(1211)
         remote_ally['hp'] //= 2
@@ -157,6 +166,22 @@ class SkinReworkTests(TestCase):
         with patch.object(battle, '_roll_attack', return_value=1):
             self.assertTrue(self.cast(battle, owner, True))
         self.assertEqual(owner['line'], remote['line'])
+
+    def test_khazix_takedown_reward_requires_dodge_or_tenacity_evolution(self):
+        for evolved in (False, True):
+            with self.subTest(evolved=evolved):
+                battle, (kha, ally, _), (target, *_) = self.battle(1097)
+                battle.rework_state(kha)['evolutions'] = {0, 2} if evolved else {0}
+                kha['hp'] //= 2
+                before = kha['hp']
+                kha['_skill_cd'] = 1
+                battle._injured(target, 1000, 3, source=kha)
+                battle._injured(target, target['hp_max']*2, 3, source=ally)
+                self.assertEqual(kha['_skill_cd'], -1 if evolved else 1)
+                if evolved:
+                    self.assertGreater(kha['hp'], before)
+                else:
+                    self.assertEqual(kha['hp'], before)
 
     def test_anivia_cross_lane_assist_cap_and_one_skipped_egg_action(self):
         battle, (owner, _, ally), (*_, target) = self.battle(1216)

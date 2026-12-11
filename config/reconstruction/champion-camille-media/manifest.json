@@ -1,25 +1,25 @@
 {
-  "digest": "d14b8441eed79813589bc18001fe2f703578b6b30af0dc9d8f4e8a1cc06fa85d",
+  "digest": "4b80b4b92e45d7b5d1d2d366da95823f09e7339297eca64c84a8f4a1c2b5d483",
   "assets": [
     {
       "alias": "MOD_CHAMPION_CAMILLE_6",
       "kind": "image",
       "path": "portraits/A_1805_6.png",
-      "sha256": "5d095705d63334374b8ffec0e4af3a0315f9689105ab2709bf5065ca9df9ea6d",
-      "bytes": 362154,
+      "sha256": "6b66388585d808c6e588bc1dd974f7016cc66dab59f6e6492e1fb6cd8250518c",
+      "bytes": 357922,
       "width": 600,
       "height": 300,
       "role": "portrait",
       "packageId": "builtin.champion-camille",
       "version": "1.0.6",
-      "contentDigest": "d14b8441eed79813589bc18001fe2f703578b6b30af0dc9d8f4e8a1cc06fa85d"
+      "contentDigest": "4b80b4b92e45d7b5d1d2d366da95823f09e7339297eca64c84a8f4a1c2b5d483"
     },
     {
       "alias": "MOD_CHAMPION_CAMILLE_6_icon0000",
       "kind": "image",
       "path": "cards/A_1805_6.png",
-      "sha256": "f5b3370def4472294589530448220eb5415d505c39e5421a52c2178522ddd704",
-      "bytes": 33421,
+      "sha256": "1ba6fc61feddc5ca66c19705bdd6dbede55fb29e802cdda7974f56963aacede4",
+      "bytes": 30439,
       "width": 160,
       "height": 160,
       "role": "icon",
@@ -31,7 +31,7 @@
         112,
         128
       ],
-      "contentDigest": "d14b8441eed79813589bc18001fe2f703578b6b30af0dc9d8f4e8a1cc06fa85d"
+      "contentDigest": "4b80b4b92e45d7b5d1d2d366da95823f09e7339297eca64c84a8f4a1c2b5d483"
     },
     {
       "alias": "MOD_CHAMPION_TROPHY_6",
@@ -44,7 +44,7 @@
       "role": "portrait",
       "packageId": "builtin.champion-camille",
       "version": "1.0.6",
-      "contentDigest": "d14b8441eed79813589bc18001fe2f703578b6b30af0dc9d8f4e8a1cc06fa85d"
+      "contentDigest": "4b80b4b92e45d7b5d1d2d366da95823f09e7339297eca64c84a8f4a1c2b5d483"
     },
     {
       "alias": "MOD_CHAMPION_TROPHY_6_icon0000",
@@ -63,7 +63,7 @@
         112,
         128
       ],
-      "contentDigest": "d14b8441eed79813589bc18001fe2f703578b6b30af0dc9d8f4e8a1cc06fa85d"
+      "contentDigest": "4b80b4b92e45d7b5d1d2d366da95823f09e7339297eca64c84a8f4a1c2b5d483"
     }
   ]
 }

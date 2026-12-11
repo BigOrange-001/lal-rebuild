@@ -1,25 +1,25 @@
 {
-  "digest": "95a7dfd78acb66f2f0369cc0cac218f4a919bd85f6f91d33a06bf7a56b453249",
+  "digest": "f01ee2696d06a11e3faeaee8a183062d387bf98a25384121589d3f4f730e776b",
   "assets": [
     {
       "alias": "MOD_CHAMPION_KAISA_6",
       "kind": "image",
       "path": "portraits/A_1806_6.png",
-      "sha256": "bf9c4cdfd9375ded746b1c27d8e6fa7a0b55ab693ec6d94c24721b4e508ec60e",
-      "bytes": 278008,
+      "sha256": "3cc4081840961ed14dab20aeb64dd1394659d59c8098bb3ca9b560f69127780d",
+      "bytes": 249108,
       "width": 600,
       "height": 300,
       "role": "portrait",
       "packageId": "builtin.champion-kaisa",
       "version": "1.0.6",
-      "contentDigest": "95a7dfd78acb66f2f0369cc0cac218f4a919bd85f6f91d33a06bf7a56b453249"
+      "contentDigest": "f01ee2696d06a11e3faeaee8a183062d387bf98a25384121589d3f4f730e776b"
     },
     {
       "alias": "MOD_CHAMPION_KAISA_6_icon0000",
       "kind": "image",
       "path": "cards/A_1806_6.png",
-      "sha256": "f08cb519144f4503976efc11a2c460f8acc09a9bbb49648fcdbfcb12c83ec1f6",
-      "bytes": 32193,
+      "sha256": "eca8c0d93ced3c2a6121e71aa72e67fc577b5d9b725d829997b115da165f87fd",
+      "bytes": 30820,
       "width": 160,
       "height": 160,
       "role": "icon",
@@ -31,7 +31,7 @@
         112,
         128
       ],
-      "contentDigest": "95a7dfd78acb66f2f0369cc0cac218f4a919bd85f6f91d33a06bf7a56b453249"
+      "contentDigest": "f01ee2696d06a11e3faeaee8a183062d387bf98a25384121589d3f4f730e776b"
     }
   ]
 }

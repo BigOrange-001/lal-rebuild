@@ -1,5 +1,5 @@
 {
-  "digest": "8918702c3baddfefa04f3857f53fd8cd4544ac15a63f75135c6bcc3747700ba5",
+  "digest": "4205af51ab4c1154653166e0c21795d7a685556a2913a3aedd71b1b43ff2b91f",
   "assets": [
     {
       "alias": "MOD_DEMONBLADE_5",
@@ -12,7 +12,7 @@
       "role": "portrait",
       "packageId": "builtin.demonblade-tryndamere-105",
       "version": "1.0.5",
-      "contentDigest": "8918702c3baddfefa04f3857f53fd8cd4544ac15a63f75135c6bcc3747700ba5"
+      "contentDigest": "4205af51ab4c1154653166e0c21795d7a685556a2913a3aedd71b1b43ff2b91f"
     },
     {
       "alias": "MOD_DEMONBLADE_5_icon0000",
@@ -31,27 +31,27 @@
         112,
         128
       ],
-      "contentDigest": "8918702c3baddfefa04f3857f53fd8cd4544ac15a63f75135c6bcc3747700ba5"
+      "contentDigest": "4205af51ab4c1154653166e0c21795d7a685556a2913a3aedd71b1b43ff2b91f"
     },
     {
       "alias": "MOD_DEMONBLADE_6",
       "kind": "image",
       "path": "portraits/A_1803_6.png",
-      "sha256": "50dd5cede60e27a2e083df858c0237aaf4eed30065e0ab2cac4ba334ce58e932",
-      "bytes": 229600,
+      "sha256": "7ee41138da96b8905ec2ed84488923311604bbd581bd1153abf2359a3ee7cf92",
+      "bytes": 236343,
       "width": 600,
       "height": 300,
       "role": "portrait",
       "packageId": "builtin.demonblade-tryndamere-105",
       "version": "1.0.5",
-      "contentDigest": "8918702c3baddfefa04f3857f53fd8cd4544ac15a63f75135c6bcc3747700ba5"
+      "contentDigest": "4205af51ab4c1154653166e0c21795d7a685556a2913a3aedd71b1b43ff2b91f"
     },
     {
       "alias": "MOD_DEMONBLADE_6_icon0000",
       "kind": "image",
       "path": "cards/A_1803_6.png",
-      "sha256": "1fa5a6325a55da8af02d1914d3376cc4ea7b64cec26740e1d98f5d2d52fe8090",
-      "bytes": 31364,
+      "sha256": "bfa5ecd6d33f447f56d52393dea08be0a37f0d5a9fd3f5a1b214eaba401c6412",
+      "bytes": 30580,
       "width": 160,
       "height": 160,
       "role": "icon",
@@ -63,7 +63,7 @@
         112,
         128
       ],
-      "contentDigest": "8918702c3baddfefa04f3857f53fd8cd4544ac15a63f75135c6bcc3747700ba5"
+      "contentDigest": "4205af51ab4c1154653166e0c21795d7a685556a2913a3aedd71b1b43ff2b91f"
     }
   ]
 }

@@ -17,7 +17,7 @@ const map={addAvatar(u){added.push(u);},getAliveList(){return [aura];},getFinalP
 const GameMap={currentMap:map,actionDelay:0},GameMapConfig={SUMMON_POS:200,LINE_POS:3000};
 const GameMapLayer={gl:{effectLayer:{},delayCall:noop}};
 const GameMapTools={gameTrace:noop},DisplayTools={getAttrs:()=>null};
-const GlobalData={$mConfig_skill:{},$mConfig_avatar:{A_TEST:{modUnitType:'summon'}},modDefinitionId:id=>id};
+const GlobalData={$mConfig_skill:{},$mConfig_avatar:{A_TEST:{modUnitType:'summon'}},modDefinitionId:id=>id,baseModHeroId:id=>id};
 function attach(target,source,names){for(const [name,params] of Object.entries(names))
  target[name]=eval('(function('+params+'){with(this){'+source[name]+'\n}})');}
 function SkillSet(id){this.skillSetData={id};}
@@ -27,7 +27,14 @@ const getters={getHpMax:'param1=-1,param2=-1,param3=false',getDamage:'param1=-1,
  teamTalentFlat:'effect',getSummonPanelSnapshot:'',scaledSummonStat:'value,ratio,minimum',
  inheritSummonPanel:'owner,apRatio,hpRatio=-1,dePhRatio=-1,deMaRatio=-1,secondaryRatio=-1'};
 function Avatar(id){
- Object.assign(this,{id,lv:99,hpMax:999999,hp:7,ap:888888,dePh:777777,deMa:666666,
+ // Ordinary units have no class-specific panel modifiers or combat auras.
+ const same=v=>v, zero=()=>0;
+ Object.assign(this,{avatarData:{id},getEffectiveActionType:()=>1,
+ ftaAttack106:same,ftcAttack106:same,rangedAttack106:same,mundoAttackBonus:zero,voliAttackBonus:zero,
+ ftbPhysicalDefense106:same,ftcPhysicalDefense106:same,ftcMagicDefense106:same,rangedDefense106:same,voliDefense:same,empyreanDefense:same,
+ ftbHitStat106:same,ftcFlee106:same,ftbFleeStat106:same,rangedFlee106:same,laughingBatmanSecondary:same,
+ djAura106:zero,ftaCrit106:zero,masterTurretCount106:zero,activeKitQuality106:()=>5,zedShadowPolicy105:()=>null,
+ id,lv:99,hpMax:999999,hp:7,ap:888888,dePh:777777,deMa:666666,
  hit:0,flee:0,crit:0,tough:0,yasuoCritBonus104:0,demonAttack105:v=>v,team:1,otherTeam:2,buffs:{},abilityState:{},abilityEntryAttack:0,
  initializingFightAttributes:false,summonStatSnapshot:false,manualAttackRangeOverride:NaN,
  getManualBattleStack:()=>0,getManualTimedStack:()=>0,goFight:noop,addBuff:noop,dead:noop,deadFast:noop,
@@ -56,7 +63,11 @@ const skill={avatar:owner,skillSetData:{id:'S_301209_5'},boundedSummons:[],
  getNativeSetting(key){return this.skillSetData[key];},getMechanismId(){return this.skillSetData.id;}};
 attach(skill,input.skill,{getSummonCombatSnapshotApFactor:''});
 let ratios=[.5,.5,.5,.5,.5];
-if(input.route==='generic'){
+if(input.route==='baobao'){
+ const bomb=new Avatar('A_TEST');
+ if(!bomb.inheritSummonPanel(owner,.7,1.5,1,1)) throw Error('Bomb snapshot rejected');
+ ratios=[1.5,.7,1,1,.7];added.push(bomb);
+}else if(input.route==='generic'){
  attach(skill,input.skill,{summonAction:'_loc20_,_loc14_=0,actionTargets=null,targetGroups=null'});
  skill.summonAction(['summon',.5,'A_TEST',2,'FX']);
 }else if(input.route==='turret'){
@@ -134,6 +145,9 @@ class SummonPanelClientTests(unittest.TestCase):
         self.assertEqual(result['talents'], [0,0,0])
         self.assertEqual(result['rejected'], [False]*5)
         self.assertNotEqual(result['fresh'][1], result['actual'][1])
+
+    def test_baobao_independent_health_attack_and_defense_ratios(self):
+        self.run_route(ROOT, 'baobao')
 
     def test_all_native_summon_entries(self):
         for route in ('generic','turret','manual','clone','ability'):

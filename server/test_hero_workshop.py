@@ -98,6 +98,42 @@ class TestHeroWorkshop(unittest.TestCase):
         self.assertTrue(self.workshop_offer(HERO)["claimed"])
         self.assertFalse(self.rpc(CLAIM, aid=HERO)["data"]["granted"])
 
+    def test_baobao_claim_is_playable_and_keeps_the_reserved_id(self):
+        from baobao import BOMB, CAPTAIN, HERO as BAOBAO, NORMAL, PASSIVE
+        from gameplay_roster import GameplayRosterEquipment
+        self.assertEqual(self.workshop_offer(BAOBAO), {"aid": BAOBAO, "name": "爆爆", "claimed": False})
+        self.assertIsNone(self.workshop_offer(BOMB))
+        self.assertTrue(self.rpc(CLAIM, aid=BAOBAO)["data"]["granted"])
+        self.assertFalse(self.rpc(CLAIM, aid=BAOBAO)["data"]["granted"])
+        profile = self.store.profile_raw(self.uid)
+        iid, = [key for key in profile["avatars"] if key.split("|")[0] == BAOBAO]
+        hero = GameplayRosterEquipment(self.store, self.doc).battle_attributes(profile, iid)
+        self.assertEqual(hero["aid"], BAOBAO)
+        self.assertEqual([hero[slot]["skid"] for slot in ("skill", "leader_skill", "skillB")],
+                         [NORMAL, CAPTAIN, PASSIVE])
+        self.assertNotIn(BAOBAO, daily_orange_pool(self.cfg))
+        self.assertNotIn(BAOBAO, highest_rarity_heroes(self.cfg))
+
+    def test_baobao_excludes_management_mail_rewards_souls_and_reclaims(self):
+        from baobao import HERO as BAOBAO, BOMB
+        profile = self.store.profile_raw(self.uid)
+        for aid in (BAOBAO, BOMB):
+            reward = {"avatar": {aid: 1}}
+            with self.assertRaises(GameplayFault):
+                self.store.send_mail("workshop-player", "测试", reward, "blocked-" + aid,
+                                     allow_skin=True, allow_test_hero=True)
+            for item in (reward, {"heroes": [{"aid": aid, "num": 1}]}, {"avatar_soul": {aid: 1}}):
+                with self.assertRaises(GameplayFault):
+                    grant_reward(profile, item, self.cfg, allow_skin=True, allow_test_hero_mail=True)
+        self.change_profile(lambda p: p["avatar_soul"].update({BAOBAO: 500}))
+        result = self.rpc("user.soul_exchange_avatar", aid=BAOBAO, num=1)
+        self.assertEqual(result["data"]["error_code"], "TestHeroWorkshopOnly")
+        self.assertTrue(self.rpc(CLAIM, aid=BAOBAO)["data"]["granted"])
+        iid, = [k for k in self.store.profile_raw(self.uid)["avatars"] if k.split("|")[0] == BAOBAO]
+        self.assertEqual(self.rpc("user.sell_avatars", aids=[iid])["return_code"], 0)
+        self.assertFalse(self.rpc(CLAIM, aid=BAOBAO)["data"]["granted"])
+        self.assertEqual(self.store.profile_raw(self.uid)["avatar_soul"][BAOBAO], 500)
+
     def test_built_in_champion_rakan(self):
         self.assertIsNone(self.workshop_offer(RAKAN))
         self.assertEqual(self.rpc(CLAIM, aid=RAKAN)["data"]["error_code"], "TestHeroUnavailable")

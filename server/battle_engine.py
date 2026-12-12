@@ -208,7 +208,7 @@ def serialize_player_team(config, profile, team_num, submitted_team, attributes_
 
 # Buff.LIST_BUFF / Buff.LIST_DEBUFF (140_Buff.as:57/59).
 _GOOD_BUFFS = frozenset(["shield", "strong", "taunt", "bless", "steel", "armor",
-                         "hitup", "fleeup", "critup", "toughup", "purify", "book_penetration", "rakanDodge"])
+                         "hitup", "fleeup", "critup", "toughup", "purify", "book_penetration", "rakanDodge", "baobaoGift"])
 _DEBUFFS = frozenset(["root", "stun", "silence", "weak", "sunder", "poison", "burn", "evil", "curse", "charm"])
 
 # checkBuffOfSkillB's literal OR list (079_Avatar.as:3547-3552). This is the
@@ -474,7 +474,7 @@ class ReferenceBattle:
                 current.layers += incoming.layers
             return
         if kind in ("root", "weak", "sunder", "shield", "strong", "steel", "armor",
-                    "hitup", "fleeup", "critup", "toughup", "book_penetration"):
+                    "hitup", "fleeup", "critup", "toughup", "book_penetration", "baobaoGift"):
             # Value-compare arm.
             if incoming.value >= current.value:
                 container[kind] = incoming
@@ -702,6 +702,7 @@ class ReferenceBattle:
         strong = self._buff_value(unit, "strong")
         if strong:
             value *= 1 + float(strong)
+        value *= 1 - self._buff_value(unit, "baobaoGift")
         return value * (1 + self._aatrox_world_ender(unit).get('attack', 0))
 
     def _ap_with_talent(self, unit):
@@ -719,6 +720,7 @@ class ReferenceBattle:
         if steel:
             value *= 1 + float(steel)
         value *= 1 - self._buff_value(unit, "charm")
+        value *= 1 - self._buff_value(unit, "baobaoGift")
         value *= defense_factor(self, unit) * (1 + self._aatrox_world_ender(unit).get('defense', 0))
         value = max(_to_int(value), 0)
         armor = self._buff_value(unit, "armor")
@@ -737,6 +739,7 @@ class ReferenceBattle:
         if steel:
             value *= 1 + float(steel)
         value *= 1 - self._buff_value(unit, "charm")
+        value *= 1 - self._buff_value(unit, "baobaoGift")
         value *= defense_factor(self, unit) * (1 + self._aatrox_world_ender(unit).get('defense', 0))
         return max(_to_int(value), 0)
 
@@ -1553,7 +1556,7 @@ class ReferenceBattle:
         """Convert Avatar.toDataObj's ``isme`` flag to its native team number."""
         return 1 if bool(unit.get("isme")) else 2
 
-    def _reline(self, unit, line, pos=None, offset=None, forced=False):
+    def _reline(self, unit, line, pos=None, offset=None, forced=False, *, through_front=False):
         """137_Avatar.as:4770 reline (the -2147483648 sentinels mean "default")."""
         if self._rooted(unit) and not forced:
             return False
@@ -1561,6 +1564,8 @@ class ReferenceBattle:
         unit["line"] = int(line)
         if pos is None:
             unit["pos"] = int(self._LINE_POS) if int(unit.get("isme")) else 0
+        elif through_front:
+            unit["pos"] = min(self._LINE_POS, max(0, int(pos)))
         else:
             unit["pos"] = self._get_final_pos(self._team_number(unit), line, pos)
         unit["offset"] = 0 if offset is None else offset
@@ -3840,6 +3845,10 @@ class ReferenceBattle:
             if attacker.get('skillB'):
                 from laughing_batman_battle import shield_at_turn_start
                 shield_at_turn_start(self, attacker)
+                actions = attacker['skillB'].get('skills')
+                if actions and actions[0][:2] == ['manual_ability', 'baobao_guard']:
+                    from baobao_battle import guard
+                    guard(self, attacker)
             self._emit_mod_event(attacker,'turn_start',attacker,attacker)
         try:return self._run_unit_turn_base(attacker,sides,side)
         finally:self._emit_mod_event(attacker,'turn_end',attacker,attacker)

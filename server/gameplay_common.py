@@ -3,7 +3,7 @@ from __future__ import annotations
 import random
 import re
 from game_calendar import LOCAL_TZ, game_day
-from hero_workshop import ensure_regular_hero, is_workshop_offer
+from hero_workshop import allows_test_mail, ensure_regular_hero, is_workshop_offer
 from player_store import GameplayFault
 
 CURRENCIES = {"gold", "coin", "score", "medal", "mark"}
@@ -122,7 +122,7 @@ def grant_reward(profile, reward, config=None, *, allow_skin=False, allow_equipm
     if test_hero_claim is None:
         hero_mail = allow_test_hero_mail and set(reward) in ({"avatar"}, {"heroes"})
         for aid in reward_hero_ids(reward):
-            if not (hero_mail and is_workshop_offer(config, aid)):
+            if not (hero_mail and allows_test_mail(config, aid)):
                 ensure_regular_hero(config, aid)
     elif (reward != {"heroes": [{"aid": test_hero_claim, "num": 1}]}
           or not is_workshop_offer(config, test_hero_claim)):

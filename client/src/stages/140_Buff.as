@@ -59,7 +59,7 @@ package com.meng52.game.module.skill
 
       public static const LIST_DEBUFF:Array = ["root","stun","silence","weak","sunder","poison","burn","evil","curse","charm"];
 
-      public static const LIST_BUFF:Array = ["shield","strong","taunt","bless","steel","armor","hitup","fleeup","critup","toughup","purify","book_penetration","rakanDodge"];
+      public static const LIST_BUFF:Array = ["shield","strong","taunt","bless","steel","armor","hitup","fleeup","critup","toughup","purify","book_penetration","rakanDodge","baobaoGift"];
 
       public var source:Avatar;
 
@@ -100,7 +100,7 @@ package com.meng52.game.module.skill
          var _loc1_:* = undefined;
          if(!m_do)
          {
-            _loc1_ = DisplayTools.getAttrs(type == "charm" ? BUFF_STUN : type);
+            _loc1_ = DisplayTools.getAttrs(type == "charm" ? BUFF_STUN : type == "baobaoGift" ? BUFF_STRONG : type);
             // Use the same animated status-effect path as shield and bless.
             m_do = DisplayTools.newDisplayObject(_loc1_);
             if(m_do && type == BUFF_CURSE) m_do.name = "curseSeal";

@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from player_store import PlayerStore, GameplayFault
+from material_stacks import roster_slots
 from gameplay_common import grant_reward, skin_acquisition_blocked_ids
 from gameplay_roster import GameplayRosterEquipment
 from recruit_exchange import apply_recruit_exchange_config, daily_orange_pool
@@ -157,7 +158,8 @@ class SummonPoolsTests(unittest.TestCase):
         self.assertTrue(replay['replayed'])
         self.assertEqual(store.profile(uid), after)
         def full(p):
-            p['attrs']['avatar_len'] = len(p['avatars'])
+            # Repeated material cards from the ten-draw may share a slot.
+            p['attrs']['avatar_len'] = roster_slots(p)
             return p, {}
         store.atomic_update(uid, full)
         before = store.profile_raw(uid)

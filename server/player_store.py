@@ -713,10 +713,10 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
     return isinstance(value,dict) and bool(value) and len(value)<=512 and all(isinstance(aid,str) and aid in avatars and type(amount) is int and 1<=amount<=100 for aid,amount in value.items()) and sum(value.values())<=1000
    return key in allowed and type(value) is int and 1<=value<=100000000
   if not isinstance(gifts,dict) or not gifts or any(not valid_gift(k,v) for k,v in gifts.items()):raise GameplayFault('InvalidGift','Unsupported resource, equipment ID, or invalid quantity')
-  from hero_workshop import ensure_regular_hero,is_workshop_offer
+  from hero_workshop import ensure_regular_hero,allows_test_mail
   test_hero_mail=False
   for aid in gifts.get('avatar',{}):
-   if allow_test_hero and is_workshop_offer(self.config,aid):
+   if allow_test_hero and allows_test_mail(self.config,aid):
     test_hero_mail=True
    else:
     ensure_regular_hero(self.config,aid)

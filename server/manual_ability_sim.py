@@ -5,6 +5,7 @@ the underlying ReferenceBattle remains an offline model, not the AIR runtime.
 """
 from __future__ import annotations
 
+import baobao_battle as baobao
 import champion_rakan_battle as rakan
 import corporate_mundo_battle as mundo
 import empyrean_varus_battle as empyrean
@@ -332,6 +333,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             return mundo.execute(self, owner, kind, skill['skills'][0])
         if kind.startswith('rune_wars_volibear_'):
             return voli.execute(self, owner, kind, skill['skills'][0])
+        if kind.startswith('baobao_'):
+            return baobao.execute(self, owner, skill['skills'][0])
         if kind.startswith('laughing_batman_'):
             from laughing_batman_battle import execute
             return execute(self, owner, kind.removeprefix('laughing_batman_'), skill['skills'][0])
@@ -1195,7 +1198,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return target
 
     def _basic_attack(self, attacker, target, *, focus=False, lucian_second=False):
-        if (attacker.get('_iron_mushroom') or self.state(attacker).get('empyrean_channel') or
+        if (attacker['aid'] == baobao.BOMB or attacker.get('_iron_mushroom') or self.state(attacker).get('empyrean_channel') or
                 self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm')):
             return
         if self._buff(attacker, 'camille_wild'):
@@ -1325,7 +1328,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 rakan.grant_feather(self, unit)
         return result
 
-    def _reline(self, unit, line, pos=None, offset=None, forced=False):
+    def _reline(self, unit, line, pos=None, offset=None, forced=False, *, through_front=False):
         if not forced and self.state(unit).get('empyrean_channel'):
             return False
         if unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
@@ -1340,11 +1343,11 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if active_movement and self.ranged_intercept(unit):
             return False
         if active_movement and not cross_lane and pos is not None:
-            destination = self._get_final_pos(self._team_number(unit), line, pos)
+            destination = pos if through_front else self._get_final_pos(self._team_number(unit), line, pos)
             direction = -1 if self._team_number(unit) == 1 else 1
             if (destination - previous[1]) * direction > 0 and self._intercept_skill_move(unit, line):
                 return False
-        result = super()._reline(unit, line, pos, offset, forced)
+        result = super()._reline(unit, line, pos, offset, forced, through_front=through_front)
         if (unit['line'], unit['pos']) != previous:
             self.state(unit).pop('channel', None)
         direction = -1 if self._team_number(unit) == 1 else 1
@@ -1361,7 +1364,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def _get_speed(self, unit):
         if unit.get('aid') == 'A_1218_6':return 0
-        value=super()._get_speed(unit)
+        value=super()._get_speed(unit) * (1 + self._buff_value(unit, 'baobaoGift'))
         value *= 1 + self._aatrox_world_ender(unit).get('attack', 0)
         return _to_int(value*(1+self._buff_value(unit,'strong'))/(1+self._buff_value(unit,'weak'))*self.six_followup_speed(unit)*self.six_batch_speed(unit))
 
@@ -1581,7 +1584,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         skin_skip = not ended and self.rework_turn(attacker)
         if ended or self._tick_buffs(attacker) or attacker['hp'] <= 0 or ftc_skip or skin_skip:
             if attacker['hp'] <= 0:
-                if uses_ability(attacker, 'explosion'):
+                if attacker['aid'] == baobao.BOMB or uses_ability(attacker, 'explosion'):
                     if not self.state(attacker).get('death_handled'):
                         self.death(attacker)
                 else:
@@ -1593,7 +1596,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             net['until'] = self.state(attacker)['serial']
             return True
         if self._buff(attacker,'stun') or rakan.charmed(self, attacker) or self.state(attacker).get('master_egg'):return True
-        if uses_ability(attacker, 'explosion'):
+        if attacker['aid'] == baobao.BOMB or uses_ability(attacker, 'explosion'):
             if not self._buff(attacker, 'silence'):
                 self._use_skill_slot(attacker, enemies, 'skill', '_skill_cd')
             return True
@@ -1623,6 +1626,10 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         global_cast = (kit_action(attacker, 'skill', 'engage') or kaisa_action(attacker, 'skill', 'seeker')
                        or uses_ability(attacker, 'grenade'))
         lane_empty = not any(unit['line'] == attacker['line'] for unit in enemies)
+        if lane_empty and attacker.get('leader') and attacker['aid'] == baobao.HERO:
+            if not self._buff(attacker, 'silence'):
+                self._use_skill_slot(attacker, enemies, 'leader_skill', '_skill_cd_leader')
+            return True
         if (lane_empty and attacker.get('leader') and rakan.kit_action(attacker, 'leader_skill', 'quickness')
                 and self._use_skill_slot(attacker, enemies, 'leader_skill', '_skill_cd_leader')):
             return True

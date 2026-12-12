@@ -108,6 +108,34 @@ console.log(`Skill popup layout cases passed: ${cases}`);
 
 
 class NativeSkillTipTests(unittest.TestCase):
+    def test_baobao_popups(self):
+        from baobao import HERO, SKILLS
+        from gateway import load_game_config
+        from prepared_config import SOURCE
+        cfg = load_game_config(SOURCE)['cfg']
+        data = [HERO, cfg['avatar'][HERO], {sid: cfg['skill'][sid] for sid in SKILLS}]
+        script = FIXTURE.replace('/*METHODS*/', translate()) + '''
+const [aid, hero, rows] = DATA;
+GlobalData.$mConfig_avatar[aid] = hero;
+Object.assign(GlobalData.$mConfig_skill, rows);
+const texts = Object.entries(rows).map(([sid,row]) => {
+ const text=skill(sid,row.info,row.pl[0],row.pl[1],aid).getInfoDetails();
+ const html=methods.formatTip105(text);
+ assert.ok(methods.tipLineCount105(text)<=methods.TIP_LINE_BUDGET105, text);
+ for(const [term,note] of row.tipNotes105 || []) {
+  assert.ok(text.includes('['+term+'：'+note+']'),text);
+  assert.ok(html.includes('<font color="#'+hero.tipTerms105[term].toString(16)+'">'+term+'</font>'),html);
+ }
+ return text;
+});
+assert.ok(texts[0].includes('当前生命值80%') && texts[0].includes('150%最大生命'), texts[0]);
+assert.ok(texts[1].includes('不可净化'), texts[1]);
+assert.ok(texts[2].includes('[净化：'), texts[2]);
+assert.ok(texts[3].includes('当前生命值80%'), texts[3]);
+'''.replace('DATA', json.dumps(data))
+        run = subprocess.run(['node'], input=script, text=True, encoding='utf-8', capture_output=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_champion_rakan_ranked_popups(self):
         from battle_engine import _native_skill_snapshot
         from champion_rakan import AID, NORMAL, CAPTAIN, SKILLS

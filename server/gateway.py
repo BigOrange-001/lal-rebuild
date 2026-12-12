@@ -225,6 +225,9 @@ def build_static_config(path):
  apply_hero_catalog(document)
  from roguelite_abyss import apply_abyss_config
  apply_abyss_config(document,abyss_placeholders)
+ # Register after the normal pools, before building equipment skill variants.
+ from baobao import apply_baobao
+ apply_baobao(document)
  from abyss_relics import apply_relic_config
  apply_relic_config(document)
  from attack_range_105 import apply_attack_ranges

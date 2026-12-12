@@ -23176,6 +23176,83 @@ package com.meng52.game.module.avatar
          }
       }
 
+      private function baobaoAction(skill:SkillSet, kind:String) : Array
+      {
+         var action:Array = skill && skill.skills && skill.skills.length ? skill.skills[0] as Array : null;
+         return action && action[0]=="manual_ability" && action[1]==kind ? action : null;
+      }
+
+      private function baobaoGuard() : void
+      {
+         var action:Array = baobaoAction(skillB,"baobao_guard");
+         if(!action || camilleWild || hp<=0) return;
+         var abnormal:Boolean = abyssDots104 && abyssDots104.length>0;
+         for(var key:String in buffs)
+            if(Buff.LIST_DEBUFF.indexOf(key)>=0) { abnormal=true; break; }
+         if(!abnormal) return;
+         var amount:int = int(hpMax*Number(action[4]));
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+         {
+            if(!ally || ally.hp<=0) continue;
+            if(ally!==this)
+            {
+               if(ally.statisticsOwner104!==this || !baobaoAction(ally.skill0,"baobao_explode")) continue;
+               ally.skill0.cooldown();
+            }
+            ally.addBuff("purify",0,1,0,-1,this);
+            ally.addBuff("shield",int(action[5]),amount,0,-1,this);
+         }
+      }
+
+      private function baobaoTarget() : Avatar
+      {
+         if(buffs.root || abilityState.root) return null;
+         var best:Avatar = null;
+         // Lane candidates are ordered by distance and then stable spawn order.
+         for each(var candidate:Avatar in sixStarLane105(GameMapConfig.LINE_POS))
+            if(!best || candidate.getDamage()>best.getDamage()) best=candidate;
+         return best;
+      }
+
+      private function baobaoCast(kind:String, skill:SkillSet) : Boolean
+      {
+         var action:Array = baobaoAction(skill,kind);
+         if(!action || hp<=0 || camilleWild) return false;
+         if(kind=="baobao_summon")
+         {
+            var bomb:Avatar = new Avatar(String(action[4]),{lv:lv,slv:1});
+            bomb.goFight(team,line,0,false);
+            if(!bomb.inheritSummonPanel(this,Number(action[6]),Number(action[5]),1,1)) return false;
+            bomb.addBuff("summon",99);
+            GameMap.currentMap.addAvatar(bomb,team,line,pos+(team==1 ? -GameMapConfig.SUMMON_POS : GameMapConfig.SUMMON_POS),false);
+            injured(int(hpMax*Number(action[7])),1,DisplayTools.getAttrs("FX60_HEAL"),4,this,false,this,null,"",false,true);
+            return true;
+         }
+         if(kind=="baobao_gift")
+         {
+            var enemies:Array = abilityAllEnemies();
+            for each(var enemy:Avatar in enemies)
+               enemy.addBuff("baobaoGift",int(action[5]),Number(action[4]),0,-1,this);
+            return enemies.length>0;
+         }
+         if(kind!="baobao_explode") return false;
+         var target:Avatar = baobaoTarget();
+         if(!target) return false;
+         ftMoveInterrupted106 = false;
+         reline(line,target.pos+(team==1 ? 125 : -125),target.offset,0,0,false,.32,true);
+         if(ftMoveInterrupted106 || hp<=0) return false;
+         if(!GameMapLayer.isFastest) GameMap.actionDelay+=.32;
+         // Capture current health exactly once, after movement reactions. Use the
+         // normal magic hit path with the bomb's own AP for the defense curve.
+         var raw:int = int(hp*Number(action[5]));
+         var victims:Array = abilityCandidates(otherTeam,target.line,target.pos,Number(action[4]),-1);
+         resolveAreaImpact106(victims,function(foe:Avatar):void {
+            ftHit106(foe,1,2,"FX60_MAGIC",0,raw,-1,true);
+         });
+         if(hp>0) { hp=0; dead(); }
+         return true;
+      }
+
       private function laughingBatmanAction(skill:SkillSet, ability:String) : Array
       {
          var action:Array = skill && skill.skills && skill.skills.length ? skill.skills[0] as Array : null;
@@ -25109,6 +25186,10 @@ package com.meng52.game.module.avatar
          if(kind=="senna_beam") return hp>0;
          if(kind=="senna_soul") return false;
          if(kind=="senna_dawn") return hp>0 && isLeader && int(abilityState.sennaShots)>=sennaDawnNeed();
+         if(kind=="baobao_summon") return hp>0 && !camilleWild && !GameMap.currentMap.isEnd(line);
+         if(kind=="baobao_gift") return hp>0 && !camilleWild && abilityAllEnemies().length>0;
+         if(kind=="baobao_explode") return hp>0 && !camilleWild && baobaoTarget()!=null;
+         if(kind=="baobao_guard") return false;
          if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCanCast(kind.substr(16));
          if(kind.indexOf("champion_camille_")==0) return camilleCanCast(kind.substr(17));
          if(kind.indexOf("empyrean_")==0) return empyreanCan(kind);
@@ -27124,6 +27205,7 @@ package com.meng52.game.module.avatar
       {
          if(kind.indexOf("dec_")==0) return decemberCast106(kind,sourceSkill);
          if(kind.indexOf("senna_")==0) return sennaCast(kind,sourceSkill as SkillSet);
+         if(kind.indexOf("baobao_")==0) return baobaoCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCast(kind.substr(16),sourceSkill as SkillSet);
          if(kind.indexOf("champion_camille_")==0) return camilleExecute(kind.substr(17),sourceSkill as SkillSet);
          if(kind.indexOf("empyrean_")==0) return empyreanCast(kind,sourceSkill as SkillSet);
@@ -30114,6 +30196,7 @@ package com.meng52.game.module.avatar
                case "fleeup":
                case "critup":
                case "toughup":
+               case "baobaoGift":
                case "book_penetration":
                   if(_loc11_.value >= _loc12_.value)
                   {
@@ -30150,6 +30233,10 @@ package com.meng52.game.module.avatar
             }
             switch(param1)
             {
+               case "baobaoGift":
+                  _loc8_ = 0xFFB84D;
+                  _loc13_ = "好心办坏事";
+                  break;
                case "charm":
                   _loc8_ = 0xFF88C2;
                   _loc13_ = "魅惑";
@@ -31032,6 +31119,7 @@ package com.meng52.game.module.avatar
                _loc4_ *= 1 + _loc5_.value;
             }
          }
+         if(buffs && buffs["baobaoGift"]) _loc4_ *= 1 - Number(buffs["baobaoGift"].value);
          if(abilityState && abilityState.ftaWorldEnder) _loc4_ *= ftaWorldEnderFactor106("attack");
          _loc6_ = Tools.toInt(_loc6_ * (1 + getManualBattleStack("attack") + getManualTimedStack("attack") + (abilityState ? .05*int(abilityState.sennaSouls) : 0)) * _loc4_);
          if(hpMax && abilityEntryAttack > 0) _loc6_ += int(abilityEntryAttack * (abilityState.evilStackBonus != null ? Number(abilityState.evilStackBonus) : 0.03 * int(abilityState.evilStacks)));
@@ -31158,6 +31246,7 @@ package com.meng52.game.module.avatar
             }
          }
          if(buffs && buffs["charm"]) _loc5_ *= 1 - Number(buffs["charm"].value);
+         if(buffs && buffs["baobaoGift"]) _loc5_ *= 1 - Number(buffs["baobaoGift"].value);
          if(hpMax && abilityState && abilityState.champKaisaDef106) _loc5_ *= 1 + Number(abilityState.champKaisaDef106);
          if(abilityState && abilityState.ftaWorldEnder) _loc5_ *= ftaWorldEnderFactor106("defense");
           _loc4_ = Tools.toInt((_loc4_ * (1 + getManualBattleStack("defense")) +
@@ -31257,6 +31346,7 @@ package com.meng52.game.module.avatar
             }
          }
          if(buffs && buffs["charm"]) _loc5_ *= 1 - Number(buffs["charm"].value);
+         if(buffs && buffs["baobaoGift"]) _loc5_ *= 1 - Number(buffs["baobaoGift"].value);
          if(hpMax && abilityState && abilityState.champKaisaDef106) _loc5_ *= 1 + Number(abilityState.champKaisaDef106);
          if(abilityState && abilityState.ftaWorldEnder) _loc5_ *= ftaWorldEnderFactor106("defense");
           _loc4_ = Tools.toInt((_loc4_ * (1 + getManualBattleStack("defense")) +
@@ -31311,6 +31401,7 @@ package com.meng52.game.module.avatar
             if(hpMax && (skillB || abilityState.sixBatchTfMove105)) _loc2_ *= sixBatchSpeed105();
             if(rangedWind106()) _loc2_ *= 1.30;
          }
+         if(buffs && buffs["baobaoGift"]) _loc2_ *= 1 + Number(buffs["baobaoGift"].value);
          if(abilityState && abilityState.ftaWorldEnder) _loc2_ *= ftaWorldEnderFactor106("attack");
          return Tools.toInt(_loc5_ * _loc2_);
       }
@@ -32162,9 +32253,10 @@ package com.meng52.game.module.avatar
          // A finished lane may still supply a global turn-start passive.
          // The lane-end guard below stops normal attacks, skills and movement.
          var batExplosion:Boolean = laughingBatmanAction(skill0,"explosion") != null;
+         var baobaoGlobal:Boolean = isLeader && baobaoAction(skill1,"baobao_gift")!=null;
          var rakanGlobal:Boolean=isLeader && rakanAction(skill1,"quickness")!=null;
          var skinGlobal:Boolean = isLeader && (skinReworkKind() == 1211 || skinReworkKind() == 1216 || skinReworkKind() == 1097);
-         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker") || laughingBatmanAction(skill0,"grenade") || rakanGlobal || skinGlobal);
+         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker") || laughingBatmanAction(skill0,"grenade") || rakanGlobal || baobaoGlobal || skinGlobal);
          if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.empyreanChains && !abilityState.empyreanChannel && !abilityState.nextRequiem &&
             !abilityState.nextStorm && (!skillB || skillB.getCastRange() <= GameMapConfig.LINE_POS)))
          {
@@ -32216,6 +32308,7 @@ package com.meng52.game.module.avatar
          kaisaTryCaptain104();
          getTeamHp();
          laughingBatmanShield();
+         if(skillB) baobaoGuard();
          emitModEvent("turn_start",this,this);
          ftaRenekPreControl106();
          if(!camilleWild) ftbPreControl106();
@@ -32302,7 +32395,7 @@ package com.meng52.game.module.avatar
             var prey:Array=abilityCandidates(otherTeam,line,pos,1500,1,false,"ratio");
             if(prey.length) for(var missile:int=0;missile<5;++missile) sixStarHit105(prey[0],.95,1,"FX_S9130_COMBO");
          }
-         else if(batExplosion)
+         else if(batExplosion || baobaoAction(skill0,"baobao_explode"))
          {
             if(!camilleWild && !buffs.silence) skill0.checkUse();
          }
@@ -32812,7 +32905,7 @@ package com.meng52.game.module.avatar
          }
       }
 
-      public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false, glideTime:Number = 0) : void
+      public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false, glideTime:Number = 0, throughFront:Boolean = false) : void
       {
          if(abilityState && (abilityState.sixTurret105 || !forced && abilityState.empyreanChannel)) return;
          if(forced && abilityState.channel && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
@@ -32829,7 +32922,7 @@ package com.meng52.game.module.avatar
          }
          if(fighterMove && param1==line && param2!=-2147483648)
          {
-            var destination:int = GameMap.currentMap.getFinalPos(team,param1,param2);
+            var destination:int = throughFront ? param2 : GameMap.currentMap.getFinalPos(team,param1,param2);
             if((team==1 ? destination<pos : destination>pos) && !ftcBeforeMove106(line,true,false))
             {
                ftInterruptMove106();
@@ -32856,7 +32949,7 @@ package com.meng52.game.module.avatar
          }
          else
          {
-            pos = GameMap.currentMap.getFinalPos(team,param1,param2);
+            pos = throughFront ? Math.max(0,Math.min(GameMapConfig.LINE_POS,param2)) : GameMap.currentMap.getFinalPos(team,param1,param2);
          }
          if(param3 == -2147483648)
          {
@@ -33169,7 +33262,7 @@ package com.meng52.game.module.avatar
       public function attackAimList(param1:Vector.<Avatar>, param2:int = -1, param3:Number = 1, param4:int = 0, param5:String = null, param6:Boolean = false, param7:Buff = null, param8:int = -1, param9:Number = 1, effectSource:Avatar = null, defenseBase:Number = -1, rawOverride:Number = -1, focusResponse:Boolean = false, lucianShot:Object = null) : int
       {
          if(ftCastInterrupted106() || abilityState.sixBatchSand105 && (param2<0 || param2>=1 && param2<=3)) return 0;
-         if(param2 == -1 && abilityState.rangedDisarm) return 0;
+         if(param2 == -1 && (abilityState.rangedDisarm || baobaoAction(skill0,"baobao_explode"))) return 0;
          var skillBasic:Boolean=param2 == -1 && !camilleWild;
          if(skillBasic && sennaSkill(skillB,"soul") && param1 && param1.length) heroFx106("s:shot",param1[0]);
          if(skillBasic && empyreanPassive() && param1 && param1.length) return empyreanBasic(param1[0],focusResponse);

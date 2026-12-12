@@ -10,7 +10,19 @@ def is_test_hero(config, aid):
     return isinstance(row, dict) and row.get("test_hero") is True
 
 
+def workshop_only(config, aid):
+    from mod_policy import base_aid, config_tables
+    row = config_tables(config).get("avatar", {}).get(base_aid(config, aid))
+    return isinstance(row, dict) and row.get("workshop_only") is True
+
+
+def allows_test_mail(config, aid):
+    return is_workshop_offer(config, aid) and not workshop_only(config, aid)
+
+
 def ensure_regular_hero(config, aid):
+    if workshop_only(config, aid):
+        raise GameplayFault("TestHeroWorkshopOnly", "该测试英雄仅可从神秘商店的「测试英雄」页领取。")
     if is_test_hero(config, aid):
         raise GameplayFault("TestHeroWorkshopOnly", "测试英雄仅可通过神秘商店的「测试英雄」页或管理邮件领取。")
 

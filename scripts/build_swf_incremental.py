@@ -92,11 +92,6 @@ def main(argv=None) -> int:
     print(f'{len(names)} changed class(es):', ', '.join(name.rsplit('.', 1)[-1] for name in names) or 'none', flush=True)
     if args.dry_run:
         return 0
-    if not names:
-        if base != args.output.expanduser().absolute():
-            save_compiled_swf(base, args.output, stages, snapshot)
-        print(f'No changes; copied {base.name}')
-        return 0
     if java_major(args.java) < 17:
         raise SystemExit('Java 17 or newer is required')
     ffdec = args.ffdec.expanduser().absolute()
@@ -135,6 +130,17 @@ def main(argv=None) -> int:
             pending = [name for name, _ in failed]
             if pending:
                 print('Retrying after dependencies:', ', '.join(n.rsplit('.', 1)[-1] for n in pending), flush=True)
+        # Earlier incremental bases can already contain stale script initializers,
+        # even when the current build has no changed classes.
+        jar = ffdec if ffdec.suffix.lower() == '.jar' else ffdec.with_name('ffdec-cli.jar')
+        if not jar.is_file():
+            raise SystemExit('Specify the FFDec CLI JAR or a wrapper beside ffdec-cli.jar')
+        repaired = work / 'script-cleanup.swf'
+        result = checked_run([args.java, '-cp', str(jar), str(ROOT / 'scripts/FixModCardScript.java'),
+                              str(current), str(repaired)], label='Check ModCardImage scripts')
+        if repaired.is_file():
+            print(result.strip(), flush=True)
+            current = repaired
         sidecar = save_compiled_swf(current, args.output, stages, snapshot)
     finally:
         shutil.rmtree(work, ignore_errors=True)

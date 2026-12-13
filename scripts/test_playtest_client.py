@@ -46,9 +46,9 @@ const setTimeout=(fn)=>{tasks.set(++serial,fn); return serial;};
 const clearTimeout=(id)=>tasks.delete(id);
 const int=Number;
 const data={lv:options.level || 1};
-const GlobalData={$tempEquipCurrSelected:'eq0',$userData:{my_equips:{eq0:data},gold:options.gold ?? 1000,team:[[]]},
+const GlobalData={activeSquad:()=>0,$tempEquipCurrSelected:'eq0',$userData:{my_equips:{eq0:data},gold:options.gold ?? 1000,team:[[]]},
   $mGameClassObject:{touchable:true,mLayoutUITop:{mPanelTopMain:{updateGold:noop}}},$mStageHeight:1000};
-const GlobalFunction={getEquipRiseMaxLv:()=>options.cap || 100,popError:()=>errors++,getTeamPower:()=>1,
+const GlobalFunction={getEquipRiseMaxLv:()=>options.cap || 100,popError:()=>errors++,popToast:()=>{},getSquadPower:()=>1,
   isMalformedProfileReceipt:r=>!!r.bad,didApplyProfileStateSync:r=>!r.bad};
 const GlobalLanguageStr={getLanguageStr:()=>''}, Tools={clone:v=>({...v})};
 function Equip(){this.getRiseGold=()=>10;}
@@ -58,17 +58,22 @@ const SendServiceAMFFun={send_user_equip_rise:(fn,params)=>{sent++;pending.push(
 });}};
 const LayoutUIAnimation={getOnlyExample:()=>({popWords:noop,popEffect:()=>{if(options.effectError)throw Error('GPU');}})};
 const SoundManager={getOnlyExample:()=>({playSound:noop})}, GuideTools={doModuleGuide:noop};
-const unit={stage:{},riseInFlight:false,riseBefore:null,riseDelay:0,_btn_status:false,_riseBatchRemaining:0,
+const unit={stage:{},riseMax:null,riseInFlight:false,riseBefore:null,riseDelay:0,_btn_status:false,_riseBatchRemaining:0,
   mStatus_up:false,mPrice_num:0,mCurr_lv:1,mBox_equip:{},_spRule:{},mBtn_to:{enabled:true},
   mBtn_riseByonce:{name:'mbtn_risebyonce'},updateAttUIs:noop,mCurrEquip:{getBounds:()=>({x:0,y:0})}};
 '''
         for name, params in [('stopRiseBatch', ''), ('chengeStutes', 'param1=false'),
-                             ('onRiseError', 'event'), ('send_rise_fun', ''),
+                             ('onRiseError', 'event'), ('send_rise_fun', 'maximum=false'),
                              ('onTRIGGERED_up', 'param1'), ('continueRiseBatch', ''),
                              ('re_equip_rise', 'reply')]:
             script += function('060_PanelEquipRise.as', name, params)
         script += r'''
-const click=()=>unit.onTRIGGERED_up({currentTarget:unit.mBtn_riseByonce});
+const SendAndSelect={sendAndSelectService:(method,params,cb)=>{
+  if(method!=='user.equip_rise_max')throw Error(method);
+  sent++;pending.push(()=>{data.lv=100;cb({params,data:[100,0,90,9]});});
+}};
+if(options.maximum){unit.riseMax={enabled:true,name:"rise_max"};GlobalData.$mGameClassObject.mLayoutUITop.mPanelTopMain=null;}
+const click=()=>unit.onTRIGGERED_up({currentTarget:options.maximum?unit.riseMax:unit.mBtn_riseByonce});
 click();
 if(options.doubleClick)click();
 if(options.businessError){pending=[];unit.onRiseError({data:{method:'user.equip_rise'}});click();}
@@ -84,6 +89,11 @@ console.log(JSON.stringify({sent,level:data.lv,remaining:unit._riseBatchRemainin
   running:unit._btn_status,button:unit.mBtn_riseByonce.text,errors,turns}));
 '''
         return self.run_js(script, options)
+
+    def test_max_upgrade_works_without_mounted_gold_bar(self):
+        result = self.rise(maximum=True, doubleClick=True)
+        self.assertEqual((result['sent'], result['level']), (1, 100))
+        self.assertFalse(result['running'] or result['inFlight'])
 
     def test_ten_upgrades_finish_and_restore_controls(self):
         result = self.rise()
@@ -153,7 +163,7 @@ Array.prototype.sortOn=function(){return this;};
 const int=Number, ItemEquipRender=function(){};
 const input={a:{eid:'E_1001_3',lv:1},b:{eid:'E_3001_3',lv:2},c:{eid:'E_4001_3',lv:4},
   d:{eid:'E_6001_3',lv:1},broken:{eid:'E_missing_3',lv:1}};
-const GlobalData={$tempEquipFunId:1,$userData:{my_equips:input},$mConfig_equip:{
+const GlobalData={equippedSquadIndex:()=>-1,$tempEquipFunId:1,$userData:{my_equips:input},$mConfig_equip:{
   E_1001_3:{},E_3001_3:{},E_4001_3:{},E_6001_3:{}}};
 const GlobalFunction={checkEquipType:()=>'E_1',checkEquipIsBook:id=>id.startsWith('E_6'),checkEquipHasUsed:()=>-1};
 const GlobalLanguageStr={getLanguageStr:()=>''}, Tools={clone:o=>({...o})};

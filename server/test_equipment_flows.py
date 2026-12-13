@@ -34,7 +34,7 @@ class EquipmentFlowTest(unittest.TestCase):
                 'eq0': {'eid': 'E_1001_3', 'lv': 1, 'alchemy': [0, 0]},
                 'eq1': {'eid': 'E_1001_3', 'lv': 1, 'alchemy': [0, 0]},
             }
-            profile['as_equips'] = [[] for _ in range(6)]
+            profile['squad_equips'][0] = [[] for _ in range(6)]
             profile['coin'] = 100000
             profile['mark'] = 100000
             return profile, {}
@@ -63,7 +63,7 @@ class EquipmentFlowTest(unittest.TestCase):
 
     def test_sale_rejects_equipped_locked_pending_and_duplicate_atomically(self):
         def protect(profile):
-            profile['as_equips'][0] = ['eq0']
+            profile['squad_equips'][0][0] = ['eq0']
             profile['my_equips']['eq1']['lock'] = 1
             return profile, {}
         self.store.atomic_update(self.uid, protect)
@@ -72,7 +72,7 @@ class EquipmentFlowTest(unittest.TestCase):
         self.fault('EquipmentLocked', 'user.equip_sell', 'locked', eqids=['eq1'])
         self.assertEqual(self.store.profile_raw(self.uid)['my_equips'], before['my_equips'])
         def pending(profile):
-            profile['as_equips'][0] = []
+            profile['squad_equips'][0][0] = []
             profile['my_equips']['eq1']['lock'] = 0
             profile['attrs']['equip_wash'] = {'eqid': 'eq1', 'rolled': {'hit': 1}}
             return profile, {}

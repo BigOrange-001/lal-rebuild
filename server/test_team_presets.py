@@ -42,12 +42,12 @@ class TeamPresetTests(unittest.TestCase):
             return p, {}
         self.store.atomic_update(self.uid, mutate)
 
-    def test_four_slots_preview_captain_and_server_owned_snapshot(self):
-        for slot in range(1, 5):
+    def test_eight_slots_preview_captain_and_server_owned_snapshot(self):
+        for slot in range(1, 9):
             answer = self.call('save', slot, team=[['forged']], as_equips=[['forged']])
         presets = answer['attrs']['team_presets']
-        self.assertEqual(len(presets), 4)
-        self.assertEqual([p['name'] for p in presets], ['阵容1', '阵容2', '阵容3', '阵容4'])
+        self.assertEqual(len(presets), 8)
+        self.assertEqual([p['name'] for p in presets], [f'阵容{i}' for i in range(1, 9)])
         for preset in presets:
             self.assertEqual([h['id'] for h in preset['preview']], [f'h{i}' for i in range(5)])
             self.assertEqual([h['leader'] for h in preset['preview']], [True, False, False, False, False])
@@ -78,7 +78,7 @@ class TeamPresetTests(unittest.TestCase):
         self.assertEqual(restored['my_equips']['eq0']['lv'], 5)
 
     def test_slot_bounds_empty_team_and_empty_load_do_not_commit(self):
-        for slot in (0, 5, -1, 1.5, True, '1', None):
+        for slot in (0, 9, -1, 1.5, True, '1', None):
             before = self.store.profile_raw(self.uid)
             with self.assertRaises(GameplayFault):
                 self.call('save', slot)
@@ -91,17 +91,41 @@ class TeamPresetTests(unittest.TestCase):
             self.call('save', 1)
         self.assertEqual(caught.exception.code, 'EmptyPresetTeam')
 
-    def test_missing_hero_or_equipment_rejects_whole_restore(self):
-        for asset, key in [('avatars', 'h0'), ('my_equips', 'eq0')]:
-            self.call('save', 1, action='save-' + asset)
-            original = self.store.profile_raw(self.uid)[asset][key]
-            self.change(lambda p: p[asset].pop(key))
-            before = self.store.profile_raw(self.uid)
-            with self.assertRaises(GameplayFault) as caught:
-                self.call('load', 1, action='missing-' + asset)
-            self.assertEqual(caught.exception.code, 'PresetMissingAssets')
-            self.assertEqual(before, self.store.profile_raw(self.uid))
-            self.change(lambda p: p[asset].update({key: original}))
+    def test_upgrade_four_slots_and_keep_rename_on_overwrite(self):
+        self.call('save', 1)
+        self.change(lambda p: p['attrs']['team_presets'].__delitem__(slice(4, None)))
+        answer = self.call('rename', 1, name='  速\n攻队 ')
+        self.assertEqual(len(answer['attrs']['team_presets']), 8)
+        self.assertEqual(self.call('save', 1, action='again')['attrs']['team_presets'][0]['name'], '速攻队')
+        for slot, name in [(1, 'x'*11), (8, '未保存')]:
+            with self.assertRaises(GameplayFault):
+                self.call('rename', slot, action='bad-name-'+str(slot), name=name)
+        self.assertEqual(self.call('rename', 1, action='reset', name=' ')['attrs']['team_presets'][0]['name'], '阵容1')
+
+    def test_filter_missing_assets_and_move_captain_gear(self):
+        def prepare(p):
+            p['squad_equips'][0][1][0] = p['squad_equips'][0][0][0]
+            p['squad_equips'][0][0][0] = None
+        self.change(prepare)
+        self.call('save', 8)
+        def lose(p):
+            del p['avatars']['h0'], p['my_equips']['eq1'], p['attrs']['dn']['1']
+        self.change(lose)
+        result = self.call('load', 8)
+        self.assertEqual(result['team'][0][:2], ['h1', None])
+        self.assertEqual(result['as_equips'][0][0], 'eq0')
+        self.assertEqual(result['as_equips'][1], [None]*7)
+        self.assertEqual(result['missing'], dict(missing_heroes=2, missing_equips=1, missing_relics=0))
+        self.assertEqual(result['attrs']['team_presets'][7]['team'][0][0], 'h0')
+
+    def test_no_surviving_heroes_rolls_back(self):
+        self.call('save', 1)
+        self.change(lambda p: p['avatars'].clear())
+        before = self.store.profile_raw(self.uid)
+        with self.assertRaises(GameplayFault) as caught:
+            self.call('load', 1)
+        self.assertEqual(caught.exception.code, 'PresetMissingAssets')
+        self.assertEqual(before, self.store.profile_raw(self.uid))
 
     def test_invalid_equipment_or_dn_conflict_rolls_back_team_change(self):
         self.call('save', 1)

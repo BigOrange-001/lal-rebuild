@@ -27,7 +27,7 @@ class PresetRelicTests(unittest.TestCase):
         restored=self.call('load',1)
         self.assertEqual(restored['as_equips'],saved['as_equips'])
 
-    def test_old_six_column_preset_preserves_current_relic_and_missing_relic_rolls_back(self):
+    def test_old_six_column_preset_preserves_current_relic_and_missing_relic_is_skipped(self):
         self.call('save',1)
         def legacy(p):
             preset=p['attrs']['team_presets'][0]
@@ -40,10 +40,9 @@ class PresetRelicTests(unittest.TestCase):
         self.assertEqual(self.call('load',1)['as_equips'][0][6],'relic-owned')
         self.call('save',2)
         self.change(lambda p:p['abyss_relics'].pop('relic-owned'))
-        before=self.store.profile_raw(self.uid)
-        with self.assertRaises(GameplayFault) as caught:self.call('load',2)
-        self.assertEqual(caught.exception.code,'PresetMissingAssets')
-        self.assertEqual(before,self.store.profile_raw(self.uid))
+        result=self.call('load',2)
+        self.assertEqual(result['missing']['missing_relics'],1)
+        self.assertIsNone(result['as_equips'][0][6])
 
 
 class CleansedDotTests(unittest.TestCase):

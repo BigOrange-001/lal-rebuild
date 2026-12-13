@@ -94,6 +94,9 @@ package com.meng52.game.ui.panel
       
       private const MBTN_RISEBYONCE:String = "mbtn_risebyonce";
       
+      private var riseMax:LOL_Scale9Button;
+      private var riseCapLabel:TextField;
+
       public function PanelEquipRise()
       {
          super();
@@ -292,6 +295,17 @@ package com.meng52.game.ui.panel
             addChild(mBtn_riseByonce);
             mBtn_to.x = mImg9_base.x + mImg9_base.width - mBtn_to.width + 70;
             mBtn_to.y = mBtn_riseByonce.y;
+            if(!GlobalData.$isForceGuide)
+            {
+               riseMax = GlobalFunction.uiButton("自动升满",155,70,"normal",this,0,0);
+               riseMax.fontSize = mBtn_to.fontSize = mBtn_riseByonce.fontSize = 23;
+               riseCapLabel = GlobalFunction.uiText("已达当前强化上限",21,0xFFDA97,"center",400,38,this,
+                  int((GlobalData.$mStageWidth-400)/2),mBtn_to.y-42);
+               riseCapLabel.visible = false;
+               riseMax.name = "rise_max";
+               riseMax.addEventListener("triggered",onTRIGGERED_up);
+               GlobalFunction.uiRow([mBtn_to,mBtn_riseByonce,riseMax],60,GlobalData.$mStageWidth-60,mBtn_to.y,12);
+            }
             _mTxt_currentCoin.x = this.mImg9_baseBg.x + (this.mImg9_baseBg.width - _mTxt_currentCoin.textFieldWidth) * 0.5 - 25;
             _mTxt_currentCoin.y = mBtn_to.y - _mTxt_currentCoin.height;
          }
@@ -470,6 +484,13 @@ package com.meng52.game.ui.panel
             if(mBtn_to && !_btn_status)
             {
                mBtn_to.enabled = mPrice_num != 0 && mCurr_lv < Math.min(200,GlobalFunction.getEquipRiseMaxLv());
+               if(mBtn_riseByonce) mBtn_riseByonce.enabled = mBtn_to.enabled;
+               if(riseMax) riseMax.enabled = mBtn_to.enabled;
+               if(riseCapLabel && _mTxt_currentCoin)
+               {
+                  riseCapLabel.visible = mCurr_lv >= Math.min(200,GlobalFunction.getEquipRiseMaxLv());
+                  _mTxt_currentCoin.visible = !riseCapLabel.visible;
+               }
             }
          }
          checkGuide();
@@ -490,7 +511,7 @@ package com.meng52.game.ui.panel
       {
          var reply:Object = event.data;
          if(!riseInFlight || reply == null) return;
-         if(reply.method != "user.equip_rise" && reply.receipt_method != "user.equip_rise") return;
+         if(reply.method != "user.equip_rise" && reply.receipt_method != "user.equip_rise" && reply.method != "user.equip_rise_max" && reply.receipt_method != "user.equip_rise_max") return;
          riseInFlight = false;
          riseBefore = null;
          mStatus_up = false;
@@ -498,7 +519,7 @@ package com.meng52.game.ui.panel
          if(stage != null) updateAttUIs();
       }
 
-      private function send_rise_fun() : void
+      private function send_rise_fun(maximum:Boolean = false) : void
       {
          if(stage == null || riseInFlight) return;
          var data:Object = GlobalData.$userData.my_equips[GlobalData.$tempEquipCurrSelected];
@@ -520,6 +541,11 @@ package com.meng52.game.ui.panel
          }
          riseBefore = Tools.clone(data);
          riseInFlight = true;
+         if(maximum)
+         {
+            SendAndSelect.sendAndSelectService("user.equip_rise_max",{"eqid":GlobalData.$tempEquipCurrSelected,"lv":mCurr_lv},re_equip_rise);
+            return;
+         }
          SendServiceAMFFun.send_user_equip_rise(re_equip_rise,{
             "eqid":GlobalData.$tempEquipCurrSelected,
             "lv":mCurr_lv
@@ -544,7 +570,7 @@ package com.meng52.game.ui.panel
             button.text = "停止强化";
          }
          else if(!button.enabled) return;
-         send_rise_fun();
+         send_rise_fun(button == riseMax);
       }
 
       private function chengeStutes(param1:Boolean = false) : void
@@ -552,6 +578,7 @@ package com.meng52.game.ui.panel
          if(mBox_equip) mBox_equip.touchable = param1;
          if(_spRule) _spRule.touchable = param1;
          if(mBtn_to) mBtn_to.enabled = param1;
+         if(riseMax) riseMax.enabled = param1;
       }
 
       private function continueRiseBatch() : void
@@ -586,9 +613,11 @@ package com.meng52.game.ui.panel
          }
          updateAttUIs();
          GlobalData.$mGameClassObject.touchable = true;
-         GlobalData.$mGameClassObject.mLayoutUITop.mPanelTopMain.updateGold();
-         GlobalData.$tempTeamPowerTemp = GlobalFunction.getTeamPower(GlobalData.$userData.team[0]);
-         if(gained > 1) LayoutUIAnimation.getOnlyExample().popWords("强化暴击：提升" + gained + "级",2,GlobalData.$mStageHeight * 0.38);
+         var top:Object = GlobalData.$mGameClassObject.mLayoutUITop;
+         if(top && top.mPanelTopMain) top.mPanelTopMain.updateGold();
+         GlobalData.$tempTeamPowerTemp = GlobalFunction.getSquadPower(GlobalData.activeSquad());
+         if(reply.data.length == 4) GlobalFunction.popToast("强化完成，连升 "+gained+" 级");
+         else if(gained > 1) LayoutUIAnimation.getOnlyExample().popWords("强化暴击：提升" + gained + "级",2,GlobalData.$mStageHeight * 0.38);
          SoundManager.getOnlyExample().playSound("E_9008");
          if(stage && mCurrEquip)
          {

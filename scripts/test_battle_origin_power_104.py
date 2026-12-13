@@ -25,6 +25,7 @@ class BattleOriginPowerTests(unittest.TestCase):
 const GlobalData={$isPVE:false,$isNoFriendToPVE:false,$isBattleOfThePeak:false,$tempTeam:['a','b','c','d','e','f']};
 const GlobalFunction={getTeamPower:(team,helper)=>{calls.push([team.slice(),helper]);return team.length*100}};
 const GlobalLanguageStr={getLanguageStr:()=>''},Tools={formateNum:String};
+const GameMap={currentMap:{hasFormationHelper:()=>true}};
 const unit={mTxt_power:{}};
 '''
         script+='unit.showPower=function(){with(this){'+translate(method_body(source,'showPower'))+'}};\n'

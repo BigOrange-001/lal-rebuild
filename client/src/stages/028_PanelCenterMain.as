@@ -3,6 +3,8 @@ package com.meng52.game.ui.screen
    import com.meng52.game.Game;
    import com.meng52.game.global.GlobalConfig;
    import com.meng52.game.global.GlobalData;
+   import feathers.controls.ScrollContainer;
+   import feathers.controls.TextInput;
    import com.meng52.game.global.GlobalFunction;
    import com.meng52.game.global.GlobalLanguageStr;
    import com.meng52.game.manager.TimeManager;
@@ -162,11 +164,12 @@ package com.meng52.game.ui.screen
       private var mPanelGeneration:int = 0;
 
       private var mPresetPopup:Sprite;
-      private var mPresetRows:Sprite;
+      private var mPresetRows:ScrollContainer;
+      private var mPresetFooter:LOL_TextField;
       private var mPresetConfirm:Sprite;
       private var mPresetGeneration:int = 0;
       private var mSquadButtons:Sprite;
-      private var mPresetSquads:Array = [0,0,0,0];
+      private var mPresetSquads:Array = [0,0,0,0,0,0,0,0];
       private var mPresetBusy:Boolean = false;
       private var mPresetActionID:String = "";
       private var mPresetNotice:String = "";
@@ -761,7 +764,7 @@ package com.meng52.game.ui.screen
 
       private function presetPending() : Boolean
       {
-         var methods:Array = ["user.fix_team","user.equip_dress","user.team_preset_save","user.team_preset_load","user.team_preset_delete"];
+         var methods:Array = ["user.fix_team","user.equip_dress","user.team_preset_save","user.team_preset_load","user.team_preset_delete","user.team_preset_rename"];
          for each(var method:String in methods)
          {
             if(SendAndSelect.checkRepeat(method,"")) return true;
@@ -779,7 +782,7 @@ package com.meng52.game.ui.screen
          }
          mPresetGeneration++;
          mPresetBusy = false;
-         mPresetNotice = "保存会覆盖该槽位；载入同步恢复英雄、装备和德诺阵。";
+         mPresetNotice = "上下滑动查看 8 套预设，载入会同步三队和德诺阵。";
          mPresetPopup = new Sprite();
          var panelFrame:* = GlobalFunction.createScale9Image("UI_bg_9slice_1_0000",600,690,new Rectangle(83,94,88,100));
          panelFrame.touchable = false;mPresetPopup.addChild(panelFrame);
@@ -791,7 +794,13 @@ package com.meng52.game.ui.screen
          close.x = 496;
          close.y = 640;
          close.addEventListener("triggered",closeTeamPresets);
-         mPresetRows = new Sprite();
+         mPresetRows = new ScrollContainer();
+         mPresetRows.setSize(578,534);
+         mPresetRows.x = 14;
+         mPresetRows.y = 76;
+         mPresetRows.horizontalScrollPolicy = "off";
+         mPresetRows.verticalScrollBarFactory = GlobalData.verticalScrollBarFactory;
+         mPresetFooter = presetText(mPresetPopup,"",23,633,456,44,16,0xF4DEB6);
          mPresetPopup.addChild(mPresetRows);
          mPresetPopup.addChild(close);
          var scale:Number = Math.min(1,(GlobalData.$mStageWidth-24)/600,(GlobalData.$mStageHeight-72)/690);
@@ -816,6 +825,7 @@ package com.meng52.game.ui.screen
          mPresetPopup = null;
          mPresetConfirm = null;
          mPresetRows = null;
+         mPresetFooter = null;
          mPresetBusy = false;
          mPresetActionID = "";
       }
@@ -824,8 +834,8 @@ package com.meng52.game.ui.screen
       {
          // Destructive "clear" uses the native red button when it can act.
          var danger:Boolean = command.indexOf("delete:") == 0 && enabled;
-         var button:LOL_Scale9Button = new LOL_Scale9Button(label,80,31,danger ? "UI_btn_smallFun_1_0000" : "UI_btn_enterGame_0_0000");
-         button.fontSize = 18;
+         var button:LOL_Scale9Button = new LOL_Scale9Button(label,84,38,danger ? "UI_btn_smallFun_1_0000" : "UI_btn_enterGame_0_0000");
+         button.fontSize = 17;
          button.name = command;
          button.x = x;
          button.y = y;
@@ -837,19 +847,21 @@ package com.meng52.game.ui.screen
       private function renderTeamPresets() : void
       {
          if(!mPresetRows || !GlobalData.$userData) return;
+         var scrollY:Number = mPresetRows.verticalScrollPosition;
          mPresetRows.removeChildren(0,-1,true);
          var saved:Array = GlobalData.$userData.attrs.team_presets as Array;
-         for(var i:int = 0; i < 4; i++)
+         for(var i:int = 0; i < 8; i++)
          {
             var preset:Object = saved && i < saved.length ? saved[i] : null;
             var row:Sprite = new Sprite();
-            row.x = 14;
-            row.y = 76 + i * 138;
-            var bg:* = GlobalFunction.createScale9Image("UI_bg_9slice_0_0000",572,132,new Rectangle(110,55,70,20));
+            row.x = 0;
+            row.y = i * 178;
+            var bg:* = GlobalFunction.createScale9Image("UI_bg_9slice_0_0000",572,170,new Rectangle(110,55,70,20));
             bg.touchable = false;
             row.addChild(bg);
             mPresetRows.addChild(row);
-            presetText(row,"阵容 "+(i+1),16,6,84,30,21,0x7A3A12);
+            GlobalFunction.uiText((i+1)+"  "+(preset ? preset.name : "空预设"),19,0x522912,"left",188,38,row,15,7).autoScale = true;
+            presetButton(row,"改名","rename:"+(i+1),205,7,preset != null && !mPresetBusy);
             var equipmentCount:int = 0;
             var dnCount:int = 0;
             if(preset)
@@ -860,18 +872,18 @@ package com.meng52.game.ui.screen
                      for each(var eqid:* in group) if(eqid) equipmentCount++;
                for(var tab:int = 0; tab < 3; tab++)
                {
-                  var previewTab:LOL_Scale9Button = GlobalFunction.uiButton("ABC".charAt(tab),32,25,
-                     mPresetSquads[i] == tab ? "primary" : "normal",row,94 + 34 * tab,7);
+                  var previewTab:LOL_Scale9Button = GlobalFunction.uiButton("ABC".charAt(tab),48,33,
+                     mPresetSquads[i] == tab ? "primary" : "normal",row,15 + 52 * tab,46);
                   previewTab.name = i + ":" + tab;
                   previewTab.addEventListener("triggered",selectPresetSquad);
                }
                for each(var binding:* in preset.dn_bindings) if(binding) dnCount++;
             }
-            if(preset) presetText(row,"装备 "+equipmentCount+"　德诺阵 "+dnCount,198,9,108,26,13,0x6B4A2B);
-            else presetText(row,"尚未保存，点击「保存当前」记录现在的阵容",20,58,532,30,18,0x6B4A2B).hAlign = "center";
-            presetButton(row,preset ? "覆盖保存" : "保存当前","save:"+(i+1),306,3,!mPresetBusy);
-            presetButton(row,"载入","load:"+(i+1),392,3,preset != null && !mPresetBusy);
-            presetButton(row,"清空","delete:"+(i+1),478,3,preset != null && !mPresetBusy);
+            if(preset) presetText(row,"装备 "+equipmentCount+"　德诺阵 "+dnCount,184,47,340,30,16,0x6B4A2B);
+            else presetText(row,"尚未保存，点击「保存当前」记录现在的阵容",20,88,532,30,18,0x6B4A2B).hAlign = "center";
+            presetButton(row,preset ? "覆盖保存" : "保存当前","save:"+(i+1),295,7,!mPresetBusy);
+            presetButton(row,"载入","load:"+(i+1),385,7,preset != null && !mPresetBusy);
+            presetButton(row,"清空","delete:"+(i+1),475,7,preset != null && !mPresetBusy);
             for(var j:int = 0; preset && j < 5; j++)
             {
                var selected:int = mPresetSquads[i];
@@ -889,8 +901,8 @@ package com.meng52.game.ui.screen
                }
                var x:int = 12 + j * 112;
                var frame:Image = GlobalFunction.createImage("UI_bg_card_2_0003");
-               frame.width = 72;frame.height = 70;
-               frame.x = x+10;frame.y = 34;
+               frame.width = 64;frame.height = 61;
+               frame.x = x+20;frame.y = 81;
                frame.alpha = hero ? 0.9 : 0.6;
                frame.touchable = false;row.addChild(frame);
                var name:String = "空位";
@@ -900,9 +912,9 @@ package com.meng52.game.ui.screen
                   var aid:String = owned && owned.aid ? String(owned.aid).split("|")[0] : String(hero.aid);
                   var cfg:Object = GlobalFunction.getAvatarCfg(aid);
                   var icon:Image = GlobalFunction.getAvatarIcon(cfg && cfg.res ? String(cfg.res) : aid);
-                  icon.width = icon.height = 64;
-                  icon.x = x+14;
-                  icon.y = 36;
+                  icon.width = icon.height = 56;
+                  icon.x = x+24;
+                  icon.y = 83;
                   icon.alpha = owned ? 1 : 0.35;
                   row.addChild(icon);
                   name = owned && cfg ? String(cfg.name) : String(hero.name)+"（缺失）";
@@ -911,16 +923,17 @@ package com.meng52.game.ui.screen
                      // Native captain tag (crown) used on the in-battle roster.
                      var captain:Image = GlobalFunction.createImage("UI_tag_leader_0_0000");
                      captain.width = 27;captain.height = 30;
-                     captain.x = x+6;
-                     captain.y = 28;
+                     captain.x = x+10;
+                     captain.y = 80;
                      captain.touchable = false;
                      row.addChild(captain);
                   }
                }
-               presetText(row,name,x,103,108,20,14,hero ? 0x4B2C1B : 0x8A6A43).hAlign = "center";
+               GlobalFunction.uiText(name,15,hero ? 0x4B2C1B : 0x76502A,"center",105,23,row,x,141).autoScale = true;
             }
          }
-         presetText(mPresetRows,mPresetBusy ? "正在保存或载入，请稍候…" : mPresetNotice,22,635,456,40,15,11978439);
+         mPresetRows.verticalScrollPosition = scrollY;
+         mPresetFooter.text = mPresetBusy ? "正在同步阵容…" : mPresetNotice;
       }
 
       private function selectPresetSquad(event:Event) : void
@@ -936,16 +949,38 @@ package com.meng52.game.ui.screen
          var name:String = String(event.currentTarget.name);
          var command:Array = name.split(":");
          var slot:int = int(command[1]);
-         if(slot < 1 || slot > 4 || ["save","load","delete"].indexOf(command[0]) < 0) return;
+         if(slot < 1 || slot > 8 || ["save","load","delete","rename"].indexOf(command[0]) < 0) return;
          var saved:Array = GlobalData.$userData.attrs.team_presets as Array;
          var occupied:Boolean = saved && saved[slot-1] != null;
          if(command[0] == "delete" && !occupied) return;
+         if(command[0] == "rename")
+         {
+            if(occupied) renamePreset(slot,String(saved[slot-1].name));
+            return;
+         }
          if(occupied && (command[0] == "save" || command[0] == "delete"))
          {
             openPresetConfirmation(name);
             return;
          }
          submitPresetCommand(name);
+      }
+
+      private function renamePreset(slot:int, current:String) : void
+      {
+         var owner:PanelCenterMain = this;
+         var modal:Object = GlobalFunction.uiModal(mPresetPopup,"预设改名",480,296);
+         mPresetConfirm = modal.root;
+         mPresetConfirm.x = (600-GlobalData.$mStageWidth)/2;
+         mPresetConfirm.y = (690-GlobalData.$mStageHeight)/2;
+         var input:TextInput = GlobalFunction.uiField(modal.box,"最多 10 个字，留空恢复默认名称",42,111,396,current,"阵容"+slot,10);
+         GlobalFunction.uiButton("取消",156,50,"normal",modal.box,66,202,clearPresetConfirmation);
+         GlobalFunction.uiButton("确定",156,50,"primary",modal.box,258,202,function():void
+         {
+            var value:String = input.text;
+            owner.clearPresetConfirmation();
+            owner.submitPresetCommand("rename:"+slot,value);
+         });
       }
 
       private function clearPresetConfirmation() : void
@@ -985,7 +1020,7 @@ package com.meng52.game.ui.screen
          mPresetPopup.addChild(mPresetConfirm);
       }
 
-      private function submitPresetCommand(commandName:String) : void
+      private function submitPresetCommand(commandName:String, newName:String = null) : void
       {
          if(mPresetBusy) return;
          if(presetPending())
@@ -1001,6 +1036,7 @@ package com.meng52.game.ui.screen
          var generation:int = mPresetGeneration;
          var owner:PanelCenterMain = this;
          var params:Object = {"slot":slot};
+         if(newName != null) params.name = newName;
          mPresetBusy = true;
          renderTeamPresets();
          SendAndSelect.$SendServiceAMFDispatcher.addEventListener("error_broadcast",onPresetError);
@@ -1021,10 +1057,18 @@ package com.meng52.game.ui.screen
             SendAndSelect.$SendServiceAMFDispatcher.removeEventListener("error_broadcast",owner.onPresetError);
             owner.mPresetBusy = false;
             owner.mPresetActionID = "";
-            owner.mPresetNotice = "阵容"+slot+(command[0] == "save" ? "已保存。" : command[0] == "load" ? "已载入，英雄、装备和德诺阵已同步。" : "已清空。");
+            owner.mPresetNotice = "阵容"+slot+(command[0] == "rename" ? "已改名。" : command[0] == "save" ? "已保存。" : command[0] == "load" ? "已载入，英雄、装备和德诺阵已同步。" : "已清空。");
+            if(command[0] == "load") owner.mPresetNotice = presetLoadMessage(receipt.data);
             owner.renderTeamPresets();
          });
          mPresetActionID = String(params.actionID);
+      }
+
+      public static function presetLoadMessage(data:Object) : String
+      {
+         var missing:Object = data ? data.missing : null;
+         var count:int = missing ? int(missing.missing_heroes)+int(missing.missing_equips)+int(missing.missing_relics) : 0;
+         return count > 0 ? "阵容已载入，已跳过 "+count+" 项缺失的英雄、装备或遗物。" : "阵容已载入，三队和德诺阵已同步。";
       }
 
       private function onPresetError(event:NetEvent) : void

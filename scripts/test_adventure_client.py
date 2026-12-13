@@ -33,7 +33,7 @@ function ListCollection(rows=[]){this.rows=rows;}
 function ItemTaskAward(){}
 const GuideMaster={getOnlyExample:()=>({nextGuideStep:noop})};
 const unit={zhuabaoBox:null,zhuabaoRobot:null,stage:{},adventureData:null,adventureRequest:0,adventureClaiming:false,adventureTab:0,
- adventureButtons:[{},{},{}],adventureStatus:{},mList:{validate:noop,verticalScrollPosition:0},adventureReady:0,
+ claimAllButton:{},claimAll:noop,adventureButtons:[{},{},{}],adventureStatus:{},mList:{validate:noop,verticalScrollPosition:0},adventureReady:0,
  buildAdventureUI:noop,setListTimer:(list,rows)=>drawn=rows,styleAdventureTabs:noop};
 '''
 
@@ -133,6 +133,9 @@ function List(){}
 GlobalFunction.createScale9Image=(id,width,height)=>({width,height,x:0,y:0});
 GlobalFunction.createTextField=(width,height,text)=>({width,height,text,x:0,y:0});
 function LOL_Scale9Button(text,width,height){Object.assign(this,{text,width,height,x:0,y:0,addEventListener:noop});}
+GlobalFunction.uiButton=(text,width,height,kind,parent,x,y)=>{
+ const button=new LOL_Scale9Button(text,width,height);Object.assign(button,{x,y});parent.addChild(button);return button;
+};
 unit.addChild=v=>drawn.push(v);unit.adventureUnderline=null;
 unit.onAdventureTab=noop;unit.onAdventureTimer=noop;
 '''+function('009_PanelCenterTaskAward.as','buildAdventureUI')+function('009_PanelCenterTaskAward.as','setList')+r'''
@@ -149,6 +152,9 @@ console.log(JSON.stringify(result));
                 self.assertGreaterEqual(child.get('x',0),0)
                 self.assertLessEqual(child.get('x',0)+child['width'],page['width'])
                 self.assertLessEqual(child.get('y',0)+child['height'],page['height']-121)
+            claim=next(child for child in page['children'] if child.get('text') == '一键领取')
+            self.assertEqual(claim['x']+claim['width'],page['width']-26)
+            self.assertLessEqual(claim['y']+claim['height'],184)
             listing=page['children'][-1]
             self.assertEqual(listing['y'],184)
             self.assertEqual(listing['y']+listing['height'],page['height']-133)

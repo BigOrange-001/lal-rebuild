@@ -9,6 +9,7 @@ RECOVERED = {
     185: "com.meng52.game.ui.element.LOL_TeamSet",
     186: "com.meng52.game.ui.element.ItemAvatarForTeam",
     187: "com.meng52.game.ui.panel.PanelTeamListInfo",
+    188: "com.meng52.game.ui.panel.PanelEquipInfoSelect",
 }
 
 

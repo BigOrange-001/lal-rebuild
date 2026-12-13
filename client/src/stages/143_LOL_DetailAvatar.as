@@ -17,6 +17,8 @@ package com.meng52.game.ui.element
    import com.meng52.game.ui.panel.PanelInforPop;
    import com.meng52.game.ui.stage.LayoutUIAnimation;
    import com.meng52.sound.SoundManager;
+   import com.meng52.net.SendAndSelect;
+   import com.meng52.net.SendServiceAMFFun;
    import com.meng52.utils.StarlingTools;
    import com.meng52.utils.Tools;
    import feathers.display.Scale9Image;
@@ -1896,6 +1898,55 @@ package com.meng52.game.ui.element
          }
       }
 
+      private static function hasGear(item:*, index:int, row:Array) : Boolean
+      {
+         return Boolean(item);
+      }
+
+      private static function hasGearRow(row:Array, index:int, rows:Array) : Boolean
+      {
+         return row && row.some(hasGear);
+      }
+
+      private function confirmRemoveAll() : void
+      {
+         var squad:int = GlobalData.activeSquad();
+         var host:Sprite = GlobalData.$mGameClassObject as Sprite;
+         var modal:Object = GlobalFunction.uiModal(host,"卸下"+GlobalData.squadName(squad)+"全部装备？",492,268);
+         GlobalFunction.uiText("包括本队所有遗物，其他分队不受影响。",20,0x573419,"center",440,64,modal.box,26,76);
+         GlobalFunction.uiButton("取消",166,54,"normal",modal.box,65,170,function():void { modal.root.removeFromParent(true); });
+         GlobalFunction.uiButton("确认全卸",166,54,"small",modal.box,261,170,function():void
+         {
+            modal.root.removeFromParent(true);
+            if(squad == GlobalData.activeSquad()) removeGear(true);
+         });
+      }
+
+      private function removeGear(all:Boolean = false) : void
+      {
+         if(!stage || SendAndSelect.checkRepeat("user.equip_dress","")) return;
+         var squad:int = GlobalData.activeSquad();
+         var pos:int = int(_data.indexID_s);
+         if(!all && (!_data.id || GlobalData.$userData.team[squad][pos] != _data.id)) return;
+         var rows:Array = GlobalData.squadEquipment(squad);
+         var nextRows:Array = [];
+         for(var i:int = 0; i < 6; i++)
+         {
+            var row:Array = [];
+            for(var j:int = 0; j < 7; j++) row.push(all || i == pos || !rows[i] ? null : rows[i][j]);
+            nextRows.push(row);
+         }
+         SendServiceAMFFun.send_user_equip_dress(function(reply:Object):void
+         {
+            if(!GlobalFunction.didApplyProfileStateSync(reply)) return;
+            GlobalData.$tempTeamPowerTemp = GlobalFunction.getSquadPower(GlobalData.activeSquad());
+            GlobalData.$mEventDispatcher.dispatchEventWith("update_panelequip");
+            GlobalData.$mEventDispatcher.dispatchEventWith("abyss_relic_changed_104");
+            GlobalData.$mEventDispatcher.dispatchEventWith("update_team_power");
+            GlobalFunction.popToast(all ? "已卸下本队全部装备" : "已卸下该英雄全部装备");
+         },{"data":nextRows,"squad_index":squad});
+      }
+
       public function updateEquip() : void
       {
          var _loc1_:Boolean = false;
@@ -2042,6 +2093,10 @@ package com.meng52.game.ui.element
             relicSlot.x = int((_width - 80) * 0.5);
             relicSlot.y = _topXY.y + _topXY.height + RELIC_SLOT_TOP_GAP_104;
             _euqipMain.addChild(relicSlot);
+            if(!GlobalData.$isForceGuide && _data.id && _loc9_.some(hasGear))
+               GlobalFunction.uiButton("一键卸装",126,44,"normal",_euqipMain,relicSlot.x-142,relicSlot.y+16,removeGear);
+            if(!GlobalData.$isForceGuide && GlobalData.squadEquipment(GlobalData.activeSquad()).some(hasGearRow))
+               GlobalFunction.uiButton("本队全卸",126,44,"normal",_euqipMain,relicSlot.x+96,relicSlot.y+16,confirmRemoveAll);
          }
       }
 

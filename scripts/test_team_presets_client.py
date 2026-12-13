@@ -16,6 +16,7 @@ def method(name, params=''):
     body = re.sub(r'for each\(var (\w+) in ([^)]+)\)', r'for(var \1 of Object.values(\2))', body)
     body = re.sub(r'(function\([^)]*):\s*\w+', r'\1', body)
     body = re.sub(r'function\((\w+):\w+\)', r'function(\1)', body)
+    body = re.sub(r'([\w.]+) is Array', r'Array.isArray(\1)', body)
     return f'unit.{name}=function({params}){{with(this){{{body}\n}}}};\n'
 
 
@@ -23,19 +24,20 @@ def method(name, params=''):
 class TeamPresetClientTests(unittest.TestCase):
     run_js = harness.PlaytestClientTests.run_js
 
-    def test_four_rows_five_hero_previews_and_captain_badges(self):
+    def test_eight_rows_five_hero_previews_and_captain_badges(self):
         script = '''class Sprite{constructor(){this.children=[];}addChild(c){this.children.push(c);return c;}removeChildren(){this.children=[];}}
 class Quad extends Sprite{constructor(w,h,c){super();Object.assign(this,{width:w,height:h,color:c});}}
 class LOL_TextField extends Sprite{constructor(text,w,h){super();Object.assign(this,{text,width:w,height:h});}}
 class LOL_Scale9Button extends Sprite{constructor(label,w,h){super();Object.assign(this,{label,width:w,height:h});}addEventListener(){}}
 function Rectangle(){}
 const GlobalData={$userData:{uid:'one',avatars:{},attrs:{team_presets:[]}}};
-for(let slot=0;slot<4;slot++){let preview=[];for(let n=0;n<5;n++){let id=`s${slot}h${n}`;
+for(let slot=0;slot<8;slot++){let preview=[];for(let n=0;n<5;n++){let id=`s${slot}h${n}`;
 GlobalData.$userData.avatars[id]={aid:'A_1001_3'};preview.push({id,aid:'A_1001_3',name:'英雄',leader:n===0});}
 GlobalData.$userData.attrs.team_presets.push({preview,as_equips:[['eq',null]],dn_bindings:{1:'dnHero'}});}
 delete GlobalData.$userData.avatars.s1h3;
-const GlobalFunction={createScale9Image:(id,width,height)=>({id,width,height}),createImage:id=>({id}),getAvatarCfg:()=>({res:'A_1001_3',name:'英雄'}),getAvatarIcon:aid=>({icon:aid})};
-const unit={mPresetRows:new Sprite(),mPresetBusy:false,mPresetNotice:'ready',onPresetCommand(){}};
+const GlobalFunction={uiText:(text,size,color,align,w,h,parent,x,y)=>parent.addChild(new LOL_TextField(text,w,h)),
+uiButton:()=>({addEventListener(){}}),createScale9Image:(id,width,height)=>({id,width,height}),createImage:id=>({id}),getAvatarCfg:()=>({res:'A_1001_3',name:'英雄'}),getAvatarIcon:aid=>({icon:aid})};
+const unit={mPresetFooter:{},mPresetSquads:Array(8).fill(0),selectPresetSquad(){},mPresetRows:new Sprite(),mPresetBusy:false,mPresetNotice:'ready',onPresetCommand(){}};
 '''
         script += method('presetText', 'parent,text,x,y,w,h,size=18,color=16777215')
         script += method('presetButton', 'parent,label,command,x,y,enabled')
@@ -45,11 +47,11 @@ console.log(JSON.stringify({rows:unit.mPresetRows.children.filter(c=>c instanceo
 icons:all.filter(c=>c.icon).length,captains:all.filter(c=>c.id==='UI_tag_leader_0_0000').length,
 missing:all.filter(c=>c.text==='英雄（缺失）').length,buttons:all.filter(c=>c instanceof LOL_Scale9Button).map(c=>c.name)}));'''
         actual = self.run_js(script)
-        self.assertEqual(actual['rows'], 4)
-        self.assertEqual(actual['icons'], 20)
-        self.assertEqual(actual['captains'], 4)
+        self.assertEqual(actual['rows'], 8)
+        self.assertEqual(actual['icons'], 40)
+        self.assertEqual(actual['captains'], 8)
         self.assertEqual(actual['missing'], 1)
-        self.assertEqual(actual['buttons'], [f'{op}:{slot}' for slot in range(1, 5) for op in ('save', 'load', 'delete')])
+        self.assertEqual(actual['buttons'], [f'{op}:{slot}' for slot in range(1, 9) for op in ('rename', 'save', 'load', 'delete')])
 
     def request_script(self):
         script = '''const int=v=>Math.trunc(Number(v))||0;const calls={sent:0,refresh:0,render:0};let callback=null;let blocked=false;
@@ -57,16 +59,29 @@ const SendAndSelect={$SendServiceAMFDispatcher:{addEventListener(){},removeEvent
 sendAndSelectService(method,params,fn){calls.sent++;params.actionID='test-action';callback=fn;}};
 const GlobalData={$userData:{uid:'one',attrs:{team_num:1,team_presets:[]},team:[['leader'],['second'],[]]},
 $mEventDispatcher:{dispatchEventWith(){calls.refresh++;}}};
-const GlobalFunction={formateTeamToObj(){calls.refresh++;},getTeamPower:()=>123};
+const GlobalFunction={formateTeamToObj(){calls.refresh++;},getSquadPower:()=>123};
 const unit={mPresetBusy:false,mPresetConfirm:null,mPresetPopup:{stage:{}},mPresetGeneration:3,mPresetActionID:'',
 renderTeamPresets(){calls.render++;}};
 '''
         script += method('presetPending')
         script += method('onPresetCommand', 'event')
-        script += method('submitPresetCommand','commandName')
+        script += method('presetLoadMessage','data')
+        script += method('submitPresetCommand','commandName,newName=null')
         script += method('onPresetError', 'event')
         script += method('onPresetPopupRemoved', 'event')
         return script
+
+    def test_skip_notice_and_eighth_slot_rename(self):
+        script = self.request_script() + """
+let payload;
+SendAndSelect.sendAndSelectService=(method,params)=>{payload={method,params};};
+unit.submitPresetCommand('rename:8','进攻队');
+const note=unit.presetLoadMessage({missing:{missing_heroes:1,missing_equips:2,missing_relics:1}});
+console.log(JSON.stringify({payload,note}));
+"""
+        result = self.run_js(script)
+        self.assertEqual(result['payload'], dict(method='user.team_preset_rename',params=dict(slot=8,name='进攻队')))
+        self.assertIn('4 项', result['note'])
 
     def test_occupied_save_and_clear_do_not_send_before_confirmation(self):
         script=self.request_script()+r"""

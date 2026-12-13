@@ -12,6 +12,7 @@ package com.meng52.game.module.map
    import com.meng52.game.ui.effect.DisplayTools;
    import com.meng52.game.ui.map.DoorLayer;
    import com.meng52.game.ui.map.GameMapLayer;
+   import com.meng52.game.ui.panel.PanelGameEndAward;
    import com.meng52.game.ui.stage.GuideTools;
    import com.meng52.game.ui.stage.LayoutUIAnimation;
    import com.meng52.net.SendServiceAMFFun;
@@ -392,6 +393,7 @@ package com.meng52.game.module.map
          {
             GameMapLayer.canFpsLv = GameMapLayer.FPS_LIST.length - 1;
          }
+         GameMapLayer.restoreSpeed108();
          GameMapLayer.gl.lineLayer.init();
          GameMapLayer.gl.uiLayer.init();
          GameMapLayer.gl.uiLayer.m_sprFg.visible = false;
@@ -1383,15 +1385,30 @@ package com.meng52.game.module.map
          return _loc2_;
       }
 
-      public function replay() : void
+      public function canRestart108() : Boolean
+      {
+         return isFight && !isClear && !isLoad && !isLoadFile && !winner && !settlementSent && re && re.data &&
+            re.data.fight_id && re.data.seed != null && re.data.orgin_team_a && re.data.orgin_team_b;
+      }
+
+      public function replay(restart:Boolean = false) : void
       {
          var _loc2_:* = null;
          var _loc3_:int = 0;
+         if(restart && !canRestart108()) return;
+         // Rebuild from the original server roster. Only a report stays in replay mode.
          isLoad = true;
          endFight(true);
+         if(restart)
+         {
+            randomSeed = int(re.data.seed);
+            randomAvatar = null;
+            clearAvatarList();
+         }
          GameMapLayer.gl.clear();
          isInit = false;
          initMap(true);
+         if(restart) isLoad = false;
          initByOrgin(re);
          checkBig();
          startFight();
@@ -2271,6 +2288,7 @@ package com.meng52.game.module.map
          team2Num = 0;
          damageNum = 0;
          isFight = true;
+         GameMapLayer.gl.uiLayer.refreshPause108();
          actionDelay = 0;
          Random.seed2 = Random.seed = randomSeed;
          Random.seedNum = 0;
@@ -2347,6 +2365,7 @@ package com.meng52.game.module.map
             return;
          }
          isFight = false;
+         GameMapLayer.gl.uiLayer.refreshPause108();
          if(currentAvatar)
          {
             currentAvatar.hideRange();
@@ -2525,13 +2544,7 @@ package com.meng52.game.module.map
             finishKey += "_" + request.wave_index;
             if(!campaignStats[wave.index])
             {
-               var statistics:Array = [];
-               for each(var row:Object in Avatar.statisticsRows104)
-               {
-                  statistics.push({name:row.name,team:row.team,
-                     res:row.unit ? row.unit.resId : "",damage:row.damage,healing:row.healing,taken:row.taken});
-               }
-               campaignStats[wave.index] = statistics;
+               campaignStats[wave.index] = PanelGameEndAward.captureStatisticsSnapshot();
             }
          }
          var finishMethod:String = request.fight_kind == "main" || request.fight_kind == "main_hard" ? "user.pve_finish" : "user.battle_finish";
@@ -2618,25 +2631,13 @@ package com.meng52.game.module.map
          var ui:Object = GlobalFunction.uiModal(GameMapLayer.gl.mapStage,"本战告捷 · " + re.data.combat_star + " 星",450,270);
          campaignOverlay = ui.root;
          var body:Sprite = ui.box;
-         var stats:Array = campaignStats[wave.index];
-         var details:starling.text.TextField = GlobalFunction.uiText("",17,0x2D2112,"left",388,104,body,30,82);
-         GlobalFunction.uiButton("本战战斗数据",175,43,"normal",body,27,202,function():void
+         GlobalFunction.uiText("第 "+(int(wave.index)+1)+" 战已完成",22,0x542F12,"center",392,42,body,29,84);
+         GlobalFunction.uiText("下一战由 "+GlobalData.squadName(next.multi_wave.squad)+" 出战",19,0x70401B,"center",392,38,body,29,130);
+         GlobalFunction.uiButton("本战战斗数据",175,48,"normal",body,27,189,function():void
          {
-            if(details.text) { details.text = ""; return; }
-            var damage:Number = 0;
-            var healing:Number = 0;
-            var taken:Number = 0;
-            for each(var row:Object in stats)
-            {
-               if(row.team != 1) continue;
-               damage += row.damage;
-               healing += row.healing;
-               taken += row.taken;
-            }
-            details.text = "我方伤害 " + Tools.formateNum(damage) + "\n我方治疗 " + Tools.formateNum(healing)
-               + "\n我方承伤 " + Tools.formateNum(taken);
+            PanelGameEndAward.openStatisticsModal(null,campaignStats,int(wave.index));
          });
-         GlobalFunction.uiButton("下一战 · " + GlobalData.squadName(next.multi_wave.squad),204,43,"primary",body,220,202,
+         GlobalFunction.uiButton("下一战 · " + GlobalData.squadName(next.multi_wave.squad),204,48,"normal",body,220,189,
             function():void { continueCampaign(next); });
       }
 

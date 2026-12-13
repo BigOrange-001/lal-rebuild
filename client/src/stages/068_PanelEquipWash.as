@@ -16,6 +16,9 @@ package com.meng52.game.ui.panel
    import com.meng52.game.ui.stage.LayoutUIAnimation;
    import com.meng52.net.SendServiceAMFFun;
    import com.meng52.net.SendAndSelect;
+   import com.meng52.events.NetEvent;
+   import flash.utils.clearTimeout;
+   import flash.utils.setTimeout;
    import com.meng52.net.RpcStaticCall;
    import com.meng52.sound.SoundManager;
    import com.meng52.utils.StarlingTools;
@@ -105,6 +108,76 @@ package com.meng52.game.ui.panel
       
       private var _spRule:Sprite;
       
+      private var autoHint:TextField;
+      private var autoButton:LOL_Scale9Button;
+      private var autoRunning:Boolean;
+      private var autoPending:Boolean;
+      private var autoTimer:uint;
+      private var autoCount:int;
+      private var autoKind:String;
+
+      private function toggleWash() : void
+      {
+         if(autoRunning) { stopAutoWash(); return; }
+         if(autoPending || !mCurr_eid || SendAndSelect.checkRepeat("user.equip_wash","") ||
+            SendAndSelect.checkRepeat("user.equip_wash_save","") || SendAndSelect.checkRepeat("user.equip_wash_cancel","")) return;
+         autoKind = mCurr_selectPrice ? String(mCurr_selectPrice.type) : "auto";
+         autoCount = 0;
+         autoRunning = true;
+         checkBtns();
+         autoWashStep();
+      }
+
+      private function stopAutoWash(reason:String = "") : void
+      {
+         clearTimeout(autoTimer);
+         autoRunning = false;
+         if(!stage || !autoButton) return;
+         checkBtns();
+         if(autoPending) return;
+         var message:String = "已洗练 "+autoCount+" 次";
+         if(reason == "full") message += "，潜力和光环已满";
+         if(reason == "insufficient") message += autoKind == "mark" ? "，印记不足" : autoKind == "coin" ? "，金砖不足" : "，印记和金砖不足";
+         GlobalFunction.popToast(message);
+         GlobalData.$mEventDispatcher.dispatchEventWith("update_team_power");
+      }
+
+      private function autoWashError(event:NetEvent) : void
+      {
+         var reply:Object = event.data;
+         if(autoPending && reply && (reply.method == "user.equip_wash" || reply.receipt_method == "user.equip_wash"))
+         {
+            autoPending = false;
+            stopAutoWash();
+         }
+      }
+
+      private function autoWashStep() : void
+      {
+         if(!autoRunning || !stage || autoPending) return;
+         if(SendAndSelect.checkRepeat("user.equip_wash","")) { stopAutoWash(); return; }
+         var token:uint = ++mWashOperationToken;
+         var epoch:uint = mWashViewEpoch;
+         var id:String = mCurr_eid;
+         autoPending = true;
+         SendAndSelect.sendAndSelectService("user.equip_wash",{"eqid":id,"auto_accept":true,"preferred_type":autoKind},function(reply:Object):void
+         {
+            if(epoch != mWashViewEpoch) return;
+            autoPending = false;
+            if(!isCurrentWashView(id,epoch,token) || !GlobalFunction.didApplyProfileStateSync(reply) || !reply.data)
+            {
+               stopAutoWash();
+               return;
+            }
+            autoCount += int(reply.data.num);
+            checkBtns();
+            GlobalData.$tempTeamPowerTemp = GlobalFunction.getSquadPower(GlobalData.activeSquad());
+            if(!autoRunning || reply.data.stopped_reason || int(reply.data.num) <= 0)
+               stopAutoWash(String(reply.data.stopped_reason));
+            else autoTimer = setTimeout(autoWashStep,140);
+         });
+      }
+
       public function PanelEquipWash()
       {
          super();
@@ -114,6 +187,8 @@ package com.meng52.game.ui.panel
       
       private function updataCoin() : void
       {
+         if(mBox_price && mBox_price.getChildByName("_mark_txt_"))
+            LOL_MutilTextFieldIcon(mBox_price.getChildByName("_mark_txt_")).txt2 = String(GlobalData.$userData.mark);
          if(_coinT)
          {
             _coinT.txt2 = GlobalData.$userData.coin;
@@ -198,6 +273,9 @@ package com.meng52.game.ui.panel
       override public function onREMOVED_FROM_STAGE(param1:Event) : void
       {
          GlobalData.$mEventDispatcher.removeEventListener("profile_state_sync",onProfileStateSync);
+         clearTimeout(autoTimer);
+         autoPending = autoRunning = false;
+         SendAndSelect.$SendServiceAMFDispatcher.removeEventListener("error_broadcast",autoWashError);
          mWashViewEpoch += 1;
          mWashOperationToken += 1;
          _spRule.removeEventListener("touch",onTRIGGERED_help);
@@ -327,8 +405,13 @@ package com.meng52.game.ui.panel
          mBtn_back.x = _loc4_;
          mBtn_wash.x = mBtn_back.x + mBtn_back.width + 15;
          mBtn_save.x = mBtn_wash.x + mBtn_wash.width + 15;
-         mBtn_back.x += 30;
-         mBtn_save.x -= 30;
+         if(!GlobalData.$isForceGuide)
+         {
+            autoButton = GlobalFunction.uiButton("自动洗练",150,70,"normal",this,0,mBtn_wash.y,toggleWash);
+            autoButton.shadowFilter();
+            autoButton.fontSize = mBtn_wash.fontSize = mBtn_save.fontSize = mBtn_back.fontSize = 23;
+            SendAndSelect.$SendServiceAMFDispatcher.addEventListener("error_broadcast",autoWashError);
+         }
          mBox_att.x = int((GlobalData.$mStageWidth - _loc3_.width) * 0.5);
          mBox_att.y = mBox_equip.y + 155;
          mBox_price.x = mBox_att.x;
@@ -466,7 +549,16 @@ package com.meng52.game.ui.panel
          {
             _loc1_ = true;
          }
-         mBtn_wash.enabled = _loc1_;
+         mBtn_wash.enabled = _loc1_ && !autoRunning && !autoPending;
+         if(autoButton)
+         {
+            mBtn_back.enabled = mBtn_save.enabled = mBox_price.touchable = !autoRunning && !autoPending;
+            autoButton.text = autoRunning ? "停止洗练" : "自动洗练";
+            autoButton.enabled = autoRunning || !autoPending;
+            GlobalFunction.uiRow([mBtn_back,mBtn_wash,mBtn_save,autoButton],60,GlobalData.$mStageWidth-60,mBtn_wash.y,16);
+            if(autoHint) autoHint.text = (autoRunning ? "已洗 "+autoCount+" 次" : "自动保存") +
+               (mCurr_selectPrice ? (mCurr_selectPrice.type == "mark" ? " · 只用印记" : " · 只用金砖") : " · 先用印记，再用金砖");
+         }
       }
       
       private function onTRIGGERED_fun(param1:Event) : void
@@ -857,6 +949,8 @@ package com.meng52.game.ui.panel
          _loc10_.x = _loc16_.x;
          _loc10_.y = _loc16_.y - 29 - 5;
          param1.addChild(_loc10_);
+         if(!GlobalData.$isForceGuide)
+            autoHint = GlobalFunction.uiText("",16,0xFFDA97,"right",278,32,param1,118,_loc16_.y-30);
          var _loc23_:LOL_MutilTextFieldIcon = new LOL_MutilTextFieldIcon(GlobalLanguageStr.getLanguageStr(98214),GlobalData.$userData.mark,"UI_money_mark_0_0000");
          _loc23_.name = "_mark_txt_";
          if(MainConfig.$isEA)
@@ -892,7 +986,7 @@ package com.meng52.game.ui.panel
          }
          var _loc14_:String = " " + GlobalLanguageStr.getLanguageStr(20272);
          var _loc13_:String = " " + GlobalLanguageStr.getLanguageStr(20149);
-         var _loc22_:Array = [_loc3_ + _loc14_ + GlobalLanguageStr.getLanguageStr(90563),_loc5_ + _loc13_ + GlobalLanguageStr.getLanguageStr(90563),_loc3_ * 10 + _loc14_ + GlobalLanguageStr.getLanguageStr(90564),_loc5_ * 10 + _loc13_ + GlobalLanguageStr.getLanguageStr(90564)];
+         var _loc22_:Array = ["印记 "+_loc3_+" · 1次","金砖 "+_loc5_+" · 1次","印记 "+(_loc3_*10)+" · 10次","金砖 "+(_loc5_*10)+" · 10次"];
          mArr_priceData = null;
          mArr_priceData = [{
             "type":"mark",
@@ -915,14 +1009,14 @@ package com.meng52.game.ui.panel
             _loc11_.fontSize = MainConfig.$isEA ? 19 : 19;
             _loc11_.fontColor = 16777215;
             _loc11_._text.hAlign = "center";
-            _loc11_._text.x = 10;
+            _loc11_._text.x = 24;
             _loc11_._text.y = -3;
             _loc11_.shadowFilter();
             _loc11_.name = _loc12_.toString();
             _loc11_.shadowFilter();
             _loc4_ = _loc11_.textBounds;
             _loc4_.x = 30;
-            _loc11_.x = _loc18_ + _loc12_ % 2 * (490 - _loc11_.width - 20);
+            _loc11_.x = _loc18_ + 8 + _loc12_ % 2 * 236;
             _loc11_.y = _loc21_ + Math.floor(_loc12_ / 2) * (_loc11_.height + 5) + 20;
             param1.addChild(_loc11_);
             _loc11_.addEventListener("triggered",onTRIGGERED_radio);
@@ -930,7 +1024,7 @@ package com.meng52.game.ui.panel
             _loc12_++;
          }
          var _loc6_:int = 0;
-         if(mCurr_selectPrice)
+         if(mCurr_selectPrice && !GlobalData.$userData.attrs.equip_wash)
          {
             _loc19_ = {
                "mark1":0,
@@ -944,8 +1038,9 @@ package com.meng52.game.ui.panel
          if(GlobalFunction.checkIsSale("equip_fun_wash"))
          {
             _loc9_ = GlobalFunction.createImage("UI_sale_bg_2_0000");
-            _loc9_.x = _loc16_.x + _loc16_.width - _loc9_.width - 8;
-            _loc9_.y = _loc16_.y - _loc9_.height - 3;
+            _loc9_.scaleX = _loc9_.scaleY = 0.58;
+            _loc9_.x = _loc16_.x + _loc16_.width - _loc9_.width - 6;
+            _loc9_.y = _loc16_.y - _loc9_.height + 7;
             param1.addChild(_loc9_);
          }
       }
@@ -1010,14 +1105,10 @@ package com.meng52.game.ui.panel
             GlobalFunction.popError(GlobalLanguageStr.getLanguageStr(90113));
             return;
          }
-         var _loc3_:Object = mCurr_selectPrice;
-         mCurr_selectPrice = mArr_priceData[param1];
-         var _loc5_:Boolean = checkIsPay();
-         if(!_loc5_)
-         {
-            mCurr_selectPrice = _loc3_;
-            return;
-         }
+         var choice:Object = mArr_priceData[param1];
+         var deselect:Boolean = param2 && !GlobalData.$isForceGuide && mCurr_selectPrice &&
+            mCurr_selectPrice.type == choice.type && mCurr_selectPrice.num == choice.num;
+         mCurr_selectPrice = deselect ? null : choice;
          if(param2)
          {
             checkBtns();
@@ -1031,6 +1122,7 @@ package com.meng52.game.ui.panel
             _loc6_.texture = GlobalFunction.getTexture("UI_equip_radio_0_0001");
             _loc7_++;
          }
+         if(deselect) return;
          _loc6_ = mArr_price[param1] as LOL_Button;
          _loc6_.texture = GlobalFunction.getTexture("UI_equip_radio_0_0000");
          checkGuide();

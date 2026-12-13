@@ -27,11 +27,13 @@ class InventoryMagic103Tests(unittest.TestCase):
         self.roster = GameplayRosterEquipment(self.store, self.config)
         def seed(p):
             p['avatars'] = {f'h{i}': {'aid': 'A_1001_3', 'lv': 1} for i in range(4)}
+            # Same-family duplicates are dropped when the squad is normalized.
+            p['avatars']['h0']['aid'] = 'A_1002_3'
             p['team'] = [['h0', 'h1'] + [None] * 4, [None] * 6, [None] * 6]
             p['attrs']['dn'] = {'1': [1, 'h2']}
             p['my_equips'] = {'eq0': {'eid': 'E_1001_3', 'lv': 1},
                               'eq1': {'eid': 'E_6001_2', 'slv': 1}}
-            p['as_equips'] = [['eq0', None, None, None, None, 'eq1']] + [[None] * 6 for _ in range(5)]
+            p['squad_equips'][0] = [['eq0', None, None, None, None, 'eq1']] + [[None] * 6 for _ in range(5)]
             p['attrs']['dust'] = [10000] * 4
             p['gold'] = 100000
         self.change(seed)
@@ -84,7 +86,7 @@ class InventoryMagic103Tests(unittest.TestCase):
 
     def test_server_rejects_locked_hero_material_and_equipment_after_unassigning(self):
         self.call('user.team_preset_save', 'save', slot=1)
-        self.change(lambda p: p.update(team=[['h3'] + [None] * 5, [], []], as_equips=[[] for _ in range(6)]))
+        self.change(lambda p: p.update(team=[['h3'] + [None] * 5, [], []], squad_equips=[[[] for _ in range(6)] for _ in range(3)]))
         self.fault('HeroLocked', 'user.swallow_avatar', aid='h3', aids=['h1'])
         self.fault('HeroLocked', 'user.sell_avatars', aids=['h1'])
         self.fault('EquipmentLocked', 'user.equip_sell', eqids=['eq0'])
@@ -94,7 +96,7 @@ class InventoryMagic103Tests(unittest.TestCase):
     def test_lock_rejections_name_the_item_the_action_and_the_preset(self):
         from gateway import gameplay_fault_message
         self.call('user.team_preset_save', 'save', slot=2)
-        self.change(lambda p: p.update(team=[['h3'] + [None] * 5, [], []], as_equips=[[] for _ in range(6)]))
+        self.change(lambda p: p.update(team=[['h3'] + [None] * 5, [], []], squad_equips=[[[] for _ in range(6)] for _ in range(3)]))
         hero = self.roster.heroes['A_1001_3']['name']
         with self.assertRaises(GameplayFault) as caught:
             self.call('user.swallow_avatar', aid='h3', aids=['h1'])

@@ -15,6 +15,7 @@ package com.meng52.game.ui.panel
    import com.meng52.game.ui.element.LOL_Scale9Button;
    import com.meng52.game.ui.map.GameMapLayer;
    import com.meng52.game.ui.screen.PanelCenterPVE;
+   import com.meng52.game.ui.screen.PanelCenterMain;
    import com.meng52.game.ui.stage.GuideTools;
    import com.meng52.game.ui.stage.LayoutUIAnimation;
    import com.meng52.net.SendAndSelect;
@@ -327,8 +328,61 @@ package com.meng52.game.ui.panel
                mBtn_team.text = "调换队伍";
             }
          }
+         if(!GlobalData.$isForceGuide && !GlobalData.$abyss104 && !GlobalData.$isExploration &&
+            !GlobalData.$isBattleOfThePeak && !GlobalData.$isExtreme && !GlobalData.$tempIsApplyorChangeTeam &&
+            (!GlobalData.$formationShare104 || !GlobalData.$formationShare104.mode || GlobalData.$formationShare104.mode == "export"))
+         {
+            var presets:LOL_Scale9Button = GlobalFunction.uiButton("预设",106,70,"normal",this,0,0,openBattlePresets);
+            GlobalFunction.uiRow([mBtn_team,presets,mBtn_random,mBtn_play],26,GlobalData.$mStageWidth-26,mBtn_play.y,8);
+         }
          onUPDATE_PVE_DRAG_TEAM(null);
          refreshWaveBar();
+      }
+
+      private function openBattlePresets() : void
+      {
+         var modal:Object = GlobalFunction.uiModal(GlobalData.$mGameClassObject as Sprite,"载入阵容预设",548,526);
+         GlobalFunction.uiText("载入将同步三队、装备和德诺阵，并重置站位",18,0x634024,"center",494,32,modal.box,27,66);
+         var saved:Array = GlobalData.$userData.attrs.team_presets as Array;
+         for(var i:int = 0; i < 8; i++)
+         {
+            var preset:Object = saved && i < saved.length ? saved[i] : null;
+            var button:LOL_Scale9Button = GlobalFunction.uiButton((i+1)+"  "+(preset ? preset.name : "未保存"),232,64,
+               preset ? "primary" : "normal",modal.box,34+(i%2)*248,120+int(i/2)*76);
+            button.fontSize = 17;
+            button.name = String(i+1);
+            button.enabled = preset != null;
+            button.addEventListener("triggered",function(event:Event):void
+            {
+               var slot:int = int(event.currentTarget.name);
+               modal.root.removeFromParent(true);
+               loadBattlePreset(slot);
+            });
+         }
+         GlobalFunction.uiButton("取消",168,54,"normal",modal.box,190,436,function():void { modal.root.removeFromParent(true); });
+      }
+
+      private function loadBattlePreset(slot:int) : void
+      {
+         if(SendAndSelect.checkRepeat("user.team_preset_load","") || SendAndSelect.checkRepeat("user.fix_team","") ||
+            SendAndSelect.checkRepeat("user.equip_dress","")) return;
+         var owner:PanelPVEembattle = this;
+         SendAndSelect.sendAndSelectService("user.team_preset_load",{"slot":slot},function(reply:Object):void
+         {
+            if(!GlobalFunction.didApplyProfileStateSync(reply)) return;
+            GlobalData.$tempTeamID = GlobalData.activeSquad();
+            GlobalData.$tempTeam = GlobalData.$userData.team[GlobalData.$tempTeamID];
+            GlobalFunction.formateTeamToObj();
+            GlobalData.$tempTeamPowerTemp = GlobalFunction.getSquadPower(GlobalData.$tempTeamID);
+            GlobalData.$mEventDispatcher.dispatchEventWith("update_dn_team_ui");
+            GlobalData.$mEventDispatcher.dispatchEventWith("update_team_power");
+            GlobalData.$mEventDispatcher.dispatchEventWith("update_center_main_teamset");
+            if(!owner.stage) return;
+            owner.mWaveFormations = [];
+            owner.onUPDATE_PVE_DRAG_TEAM(null);
+            owner.refreshWaveBar();
+            GlobalFunction.popToast(PanelCenterMain.presetLoadMessage(reply.data));
+         });
       }
 
       private function refreshWaveBar() : void
@@ -338,27 +392,38 @@ package com.meng52.game.ui.panel
          {
             mWaveBar = new Sprite();
             mWaveBar.x = m9x9_bg.x;
-            mWaveBar.y = 39;
+            // Keep selectors in the score strip, below the title and above the map.
+            mWaveBar.y = m9x9_bg.y + 6;
             addChild(mWaveBar);
          }
          mWaveBar.removeChildren(0,-1,true);
+         var moveHelper:Boolean = !GlobalData.$isNoFriendToPVE && mAssistWave != mWaveIndex;
+         var step:int = moveHelper ? 94 : 109;
+         mTxt_sign.x = m9x9_bg.x + 16 + step*mCampaign.order.length;
+         mTxt_sign.y = mWaveBar.y + 4;
+         mTxt_sign.width = m9x9_bg.width - (mTxt_sign.x - m9x9_bg.x) - (moveHelper ? 140 : 14);
+         mTxt_sign.hAlign = "center";
+         mTxt_sign.fontSize = moveHelper ? 16 : 18;
          for(var i:int = 0; i < mCampaign.order.length; i++)
          {
-            var button:LOL_Scale9Button = GlobalFunction.uiButton("第" + (i + 1) + "战 · "
-               + GlobalData.squadName(mCampaign.order[i]),116,36,i == mWaveIndex ? "primary" : "normal",
-               mWaveBar,9 + i * 120,0);
+            var button:LOL_Scale9Button = GlobalFunction.uiButton("第" + (i + 1) + "战·"
+               + GlobalData.squadName(mCampaign.order[i]),step-5,44,i == mWaveIndex ? "primary" : "normal",
+               mWaveBar,12 + i * step,0);
             button.fontSize = 16;
             button.name = String(i);
             button.addEventListener("triggered",onWaveSelected);
          }
          var wave:Object = mCampaign.stage.waves[mWaveIndex];
-         var summary:String = wave.title + "  战力 " + Tools.formateNum(GlobalFunction.getSquadPower(mCampaign.order[mWaveIndex]))
-            + " / " + Tools.formateNum(Number(wave.recommended_power_by_diff[String(GlobalData.$diff)]));
+         // The roster already shows current power. Reserve the header for the target.
+         var title:String = String(wave.title);
+         var recommended:String = Tools.formateNum(Number(wave.recommended_power_by_diff[String(GlobalData.$diff)]));
+         if(title.length > 8 && title.indexOf("章") >= 0) title = title.substr(title.indexOf("章")+1).replace(/^[·•． ]+/,"");
+         var summary:String = title + "  推荐 " + recommended;
          this.changeStr_header(summary);
-         if(!GlobalData.$isNoFriendToPVE && mAssistWave != mWaveIndex)
+         if(moveHelper)
          {
-            var helper:LOL_Scale9Button = GlobalFunction.uiButton("助战在第" + (mAssistWave + 1) + "战 · 移至本战",211,36,
-               "normal",mWaveBar,375,0,function():void { moveCampaignAssist(); });
+            var helper:LOL_Scale9Button = GlobalFunction.uiButton("助战 "+(mAssistWave+1)+" → "+(mWaveIndex+1),124,44,
+               "normal",mWaveBar,454,0,function():void { moveCampaignAssist(); });
             helper.fontSize = 15;
          }
       }
@@ -967,7 +1032,7 @@ package com.meng52.game.ui.panel
          {
             _loc5_ = GameMapTools.getWinStr(_loc4_.gameMapData);
          }
-         this.mTxt_sign.text = GlobalLanguageStr.getLanguageStr(20043,_loc5_);
+         this.mTxt_sign.text = mCampaign ? _loc5_ : GlobalLanguageStr.getLanguageStr(20043,_loc5_);
          this.setListDrag();
          setItemMask("",false);
          var _loc3_:ItemTeamEmbattle = getItem("") as ItemTeamEmbattle;

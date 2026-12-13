@@ -116,19 +116,19 @@ package com.meng52.game.ui.panel
 
       private var statisticsButton104:LOL_Scale9Button;
       private var statisticsSnapshot104:Array;
-      private var statisticsTeam104:int = 1;
-      private var statisticsPage104:int = 0;
-      private var campaignStatistics:Array;
-      private var campaignStatisticWave:int = 0;
+      private var savedWaves108:Array;
+      private static var modalRoot108:Sprite;
+      private static var modalRows108:Array;
+      private static var statisticsTeam104:int = 1;
+      private static var statisticsPage104:int = 0;
+      private static var campaignStatistics:Array;
+      private static var campaignStatisticWave:int = 0;
 
       private function addStatisticsButton104() : void
       {
-         statisticsSnapshot104 = [];
+         statisticsSnapshot104 = captureStatisticsSnapshot();
          var receipt:Object = GlobalData.$gameEndAwardObj;
-         campaignStatistics = receipt && receipt.data.campaign_statistics ? receipt.data.campaign_statistics as Array : null;
-         if(campaignStatistics) campaignStatisticWave = campaignStatistics.length - 1;
-         for each(var row:Object in Avatar.statisticsRows104)
-            statisticsSnapshot104.push({name:row.name,team:row.team,res:statisticsRes104(row.unit),damage:row.damage,healing:row.healing,taken:row.taken});
+         savedWaves108 = receipt && receipt.data ? receipt.data.campaign_statistics as Array : null;
          if(statisticsButton104) statisticsButton104.removeFromParent(true);
          // Same native skin and size as the replay/continue row (150x70 normalFun),
          // centred on its axis and ending 6px above it at SCREEN_HEIGHT*0.66+80,
@@ -140,14 +140,55 @@ package com.meng52.game.ui.panel
       private function openStatistics104(event:Event) : void
       {
          event.stopPropagation();
+         openStatisticsModal(statisticsSnapshot104,savedWaves108);
+      }
+
+      public static function captureStatisticsSnapshot() : Array
+      {
+         var result:Array = [];
+         for each(var row:Object in Avatar.statisticsRows104)
+            result.push({name:row.name,team:row.team,res:statisticsRes104(row.unit),damage:row.damage,healing:row.healing,taken:row.taken});
+         return result;
+      }
+
+      public static function openStatisticsModal(snapshotRows:Array = null, campaignWaves:Array = null, initialWave:int = -1) : void
+      {
+         modalRows108 = snapshotRows || captureStatisticsSnapshot();
+         campaignStatistics = campaignWaves && campaignWaves.length ? campaignWaves : null;
+         campaignStatisticWave = campaignStatistics && initialWave < 0 ? campaignStatistics.length-1 : initialWave;
+         statisticsTeam104 = 1;
          statisticsPage104 = 0;
          showStatistics104();
       }
 
+      private static function closeStatistics108() : void
+      {
+         if(modalRoot108) modalRoot108.removeFromParent(true);
+         modalRoot108 = null;
+         modalRows108 = campaignStatistics = null;
+      }
+
+      private static function rankStatistics108(rows:Array) : void
+      {
+         var best:Object = null;
+         var totalDamage:Number = 0;
+         for each(var row:Object in rows)
+         {
+            row.mvp = false;
+            totalDamage += Number(row.damage);
+            row.score = Number(row.damage) + Number(row.healing) * 0.8 + Number(row.taken) * 0.35;
+            if(row.score > 0 && (!best || row.score > best.score || (row.score == best.score && row.damage > best.damage)))
+               best = row;
+         }
+         if(best && totalDamage > 0) best.mvp = true;
+         rows.sortOn(["damage","score"],[18,18]);
+      }
+
       private static function statisticsRes104(unit:Avatar) : String
       {
-         try { return unit && unit.avatarData && unit.avatarData.res ? String(unit.avatarData.res) : ""; }
+         try { if(unit && unit.avatarData && unit.avatarData.res) return String(unit.avatarData.res); }
          catch(resError:Error) {}
+         if(unit && unit.resId) return String(unit.resId);
          return "";
       }
 
@@ -158,14 +199,14 @@ package com.meng52.game.ui.panel
          return String(Math.round(value));
       }
 
-      private function statisticsText104(parent:Sprite, text:String, x:Number, y:Number, width:Number, size:int, color:uint) : void
+      private static function statisticsText104(parent:Sprite, text:String, x:Number, y:Number, width:Number, size:int, color:uint) : void
       {
          var field:TextField = GlobalTextStyle.getTextField(text,size,color,"left",width,30);
-         field.x = x; field.y = y; field.touchable = false;
+         field.x = x; field.y = y; field.autoScale = true; field.touchable = false;
          parent.addChild(field);
       }
 
-      private function statisticsNavigate104(event:Event) : void
+      private static function statisticsNavigate104(event:Event) : void
       {
          event.stopPropagation();
          var key:String = String((event.currentTarget as DisplayObject).name);
@@ -175,17 +216,17 @@ package com.meng52.game.ui.panel
          showStatistics104();
       }
 
-      private function statisticsNav104(panel:Sprite, label:String, key:String, x:Number, y:Number, width:Number, selected:Boolean) : void
+      private static function statisticsNav104(panel:Sprite, label:String, key:String, x:Number, y:Number, width:Number, selected:Boolean) : void
       {
          var tab:Boolean = key == "team1" || key == "team2";
          // Native skins: the selected team tab is the highlighted (yellow) action,
          // other tabs and the pager use the normal function button.
-         var button:LOL_Scale9Button = GlobalFunction.uiButton(label,width,47,tab && selected ? "primary" : "normal",panel,x,y);
+         var button:LOL_Scale9Button = GlobalFunction.uiButton(label,width,tab ? 45 : 40,selected ? "primary" : "normal",panel,x,y);
          button.name = key;
          button.addEventListener("triggered",statisticsNavigate104);
       }
 
-      private function statisticsIcon104(panel:Sprite, res:String, x:Number, y:Number) : void
+      private static function statisticsIcon104(panel:Sprite, res:String, x:Number, y:Number) : void
       {
          var frame:DisplayObject = GlobalFunction.createImage("UI_bg_card_2_0003");
          frame.width = 60; frame.height = 68; frame.x = x; frame.y = y; frame.touchable = false;
@@ -203,7 +244,7 @@ package com.meng52.game.ui.panel
          catch(iconError:Error) {}
       }
 
-      private function statisticsBar104(panel:Sprite, x:Number, y:Number, width:Number, fraction:Number, color:uint) : void
+      private static function statisticsBar104(panel:Sprite, x:Number, y:Number, width:Number, fraction:Number, color:uint) : void
       {
          var track:Scale3Image = GlobalFunction.createScale3Image("UI_bar_exp_8_0000",10,10,width);
          track.height = 14; track.x = x; track.y = y; track.touchable = false;
@@ -214,7 +255,7 @@ package com.meng52.game.ui.panel
          panel.addChild(bar);
       }
 
-      private function showStatistics104() : void
+      private static function showStatistics104() : void
       {
          var rows:Array = [];
          var totals:Array = [0,0,0];
@@ -222,41 +263,43 @@ package com.meng52.game.ui.panel
          var labels:Array = ["伤害","治疗","承伤"];
          var colors:Array = [0xB2412A,0x2E7D43,0x3A5F94];
          var rankColors:Array = [0xC58A16,0x7D8691,0xA0592B];
-         var displayed:Array = campaignStatistics ? campaignStatistics[campaignStatisticWave] as Array : statisticsSnapshot104;
+         var displayed:Array = campaignStatistics ? campaignStatistics[campaignStatisticWave] as Array : modalRows108;
          for each(var row:Object in displayed)
          {
             if(row.team != statisticsTeam104) continue;
-            rows.push(row);
+            rows.push({name:row.name,res:row.res,damage:row.damage,healing:row.healing,taken:row.taken});
             for(var k:int=0;k<3;k++) totals[k] += Number(row[keys[k]]);
          }
+         rankStatistics108(rows);
          var pages:int = Math.max(1,Math.ceil(rows.length/5));
          statisticsPage104 = Math.max(0,Math.min(pages-1,statisticsPage104));
-         GlobalData.$mGameClassObject.closePopUp();
-         var panel:PanelInforPop = new PanelInforPop("战斗数据","",600,740);
-         GlobalData.$mGameClassObject.openPopUp(panel);
-         for(var child:int=panel.numChildren-1;child>=0;child--)
-            if(panel.getChildAt(child) is ScrollScreenForTxt) panel.removeChildAt(child,true);
+         if(modalRoot108) modalRoot108.removeFromParent(true);
+         var modal:Object = GlobalFunction.uiModal(GlobalData.$mGameClassObject,"战斗数据",600,780);
+         modalRoot108 = modal.root;
+         var panel:Sprite = modal.box;
+         GlobalFunction.uiButton("关闭",98,44,"normal",panel,465,20,closeStatistics108);
+         var offset:int = campaignStatistics ? 50 : 0;
          if(campaignStatistics)
          {
             for(var wave:int = 0; wave < campaignStatistics.length; wave++)
-               statisticsNav104(panel,"第" + (wave + 1) + "场","wave" + wave,55 + wave * 100,44,94,campaignStatisticWave == wave);
+               statisticsNav104(panel,"第" + (wave + 1) + "场","wave" + wave,300 - campaignStatistics.length*78 + wave*156,75,148,campaignStatisticWave == wave);
          }
-         statisticsNav104(panel,"我方阵容","team1",50,76,245,statisticsTeam104 == 1);
-         statisticsNav104(panel,"敌方阵容","team2",305,76,245,statisticsTeam104 == 2);
+         statisticsNav104(panel,"我方阵容","team1",50,76+offset,245,statisticsTeam104 == 1);
+         statisticsNav104(panel,"敌方阵容","team2",305,76+offset,245,statisticsTeam104 == 2);
          for(k=0;k<3;k++)
          {
             var total:TextField = GlobalTextStyle.getTextField(labels[k]+"总计  "+statisticsNumber104(totals[k]),18,colors[k],"center",166,26);
-            total.x = 50+k*167; total.y = 134; total.touchable = false;
+            total.x = 50+k*167; total.y = 131+offset; total.autoScale = true; total.touchable = false;
             panel.addChild(total);
          }
          var rule:Quad = new Quad(500,1,0x8A6A43);
-         rule.x = 50; rule.y = 164; rule.alpha = 0.5; rule.touchable = false;
+         rule.x = 50; rule.y = 162+offset; rule.alpha = 0.5; rule.touchable = false;
          panel.addChild(rule);
          for(var i:int=0;i<5 && statisticsPage104*5+i<rows.length;i++)
          {
             var rank:int = statisticsPage104*5+i;
             row = rows[rank];
-            var y:Number = 170+i*80;
+            var y:Number = 170+offset+i*80;
             if(i%2 == 0)
             {
                var stripe:Quad = new Quad(500,78,0x6B4A25);
@@ -267,7 +310,13 @@ package com.meng52.game.ui.panel
             var rankText:TextField = GlobalTextStyle.getTextField(String(rank+1),22,rank < 3 ? rankColors[rank] : 0x6B5236,"center",30,28);
             rankText.bold = true; rankText.x = 122; rankText.y = y+4; rankText.touchable = false;
             panel.addChild(rankText);
-            statisticsText104(panel,row.name,154,y+5,390,20,0x3E2A16);
+            statisticsText104(panel,row.name,154,y+5,316,20,0x3E2A16);
+            if(row.mvp)
+            {
+               var badge:Quad = new Quad(60,24,0x922C1B);
+               badge.x = 480; badge.y = y+7; badge.touchable = false; panel.addChild(badge);
+               GlobalFunction.uiText("MVP",17,0xFFE88C,"center",60,24,panel,480,y+7).bold = true;
+            }
             for(k=0;k<3;k++)
             {
                var value:Number = Number(row[keys[k]]);
@@ -279,13 +328,13 @@ package com.meng52.game.ui.panel
          }
          if(rows.length==0) statisticsText104(panel,"暂无参战单位",240,300,200,22,0x70583B);
          var note:TextField = GlobalTextStyle.getTextField("召唤物计入本体，治疗不含溢出，承伤含护盾吸收",16,0x5E3B22,"center",500,24);
-         note.x = 50; note.y = 578; note.touchable = false;
+         note.x = 50; note.y = 584+offset; note.touchable = false;
          panel.addChild(note);
-         if(statisticsPage104>0) statisticsNav104(panel,"上一页","prev",60,616,125,false);
+         if(statisticsPage104>0) statisticsNav104(panel,"上一页","prev",60,628+offset,125,false);
          var pager:TextField = GlobalTextStyle.getTextField(String(statisticsPage104+1)+" / "+pages,20,0x44301B,"center",120,30);
-         pager.x = 240; pager.y = 620; pager.touchable = false;
+         pager.x = 240; pager.y = 633+offset; pager.touchable = false;
          panel.addChild(pager);
-         if(statisticsPage104+1<pages) statisticsNav104(panel,"下一页","next",415,616,125,false);
+         if(statisticsPage104+1<pages) statisticsNav104(panel,"下一页","next",415,628+offset,125,false);
       }
 
       public function PanelGameEndAward()
@@ -677,6 +726,9 @@ package com.meng52.game.ui.panel
          StarlingTools.removeChildrenClear(this.mBox);
          StarlingTools.removeChildrenClear(this.mBox_avatar);
          StarlingTools.removeChildrenClear(this.mBox_btn);
+         statisticsButton104 = GlobalFunction.uiButton("战斗数据",150,58,"normal",mBox_btn,
+            int(GlobalData.$mStageWidth/2 - 75),int(GlobalData.$center_height_curr*0.7)+82);
+         statisticsButton104.addEventListener("triggered",openStatistics104);
          LayoutUIAnimation.getOnlyExample().clearAnimationLayer();
          _data = GlobalData.$tempHelpAvatar.avatar;
          if(_data)

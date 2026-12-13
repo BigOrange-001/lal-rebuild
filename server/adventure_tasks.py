@@ -253,3 +253,39 @@ class AdventureTasks:
             {"kind": kind, "key": key})
         result["replayed"] = replayed
         return result
+
+    def claim_all(self, uid, params):
+        action = params.get("actionID")
+        if not isinstance(action, str) or not action:
+            raise GameplayFault("InvalidRequestKey", "A claim actionID is required")
+
+        def mutate(profile):
+            state = self._state(profile)
+            awards = []
+            stopped = None
+            paid = self.paid_yuan(profile)
+            for key, _, goal, reward in DAILY:
+                if key not in state["daily_claimed"] and int(state["daily_counts"].get(key, 0)) >= goal:
+                    awards.append(self._award(profile, "fixed", reward))
+                    state["daily_claimed"].append(key)
+            # grant_reward checks capacity before inserting a hero or item.
+            # Each award here is one indivisible grant.
+            try:
+                for yuan, _, kind, reward in MILESTONES:
+                    if paid >= yuan and str(yuan) not in state["milestone_claimed"]:
+                        awards.append(self._award(profile, kind, reward))
+                        state["milestone_claimed"].append(str(yuan))
+                while state["repeat_claimed"] < paid // 2000:
+                    awards.append(self._award_random_heroes(profile, 1))
+                    state["repeat_claimed"] += 1
+            except GameplayFault as exc:
+                if not awards or exc.code not in {"AvatarCapacity", "EquipCapacity"}:
+                    raise
+                stopped = "bag_full"
+            return profile, {**profile, "tasks": self._public(profile, state), "awards": awards,
+                             "claimed_count": len(awards), "stopped_reason": stopped}
+
+        key = "user.adventure_task_claim_all:" + game_day(self.store.clock.now()) + ":" + action
+        result, replayed = self.store.atomic_update(uid, mutate, key, {})
+        result["replayed"] = replayed
+        return result

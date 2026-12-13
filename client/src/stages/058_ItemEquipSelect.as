@@ -215,6 +215,13 @@ package com.meng52.game.ui.element
                setUsedStatusUI();
             }
          }
+         if(param1.bond108 && param1.isHad != null)
+         {
+            var badge:Quad = new Quad(50,23,0x902319);
+            badge.x = 5; badge.y = 4; badge.touchable = false;
+            addChild(badge);
+            GlobalFunction.uiText("羁绊",16,0xFFE693,"center",50,23,this,5,4);
+         }
       }
       
       public function setFunBtnUI(param1:String, param2:Boolean = true, param3:String = "UI_btn_enterGame_0_0000") : void

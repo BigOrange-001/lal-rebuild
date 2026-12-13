@@ -82,7 +82,8 @@ class GameplayRosterEquipment:
         "user.equip_rune_up",
         "user.set_defensive_squad", "user.get_newzone_ranks",
         "user.team_preset_save", "user.team_preset_load", "user.team_preset_delete",
-        "user.inventory_lock",
+        "user.inventory_lock", "user.team_preset_rename",
+        "user.avatar_quick_level_max", "user.avatar_quick_skill_max", "user.equip_rise_max",
     }
     CURRENCY = {"gold", "coin", "score", "medal", "mark"}
     ATTRS = {"dust", "sp", "dn_stone", "culture_book"}
@@ -890,7 +891,7 @@ class GameplayRosterEquipment:
         if method == "user.get_newzone_ranks": return self._get_newzone_ranks(uid)
         raw_methods = {
             "user.sell_avatars", "user.swallow_avatar", "user.swallow_skillbook",
-            "user.star_up", "user.phase_up", "user.morph", "user.equip_rise",
+            "user.star_up", "user.phase_up", "user.morph", "user.equip_rise", "user.equip_rise_max",
             "user.equip_wash", "user.add_magic", "user.equip_rune_up", "user.equip_sell",
             "user.equip_alchemy", "user.wager_avatar", "user.equip_decompose", "user.equip_inherit",
         }
@@ -1151,6 +1152,125 @@ class GameplayRosterEquipment:
         # The native response data itself is the new gold balance.
         return p["gold"]
 
+    @staticmethod
+    def _experience_cards(cards, need, budget):
+        # Bounded subset sums, compressed by denomination and common unit.
+        # Prefer exact fulfilment, otherwise the least excess or best affordable total.
+        groups = {}
+        for amount, iid in cards:
+            if 0 < amount <= budget:
+                groups.setdefault(amount, []).append(iid)
+        if not groups or need <= 0:
+            return []
+        unit = math.gcd(*groups)
+        limit = min(need + max(groups) - 1, budget, sum(k * len(v) for k, v in groups.items()))
+        mask = (1 << (limit // unit + 1)) - 1
+        sums = 1
+        history = []
+        for amount in sorted(groups, reverse=True):
+            remaining, batch = len(groups[amount]), 1
+            while remaining:
+                count = min(remaining, batch)
+                delta = amount // unit * count
+                history.append((sums, amount, count, delta))
+                sums |= (sums << delta) & mask
+                remaining -= count
+                batch *= 2
+        goal = (need + unit - 1) // unit
+        above = sums >> goal
+        total = goal + (above & -above).bit_length() - 1 if above else sums.bit_length() - 1
+        selected = []
+        for before, amount, count, delta in reversed(history):
+            if not (before >> total) & 1:
+                selected.extend(groups[amount].pop() for _ in range(count))
+                total -= delta
+        return selected
+
+    def _quick_feed(self, p, x, skill):
+        tid, hero = self._hero(p, x.get("aid"))
+        if tid != x.get("aid"):
+            self._fail("UnknownHero", "该英雄已不在背包中，请重新选择。")
+        self._check_not_pending_culture(p, tid)
+        aid = hero.get("aid", tid).split("|")[0]
+        field = "slv" if skill else "lv"
+        old = int(hero.get(field, 1))
+        cap = min(10, self._native_skill_level_cap()) if skill else self._hero_level_cap(aid, hero)
+        if old >= cap:
+            self._fail("MaxLevel", "已达到当前等级上限。")
+        protected = self._pending_culture_hero_ids(p) | {tid}
+        protected.update(node[1] for node in self._normalize_dn(p).values())
+        cards = []
+        for iid, item in p["avatars"].items():
+            base = item.get("aid", iid).split("|")[0]
+            eligible = base in self.SKILL_BISCUIT_IDS if skill else base.startswith(("A_6996_", "A_6997_", "A_6998_"))
+            if (not eligible or base not in self.heroes or iid in protected or item.get("lock")
+                    or item.get("locked") or self._hero_is_placed(p, iid)
+                    or (mod_runtime(self.full_config) and not hero_available(self.full_config, base))):
+                continue
+            cards.append((int(base[-1]) if skill else self._hero_offer_exp(item), iid))
+        if not cards:
+            self._fail("InvalidMaterials", "没有可用的技能饼干。" if skill else "没有可用的经验卡。")
+        used = 0
+        if skill:
+            for _, iid in sorted(cards):
+                if int(hero.get("slv", 1)) >= cap:
+                    break
+                card = p["avatars"][iid]
+                if not self._native_skill_upgrade_probability(aid, hero, [card]):
+                    self._fail("InvalidTarget", "该英雄没有可提升的普通技能。")
+                if (self._hero_offer_exp(card) + 9) // 10 > p.get("gold", 0):
+                    break
+                self._mutate(p, "user.swallow_avatar", {"aid": tid, "aids": [iid]})
+                used += 1
+        else:
+            need = self._exp_requirement(aid, cap) - self._hero_all_exp(hero, aid)
+            ids = self._experience_cards(cards, need, int(p.get("gold", 0)) * 10)
+            if ids:
+                gained = sum(self._hero_offer_exp(p["avatars"][iid]) for iid in ids)
+                if self._hero_all_exp(hero, aid) + gained < self._exp_requirement(aid, old + 1):
+                    self._fail("InsufficientResource", "可用经验卡和金币不足以提升一级。")
+                self._mutate(p, "user.swallow_avatar", {"aid": tid, "aids": ids})
+                used = len(ids)
+        if not used:
+            self._fail("InsufficientResource", "金币不足，无法使用材料。")
+        return {"avatars": p["avatars"], "avatar": copy.deepcopy(hero), "gold": p["gold"],
+                "consumed_count": used, "old_" + field: old, "new_" + field: int(hero.get(field, 1))}
+
+    def _auto_wash(self, p, x):
+        eqid, item = self._equip(p, x.get("eqid"))
+        preferred = x.get("preferred_type", x.get("ttype", "auto"))
+        if preferred not in ("auto", "mark", "coin"):
+            self._fail("InvalidWashType", "请选择印记或金砖。")
+        pending = p["attrs"].get("equip_wash")
+        if pending:
+            if pending.get("eqid") != eqid:
+                self._fail("PendingOperation", "请先处理其他装备的洗练结果。")
+            self._staged(p, "user.equip_wash_save", {})
+        cfg = self.simple["equip_config"]
+        star = self._equip_star(item)
+        costs = {"mark": int(self.simple.get("equip_wash_mark_cost", EQUIP_WASH_MARK_COST)),
+                 "coin": int(cfg[8]) + int(cfg[9]) * star}
+        choices = ("mark", "coin") if preferred == "auto" else (preferred,)
+        halo_cap = int(self.simple["equipwash"][5])
+
+        def balance():
+            return next((k for k in choices if p.get(k, 0) >= costs[k] > 0), None)
+
+        def full_after(n, kind):
+            remaining = self._equip_wash_point_cap(item) - sum(self._normalize_equip_attrs(item).values())
+            gain = star * max(5, int(item.get("lv", 1)) // 10)
+            return remaining <= gain * n and self._equip_wash_halo(item, n, kind)["lv"] >= halo_cap
+
+        kind = balance()
+        count = 0
+        if kind and not full_after(0, kind):
+            count = 10 if p[kind] >= costs[kind] * 10 and not full_after(9, kind) else 1
+            self._mutate(p, "user.equip_wash", {"eqid": eqid, "num": count, "ttype": kind})
+            self._staged(p, "user.equip_wash_save", {})
+        reason = "full" if full_after(0, kind or "mark") else (None if balance() else "insufficient")
+        return {"item": copy.deepcopy(item), "num": count, "ttype": kind, "stopped_reason": reason,
+                "mark": p.get("mark", 0), "coin": p.get("coin", 0)}
+
     def _mutate(self, p, m, x, *, restore_legacy_slot=False):
         if m == 'user.inventory_lock':
             kind, locked = x.get('kind'), x.get('locked')
@@ -1172,7 +1292,9 @@ class GameplayRosterEquipment:
             if 'locked' in item:
                 item['locked'] = bool(locked)
             return {'id': key, 'kind': kind, 'locked': locked}
-        if m in ('user.team_preset_save', 'user.team_preset_load', 'user.team_preset_delete'):
+        if m in ("user.avatar_quick_level_max", "user.avatar_quick_skill_max"):
+            return self._quick_feed(p, x, m == "user.avatar_quick_skill_max")
+        if m in ('user.team_preset_save', 'user.team_preset_load', 'user.team_preset_delete', 'user.team_preset_rename'):
             from team_presets import mutate
             return mutate(self, p, m, x)
         if m == "user.avatar_limit_break":
@@ -2031,7 +2153,7 @@ class GameplayRosterEquipment:
             else: self._fail("UnknownRecipe", "No fragment recipe for this item")
             fragments[eid] = [0 for _ in pieces]
             return {**result, "fragment": p["fragment"], "attrs": p["attrs"]}
-        if m == "user.equip_rise":
+        if m in ("user.equip_rise", "user.equip_rise_max"):
             eqid, target = self._equip(p, x.get("eqid"))
             requested_lv = self._num(x.get("lv"), "lv", 1, 10_000)
             old = int(target.get("lv", 1)); cfg = self.equipment.get(target.get("eid"), {})
@@ -2043,11 +2165,26 @@ class GameplayRosterEquipment:
             vip_level = max(0, int(p.get("vip_lv", 0)))
             cap = equipment_effective_cap(p.get("lv", 1), vip_level * 3)
             if old >= cap: self._fail("MaxLevel", "Equipment has reached the player-level upgrade limit")
+            if m == "user.equip_rise_max":
+                steps = crits = 0
+                cap = min(MAX_EQUIPMENT_LEVEL, cap)
+                while old < cap:
+                    price = self._equip_rise_price(target, cfg, old)
+                    if steps and p.get("gold", 0) < price:
+                        break
+                    self._cost(p, {"gold": price})
+                    level = min(cap, equipment_upgrade_result(old, MAX_EQUIPMENT_LEVEL, vip_level, self.rng))
+                    crits += int(level > old + 1)
+                    steps += 1
+                    target["lv"] = old = level
+                return [old, p.get("gold", 0), steps, crits]
             self._cost(p, {"gold": self._equip_rise_price(target, cfg, old)})
             new_level = equipment_upgrade_result(old, MAX_EQUIPMENT_LEVEL, vip_level, self.rng)
             target["lv"] = new_level
             return [new_level, p.get("gold", 0)]
         if m == "user.equip_wash":
+            if x.get("auto_accept") is True:
+                return self._auto_wash(p, x)
             eqid, item = self._equip(p, x.get("eqid")); attrs = p.setdefault("attrs", {})
             if attrs.get("equip_wash"): self._fail("PendingOperation", "Save or cancel current wash first")
             n = self._num(x.get("num", 1), "num", 1, 10); kind = x.get("ttype", "coin")

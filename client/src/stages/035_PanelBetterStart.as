@@ -19,6 +19,7 @@ package com.meng52.game.ui.panel
    import com.meng52.game.ui.screen.PanelAvatarBetter;
    import com.meng52.game.ui.stage.LayoutUIAnimation;
    import com.meng52.net.SendServiceAMFFun;
+   import com.meng52.net.SendAndSelect;
    import com.meng52.sound.SoundManager;
    import com.meng52.utils.StarlingTools;
    import com.meng52.utils.Tools;
@@ -172,6 +173,8 @@ package com.meng52.game.ui.panel
       
       private var _quad:Quad;
 
+      private var quickLevel:LOL_Scale9Button;
+      private var quickSkill:LOL_Scale9Button;
       private var mSwallowViewEpoch:uint = 0;
 
       private function refreshGlobalGold() : void
@@ -230,6 +233,15 @@ package com.meng52.game.ui.panel
          mBtn_select.y = this.mBtn.y;
          mBtn_select.addEventListener("triggered",this.onTRIGGERED_select);
          mBox.addChild(mBtn_select);
+         if(!GlobalData.$isForceGuide)
+         {
+            quickLevel = GlobalFunction.uiButton("一键满级",150,70,"normal",mBox,0,0,function():void { quickFeed(false); });
+            quickSkill = GlobalFunction.uiButton("饼干拉满",150,70,"normal",mBox,0,0,function():void { quickFeed(true); });
+            quickLevel.shadowFilter();
+            quickSkill.shadowFilter();
+            quickSkill.fontSize = quickLevel.fontSize = mBtn_select.fontSize = mBtn.fontSize = 22;
+            GlobalFunction.uiRow([mBtn_select,mBtn,quickLevel,quickSkill],0,560,mBtn.y,6);
+         }
          onMainEvent(null);
       }
       
@@ -250,6 +262,7 @@ package com.meng52.game.ui.panel
       
       private function onTRIGGERED_select(param1:Event) : void
       {
+         if(SendAndSelect.checkRepeat("user.avatar_quick_level_max","") || SendAndSelect.checkRepeat("user.avatar_quick_skill_max","")) return;
          if(GlobalData.$tempAvatarBetterArr.length > 0)
          {
             GlobalFunction.clearAvatarBetterItems();
@@ -282,6 +295,7 @@ package com.meng52.game.ui.panel
       
       private function onTRIGGERED_btn(param1:Event) : void
       {
+         if(SendAndSelect.checkRepeat("user.avatar_quick_level_max","") || SendAndSelect.checkRepeat("user.avatar_quick_skill_max","")) return;
          var _loc2_:Object = null;
          var _loc3_:Array = GlobalData.$tempAvatarBetterArr;
          if(GlobalData.$userData.attrs.avatar_culture != null)
@@ -324,8 +338,37 @@ package com.meng52.game.ui.panel
          }
       }
       
+      private function quickFeed(skill:Boolean) : void
+      {
+         if(!mAvatar || mClip_status || SendAndSelect.checkRepeat("user.swallow_avatar","") ||
+            SendAndSelect.checkRepeat("user.avatar_quick_level_max","") || SendAndSelect.checkRepeat("user.avatar_quick_skill_max","")) return;
+         var id:String = GlobalData.$tempAvatarBetter.id;
+         var epoch:uint = mSwallowViewEpoch;
+         var owner:PanelBetterStart = this;
+         SendAndSelect.sendAndSelectService(skill ? "user.avatar_quick_skill_max" : "user.avatar_quick_level_max",{"aid":id},function(reply:Object):void
+         {
+            if(!GlobalFunction.didApplyProfileStateSync(reply)) return;
+            owner.refreshGlobalGold();
+            if(!owner.stage || owner.mSwallowViewEpoch != epoch || !GlobalData.$tempAvatarBetter || GlobalData.$tempAvatarBetter.id != id) return;
+            var result:Object = reply.data;
+            GlobalFunction.clearAvatarBetterItems();
+            GlobalData.$tempAvatarBetter = result.avatar;
+            GlobalData.$tempAvatarBetter.id = id;
+            owner.upLv = int(result.avatar.lv) > owner.mAvatar.lv;
+            owner.upSlv = int(result.avatar.slv) > owner.mAvatar.slv;
+            owner.onMainEvent(null);
+            SoundManager.getOnlyExample().playSound(skill ? "skill1" : "avatarLvUp");
+            var bounds:Rectangle = owner.mBox_top.getChildByName("icon_avatar").getBounds(owner.stage);
+            LayoutUIAnimation.getOnlyExample().popEffect({"id":"e003","x":bounds.x+bounds.width/2,"y":bounds.y+bounds.height/2,"sc":1.4,"rate":5});
+            GlobalFunction.popToast((skill ? "技能 "+result.new_slv+" 级，消耗饼干 " : "等级 "+result.new_lv+"，消耗经验卡 ")+result.consumed_count+(skill ? " 个" : " 张"));
+            GlobalData.$mEventDispatcher.dispatchEventWith("update_dn_team_ui");
+            GlobalData.$mEventDispatcher.dispatchEventWith("update_team_power");
+         });
+      }
+
       private function service_swallow() : void
       {
+         if(SendAndSelect.checkRepeat("user.avatar_quick_level_max","") || SendAndSelect.checkRepeat("user.avatar_quick_skill_max","")) return;
          if(GlobalData.$tempAvatarBetterArr.length > 0)
          {
             var _aid:String = GlobalData.$tempAvatarBetter.id;
@@ -1071,6 +1114,8 @@ package com.meng52.game.ui.panel
             mClip_expTime = 0;
             this.checkExpToClip(GlobalData.$tempAvatarBetter.exp + _loc14_.exp,this.mAvatar,this.mAvatar.lv);
             this.setAvatarUIGroup();
+         if(quickLevel) quickLevel.enabled = mAvatar.lv < mAvatar.getLvMax();
+         if(quickSkill) quickSkill.enabled = mAvatar.slv < 10;
          }
       }
       

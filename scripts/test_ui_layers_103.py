@@ -19,7 +19,27 @@ class UILayers103Tests(unittest.TestCase):
         names=re.findall(r'function\s+(\w+)\(',previous)
         for name in set(names)-{'UiLayer','addRound','refreashRound','clear','addWinSign'}:
             with self.subTest(method=name):
-                self.assertEqual(method_body(previous,name),method_body(current,name))
+                body = method_body(current, name)
+                if name in ('onRateReduce', 'onRateIncrease'):
+                    self.assertEqual(body.count('GameMapLayer.rememberSpeed108();'), 1)
+                    body = re.sub(r'GameMapLayer\.rememberSpeed108\(\);\s*', '', body)
+                # Keep the original HUD contract around the mode-specific branches.
+                if name == 'addName':
+                    extra = body[body.index('var receipt ='):body.index('var _loc2_ =')]
+                    self.assertIn('receipt.data.multi_wave', extra)
+                    self.assertIn('GlobalData.squadName(wave.squad)', extra)
+                    body = body.replace(extra, '')
+                if name == 'addButton':
+                    gate = 'if(GameMap.currentMap && (!GameMap.currentMap.re || !GameMap.currentMap.re.data.multi_wave))'
+                    self.assertIn(gate, body)
+                    body = body.replace(gate, 'if(GameMap.currentMap)')
+                if name == 'returnPanel':
+                    start = body.index('if(GameMap.currentMap && GameMap.currentMap.re')
+                    extra = body[start:body.index('if(GameMap.isLoadFile', start)]
+                    for guard in ('multi_wave.continued', 'GlobalData.$abyss104.resume = true', 'PanelCenterPVP.$tabBarSelectedIndex=4'):
+                        self.assertIn(guard, extra)
+                    body = body.replace(extra, '')
+                self.assertEqual(method_body(previous,name),body)
 
     def test_dropdown_stays_above_siblings_and_native_inputs_until_closed(self):
         script=r'''

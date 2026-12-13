@@ -37,6 +37,7 @@ package com.meng52.game.ui.screen
       private var adventureClaiming:Boolean = false;
       private var adventureButtons:Array = [];
       private var adventureStatus:TextField;
+      private var claimAllButton:LOL_Scale9Button;
       private var adventureTimer:Timer;
       private var adventureUnderline:Quad;
       private var adventureTabCounts:Array = [];
@@ -504,6 +505,8 @@ package com.meng52.game.ui.screen
          adventureStatus.hAlign = "left";
          adventureStatus.touchable = false;
          addChild(adventureStatus);
+         claimAllButton = GlobalFunction.uiButton("一键领取",132,44,"primary",this,width-158,113,claimAll);
+         claimAllButton.enabled = false;
          setList();
          adventureTimer = new Timer(60000);
          adventureTimer.addEventListener("timer",onAdventureTimer);
@@ -518,7 +521,7 @@ package com.meng52.game.ui.screen
       private function onAdventureTab(param1:Event) : void
       {
          var button:LOL_Scale9Button = param1.currentTarget as LOL_Scale9Button;
-         if(button == null || int(button.name) == adventureTab) return;
+         if(adventureClaiming || button == null || int(button.name) == adventureTab) return;
          adventureTab = int(button.name);
          styleAdventureTabs();
          if(adventureTab == 3) zhuabaoData = null;
@@ -584,6 +587,11 @@ package com.meng52.game.ui.screen
 
       override public function addList() : void
       {
+         if(claimAllButton)
+         {
+            claimAllButton.visible = adventureTab != 3;
+            adventureStatus.width = GlobalData.$mStageWidth - (adventureTab == 3 ? 52 : 198);
+         }
          if(adventureTab == 3) { renderZhuabao(); return; }
          if(zhuabaoBox) zhuabaoBox.visible = false;
          if(zhuabaoBox) { if(zhuabaoAnimating) zhuabaoBusy=false; clearZhuabaoMotion(); }
@@ -627,9 +635,10 @@ package com.meng52.game.ui.screen
             rows.push(row);
          }
          adventureTabCounts = counts;
+         claimAllButton.enabled = adventureReady > 0 && !adventureClaiming;
          styleAdventureTabs();
-         adventureStatus.text = adventureTab == 0 ? "每日零点刷新；完成后分别领取奖励。" :
-            "累计充值：" + adventureData.paid_yuan + "元\n累计与循环奖励可同时领取，首充翻倍不计入累计金额。";
+         adventureStatus.text = adventureTab == 0 ? "每日零点刷新，一键领取全部页签奖励。" :
+            "累计充值：" + adventureData.paid_yuan + "元\n首充翻倍不计入累计金额。";
          mList.dataProvider = new ListCollection();
          setListTimer(mList,rows,ItemTaskAward,false);
          mList.validate();
@@ -658,6 +667,24 @@ package com.meng52.game.ui.screen
          });
       }
 
+      private function claimAll() : void
+      {
+         if(!stage || adventureClaiming || adventureReady <= 0 || adventureTab == 3) return;
+         adventureClaiming = true;
+         var request:int = ++adventureRequest;
+         addList();
+         SendAndSelect.sendAndSelectService("user.adventure_task_claim_all",{},function(reply:Object):void
+         {
+            if(!stage || request != adventureRequest) return;
+            adventureClaiming = false;
+            if(!reply || !reply.data || !GlobalFunction.didApplyProfileStateSync(reply)) { addList(); update(); return; }
+            adventureData = reply.data.tasks;
+            addList();
+            if(reply.data.claimed_count > 0) GlobalFunction.popRewards105("奖励已领取",reply.data.awards);
+            if(reply.data.stopped_reason == "bag_full") GlobalFunction.popToast("部分奖励因背包空间不足未领取，请先整理背包","warning");
+         });
+      }
+
       private function onAdventureError(param1:NetEvent) : void
       {
          var reply:Object = param1.data;
@@ -668,11 +695,11 @@ package com.meng52.game.ui.screen
             if(stage && adventureTab == 3) { if(zhuabaoData) renderZhuabao(); adventureStatus.text = reply.profile_sync_error ? "账号数据同步失败，请重新登录后确认操作结果。" : "操作未完成，请重试；背包满时请先整理。"; }
             return;
          }
-         if(!reply || (failedMethod != "user.adventure_task_claim" && failedMethod != "user.adventure_tasks_info")) return;
+         if(!reply || (failedMethod != "user.adventure_task_claim" && failedMethod != "user.adventure_task_claim_all" && failedMethod != "user.adventure_tasks_info")) return;
          adventureClaiming = false;
          if(stage != null)
          {
-            if(failedMethod == "user.adventure_task_claim") { addList(); update(); }
+            if(failedMethod == "user.adventure_task_claim" || failedMethod == "user.adventure_task_claim_all") { addList(); update(); }
             else if(adventureStatus) adventureStatus.text = "任务加载失败，请重新进入奇遇。";
          }
       }

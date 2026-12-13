@@ -11,6 +11,7 @@ package com.meng52.game.ui.map
    import com.meng52.sound.SoundManager;
    import dragonBones.animation.WorldClock;
    import flash.geom.Rectangle;
+   import flash.net.SharedObject;
    import starling.animation.Juggler;
    import starling.animation.Tween;
    import starling.display.Image;
@@ -58,6 +59,29 @@ package com.meng52.game.ui.map
       {
          super();
          init();
+      }
+
+      public static function rememberSpeed108() : void
+      {
+         try
+         {
+            var prefs:SharedObject = SharedObject.getLocal("battlePreferences108");
+            prefs.data.fpsLv = fpsLv;
+            prefs.flush();
+         }
+         catch(error:Error) {}
+      }
+
+      public static function restoreSpeed108() : void
+      {
+         var level:int = fpsLv;
+         try
+         {
+            var prefs:SharedObject = SharedObject.getLocal("battlePreferences108");
+            if(prefs.data.hasOwnProperty("fpsLv")) level = int(prefs.data.fpsLv);
+         }
+         catch(error:Error) {}
+         fpsLv = Math.max(0,Math.min(level,canFpsLv));
       }
 
       public static function setAuto(param1:Boolean) : void

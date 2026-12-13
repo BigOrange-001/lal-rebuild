@@ -893,7 +893,7 @@ class AbyssCore104
 
    public static function positionName(slot:int) : String
    {
-      var team:Array = GlobalData.$userData && GlobalData.$userData.team is Array ? GlobalData.$userData.team[0] as Array : null;
+      var team:Array = GlobalData.$userData && GlobalData.$userData.team is Array ? GlobalData.$userData.team[GlobalData.activeSquad()] as Array : null;
       var iid:String = team && slot < team.length ? team[slot] : null;
       var hero:Object = iid && GlobalData.$userData.avatars ? GlobalData.$userData.avatars[iid] : null;
       var name:String = hero && hero.aid ? heroName(String(hero.aid).split("|")[0]) : "空位";
@@ -2479,9 +2479,11 @@ class AbyssRelicRows104
       for(var id:String in items)
       {
          var worn:int = AbyssCore104.relicSlotOf(id);
-         rows.push({"id":id,"key":worn == slot && slot >= 0 ? 0 : (worn >= 0 ? 1 : 2)});
+         var used:Boolean = worn >= 0 || GlobalData.equippedSquadIndex(id) >= 0;
+         rows.push({"id":id,"key":worn == slot && slot >= 0 ? 0 : (used ? 2 : 1),
+                    "quality":AbyssCore104.relicFrameQuality(items[id])});
       }
-      rows.sortOn(["key","id"]);
+      rows.sortOn(["key","quality","id"],[16,18,0]);
       var ids:Array = [];
       for each(var row:Object in rows) ids.push(row.id);
       return ids;

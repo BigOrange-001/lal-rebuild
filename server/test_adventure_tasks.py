@@ -110,6 +110,32 @@ class AdventureTaskTests(unittest.TestCase):
         self.assertEqual(self.row(info, "daily", "normal_wins")["count"], 1)
         self.assertEqual(self.row(info, "daily", "hard_wins")["count"], 1)
 
+    def test_claim_all_order_repeat_and_replay(self):
+        def pay(p):
+            p.setdefault("task", {})["pay_total"] = 4000
+            return p, {}
+        self.store.atomic_update(self.uid, pay)
+        result = self.rpc("user.adventure_task_claim_all", "take-all")
+        self.assertEqual(result["awards"][0]["coin"], 2000)
+        self.assertEqual(result["claimed_count"], 12)
+        self.assertEqual(result["tasks"]["repeat"]["available_count"], 0)
+        self.assertEqual(result["tasks"]["repeat"]["claimed_count"], 2)
+        self.assertEqual(self.rpc("user.adventure_task_claim_all", "take-all")["awards"], result["awards"])
+        self.assertEqual(self.rpc("user.adventure_task_claim_all", "again")["claimed_count"], 0)
+
+    def test_claim_all_preserves_prefix_and_rejects_full_first_grant(self):
+        def full(p):
+            p.setdefault("task", {})["pay_total"] = 4000
+            p["attrs"]["avatar_len"] = len(p["avatars"])
+            return p, {}
+        self.store.atomic_update(self.uid, full)
+        result = self.rpc("user.adventure_task_claim_all", "partial")
+        self.assertEqual((result["claimed_count"], result["stopped_reason"]), (1, "bag_full"))
+        with self.assertRaises(GameplayFault) as caught:
+            self.rpc("user.adventure_task_claim_all", "full")
+        self.assertEqual(caught.exception.code, "AvatarCapacity")
+        self.assertTrue(self.row(result["tasks"], "milestones", "6")["claimable"])
+
     def test_nominal_payments_repeat_claim_all_and_random_pools(self):
         for index in range(4):
             self.rpc("user.pay" if index % 2 else "user.local_pay_test",

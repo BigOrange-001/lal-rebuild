@@ -11,6 +11,7 @@ package com.meng52.game.ui.map
    import com.meng52.game.module.map.GameMap;
    import com.meng52.game.module.avatar.Avatar;
    import com.meng52.game.ui.panel.PanelInforPop;
+   import com.meng52.game.ui.panel.PanelGameEndAward;
    import com.meng52.game.ui.element.LOL_Scale9Button;
    import com.meng52.display.ScrollScreenForTxt;
    import com.meng52.game.module.map.GameMapConfig;
@@ -206,6 +207,91 @@ package com.meng52.game.ui.map
          }
       }
       
+      private var pauseButton108:LOL_Scale9Button;
+      private var pauseMenu108:Sprite;
+      private var viewingResults108:Boolean;
+
+      private function canPause108() : Boolean
+      {
+         var map:GameMap = GameMap.currentMap;
+         if(!map || !map.isFight || map.winner || map.isClear || map.settlementSent || (m_black && m_black.parent) ||
+            GameMap.isLoad || GameMap.isLoadFile || GlobalData.$isForceGuide || GlobalData.$isPVP ||
+            GlobalData.$isFragment || GlobalData.$isExtreme || GlobalData.$isBattleOfThePeak) return false;
+         var kind:String = map.re && map.re.data ? map.re.data.fight_kind : "";
+         return kind != "pvp" && kind != "fragment" && kind != "formation";
+      }
+
+      public function refreshPause108() : void
+      {
+         var show:Boolean = canPause108();
+         if(show && !pauseButton108 && m_sprFg)
+            pauseButton108 = GlobalFunction.uiButton("暂停",92,46,"normal",m_sprFg,GameMapConfig.FIGHT_WIDTH-104,43,pauseBattle108);
+         if(pauseButton108) pauseButton108.visible = show;
+      }
+
+      private function resumeBattle108() : void
+      {
+         if(pauseMenu108) pauseMenu108.removeFromParent(true);
+         pauseMenu108 = null;
+         GameMapLayer.isPlay = true;
+      }
+
+      private function pauseBattle108() : void
+      {
+         if(!canPause108() || pauseMenu108) return;
+         var map:GameMap = GameMap.currentMap;
+         GameMapLayer.isPlay = false;
+         if(GameMapLayer.isAuto) GameMapLayer.setAuto(false);
+         var retry:Boolean = map.canRestart108();
+         var modal:Object = GlobalFunction.uiModal(GameMapLayer.gl.mapStage,"战斗暂停",404,retry ? 376 : 300);
+         pauseMenu108 = modal.root;
+         GlobalFunction.uiButton("继续战斗",254,60,"normal",modal.box,75,91,resumeBattle108);
+         if(retry) GlobalFunction.uiButton("重新挑战",254,60,"normal",modal.box,75,167,function():void
+         {
+            resumeBattle108();
+            if(map == GameMap.currentMap) map.replay(true);
+         });
+         GlobalFunction.uiButton("退出战斗",254,60,"normal",modal.box,75,retry ? 243 : 167,exitBattle108);
+      }
+
+      private function exitBattle108() : void
+      {
+         resumeBattle108();
+         if(!canPause108()) return;
+         var map:GameMap = GameMap.currentMap;
+         var abyss:Boolean = map.re && map.re.data && map.re.data.fight_kind == "abyss";
+         if(abyss)
+         {
+            if(GlobalData.$abyss104) GlobalData.$abyss104.resume = true;
+            GlobalData.backFromExploration = false;
+            PanelCenterPVE.$abyssTab104 = true;
+            GlobalData.$setPVE();
+         }
+         if(!GlobalData.$isExploration) GlobalData.$mGameClassObject.mLayoutUICenter.mCurrPanel = "center_pve";
+         Avatar.statisticsRunning104 = false;
+         GlobalData.$userData.GameMap = false;
+         map.isClear = true;
+         map.re = null;
+         map.clear();
+         GameMapLayer.gl.mapStage.removeFromParent();
+         GlobalData.$mEventDispatcher.dispatchEventWith("stage_ui");
+      }
+
+      private function showResults108(event:Event) : void
+      {
+         event.stopPropagation();
+         viewingResults108 = true;
+         if(GameMapLayer.isAuto) GameMapLayer.setAuto(false);
+         var map:GameMap = GameMap.currentMap;
+         var waves:Array = map && map.campaignStats.length ? map.campaignStats : null;
+         PanelGameEndAward.openStatisticsModal(null,waves);
+      }
+
+      private function autoReturn108() : void
+      {
+         if(!viewingResults108 && (GameMapLayer.isAuto || GlobalData.$isBattleOfThePeak)) returnPanel();
+      }
+
       public function addButton() : void
       {
          var _loc6_:LOL_Button = null;
@@ -502,6 +588,7 @@ package com.meng52.game.ui.map
          if(GameMapLayer.fpsLv > 0)
          {
             GameMapLayer.fpsLv--;
+            GameMapLayer.rememberSpeed108();
             refreshRate();
          }
       }
@@ -513,6 +600,7 @@ package com.meng52.game.ui.map
          if(GameMapLayer.canFpsLv > GameMapLayer.fpsLv)
          {
             GameMapLayer.fpsLv++;
+            GameMapLayer.rememberSpeed108();
             refreshRate();
          }
          else
@@ -619,23 +707,25 @@ package com.meng52.game.ui.map
          var _loc13_:Number = NaN;
          var _loc4_:GameMapLayer = GameMapLayer.gl;
          var _loc8_:int = 60;
-         var _loc7_:int = GameMapConfig.FIGHT_WIDTH - 230;
+         var _loc7_:int = GameMapConfig.FIGHT_WIDTH - 252;
          if(!m_winBg)
          {
             m_winBg = new Sprite();
             m_winBg.touchable = false;
             param1 = GlobalLanguageStr.getLanguageStr(30041) + param1;
-            _loc3_ = new TextField(MainConfig.$isEA ? 300 : 240,MainConfig.$isEA ? 45 : 30,param1,GlobalConfig.FONT_0,20,0,true);
+            _loc3_ = new TextField(140,34,param1,GlobalConfig.FONT_0,20,0,true);
             _loc3_.hAlign = "left";
             _loc3_.alpha = 0.6;
             _loc3_.pivotY = _loc3_.height / 2;
-            _loc3_.x = MainConfig.$isEA ? _loc7_ - 30 : _loc7_;
+            _loc3_.autoScale = true;
+            _loc3_.x = _loc7_;
             _loc3_.y = MainConfig.$isEA ? _loc8_ + 3 + 1 : _loc8_ + 3;
             m_winBg.addChild(_loc3_);
-            _loc3_ = new TextField(MainConfig.$isEA ? 300 : 240,MainConfig.$isEA ? 45 : 30,param1,GlobalConfig.FONT_0,20,16777215,true);
+            _loc3_ = new TextField(140,34,param1,GlobalConfig.FONT_0,20,16777215,true);
             _loc3_.hAlign = "left";
             _loc3_.pivotY = _loc3_.height / 2;
-            _loc3_.x = MainConfig.$isEA ? _loc7_ - 30 : _loc7_;
+            _loc3_.autoScale = true;
+            _loc3_.x = _loc7_;
             _loc3_.y = MainConfig.$isEA ? _loc8_ + 1 : _loc8_;
             m_winBg.addChild(_loc3_);
          }
@@ -664,6 +754,11 @@ package com.meng52.game.ui.map
             _loc10_.alpha = 0.8;
             _loc10_.scaleY = 0;
             m_black.addChild(_loc10_);
+            if(pauseButton108) pauseButton108.visible = false;
+            viewingResults108 = false;
+            var dataButton:LOL_Scale9Button = GlobalFunction.uiButton("战斗数据",178,56,"normal",m_sprFg,
+               int(GameMapConfig.SCREEN_WIDTH/2-89),int(GameMapConfig.SCREEN_HEIGHT*0.5+109));
+            dataButton.addEventListener("triggered",showResults108);
             canReturn = false;
             _loc4_.delayCall(setCanReturn,2.5);
             _loc9_ = new Tween(_loc10_,0.5,"easeInOut");
@@ -681,13 +776,13 @@ package com.meng52.game.ui.map
             }
             if(GameMapLayer.isAuto)
             {
-               _loc4_.delayCall(returnPanel,2);
+               _loc4_.delayCall(autoReturn108,2);
             }
             if(GlobalData.$isBattleOfThePeak)
             {
                _loc7_ = GameMapConfig.SCREEN_WIDTH / 2;
                _loc8_ = GameMapConfig.SCREEN_HEIGHT / 2;
-               _loc4_.delayCall(returnPanel,10);
+               _loc4_.delayCall(autoReturn108,10);
                _loc12_ = GlobalFunction.getNextTextField(GlobalLanguageStr.getLanguageStr(98014));
                _loc12_.x = _loc7_;
                _loc12_.y = _loc8_ + 50;
@@ -812,6 +907,10 @@ package com.meng52.game.ui.map
       override public function clear() : void
       {
          if(m_roundTF && GameMapLayer.gl) GameMapLayer.gl.juggler.removeTweens(m_roundTF);
+         if(pauseMenu108) resumeBattle108();
+         pauseButton108 = null;
+         m_black = null;
+         m_rateSpr = null;
          super.clear();
          m_sprFg = null;
          m_roundTF = null;

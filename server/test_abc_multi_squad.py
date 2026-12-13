@@ -113,7 +113,7 @@ class ABCMultiSquadTests(unittest.TestCase):
         self.assertEqual(answer['squad_equips'][2][0][0],gear)
         self.assertIsNone(answer['as_equips'][0][0])
 
-    def test_preset_locks_each_squad_and_rejects_missing_relic_atomically(self):
+    def test_preset_locks_each_squad_and_skips_missing_relic(self):
         rng = random.Random(123)
         relic = new_relic(self.config['cfg'], rng, kind=1)
         iid = relic['id']
@@ -133,11 +133,9 @@ class ABCMultiSquadTests(unittest.TestCase):
         self.assertEqual(self.profile()['abyss_relics'][iid]['lock'],1)
         self.assertTrue(all(self.profile()['avatars'][hero]['lock'] == 1 for hero in self.ids))
         self.edit(lambda p: p['abyss_relics'].pop(iid))
-        before = self.profile()
-        with self.assertRaises(GameplayFault) as raised:
-            self.roster.dispatch(self.uid,'user.team_preset_load',{'slot':1})
-        self.assertEqual(raised.exception.code,'PresetMissingAssets')
-        self.assertEqual(self.profile(),before)
+        loaded = self.roster.dispatch(self.uid,'user.team_preset_load',{'slot':1})
+        self.assertEqual(loaded['missing']['missing_relics'], 1)
+        self.assertIsNone(loaded['squad_equips'][2][0][6])
 
     def test_relic_unlocked_after_preset_can_be_used_as_reroll_material(self):
         rng = random.Random(124)

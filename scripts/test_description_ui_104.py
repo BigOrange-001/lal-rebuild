@@ -91,13 +91,14 @@ const GlobalData={$mGameClassObject:{closePopUp:()=>{},openPopUp:p=>{}}};
         self.assertEqual(result['h'],380)
 
     def test_bond_description_only_current_hero_benefit(self):
-        body=method_body((ROOT/'client/src/stages/137_Avatar.as').read_text('utf8'),'getBondEntries104')
+        source=(ROOT/'client/src/stages/137_Avatar.as').read_text('utf8')
+        body=method_body(source,'getBondEntries104')
         body=re.sub(r'for each\(var (\w+) in ([^)]+)\)',r'for(var \1 of (\2 || []))',body)
         script="""const int=Number;
 const bond={id:'b',name:'组合测试',families:['A_1','A_2'],minimum_quality:{A_1:4,A_2:3},benefits:{A_1:{stats:{ap:.28}},A_2:{stats:{hp:.4}}}};
 const GlobalData={$mConfig_simple:{bonds_104:[bond],equipment_bonds_104:{}},$mConfig_avatar:{A_1_4:{id:'A_1_4',name:'甲'},A_2_4:{id:'A_2_4',name:'乙'}},$mConfig_equip:{}};
 const unit={avatarData:{id:'A_1_4'},getStar:()=>4,getBondRows104:()=>[],getEquipmentBondRows104:()=>[]};
-"""+'unit.get=function(){with(this){'+body+'}};console.log(JSON.stringify(unit.get()));'
+"""+'function bondStatRates104(benefit,quality){'+method_body(source,'bondStatRates104')+'}unit.get=function(){with(this){'+body+'}};console.log(JSON.stringify(unit.get()));'
         result=self.run_js(script)[0]
         self.assertEqual(result['info'],'组合：甲、乙\n\n攻击提高28%')
         self.assertFalse(result['isOK'])

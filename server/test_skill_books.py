@@ -28,7 +28,7 @@ class SkillBooksTests(unittest.TestCase):
             p['gold'] = 100000
             p['my_equips'] = {f'eq{i}': {'eid': 'E_6001_2', 'lv': 1, 'slv': 1}
                               for i in range(12)}
-            p['as_equips'] = [[] for _ in range(6)]
+            p['squad_equips'][0] = [[] for _ in range(6)]
             return p, {}
         self.store.atomic_update(self.uid, seed)
         self.roster.rng = Mock()
@@ -84,7 +84,7 @@ class SkillBooksTests(unittest.TestCase):
             'book': {'eid': 'E_6005_2', 'slv': 10, 'lv': 1},
             'gear': {'eid': 'E_1001_3', 'lv': 1},
         }
-        p['as_equips'] = [['book', 'gear']]
+        p['squad_equips'][0] = [['book', 'gear']]
         actual = self.roster.battle_attributes(p, 'hero')
         sid = self.roster.equipment['E_6005_2']['skill']
         passive = self.roster.skills[sid]
@@ -95,7 +95,7 @@ class SkillBooksTests(unittest.TestCase):
         finally:
             passive['skill'] = actions
         self.assertEqual(actual['hit'], int(baseline['hit'] * 1.45))
-        p['as_equips'] = [['gear', 'book']]
+        p['squad_equips'][0] = [['gear', 'book']]
         self.assertEqual(actual, self.roster.battle_attributes(p, 'hero'))
         red = self.book_skill('E_6005_7', 10)
         self.assertAlmostEqual(red['skills'][0][1], 1.2)
@@ -138,7 +138,7 @@ class SkillBooksTests(unittest.TestCase):
             def seed(p):
                 p['my_equips']['eq0']['slv'] = 10 if mode == 'max' else 1
                 p['my_equips']['eq1']['lock'] = mode == 'locked'
-                p['as_equips'][0] = ['eq1'] if mode == 'equipped' else []
+                p['squad_equips'][0][0] = ['eq1'] if mode == 'equipped' else []
                 p['gold'] = 0 if mode == 'funds' else 1000
                 return p, {}
             self.store.atomic_update(self.uid, seed)
@@ -219,7 +219,7 @@ class SkillBooksTests(unittest.TestCase):
             p['avatars'] = {'hero': {'aid': next(iter(self.roster.heroes)), 'lv': 1}}
             p['team'] = [['hero']]
             p['my_equips'] = {'book': {'eid': eid, 'slv': 10, 'lv': 1}}
-            p['as_equips'] = [['book']]
+            p['squad_equips'][0] = [['book']]
             actual = self.roster.battle_attributes(p, 'hero')
             skill = self.roster.skills[self.roster.equipment[eid]['skill']]
             saved = skill['skill']

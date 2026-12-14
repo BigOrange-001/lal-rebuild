@@ -5,6 +5,8 @@ package com.meng52.game.ui.screen
    import com.meng52.game.global.GlobalLanguageStr;
    import com.meng52.game.module.guide.GuideMaster;
    import com.meng52.game.ui.element.ItemTaskAward;
+   import com.meng52.game.ui.effect.DisplayTools;
+   import com.meng52.sound.SoundManager;
    import com.meng52.net.SendAndSelect;
    import com.meng52.events.NetEvent;
    import com.meng52.game.ui.element.LOL_Scale9Button;
@@ -73,6 +75,7 @@ package com.meng52.game.ui.screen
       private var zhuabaoGifts:Array = [];
       private var zhuabaoAwards:Array;
       private var zhuabaoAnimating:Boolean = false;
+      private var zhuabaoBalls:Array = [];
       
       public function PanelCenterTaskAward()
       {
@@ -711,6 +714,7 @@ package com.meng52.game.ui.screen
          button.name=key;button.x=x;button.y=y;button.fontSize=19;
          button.touchable=enabled && !zhuabaoBusy;button.alpha=button.touchable ? 1 : 0.55;
          button.addEventListener("triggered",onZhuabaoAction);zhuabaoBox.addChild(button);
+         if(key=="draw1" && zhuabaoData.free && button.touchable) button.showGlow();
       }
       private function zhuabaoPrice(x:Number,y:Number,w:Number,amount:String) : void
       {
@@ -755,9 +759,99 @@ package com.meng52.game.ui.screen
       {
          if(zhuabaoRobot) { zhuabaoRobot.stop();Starling.juggler.remove(zhuabaoRobot); }
          for each(var gift:DisplayObject in zhuabaoGifts) Starling.juggler.removeTweens(gift);
+         for each(var ball:Sprite in zhuabaoBalls)
+         {
+            Starling.juggler.removeTweens(ball);
+            ball.removeFromParent(true);
+         }
+         zhuabaoBalls=[];
          zhuabaoGifts=[];zhuabaoAwards=null;zhuabaoAnimating=false;
       }
+      // One native ball per draw. The full receipt (including bundled materials)
+      // is passed unchanged to the reward popups after the last ball returns.
+      private function zhuabaoBallArt(gift:Object) : Object
+      {
+         if(!gift) return null;
+         var keys:Array=["avatar","avatar_soul","equip","equip_soul","coin","gold","culture_book","dn_stone","dust","sp","score","medal","mark","energy","fragment_energy"];
+         for each(var key:String in keys)
+         {
+            if(gift[key]!=null) return GlobalFunction.getAwardByType(key,gift[key],false,null,"",false);
+         }
+         if(gift.attrs) return zhuabaoBallArt(gift.attrs);
+         return null;
+      }
+
+      private function playBallSound(quality:int) : void
+      {
+         if(!stage || !zhuabaoAnimating) return;
+         SoundManager.getOnlyExample().playSound("E_8003",0.18);
+         SoundManager.getOnlyExample().playSound(quality==2 ? "drop" : "E_9006",0.25);
+      }
+
       private function onZhuabaoComplete(event:Event) : void
+      {
+         if(!zhuabaoAnimating || zhuabaoBalls.length || !zhuabaoAwards || event.currentTarget!=zhuabaoRobot) return;
+         zhuabaoRobot.stop();
+         Starling.juggler.remove(zhuabaoRobot);
+         var count:int=zhuabaoAwards.length;
+         if(!count) { finishZhuabaoDraw(); return; }
+         var w:Number=GlobalData.$mStageWidth;
+         var h:Number=Math.max(300,GlobalData.$center_height_curr-121-196);
+         var step:Number=Math.min(106,(w-52)/5,Math.max(60,(h-180)/2));
+         var middle:Number=(h-60)/2;
+         var hold:Number=0.85+(count-1)*0.075;
+         for(var i:int=0;i<count;i++)
+         {
+            var art:Object=null;
+            try { art=zhuabaoBallArt(zhuabaoAwards[i]); }
+            catch(missing:Error) { art=null; }
+            var quality:int=art ? Math.max(0,Math.min(2,int(art.vType))) : 0;
+            var ball:Sprite=new Sprite();
+            var shell:DisplayObject=DisplayTools.newImg("ball_box"+quality);
+            var diameter:Number=count==1 ? 118 : step*0.94;
+            shell.width=shell.height=diameter;
+            ball.addChild(shell);
+            if(art && art.ui)
+            {
+               var icon:DisplayObject=art.ui;
+               ball.addChild(icon);
+               var bounds:Rectangle=icon.getBounds(ball);
+               if(bounds.width>0 && bounds.height>0)
+               {
+                  var ratio:Number=diameter*0.64/Math.max(bounds.width,bounds.height);
+                  icon.scaleX*=ratio;
+                  icon.scaleY*=ratio;
+                  icon.x=(icon.x-bounds.x-bounds.width/2)*ratio;
+                  icon.y=(icon.y-bounds.y-bounds.height/2)*ratio;
+               }
+            }
+            ball.touchable=false;
+            ball.x=w*0.66;ball.y=h*0.46;
+            ball.scaleX=ball.scaleY=0.35;ball.alpha=0;
+            zhuabaoBox.addChild(ball);
+            zhuabaoBalls.push(ball);
+            var row:int=int(i/5);
+            var columns:int=Math.min(5,count-row*5);
+            var targetX:Number=w/2+(i%5-(columns-1)/2)*step;
+            var targetY:Number=middle+(count>5 ? row-0.5 : 0)*step;
+            var fly:Tween=new Tween(ball,0.42,"easeOutBack");
+            fly.delay=i*0.075;
+            fly.moveTo(targetX,targetY);fly.scaleTo(1);fly.fadeTo(1);
+            fly.onStart=playBallSound;fly.onStartArgs=[quality];
+            Starling.juggler.add(fly);
+            var lift:Tween=new Tween(ball,0.14,"easeOut");
+            lift.delay=hold+i*0.035;
+            lift.animate("y",targetY-20);
+            Starling.juggler.add(lift);
+            var collect:Tween=new Tween(ball,0.28,"easeIn");
+            collect.delay=lift.delay+0.14;
+            collect.moveTo(w*0.63,h*0.40);collect.fadeTo(0);collect.scaleTo(0.3);
+            if(i==count-1) collect.onComplete=finishZhuabaoDraw;
+            Starling.juggler.add(collect);
+         }
+      }
+
+      private function finishZhuabaoDraw() : void
       {
          if(!zhuabaoAnimating) return;
          var awards:Array=zhuabaoAwards;

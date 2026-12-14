@@ -341,7 +341,7 @@ package com.meng52.game.ui.panel
             _loc14_.y = _bg1.height / 3 * 2;
             _loc14_.addEventListener("triggered",role1_Triggered);
             _uiMain.addChildAt(_loc14_,0);
-            if(_avatar.morph)
+            if(_avatar.morph || _avatar.hasLimitBreakVisual)
             {
                _loc16_ = DisplayTools.newImg("z_morph");
                _loc16_.x = GlobalData.$mStageWidth / 2;

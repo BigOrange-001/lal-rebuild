@@ -2491,13 +2491,13 @@ package com.meng52.game.ui.screen
             for(var i:int=0;i<count;i++)
             {
                var unit:Array=heroes[i] as Array;
-               var avatar:Avatar=new Avatar(unit[0],{lv:unit[1],slv:unit[2],hp:unit[3],ap:unit[4],de_ph:unit[5],de_ma:unit[6],phase:unit[7],morph:unit[11]});
+               var avatar:Avatar=new Avatar(unit[0],GlobalFunction.setOtherCfgAvatar(unit));
                var art:Sprite=avatar.getAvatarRes();
                art.pivotY=90;art.scaleX=art.scaleY=i==0?0.6:0.52;art.x=i*92;
                lineup.addChildAt(art,0);
             }
             lineup.x=int((width-(count-1)*92)/2);lineup.y=232;
-            lineup.touchable=false;box.addChild(lineup);lineup.flatten();
+            lineup.touchable=false;box.addChild(lineup);
          }
          var rules:String="迎战胜利：保住第"+myRank+"名。\n迎战失败：与对方交换名次，降到第"+int(row.rank)+"名。\n不占用今日奖励场次；24小时内不迎战，对方会放弃。";
          GlobalFunction.uiText(rules,18,GlobalFunction.UI_BROWN,"left",width-80,90,box,40,272);

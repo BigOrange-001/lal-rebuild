@@ -28796,6 +28796,11 @@ package com.meng52.game.module.avatar
          return 0;
       }
 
+      public function get hasLimitBreakVisual() : Boolean
+      {
+         return limitBreak > 0 && getType() == 1 && (getStar() == 5 || getStar() == 6);
+      }
+
       public function get resId() : String
       {
          var _loc1_:String = avatarData.res;
@@ -29124,7 +29129,6 @@ package com.meng52.game.module.avatar
          }
          m_icon.touchable = true;
          param1.addChild(m_icon);
-         var hasLimitBreakVisual:Boolean = limitBreak > 0 && getType() == 1 && (getStar() == 5 || getStar() == 6);
          if(hasLimitBreakVisual || morph > 0)
          {
             _loc14_ = Math.min(1,Math.max(0,getStar() - 5));
@@ -29137,17 +29141,14 @@ package com.meng52.game.module.avatar
             {
                _loc11_.name = "limitBreakEdge";
                mLimitBreakEdges.push(_loc11_);
-               var pulse:Tween = new Tween(_loc11_,0.85,"easeInOut");
-               pulse.animate("alpha",0.45);
-               pulse.reverse = true;
-               pulse.repeatCount = 0;
-               if(GlobalData.$mStarling) GlobalData.$mStarling.juggler.add(pulse);
+               _loc11_.addEventListener("addedToStage",limitBreakPulse);
+               _loc11_.addEventListener("removedFromStage",limitBreakPulse);
+               if(_loc11_.stage) startLimitBreakPulse(_loc11_);
             }
          }
-         if(hasLimitBreakVisual || getStar() == 6 && phase >= 3)
+         if(getStar() == 6 && phase >= 3)
          {
-            var breakColor:uint = getStar() == 5 ? 0xB561F1 : 0xFF9B32;
-            var breakLabel:TextField = GlobalTextStyle.getTextField(getStar() == 6 && phase >= 3 ? "满阶" : "突破极限",15,breakColor,"center",m_icon.width,20);
+            var breakLabel:TextField = GlobalTextStyle.getTextField("满阶",15,0xFF9B32,"center",m_icon.width,20);
             breakLabel.x = m_icon.x;
             breakLabel.y = m_icon.y - 21;
             breakLabel.touchable = false;
@@ -29188,6 +29189,25 @@ package com.meng52.game.module.avatar
          return param1;
       }
 
+      private static function limitBreakPulse(event:starling.events.Event) : void
+      {
+         var edge:Image = event.currentTarget as Image;
+         if(!edge || !GlobalData.$mStarling) return;
+         GlobalData.$mStarling.juggler.removeTweens(edge);
+         if(event.type == "addedToStage") startLimitBreakPulse(edge);
+      }
+
+      private static function startLimitBreakPulse(edge:Image) : void
+      {
+         if(!GlobalData.$mStarling) return;
+         edge.alpha = 1;
+         var pulse:Tween = new Tween(edge,0.85,"easeInOut");
+         pulse.animate("alpha",0.45);
+         pulse.reverse = true;
+         pulse.repeatCount = 0;
+         GlobalData.$mStarling.juggler.add(pulse);
+      }
+
       private function clearLimitBreakEdge(container:Sprite = null) : void
       {
          for(var i:int = mLimitBreakEdges.length - 1; i >= 0; i--)
@@ -29195,6 +29215,8 @@ package com.meng52.game.module.avatar
             var image:Image = mLimitBreakEdges[i];
             if(container && image.parent != container) continue;
             if(GlobalData.$mStarling) GlobalData.$mStarling.juggler.removeTweens(image);
+            image.removeEventListener("addedToStage",limitBreakPulse);
+            image.removeEventListener("removedFromStage",limitBreakPulse);
             mLimitBreakEdges.splice(i,1);
          }
       }

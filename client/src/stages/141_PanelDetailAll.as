@@ -557,8 +557,10 @@ package com.meng52.game.ui.panel
          _loc10_.pivotY = _loc10_.height * 0.85;
          _loc10_.x = GlobalData.$mStageWidth / 2;
          _loc10_.y = _bg1.height / 2 + 20;
+         // Keep the background at index 0 when refreshing the portrait and its stamp.
+         _bg1Spr.removeChildren(1,-1,true);
          _bg1Spr.addChild(_loc10_);
-         if(_avatar.morph)
+         if(_avatar.morph || _avatar.hasLimitBreakVisual)
          {
             _loc50_ = DisplayTools.newImg("z_morph");
             _loc50_.scaleX = _loc50_.scaleY = 0.75;

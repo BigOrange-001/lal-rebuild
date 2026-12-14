@@ -23,7 +23,7 @@ package com.meng52.game.ui.element
    import starling.display.DisplayObject;
    import starling.display.Image;
    import starling.display.Sprite;
-   import starling.display.Quad;
+   import feathers.display.Scale3Image;
    import starling.core.Starling;
    import starling.animation.Tween;
    import starling.events.Event;
@@ -41,7 +41,7 @@ package com.meng52.game.ui.element
       
       private var _bg:Scale9Image;
       private var adventureButton:LOL_Scale9Button;
-      private var adventureProgress:Quad;
+      private var adventureProgress:Scale3Image;
       
       public function ItemTaskAward()
       {
@@ -1212,7 +1212,9 @@ package com.meng52.game.ui.element
          var ratio:Number = Number(row.progress_ratio);
          if(isNaN(ratio)) ratio = row.claimed || row.claimable ? 1 : 0;
          ratio = Math.max(0,Math.min(1,ratio));
-         adventureProgress = new Quad(cardWidth - 122,8,row.claimable ? 0x4E9A2E : 0xD39A36);
+         adventureProgress = GlobalFunction.createScale3Image("UI_equip_bar_1_0000",20,20,cardWidth-122);
+         adventureProgress.color = row.claimable ? 0x74DD58 : 0xFFCC66;
+         adventureProgress.height = 8;
          adventureProgress.x = 103;
          adventureProgress.y = 87;
          adventureProgress.scaleX = ratio;

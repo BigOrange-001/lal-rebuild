@@ -59,6 +59,7 @@ class ParityTests(unittest.TestCase):
             docs.append(doc)
         self.assertEqual(len(docs),59)
         script=(ROOT/'scripts/abyss_client_parity_fixture.js').read_text('utf-8').replace('/*METHODS*/',translate_methods())
+        script=script.replace('/*OWNED_PVE*/',install('175_GameMap.as','ownedPveAvatar','iid','map'))
         script=script.replace('/*BATTLE_REPLY*/',install('175_GameMap.as','reSend','param1=null','map'))
         summon_source=(ROOT/'client/src/stages/139_SkillSet.as').read_text('utf-8')
         summon_body=re.sub(r'\bvar (\w+)\s*:\w+',r'var \1',method_body(summon_source,'isManualSummonPolicyAllowed'))

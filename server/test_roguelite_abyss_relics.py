@@ -155,6 +155,33 @@ class RelicTests(unittest.TestCase):
         normalized = self.combat(self.enter(self.start()))['orgin_team_a']
         self.assertTrue(all('equip_passives' not in u and 'relic_contribution' not in u for u in normalized))
 
+    def test_arena_replay_keeps_opening_relics_after_unequip(self):
+        def rpc(method, **params):
+            return self.store.dispatch({**self.login,'method':'user.'+method,'params':params})
+        items = [self.give(kind) for kind in (1, 11)]
+        for slot, item in enumerate(items):
+            self.call('relic_equip', item_id=item['id'], slot=slot)
+        ids = [iid for iid in self.store.profile_raw(self.uid)['team'][0] if iid][:5]
+        team = [[iid, i%3, .2] for i, iid in enumerate(ids)]
+        rival = rpc('get_rank_list')[2][0]
+        def start(action):
+            return rpc('pk_combat_pvp', uid=rival[1], rank=rival[0], team=team, actionID=action)
+        fight = start('arena-equipped')
+        own = fight['orgin_team_a']
+        self.assertEqual(own[0]['equip_passives'][0]['id'], 1)
+        self.assertEqual(own[1]['skill']['abyss_relic_A']['id'], 11)
+        rpc('battle_finish', fight_kind='pvp', fight_id=fight['fight_id'], sign=2,
+            metadata=fight['metadata'], teams={'team_a':own,'team_b':fight['orgin_team_b']},
+            actionID='arena-settle')
+        for item in items:
+            self.call('relic_unequip', item_id=item['id'])
+        replay = rpc('get_combat_playback', cpb_id=fight['fight_id'])
+        self.assertEqual(replay['orgin_team_a'], own)
+        current = start('arena-unequipped')['orgin_team_a']
+        self.assertFalse(current[0].get('equip_passives'))
+        self.assertNotIn('abyss_relic_A', current[1]['skill'])
+        self.assertNotIn('relic_contribution', current[0])
+
     def test_a_variants_preserve_skills_bonds_growth_and_source(self):
         for kind in A_TYPES:
             item = self.give(kind)

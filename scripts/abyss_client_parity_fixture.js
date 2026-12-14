@@ -51,6 +51,7 @@ function unit(data){
  getDamage(){return this.ap;},getHpMax(){return this.hpMax;},getType:()=>1,getEffectiveActionType:()=>1,
  getDePh(){return this.dePh||0;},getDeMa(){return this.deMa||0;},
  getPhysicalDefense(){return this.dePh||0;},getMagicDefense(){return this.deMa||0;},getRecoveryTalentMultiplier:()=>1,
+ poisonReaction107:noop,skinReworkShieldReceived:noop,skinReworkIncoming:v=>v,skinReworkLethal:noop,skinReworkWanted:()=>false,
  getBookCombatBonus:()=>0,skin2Incoming:v=>v,yasuoDamage104:v=>v,yasuoImmune104:()=>false,demonImmune105:()=>false,
  mundoInterceptControl:()=>false,voliInterceptControl:()=>false,voliBlocksShield:()=>false,
  sixBatchKayleImmune105:()=>false,ftbWeakImmune106:()=>false,ftCastInterrupted106:()=>false,
@@ -307,8 +308,30 @@ console.log('New A affixes: both qualities, penetration, shared delayed admissio
    initByOrgin(reply){
     this.team1List=reply.data.orgin_team_a.map(data=>{const hero=unit(data);hero.loadAbyssPassives104(data);return hero;});
    },addRandom:noop,checkOrginTeam:noop,readyFight:noop};
+  if(isPve){
+   const Avatar=function(key,data){this.id=data.id;this.lv=data.lv;};
+   const Tools={clone:data=>({...data})};
+   /*OWNED_PVE*/
+   const avatars={'A_1001_5':{lv:23},'A_1001_5|4':{id:'A_1001_5',lv:45},'A_1003_5|4':{lv:67}};
+   GlobalData.$userData={avatars};
+   for(const [key,row] of Object.entries(avatars)){
+    const local=map.ownedPveAvatar(key);
+    assert.equal(local.id,key);
+    assert.equal(local.lv,row.lv);
+   }
+   assert.equal(avatars['A_1001_5|4'].id,'A_1001_5');
+   delete GlobalData.$userData;
+  }
   /*BATTLE_REPLY*/
-  map.reSend({data:{seed:1,sign:0,orgin_team_a:snapshots.slice().reverse()}});
+  const origins=snapshots.slice().reverse();
+  if(isPve){
+   // A helper from another account can have the same id as the player's Ryze.
+   const helper={...snapshots[0],skill:normalSkill,equip_passives:[{id:1,value:1}]};
+   origins.push(helper);
+   map.friendAvatar={reInit(data){this.snapshot=data;}};
+   map.reSend({data:{seed:1,sign:0,orgin_team_a:origins,friend_avatar:helper}});
+   assert.equal(map.friendAvatar.snapshot,helper);
+  }else map.reSend({data:{seed:1,sign:0,orgin_team_a:origins}});
   assert.equal(map.team1List===fighters,isPve,'manual PvE keeps its local formation');
   for(const hero of map.team1List){
    const enemy=unit({...docs[0].input.team_b[0],team:2});
@@ -319,6 +342,17 @@ console.log('New A affixes: both qualities, penetration, shared delayed admissio
    for(let turn=0;turn<3;turn++) enemy.abyssTickDots104();
    const ticks=methods.abyssEvents104.filter(event=>event.event==='dot_tick').map(event=>event.amount);
    assert.deepEqual(ticks,({'A_1003_5':[40,40],'A_1103_5':[50,50]})[hero.avatarData.id]||[]);
+  }
+  if(isPve){
+   const bare=snapshots.map(s=>({...s,skill:normalSkill}));
+   bare[2].equip_passives=[{id:1,value:1}];
+   map.re=null; // Start another fight with reused local avatars.
+   map.reSend({data:{seed:2,sign:0,orgin_team_a:bare}});
+   assert.equal(fighters[0].abyssRelicA104,null);
+   assert.equal(fighters[2].abyssEffect104(1).value,1);
+   map.re=null;
+   map.reSend({data:{seed:3,sign:0,orgin_team_a:bare.slice(0,2)}});
+   assert.equal(fighters[2].abyssEffect104(1),null);
   }
  }
  console.log('Manual PvE and PvP battle initialization: Ryze and Malzahar each apply two relic poison ticks.');

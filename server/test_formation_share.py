@@ -68,6 +68,37 @@ class FormationShareTests(unittest.TestCase):
     def start(self,fid,action='fight'):
         return self.library.dispatch(self.other,'user.pk_combat_formation',dict(actionID=action,formation_id=fid,team_num=0,team=self.other_team))
 
+    def test_reordered_relics_survive_export_and_challenge_without_importing_coefficients(self):
+        import random
+        from abyss_relics import main_effect, new_relic
+        from squad_roster import mirror_equipment
+        items=[new_relic(self.arena.cfg,random.Random(i),i) for i in (1,11)]
+        def equip(profile):
+            for slot,item in enumerate(items):
+                profile.setdefault('abyss_relics',{})[item['id']]=item
+                profile['squad_equips'][0][slot][6]=item['id']
+            mirror_equipment(profile)
+            return profile,{}
+        self.backend.players.atomic_update(self.uid,equip)
+        team=self.team.copy()
+        team[0],team[1]=team[1],team[0]
+        own=self.arena._own_team(self.backend.players.profile_raw(self.uid),dict(team=team,team_num=0))
+        payload=decode_code(self.export(team=team)['code'])
+        first,second=payload['members'][:2]
+        self.assertEqual(first['skill']['abyss_relic_A']['id'],11)
+        self.assertEqual(second['equip_passives'],[main_effect(1,items[0]['main']['ancient'])])
+        self.assertNotIn('item_id',second['relic_contribution'])
+        self.assertEqual(payload['power'],self.arena._team_power(own))
+        second['equip_passives'][0]['value']=9000
+        fid=self.imported(encode_code(payload))['formation']['id']
+        enemy=self.start(fid)['orgin_team_b']
+        self.assertEqual(enemy[1]['equip_passives'],[main_effect(1,items[0]['main']['ancient'])])
+        self.assertEqual(enemy[0]['skill']['abyss_relic_A']['id'],11)
+        self.assertEqual([u['hp_max'] for u in enemy],[u['hp_max'] for u in own])
+        first['equip_passives']=second['equip_passives']
+        with self.assertRaises(GameplayFault):
+            self.library.normalize(payload)
+
     def test_export_is_readonly_and_preserves_battle_snapshot_and_positions(self):
         before=self.backend.players.profile_raw(self.uid)
         response=self.export();payload=decode_code(response['code'])

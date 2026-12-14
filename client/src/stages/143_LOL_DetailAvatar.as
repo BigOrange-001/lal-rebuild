@@ -782,7 +782,7 @@ package com.meng52.game.ui.element
             _loc21_.x = GlobalData.$mStageWidth / 2;
             _loc21_.y = _bg1.height / 2 + 20;
             _roleMain.addChild(_loc21_);
-            if(_avatar.morph)
+            if(_avatar.morph || _avatar.hasLimitBreakVisual)
             {
                _loc45_ = DisplayTools.newImg("z_morph");
                _loc45_.scaleX = _loc45_.scaleY = 0.75;
@@ -1363,7 +1363,7 @@ package com.meng52.game.ui.element
             _loc13_.x = GlobalData.$mStageWidth / 2;
             _loc13_.y = _bg1.height / 2 + 40;
             _roleMain.addChild(_loc13_);
-            if(_avatar.morph)
+            if(_avatar.morph || _avatar.hasLimitBreakVisual)
             {
                _loc68_ = DisplayTools.newImg("z_morph");
                _loc68_.scaleX = _loc68_.scaleY = 0.75;

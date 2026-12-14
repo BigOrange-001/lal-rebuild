@@ -23,7 +23,6 @@ import flash.utils.getTimer;
 import starling.animation.Tween;
 import starling.core.Starling;
 import starling.display.DisplayObject;
-import starling.display.DisplayObjectContainer;
 import starling.display.Image;
 import starling.display.Quad;
 import starling.display.Sprite;
@@ -966,25 +965,12 @@ class AbyssPanel104 extends PanelBase
       var holder:Sprite = new Sprite();
       var av:Avatar = new Avatar(aid,AbyssCore104.heroData(aid,id,slv,limitBreak));
       avatars.push(av);
-      var res:Sprite = av.getAvatarRes(false,leader,false);
-      // Keep the native pulse edge but not its unnamed "突破极限" caption (user decision).
-      if(limitBreak) removeCaption(res,"突破极限");
-      holder.addChild(res);
+      holder.addChild(av.getAvatarRes(false,leader,false));
       holder.scaleX = holder.scaleY = scale;
       holder.x = x;
       holder.y = y;
       (parent ? parent : body).addChild(holder);
       return holder;
-   }
-
-   private function removeCaption(root:DisplayObjectContainer, text:String) : void
-   {
-      for(var i:int = root.numChildren - 1; i >= 0; i--)
-      {
-         var child:DisplayObject = root.getChildAt(i);
-         if(child is TextField && TextField(child).text == text) child.removeFromParent(true);
-         else if(child is DisplayObjectContainer) removeCaption(DisplayObjectContainer(child),text);
-      }
    }
 
    protected function emptyCard(label:String, x:Number, y:Number, scale:Number = 1, parent:Sprite = null) : Sprite

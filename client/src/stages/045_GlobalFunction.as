@@ -571,6 +571,7 @@ package com.meng52.game.global
                _loc4_.de_ma = param1[6];
                _loc4_.phase = param1[7];
                _loc4_.morph = param1[11];
+               _loc4_.limit_break = param1.length > 12 ? int(param1[12]) : 0;
             }
          }
          return _loc4_;
@@ -7937,7 +7938,7 @@ package com.meng52.game.global
       public static const UI_MUTED:uint = 8022613;
       public static const UI_WIN:uint = 3046706;
       public static const UI_LOSE:uint = 12000284;
-      private static var uiToast:starling.display.Sprite;
+
 
       /** Native text, non-touchable, added to parent. */
       public static function uiText(text:String, size:int, color:uint, align:String, w:Number, h:Number, parent:starling.display.Sprite, x:Number, y:Number) : TextField
@@ -8018,27 +8019,12 @@ package com.meng52.game.global
          return input;
       }
 
-      /** Non-blocking notice that fades out; kind "success" or "info". */
+      /** Keep dynamic names as plain text, with the native floating banner. */
       public static function popToast(message:String, kind:String = "success") : void
       {
-         var stage:starling.display.Sprite=GlobalData.$mGameClassObject as starling.display.Sprite;
-         if(stage==null || GlobalData.$mStarling==null) {popError(message,true);return;}
-         if(uiToast) {GlobalData.$mStarling.juggler.removeTweens(uiToast);uiToast.removeFromParent(true);}
-         var toast:starling.display.Sprite=new starling.display.Sprite();uiToast=toast;toast.touchable=false;
-         var width:Number=Math.min(GlobalData.$mStageWidth-60,560);
-         var label:TextField=GlobalTextStyle.getTextField(message,21,kind=="success"?11003770:16777215,"center",width-40,56,GlobalConfig.FONT_1);
-         var bg:Quad=new Quad(width,64,0);bg.alpha=.82;toast.addChild(bg);
-         var accent:Quad=new Quad(6,64,kind=="success"?UI_WIN:UI_LIGHT);toast.addChild(accent);
-         label.x=20;label.y=4;toast.addChild(label);
-         toast.x=int((GlobalData.$mStageWidth-width)/2);toast.y=int(GlobalData.$mStageHeight*0.28);
-         toast.alpha=0;stage.addChild(toast);
-         var juggler:Juggler=GlobalData.$mStarling.juggler;
-         juggler.tween(toast,0.18,{alpha:1});
-         juggler.tween(toast,0.35,{alpha:0,delay:1.8,onComplete:function():void
-         {
-            toast.removeFromParent(true);
-            if(uiToast==toast) uiToast=null;
-         }});
+         if(!GlobalData.$mGameClassObject || !GlobalData.$mStarling) {popError(message,true);return;}
+         var animation:Object = LayoutUIAnimation.getOnlyExample();
+         animation.popWords(message,1.8,0.28,0,kind=="success" ? 0xA7E77A : kind=="warning" ? 0xFFCA68 : 0xFFFFFF);
       }
 
       /**

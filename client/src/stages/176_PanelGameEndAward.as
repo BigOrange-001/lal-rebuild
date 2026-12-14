@@ -250,9 +250,16 @@ package com.meng52.game.ui.panel
          track.height = 14; track.x = x; track.y = y; track.touchable = false;
          panel.addChild(track);
          if(fraction <= 0) return;
-         var bar:Quad = new Quad(Math.max(2,(width-6)*fraction),8,color);
-         bar.x = x+3; bar.y = y+3; bar.touchable = false;
-         panel.addChild(bar);
+         var fill:Sprite = new Sprite();
+         var bar:Scale3Image = GlobalFunction.createScale3Image("UI_equip_bar_1_0000",20,20,width-6);
+         bar.height = 8;
+         bar.color = color;
+         fill.x = x+3;
+         fill.y = y+3;
+         fill.touchable = false;
+         fill.addChild(bar);
+         fill.clipRect = new Rectangle(0,0,(width-6)*fraction,8);
+         panel.addChild(fill);
       }
 
       private static function showStatistics104() : void
@@ -262,7 +269,6 @@ package com.meng52.game.ui.panel
          var keys:Array = ["damage","healing","taken"];
          var labels:Array = ["伤害","治疗","承伤"];
          var colors:Array = [0xB2412A,0x2E7D43,0x3A5F94];
-         var rankColors:Array = [0xC58A16,0x7D8691,0xA0592B];
          var displayed:Array = campaignStatistics ? campaignStatistics[campaignStatisticWave] as Array : modalRows108;
          for each(var row:Object in displayed)
          {
@@ -307,9 +313,17 @@ package com.meng52.game.ui.panel
                panel.addChild(stripe);
             }
             statisticsIcon104(panel,row.res,56,y+5);
-            var rankText:TextField = GlobalTextStyle.getTextField(String(rank+1),22,rank < 3 ? rankColors[rank] : 0x6B5236,"center",30,28);
-            rankText.bold = true; rankText.x = 122; rankText.y = y+4; rankText.touchable = false;
-            panel.addChild(rankText);
+            if(rank < 3)
+            {
+               var medal:DisplayObject = GlobalFunction.createImage("UI_pvp_icon_2_000"+rank);
+               medal.width = 34;
+               medal.height = 21;
+               medal.x = 118;
+               medal.y = y+7;
+               medal.touchable = false;
+               panel.addChild(medal);
+            }
+            else GlobalFunction.uiText(String(rank+1),20,0x6B5236,"center",30,28,panel,122,y+4).bold = true;
             statisticsText104(panel,row.name,154,y+5,316,20,0x3E2A16);
             if(row.mvp)
             {
@@ -2474,60 +2488,80 @@ package com.meng52.game.ui.panel
          if(!stage || !opportunity || !(opportunity.candidate_ids is Array) || mLimitBreakPanel) return;
          var current:Object = GlobalData.$userData ? GlobalData.$userData.pending_limit_break : null;
          if(!current || current.fight_id != opportunity.fight_id) return;
-         var candidates:Array = opportunity.candidate_ids as Array;
-         if(candidates.length == 0) return;
-         mLimitBreakEncounter = opportunity;
+         var candidates:Array = [];
+         if(!(current.candidate_ids is Array)) return;
+         for each(var candidate:String in current.candidate_ids)
+         {
+            if(opportunity.candidate_ids.indexOf(candidate)>=0 && GlobalData.$userData.avatars[candidate] && candidates.indexOf(candidate)<0)
+               candidates.push(candidate);
+         }
+         if(!candidates.length) return;
+         mLimitBreakEncounter = current;
          mLimitBreakPanel = new Sprite();
-         var shade:Quad = new Quad(GlobalData.$mStageWidth,GlobalData.$mStageHeight,0x000000);
-         shade.alpha = 0.72;
+         var shade:Quad = new Quad(GlobalData.$mStageWidth,GlobalData.$mStageHeight,0);
+         shade.alpha = 0.76;
          mLimitBreakPanel.addChild(shade);
-         var width:Number = Math.min(520,GlobalData.$mStageWidth - 30);
-         var height:Number = 176 + candidates.length * 82;
+         var width:Number = Math.min(584,GlobalData.$mStageWidth-24);
+         var rows:int = Math.ceil(candidates.length/2);
+         var height:Number = 370+rows*84;
+         var card:Sprite = new Sprite();
+         card.x = (GlobalData.$mStageWidth-width)/2;
+         card.y = (GlobalData.$mStageHeight-height)/2;
+         mLimitBreakPanel.addChild(card);
          var box:DisplayObject = GlobalFunction.createScale9Image("UI_bg_9slice_1_0000",width,height,new Rectangle(83,94,88,100));
-         box.x = (GlobalData.$mStageWidth - width) * 0.5;
-         box.y = (GlobalData.$mStageHeight - height) * 0.5;
          box.touchable = false;
-         mLimitBreakPanel.addChild(box);
-         var plate:DisplayObject = GlobalFunction.createScale9Image("UI_bg_9slice_3_0000",width - 90,40,new Rectangle(90,8,82,30));
-         plate.x = box.x + 45;
-         plate.y = box.y + 12;
+         card.addChild(box);
+         var center:Number = width/2;
+         var halo:DisplayObject = GlobalFunction.createImage("halo001",true);
+         halo.width = halo.height = 246;
+         halo.x = center-123;
+         halo.y = 7;
+         halo.alpha = 0.65;
+         halo.touchable = false;
+         card.addChild(halo);
+         // A_1095_6 has a transparent margin on both sides of its clockwork.
+         var zilean:DisplayObject = GlobalFunction.getAvatarUI("A_1095_6");
+         zilean.scaleX = zilean.scaleY = Math.min(width/zilean.width,254/zilean.height);
+         zilean.x = center-zilean.width/2;
+         zilean.y = 125-zilean.height/2;
+         zilean.touchable = false;
+         card.addChild(zilean);
+         var plate:DisplayObject = GlobalFunction.createScale9Image("UI_bg_9slice_3_0000",288,42,new Rectangle(90,8,82,30));
+         plate.x = center-144;
+         plate.y = 10;
          plate.touchable = false;
-         mLimitBreakPanel.addChild(plate);
-         var heading:TextField = GlobalTextStyle.getTextField("突破极限",26,16764006,"center",width - 20,40);
-         heading.x = box.x + 10;
-         heading.y = box.y + 12;
-         heading.touchable = false;
-         mLimitBreakPanel.addChild(heading);
-         var hint:TextField = GlobalTextStyle.getTextField("基兰的馈赠：选择一张卡，等级上限提升至 125",17,0xD9CBB0,"center",width - 40,28);
-         hint.x = box.x + 20;
-         hint.y = box.y + 62;
-         hint.touchable = false;
-         mLimitBreakPanel.addChild(hint);
-         for(var i:int = 0;i < candidates.length;i++)
+         card.addChild(plate);
+         GlobalFunction.uiText("基兰的馈赠",24,0xFFDB87,"center",width,42,card,0,10).bold = true;
+         var stamp:DisplayObject = DisplayTools.newImg("z_morph",center,208);
+         stamp.scaleX = stamp.scaleY = 0.55;
+         card.addChild(stamp);
+         GlobalFunction.uiText("选择一名英雄，将等级上限提升至 125 级",20,0xFFE6B3,"center",width-32,34,card,16,248).autoScale = true;
+         var cell:Number = (width-48)/2;
+         for(var i:int=0;i<candidates.length;i++)
          {
             var iid:String = String(candidates[i]);
             var hero:Object = GlobalData.$userData.avatars[iid];
-            if(!hero) continue;
             var aid:String = iid.split("|")[0];
             var definition:Object = GlobalData.$mConfig_avatar[aid];
             var heroName:String = definition && definition.name ? String(definition.name) : aid;
-            var rowY:Number = box.y + 98 + i * 82;
-            statisticsIcon104(mLimitBreakPanel,definition && definition.res ? String(definition.res) : aid,box.x + 26,rowY);
-            var choice:LOL_Scale9Button = new LOL_Scale9Button(heroName + "   Lv." + hero.lv,width - 126,60,"UI_btn_normalFun_0000");
+            var rowY:Number = 290+int(i/2)*84;
+            var rowX:Number = i==candidates.length-1 && i%2==0 ? center-cell/2 : 20+(i%2)*(cell+8);
+            var choice:LOL_Scale9Button = new LOL_Scale9Button("",cell,76,"UI_btn_normalFun_0000");
             choice.name = iid;
-            choice.x = box.x + 100;
-            choice.y = rowY + 4;
-            choice.fontSize = 21;
+            choice.x = rowX;
+            choice.y = rowY;
             choice.addEventListener("triggered",onLimitBreakChoice);
-            mLimitBreakPanel.addChild(choice);
+            card.addChild(choice);
+            statisticsIcon104(card,definition && definition.res ? String(definition.res) : aid,rowX+8,rowY+4);
+            GlobalFunction.uiText(heroName,21,0x492C17,"center",cell-84,30,card,rowX+72,rowY+9).autoScale = true;
+            GlobalFunction.uiText("Lv."+hero.lv+"   /   "+aid.split("_")[2]+"星",17,0x785027,"center",cell-84,25,card,rowX+72,rowY+39).autoScale = true;
          }
-         // Same skin and height as the hero choices above it.
-         var later:LOL_Scale9Button = new LOL_Scale9Button("稍后再选",160,60,"UI_btn_normalFun_0000");
+         var later:LOL_Scale9Button = new LOL_Scale9Button("稍后再选",164,54,"UI_btn_enterGame_0_0000");
          later.fontSize = 21;
-         later.x = box.x + (width - later.width) * 0.5;
-         later.y = box.y + height - 74;
+         later.x = center-later.width/2;
+         later.y = height-70;
          later.addEventListener("triggered",closeLimitBreakPanel);
-         mLimitBreakPanel.addChild(later);
+         card.addChild(later);
          addChild(mLimitBreakPanel);
       }
 
@@ -2536,9 +2570,11 @@ package com.meng52.game.ui.panel
          if(mLimitBreakBusy || !mLimitBreakEncounter) return;
          var iid:String = String((event.currentTarget as LOL_Scale9Button).name);
          if((mLimitBreakEncounter.candidate_ids as Array).indexOf(iid) < 0) return;
+         var activePanel:Sprite = mLimitBreakPanel;
          mLimitBreakBusy = true;
          SendServiceAMFFun.send_user_avatar_limit_break(function(reply:Object):void
          {
+            if(!stage || activePanel != mLimitBreakPanel) return;
             mLimitBreakBusy = false;
             if(GlobalFunction.isMalformedProfileReceipt(reply) || !reply || int(reply.return_code) != 0) return;
             if(reply.data && reply.data.ok === false)
@@ -2548,9 +2584,16 @@ package com.meng52.game.ui.panel
                return;
             }
             closeLimitBreakPanel(null);
-            if(stage) GlobalFunction.popAlert("","突破极限成功，等级上限已提升至125。");
+            var updated:Object = GlobalData.$userData.avatars[iid];
+            if(updated && int(updated.limit_break)>0)
+            {
+               var winner:Avatar = new Avatar(iid,updated);
+               var animation:LayoutUIAnimation = LayoutUIAnimation.getOnlyExample();
+               if(animation.popCasino([winner],5,0,MainConfig.$betterBgUiName,{limitBreak125:true})>0) return;
+            }
+            GlobalFunction.popAlert("","突破极限成功，等级上限已提升至125。");
          },{"aid":iid});
-         setTimeout(function():void { mLimitBreakBusy = false; },5000);
+         setTimeout(function():void { if(activePanel == mLimitBreakPanel) mLimitBreakBusy = false; },5000);
       }
 
       private function closeLimitBreakPanel(event:Event) : void

@@ -36,17 +36,26 @@ package com.meng52.game.ui.element
          return !(_data is String) && _data != null && GlobalData.$userData.my_equips[_data.id] != null;
       }
 
-      private function inventoryLockLabel104() : String
+      private function drawInventoryLock104() : void
       {
-         var row:Object = canLock104() ? GlobalData.$userData.my_equips[_data.id] : null;
-         return row && (row.lock || row.locked) ? "解除上锁" : "上锁保护";
+         var row:Object = GlobalData.$userData.my_equips[_data.id];
+         var previous:DisplayObject = mLockButton.getChildByName("inventoryLock");
+         if(previous) previous.removeFromParent(true);
+         var badge:Image = GlobalFunction.createImage(row.lock || row.locked ? "UI_icon_lock_1_0000" : "UI_icon_lock_0_0000");
+         badge.name = "inventoryLock";
+         badge.touchable = false;
+         badge.scaleX = badge.scaleY = (mLockButton.height-10)/badge.height;
+         badge.x = (mLockButton.width-badge.width)/2;
+         badge.y = 5;
+         mLockButton.addChild(badge);
       }
 
       public function createLockButton104(w:int, h:int) : LOL_Scale9Button
       {
          if(!canLock104()) return null;
          if(mLockButton) mLockButton.removeFromParent(true);
-         mLockButton = GlobalFunction.uiButton(inventoryLockLabel104(),w,h,"normal",null,0,0);
+         mLockButton = GlobalFunction.uiButton("",w,h,"normal",null,0,0);
+         drawInventoryLock104();
          mLockButton.addEventListener("triggered",toggleInventoryLock);
          return mLockButton;
       }
@@ -54,7 +63,7 @@ package com.meng52.game.ui.element
       private function refreshInventoryLock() : void
       {
          if(!mLockButton || !mLockButton.stage || !canLock104()) return;
-         mLockButton.text = inventoryLockLabel104();
+         drawInventoryLock104();
          mLockButton.touchable = true;
       }
 

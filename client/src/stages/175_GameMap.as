@@ -447,6 +447,17 @@ package com.meng52.game.module.map
          }
       }
 
+      // Resolve the exact owned slot before the legacy numeric-suffix lookup.
+      // The id is also the key used by setEquips and the combat snapshot.
+      private function ownedPveAvatar(iid:String) : Avatar
+      {
+         var roster:Object = GlobalData.$userData ? GlobalData.$userData.avatars : null;
+         if(!roster || !roster[iid]) return new Avatar(iid);
+         var hero:Object = Tools.clone(roster[iid]);
+         hero.id = iid;
+         return new Avatar(iid,hero);
+      }
+
       public function initAvatar(param1:Array = null) : void
       {
          var _loc9_:int = 0;
@@ -492,7 +503,7 @@ package com.meng52.game.module.map
                   }
                   else if(_loc9_ < _loc7_)
                   {
-                     _loc2_ = new Avatar(param1[_loc9_].data.id);
+                     _loc2_ = ownedPveAvatar(param1[_loc9_].data.id);
                      _loc2_.indexID_s = param1[_loc9_].data.indexID_s;
                      teamMyList.push(_loc2_);
                   }
@@ -555,7 +566,7 @@ package com.meng52.game.module.map
                      _loc2_ = getSameAvatar(_loc8_[0]);
                      if(!_loc2_)
                      {
-                        _loc2_ = new Avatar(_loc8_[0]);
+                        _loc2_ = ownedPveAvatar(_loc8_[0]);
                      }
                      _loc2_.setEquips();
                      _loc2_.setDestinyAndDN();
@@ -1789,20 +1800,20 @@ package com.meng52.game.module.map
                      friendAvatar.reInit(_loc3_.friend_avatar);
                   }
                   // Manual PvE keeps the local formation. Load its relic effects from the battle snapshot.
+                  var originsById:Object = {};
                   if(_loc3_.orgin_team_a is Array)
                   {
-                     var originsById:Object = {};
                      for each(var origin:Object in _loc3_.orgin_team_a)
                      {
-                        if(origin && origin.instance_id) originsById[String(origin.instance_id)] = origin;
+                        // Owned slots precede the assist. Different accounts can have the same instance id.
+                        if(origin && origin.instance_id && !originsById[String(origin.instance_id)])
+                           originsById[String(origin.instance_id)] = origin;
                      }
-                     for each(var fighter:Avatar in team1List)
-                     {
-                        if(fighter != friendAvatar && originsById[fighter.id])
-                        {
-                           fighter.loadAbyssPassives104(originsById[fighter.id]);
-                        }
-                     }
+                  }
+                  for each(var fighter:Avatar in team1List)
+                  {
+                     if(fighter == friendAvatar) continue;
+                     fighter.loadAbyssPassives104(originsById[fighter.id] || null);
                   }
                   addRandom();
                }

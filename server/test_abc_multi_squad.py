@@ -178,6 +178,32 @@ class ABCMultiSquadTests(unittest.TestCase):
         with self.assertRaises(GameplayFault):
             self.combat.dispatch(self.uid,'user.stage_sweep',{'cid':cid,'diff':0,'count':1})
 
+    def test_relics_follow_owners_across_manual_and_multi_wave_battles(self):
+        from squad_roster import mirror_equipment
+        shield, poison = [new_relic(self.config['cfg'], random.Random(i), i) for i in (1, 11)]
+        def equip(profile):
+            profile['attrs']['team_num'] = 2
+            for squad, item in ((0, shield), (2, poison)):
+                profile.setdefault('abyss_relics', {})[item['id']] = item
+                profile['squad_equips'][squad][0][6] = item['id']
+            mirror_equipment(profile)
+        self.edit(equip)
+        members = [[iid, i, .2] for i, iid in enumerate(reversed(self.ids[6:]))]
+        manual = self.start('M_039_1', team=members)
+        units = manual['orgin_team_a']
+        self.assertEqual(units[2]['instance_id'], self.ids[6])
+        self.assertEqual(units[2]['skill']['abyss_relic_A']['id'], 11)
+        self.assertNotIn('relic_contribution', units[0])
+        self.settle(manual, None, 3)
+        fight = self.start('M_040_1', squad_order=[2, 0])
+        self.assertEqual(fight['orgin_team_a'][0]['skill']['abyss_relic_A']['id'], 11)
+        next_wave = self.settle(fight, 0, 3)['multi_wave']['next_battle']
+        captain = next_wave['orgin_team_a'][0]
+        self.assertEqual(captain['instance_id'], self.ids[0])
+        self.assertEqual(captain['equip_passives'][0]['id'], 1)
+        self.assertNotIn('abyss_relic_A', captain['skill'])
+        self.assertEqual(captain['hp_max'], self.roster.battle_attributes(self.profile(), self.ids[0])['hp'])
+
     def test_invalid_formation_or_missing_squad_spends_no_energy(self):
         before = self.profile()
         with self.assertRaises(GameplayFault):

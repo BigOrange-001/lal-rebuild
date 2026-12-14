@@ -20,6 +20,8 @@ import zlib
 from battle_engine import validate_team_lane_coverage
 from battle_intents import create_intent, consume_intent
 from native_skill_snapshot import _native_skill_snapshot
+from abyss_relics import A_TYPES, NAMES, main_effect
+from squad_roster import equipment_rows, squad_equipment
 from player_store import GameplayFault
 
 PREFIX = 'LALF1'
@@ -33,7 +35,7 @@ METHODS = {'user.export_formation', 'user.import_formation', 'user.list_formatio
 UNIT_KEYS = {'aid','ap','morph','buffs','de_ma','de_ph','hp','hp_max','isme','leader','line','lv',
              'new_4attrs','pos','slv','tpl','talent','skill','leader_skill','book_skill','skillB',
              'skill_diff','modUnitType','phase','culture_schema','bonds_104','equipment_bonds_104',
-             'limit_break','growth_stats_applied','base_aid'}
+             'limit_break','growth_stats_applied','base_aid','equip_passives'}
 REQUIRED_UNIT_KEYS = {'aid','hp','hp_max','ap','de_ph','de_ma','lv','slv','line','pos','leader','tpl','new_4attrs'}
 SKILL_KEYS = ('skill','leader_skill','book_skill','skillB')
 RESULT_COLUMNS = (('wins','INTEGER NOT NULL DEFAULT 0'),('losses','INTEGER NOT NULL DEFAULT 0'),
@@ -198,6 +200,12 @@ class FormationLibrary:
             selected.append(iid)
         # Only the actual five combat slots may activate bonds and team auras.
         projection = copy.deepcopy(profile)
+        # Keep equipment (including slot 7) with its owner when the battle order differs.
+        rows = equipment_rows(squad_equipment(profile, team_num))
+        projected = equipment_rows([rows[saved.index(iid)] if iid else [] for iid in selected])
+        if projection.get('squad_equips'):
+            projection['squad_equips'][team_num] = projected
+        projection['as_equips'] = projected
         projection['team'][team_num] = selected+[None]*(6-len(selected))
         units = self.arena._own_team(projection, params)
         try:
@@ -263,6 +271,22 @@ class FormationLibrary:
                 if key=='skill': fail('FormationHeroUnavailable', '阵容中有英雄技能在当前版本不可用。')
                 unit.pop(key)
             else: unit[key]=skill
+        # Only the identity and quality of a passive are portable. Rebuild all
+        # coefficients locally and never import item ids or reapply panel stats.
+        passives = unit.pop('equip_passives', [])
+        if not isinstance(passives,list) or len(passives)>1:
+            fail('InvalidFormationCode','阵容遗物信息不正确。')
+        if passives:
+            item = passives[0]
+            kind = item.get('id') if isinstance(item,dict) else None
+            if (type(kind) is not int or not 1 <= kind <= len(NAMES) or kind in A_TYPES
+                    or type(item.get('ancient',False)) is not bool or (unit.get('skill') or {}).get('abyss_relic_A')):
+                fail('InvalidFormationCode','阵容遗物信息不正确。')
+            unit['equip_passives'] = [main_effect(kind,item.get('ancient',False))]
+        effect = unit['equip_passives'][0] if passives else (unit.get('skill') or {}).get('abyss_relic_A')
+        if effect:
+            rate = self.cfg['system_simple'].get('abyss_relic_main_power_rate', .15)
+            unit['relic_contribution'] = {'main_power_rate': rate * (1.25 if effect.get('ancient') else 1)}
         unit.update(buffs={}, hp=unit['hp_max'], isme=True, leader=1 if index==0 else 0)
         return unit
 

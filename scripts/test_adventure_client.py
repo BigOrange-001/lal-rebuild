@@ -18,7 +18,7 @@ BASE = r'''
 const noop=()=>{};
 const int=Math.trunc;
 const Starling={juggler:{add:noop,removeTweens:noop}};
-function Tween(){this.fadeTo=noop;this.animate=noop;}
+function Tween(){this.moveTo=noop;this.scaleTo=noop;this.fadeTo=noop;this.animate=noop;}
 function Quad(width,height,color){Object.assign(this,{width,height,color,x:0,y:0});}
 let requests=[],popups=[],drawn=[];
 const GlobalData={$mStageWidth:640,$center_height_curr:1000,
@@ -200,19 +200,22 @@ console.log(JSON.stringify({count,unchanged:unit.zhuabaoData.count===0,popups:po
 let animations=[],removed=[];
 Starling.juggler.add=v=>animations.push(v);Starling.juggler.remove=v=>removed.push(v);
 function Rectangle(x,y,width,height){Object.assign(this,{x,y,width,height});}
-function Sprite(){this.children=[];this.numChildren=0;this.addChild=v=>{this.children.push(v);this.numChildren++;};this.getChildAt=i=>this.children[i];this.removeChildAt=i=>{this.children.splice(i,1);this.numChildren--;};}
+function Sprite(){this.removeFromParent=noop;this.children=[];this.numChildren=0;this.addChild=v=>{this.children.push(v);this.numChildren++;};this.getChildAt=i=>this.children[i];this.removeChildAt=i=>{this.children.splice(i,1);this.numChildren--;};}
 function MovieClip(){Object.assign(this,{width:256,height:306,playing:true,playCount:0,stop:function(){this.playing=false;},play:function(){this.playing=true;this.playCount++;},addEventListener:noop});}
-function LOL_Scale9Button(text,w,h,texture){Object.assign(this,{text,width:w,height:h,texture,addEventListener:noop});}
+function LOL_Scale9Button(text,w,h,texture){Object.assign(this,{text,width:w,height:h,texture,addEventListener:noop,showGlow(){this.glow=true;}});}
 GlobalFunction.createImage=id=>({id,width:640,height:805});GlobalFunction.getTextureByBD=noop;
 GlobalFunction.createScale9Image=(id,width,height)=>({id,width,height,x:0,y:0});
 GlobalFunction.createButtonStarling=id=>({id,width:60,height:60,addEventListener:noop});
 GlobalFunction.createTextField=(w,h,text)=>({width:w,height:h,text});
+const DisplayTools={newImg:id=>({id})};
+GlobalFunction.getAwardByType=key=>({vType:1,ui:{key,x:0,y:0,scaleX:1,scaleY:1,getBounds:()=>({x:0,y:0,width:80,height:80})}});
+unit.zhuabaoBalls=[];
 unit.addChild=noop;unit.zhuabaoBox=null;unit.zhuabaoRobot=null;unit.zhuabaoBusy=false;unit.zhuabaoPage=0;unit.zhuabaoRequest=0;unit.zhuabaoGifts=[];
 unit.adventureTab=3;GlobalData.$center_height_curr=680;
 unit.zhuabaoData={count:50,coin:1000,free:true,ten_cost:800,summary:'test',milestones:[10,50,100,300].map(tier=>({tier,pending:tier<=50?1:0,claimable:tier<=50}))};
 """
-        for name,params in [('clearZhuabaoMotion',''),('onZhuabaoComplete','event'),('zhuabaoButton','label,key,x,y,w,h=56,enabled=true'),('zhuabaoPrice','x,y,w,amount'),('renderZhuabao',''),('requestZhuabao','method,params'),('onZhuabaoAction','event')]:
-            code+=function('009_PanelCenterTaskAward.as',name,params).replace('new Vector.<Texture>()','[]').replace('):void',')').replace('event.currentTarget as DisplayObject','event.currentTarget').replace('zhuabaoData.pool as Array','zhuabaoData.pool')
+        for name,params in [('clearZhuabaoMotion',''),('onZhuabaoComplete','event'),('finishZhuabaoDraw',''),('zhuabaoBallArt','gift'),('playBallSound','quality'),('zhuabaoButton','label,key,x,y,w,h=56,enabled=true'),('zhuabaoPrice','x,y,w,amount'),('renderZhuabao',''),('requestZhuabao','method,params'),('onZhuabaoAction','event')]:
+            code+=function('009_PanelCenterTaskAward.as',name,params).replace('catch(missing:Error)','catch(missing)').replace('new Vector.<Texture>()','[]').replace('):void',')').replace('event.currentTarget as DisplayObject','event.currentTarget').replace('zhuabaoData.pool as Array','zhuabaoData.pool')
         return code
 
     def test_zhuabao_native_controls_progress_and_idle_robot(self):
@@ -235,6 +238,7 @@ console.log(JSON.stringify({count:nodes.length,positions:nodes.map(v=>v.x),pulse
         # Same gold skin and size as the task rows' claim buttons.
         self.assertTrue(all(b['texture']=='UI_btn_enterGame_0_0000' for b in result['buttons']))
         self.assertEqual({b['width'] for b in result['buttons']},{104})
+        self.assertEqual([b['name'] for b in result['buttons'] if b.get('glow')],['draw1'])
         self.assertLessEqual(result['buttons'][1]['x']+result['buttons'][1]['width'],248)
 
     def test_zhuabao_single_and_ten_play_once_then_show_awards(self):
@@ -245,13 +249,18 @@ requests[0].cb({return_code:0,data:{activity,awards:[{name:'培养书×10',gift:
 const robot=unit.zhuabaoRobot;
 const before={playing:robot.playing,loop:robot.loop,playCount:robot.playCount,busy:unit.zhuabaoBusy,popups:popups.length};
 unit.requestZhuabao('user.zhuabao_draw',{num:10});
-unit.onZhuabaoComplete({});unit.onZhuabaoComplete({});
-console.log(JSON.stringify({before,requests:requests.length,busy:unit.zhuabaoBusy,idle:!unit.zhuabaoRobot.playing,popups}));
+unit.onZhuabaoComplete({currentTarget:robot});unit.onZhuabaoComplete({currentTarget:robot});
+const during={busy:unit.zhuabaoBusy,icons:unit.zhuabaoBalls.map(b=>b.children[1].key),popups:popups.length};
+const collect=animations.filter(v=>v.onComplete);
+collect[0].onComplete();collect[0].onComplete();
+console.log(JSON.stringify({before,during,collect:collect.length,balls:unit.zhuabaoBalls.length,requests:requests.length,busy:unit.zhuabaoBusy,idle:!unit.zhuabaoRobot.playing,popups}));
 """
             result=self.run_js(code)
             self.assertEqual(result['before'],dict(playing=True,loop=False,playCount=1,busy=True,popups=0))
             self.assertEqual(result['requests'],1);self.assertFalse(result['busy']);self.assertTrue(result['idle'])
-            # One native popup per drawn reward, only after the claw stops.
+            self.assertEqual(result['during'],dict(busy=True,icons=['culture_book','coin'],popups=0))
+            self.assertEqual((result['collect'],result['balls']),(1,0))
+            # Forward the full receipt only once, after the last ball.
             self.assertEqual(result['popups'],[['native','抓宝收获',[{'culture_book':10},{'coin':100}]]])
 
     def test_zhuabao_gift_claim_and_preview_are_separate(self):

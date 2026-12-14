@@ -1554,7 +1554,9 @@ package com.meng52.game.ui.stage
          jugglerA.add(_loc9_);
       }
       
-      public function popWords(param1:String, param2:Number = 2, param3:Number = 0.5, param4:Number = 0) : Sprite
+      private var noticeBanner:Sprite;
+
+      public function popWords(param1:String, param2:Number = 2, param3:Number = 0.5, param4:Number = 0, noticeColor:uint = 0) : Sprite
       {
          var _loc6_:Tween = null;
          var _loc7_:HtmlTextField = null;
@@ -1584,19 +1586,39 @@ package com.meng52.game.ui.stage
          _loc11_.width = (_loc10_ + 2) * _loc12_ * 5;
          _loc11_.alpha = 20;
          _loc8_.addChild(_loc11_);
-         var _loc9_:Array = GlobalTextStyle.COLOR_B_G_G_R;
-         param1 = Tools.formatLineX(param1,_loc9_,_loc11_.width,_loc10_,false,"center");
-         _loc7_ = new HtmlTextField(GameMapConfig.SCREEN_WIDTH * 0.9 + 150,_loc10_ + 10,param1,true);
-         _loc7_.touchable = false;
-         _loc7_.pivotX = _loc7_.width / 2;
-         _loc7_.pivotY = _loc7_.height / 2;
-         _loc7_.hAlign = "center";
-         _loc7_.vAlign = "center";
-         _loc8_.addChild(_loc7_);
+         if(noticeColor)
+         {
+            if(noticeBanner && noticeBanner.parent)
+            {
+               jugglerA.removeTweens(noticeBanner);
+               if(noticeBanner.numChildren) jugglerA.removeTweens(noticeBanner.getChildAt(0));
+               noticeBanner.removeFromParent(true);
+            }
+            noticeBanner = _loc8_;
+            _loc8_.touchable = false;
+            var noticeWidth:int = GameMapConfig.SCREEN_WIDTH - 48;
+            var label:TextField = GlobalTextStyle.getTextField(param1,20,noticeColor,"center",noticeWidth,50,GlobalConfig.FONT_1);
+            label.autoScale = true;
+            label.x = -noticeWidth/2;
+            label.y = -25;
+            _loc8_.addChild(label);
+         }
+         else
+         {
+            var _loc9_:Array = GlobalTextStyle.COLOR_B_G_G_R;
+            param1 = Tools.formatLineX(param1,_loc9_,_loc11_.width,_loc10_,false,"center");
+            _loc7_ = new HtmlTextField(GameMapConfig.SCREEN_WIDTH * 0.9 + 150,_loc10_ + 10,param1,true);
+            _loc7_.touchable = false;
+            _loc7_.pivotX = _loc7_.width / 2;
+            _loc7_.pivotY = _loc7_.height / 2;
+            _loc7_.hAlign = "center";
+            _loc7_.vAlign = "center";
+            _loc8_.addChild(_loc7_);
+         }
          _loc6_ = new Tween(_loc11_,0.3,"easeOut");
          _loc6_.delay = param4;
          _loc6_.animate("width",(_loc10_ + 2) * _loc12_ * 2);
-         _loc6_.animate("height",_loc10_ + 20);
+         _loc6_.animate("height",noticeColor ? 58 : _loc10_ + 20);
          _loc6_.fadeTo(1);
          jugglerA.add(_loc6_);
          _loc6_ = new Tween(_loc8_,0.3,"easeOut");
@@ -1659,7 +1681,8 @@ package com.meng52.game.ui.stage
          var _loc20_:Number = param4;
          var _loc9_:Number = 96;
          _loc19_ = MainConfig.$isEnglish ? 0.5 : 0.95;
-         var _loc13_:Array = (GlobalLanguageStr.getStr(param1) as String).split("");
+         var phrase:String = param1 == "limitBreak125" ? "突破极限" : GlobalLanguageStr.getStr(param1);
+         var _loc13_:Array = phrase.split("");
          var _loc21_:int = int(_loc13_.length);
          _loc9_ = param2 == 3 ? (_loc21_ < 8 ? _loc9_ : _loc9_ * 0.8) : Math.min(GlobalData.$mStageWidth / _loc21_,_loc9_);
          var _loc12_:Number = _loc9_ * _loc19_;
@@ -1926,6 +1949,7 @@ package com.meng52.game.ui.stage
          var _delay:Number = param3;
          var _bgUiName:String = param4;
          var data:Object = param5;
+         var isLimitBreak:Boolean = _type == 5 && data && data.limitBreak125;
          if(!show())
          {
             return null;
@@ -2047,7 +2071,26 @@ package com.meng52.game.ui.stage
             }
             else if(_type == 5)
             {
-               LayoutUIAnimation.getOnlyExample().popSuperWord("50016",2,0.68,1.5);
+               if(isLimitBreak)
+               {
+                  var seal:Image = DisplayTools.newImg("z_morph",_x0,_y0+92);
+                  seal.alpha = 0;
+                  seal.scaleX = seal.scaleY = 1.25;
+                  jugglerA.delayCall(_avatarSpr.addChild,0.65,seal);
+                  var imprint:Tween = new Tween(seal,0.25,"easeOutBack");
+                  imprint.delay = 0.65;
+                  imprint.scaleTo(0.75);
+                  imprint.fadeTo(1);
+                  jugglerA.add(imprint);
+                  popSuperWord("limitBreak125",2,0.67,1.5);
+                  var cap:TextField = GlobalTextStyle.getTextField(_avatar.avatarData.name+"   等级上限已提升至 125 级",23,0xFFDB87,"center",GameMapConfig.SCREEN_WIDTH-40,46);
+                  cap.autoScale = true;
+                  cap.x = 20;
+                  cap.y = Math.min(GlobalData.$mStageHeight * 0.76,GlobalData.$mStageHeight - 188);
+                  cap.touchable = false;
+                  jugglerA.delayCall(_avatarSpr.addChild,1,cap);
+               }
+               else LayoutUIAnimation.getOnlyExample().popSuperWord("50016",2,0.68,1.5);
                popStars(_avatar.getStar(),0,0.5,0.3,_allTime,2,false);
             }
             else
@@ -2295,7 +2338,7 @@ package com.meng52.game.ui.stage
          _tween.fadeTo(_scale);
          _tween.delay = l == 1 ? _allTime * 0.5 : _allTime - _time / 2;
          jugglerA.add(_tween);
-         GuideMaster.getOnlyExample().guideWait();
+         if(!isLimitBreak) GuideMaster.getOnlyExample().guideWait();
          if(_type == 6)
          {
             txt1 = GlobalTextStyle.getTextField(GlobalLanguageStr.getLanguageStr(90671) + ":" + GlobalData.$userData.coin,20,16777215,"center",800,46);
@@ -2315,7 +2358,7 @@ package com.meng52.game.ui.stage
          _btn = new LOL_Scale9Button(GlobalLanguageStr.getLanguageStr(20465),125,45,"UI_btn_enterGame_0_0000");
          _btn.x = GameMapConfig.SCREEN_WIDTH / 2 - _btn.width / 2;
          _btn.y = GlobalData.$mStageHeight - 130;
-         _btn.addEventListener("triggered",rePanel);
+         _btn.addEventListener("triggered",isLimitBreak ? clearAnimationLayer : rePanel);
          _fun = function():void
          {
             _avatarSpr.touchable = true;
@@ -2325,8 +2368,11 @@ package com.meng52.game.ui.stage
                animationLayer.addChild(txt1);
                animationLayer.addChild(txt);
             }
-            GuideMaster.getOnlyExample().nextGuideStep();
-            jugglerA.delayCall(showTipShare,2,_avatar);
+            if(!isLimitBreak)
+            {
+               GuideMaster.getOnlyExample().nextGuideStep();
+               jugglerA.delayCall(showTipShare,2,_avatar);
+            }
          };
          if(_type == 4 || _type == 5)
          {

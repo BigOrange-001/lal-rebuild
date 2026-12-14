@@ -195,18 +195,7 @@ package com.meng52.game.ui.element
                   {
                      _loc17_ = _loc20_[_loc29_];
                      _loc24_ = _loc17_[0];
-                     _loc7_ = {};
-                     _loc7_.lv = _loc17_[1];
-                     _loc7_.slv = _loc17_[2];
-                     if(!_loc19_)
-                     {
-                        _loc7_.hp = _loc17_[3];
-                        _loc7_.ap = _loc17_[4];
-                        _loc7_.de_ph = _loc17_[5];
-                        _loc7_.de_ma = _loc17_[6];
-                        _loc7_.phase = _loc17_[7];
-                        _loc7_.morph = _loc17_[11];
-                     }
+                     _loc7_ = _loc19_ ? {lv:_loc17_[1],slv:_loc17_[2]} : GlobalFunction.setOtherCfgAvatar(_loc17_);
                      _loc2_ = new Avatar(_loc24_,_loc7_);
                      _loc32_ = _loc2_.getAvatarRes();
                      _loc32_.pivotY = 90;
@@ -232,10 +221,6 @@ package com.meng52.game.ui.element
                mBox_avatars.x = 40;
                mBox_avatars.y = 90 - 5;
                addChild(mBox_avatars);
-               if(mBox_avatars)
-               {
-                  mBox_avatars.flatten();
-               }
             }
             _loc27_ = GlobalTextStyle.getTextField(GlobalLanguageStr.getLanguageStr(90086,_loc31_),30,1513239,"left",_loc15_,46);
             _loc23_ = mScale9Image.width - 130;
@@ -435,12 +420,12 @@ package com.meng52.game.ui.element
             for(var i:int=0;i<heroes.length && i<5;i++)
             {
                var unit:Array=heroes[i] as Array;
-               var avatar:Avatar=new Avatar(unit[0],{lv:unit[1],slv:unit[2],hp:unit[3],ap:unit[4],de_ph:unit[5],de_ma:unit[6],phase:unit[7],morph:unit[11]});
+               var avatar:Avatar=new Avatar(unit[0],GlobalFunction.setOtherCfgAvatar(unit));
                var art:Sprite=avatar.getAvatarRes();
                art.pivotY=90;art.scaleX=art.scaleY=i==0?0.55:0.48;art.x=i*50;
                mBox_avatars.addChildAt(art,0);
             }
-            mBox_avatars.x=30;mBox_avatars.y=110;addChild(mBox_avatars);mBox_avatars.flatten();
+            mBox_avatars.x=30;mBox_avatars.y=110;addChild(mBox_avatars);
          }
          else
          {
@@ -455,8 +440,11 @@ package com.meng52.game.ui.element
          if(wins+losses>0)
          {
             var won:Boolean=int(row["last_result"])==1;
-            var last:TextField=GlobalTextStyle.getTextField(won?"上次 胜利":"上次 失败",16,won?3046706:12000284,"left",175,22,GlobalConfig.FONT_1);
-            last.x=290;last.y=92;mBox_UIs.addChild(last);
+            var last:TextField=GlobalTextStyle.getTextField("上次",16,4926491,"left",48,24,GlobalConfig.FONT_1);
+            last.x=290;last.y=91;mBox_UIs.addChild(last);
+            var outcome:Image=GlobalFunction.createImage(won ? "UI_guildBattle_win_0_0000" : "UI_guildBattle_lose_0_0000");
+            outcome.width=outcome.height=26;
+            outcome.x=330;outcome.y=89;outcome.touchable=false;mBox_UIs.addChild(outcome);
          }
          // 挑战 and 更多 share one skin and size, stacked in the row.
          mBtn_pk=new LOL_Scale9Button(playable?"挑战":"不可用",85,50,"UI_btn_enterGame_0_0000");

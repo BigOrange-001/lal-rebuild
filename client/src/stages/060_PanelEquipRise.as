@@ -15,8 +15,6 @@ package com.meng52.game.ui.panel
    import com.meng52.net.SendServiceAMFFun;
    import com.meng52.net.SendAndSelect;
    import com.meng52.events.NetEvent;
-   import flash.utils.setTimeout;
-   import flash.utils.clearTimeout;
    import com.meng52.sound.SoundManager;
    import com.meng52.utils.StarlingTools;
    import com.meng52.utils.Tools;
@@ -59,7 +57,6 @@ package com.meng52.game.ui.panel
       
       protected var mSpr_:Sprite;
       
-      protected var mClip_pause:Number;
       
       protected var mJuggler_upLv:Juggler;
       
@@ -88,7 +85,6 @@ package com.meng52.game.ui.panel
       private var _riseBatchRemaining:int = 0;
       private var riseBefore:Object;
       private var riseInFlight:Boolean = false;
-      private var riseDelay:uint = 0;
       
       private const MBTN_TO:String = "mbtn_to";
       
@@ -145,13 +141,11 @@ package com.meng52.game.ui.panel
       {
          GlobalData.$mEventDispatcher.removeEventListener("profile_state_sync",onProfileStateSync);
          SendAndSelect.$SendServiceAMFDispatcher.removeEventListener("error_broadcast",onRiseError);
-         clearTimeout(riseDelay);
          riseInFlight = false;
          riseBefore = null;
          removeEventListener("enterFrame",onENTER_FRAME_clip);
          _btn_status = false;
          _riseBatchRemaining = 0;
-         GlobalData.$mGameClassObject.touchable = true;
          if(mParticleSystem)
          {
             mParticleSystem.stop();
@@ -214,6 +208,7 @@ package com.meng52.game.ui.panel
          mImg9_new = null;
          mBox_dataUp = null;
          mBox_equip = null;
+         mBox_data = null;
          mJuggler_upLv = null;
          mSpr_ = null;
          GlobalData.$tempEquipCurrSelected = "";
@@ -380,23 +375,10 @@ package com.meng52.game.ui.panel
          if(mJuggler_upLv)
          {
             mJuggler_upLv.advanceTime(param1.passedTime);
-            if(mSpr_)
-            {
-               GlobalData.$mGameClassObject.touchable = false;
-               if(!mSpr_.stage)
-               {
-                  mClip_pause += 1;
-                  if(mClip_pause > 5)
-                  {
-                     mSpr_ = null;
-                     GlobalData.$mGameClassObject.touchable = true;
-                     mClip_pause = 0;
-                  }
-               }
-            }
+            if(mSpr_ && !mSpr_.stage) mSpr_ = null;
          }
       }
-      
+
       private function updateAttUIs(param1:Boolean = false, param2:int = 0, param3:int = 1) : void
       {
          var _type:int;
@@ -407,12 +389,12 @@ package com.meng52.game.ui.panel
          var _onlyClear:Boolean = param1;
          var _upLvGrade:int = param2;
          var _lvTimes:int = param3;
-         if(mBox_data)
+         if(mBox_data && (_onlyClear || mImg9_base == null || mBox_data.name == "missingEquipment" || GlobalData.$userData.my_equips[GlobalData.$tempEquipCurrSelected] == null))
          {
             StarlingTools.removeChildrenClear(mBox_data);
             mBox_data.removeFromParent(true);
+            mBox_data = null;
          }
-         mBox_data = null;
          if(mBox_dataUp)
          {
             StarlingTools.removeChildrenClear(mBox_dataUp);
@@ -425,11 +407,16 @@ package com.meng52.game.ui.panel
             {
                return;
             }
-            mBox_data = getAttBase(GlobalData.$tempEquipCurrSelected);
-            mBox_data.touchable = false;
-            mBox_data.x = mImg9_base.x + 50;
-            mBox_data.y = mImg9_base.y + 50;
-            mBox_equip.addChild(mBox_data);
+            _data = GlobalData.$userData.my_equips[GlobalData.$tempEquipCurrSelected];
+            _equip = _data ? new Equip(GlobalData.$tempEquipCurrSelected,_data) : null;
+            mBox_data = getAttBase(GlobalData.$tempEquipCurrSelected,false,1,mBox_data,mStatus_up ? null : _equip);
+            if(!mBox_data.parent)
+            {
+               mBox_data.touchable = false;
+               mBox_data.x = mImg9_base.x + 50;
+               mBox_data.y = mImg9_base.y + 50;
+               mBox_equip.addChild(mBox_data);
+            }
             if(mCurr_lv < Math.min(200,GlobalFunction.getEquipRiseMaxLv()) && mStatus_up)
             {
                tweenComplete = function():void
@@ -437,7 +424,6 @@ package com.meng52.game.ui.panel
                   mStatus_up = false;
                   riseBefore = null;
                   updateAttUIs();
-                  GlobalData.$mGameClassObject.touchable = true;
                   GuideMaster.getOnlyExample().checkGuide("M4_2",checkGuide);
                };
                mBox_dataUp = getAttBase(GlobalData.$tempEquipCurrSelected,true,_lvTimes);
@@ -447,13 +433,8 @@ package com.meng52.game.ui.panel
                mBox_equip.addChild(mBox_dataUp);
                mBox_dataUp.pivotX = 30;
                mBox_dataUp.alpha = 0;
-               if(!_btn_status)
-               {
-                  GlobalData.$mGameClassObject.touchable = false;
-               }
                if(_upLvGrade > 0)
                {
-                  mClip_pause = 0;
                   if(mSpr_ && mJuggler_upLv)
                   {
                      mSpr_.removeFromParent(true);
@@ -470,10 +451,8 @@ package com.meng52.game.ui.panel
                   "pivotX":0
                });
             }
-            _data = GlobalData.$userData.my_equips[GlobalData.$tempEquipCurrSelected];
-            if(_data != null)
+            if(_equip != null)
             {
-               _equip = new Equip(GlobalData.$tempEquipCurrSelected,_data);
                mPrice_num = _equip.getRiseGold();
                mCurr_lv = _equip.lv;
                if(_mTxt_currentCoin)
@@ -498,8 +477,6 @@ package com.meng52.game.ui.panel
       
       private function stopRiseBatch() : void
       {
-         clearTimeout(riseDelay);
-         riseDelay = 0;
          _btn_status = false;
          _riseBatchRemaining = 0;
          chengeStutes(true);
@@ -539,7 +516,8 @@ package com.meng52.game.ui.panel
             GlobalFunction.popError(GlobalLanguageStr.getLanguageStr(10023),false,"A_6999_3");
             return;
          }
-         riseBefore = Tools.clone(data);
+         // A committed sync replaces the row, leaving this preview intact.
+         riseBefore = data;
          riseInFlight = true;
          if(maximum)
          {
@@ -560,7 +538,7 @@ package com.meng52.game.ui.panel
             stopRiseBatch();
             return;
          }
-         if(riseInFlight) return;
+         if(riseInFlight || SendAndSelect.checkRepeat("user.equip_rise","") || SendAndSelect.checkRepeat("user.equip_rise_max","")) return;
          if(button.name == "mbtn_risebyonce")
          {
             _btn_status = true;
@@ -583,7 +561,6 @@ package com.meng52.game.ui.panel
 
       private function continueRiseBatch() : void
       {
-         riseDelay = 0;
          if(stage == null || !_btn_status) return;
          if(_riseBatchRemaining <= 0) { stopRiseBatch(); return; }
          send_rise_fun();
@@ -591,10 +568,15 @@ package com.meng52.game.ui.panel
 
       private function re_equip_rise(reply:Object) : void
       {
-         if(stage == null || reply == null || reply.params == null || reply.params.eqid != GlobalData.$tempEquipCurrSelected) return;
+         if(stage == null || !riseInFlight) return;
          riseInFlight = false;
          riseBefore = null;
          mStatus_up = false;
+         if(reply == null || reply.params == null || reply.params.eqid != GlobalData.$tempEquipCurrSelected)
+         {
+            stopRiseBatch();
+            return;
+         }
          var current:Object = GlobalData.$userData.my_equips[reply.params.eqid];
          if(GlobalFunction.isMalformedProfileReceipt(reply) || !GlobalFunction.didApplyProfileStateSync(reply) || !(reply.data is Array) || current == null)
          {
@@ -604,32 +586,48 @@ package com.meng52.game.ui.panel
          }
          var gained:int = int(reply.data[0]) - int(reply.params.lv);
          if(_btn_status && _riseBatchRemaining > 0) _riseBatchRemaining--;
-         // Receipt completion drives the batch. Rendering may pause or lose a
-         // tween on mobile without leaving the transaction marked as pending.
-         if(_btn_status)
-         {
-            if(int(current.lv) >= Math.min(200,GlobalFunction.getEquipRiseMaxLv()) || _riseBatchRemaining <= 0) stopRiseBatch();
-            else riseDelay = setTimeout(continueRiseBatch,150);
-         }
+         if(_btn_status && (int(current.lv) >= Math.min(200,GlobalFunction.getEquipRiseMaxLv()) || _riseBatchRemaining <= 0))
+            stopRiseBatch();
+         // State sync already updated gold and team power. Chain the next
+         // request after this receipt, independent of visual effect timing.
          updateAttUIs();
-         GlobalData.$mGameClassObject.touchable = true;
-         var top:Object = GlobalData.$mGameClassObject.mLayoutUITop;
-         if(top && top.mPanelTopMain) top.mPanelTopMain.updateGold();
-         GlobalData.$tempTeamPowerTemp = GlobalFunction.getSquadPower(GlobalData.activeSquad());
-         if(reply.data.length == 4) GlobalFunction.popToast("强化完成，连升 "+gained+" 级");
-         else if(gained > 1) LayoutUIAnimation.getOnlyExample().popWords("强化暴击：提升" + gained + "级",2,GlobalData.$mStageHeight * 0.38);
-         SoundManager.getOnlyExample().playSound("E_9008");
-         if(stage && mCurrEquip)
+         try
          {
-            var bounds:Rectangle = mCurrEquip.getBounds(stage);
-            LayoutUIAnimation.getOnlyExample().popEffect({"id":"e016","x":bounds.x + 51,"y":bounds.y + 51,"sc":2,"rate":5});
+            if(reply.data.length == 4) GlobalFunction.popToast("强化完成，连升 "+gained+" 级");
+            else if(gained > 1) LayoutUIAnimation.getOnlyExample().popWords("强化暴击：提升" + gained + "级",2,GlobalData.$mStageHeight * 0.38);
+            SoundManager.getOnlyExample().playSound("E_9008");
+            if(stage && mCurrEquip)
+            {
+               var bounds:Rectangle = mCurrEquip.getBounds(stage);
+               LayoutUIAnimation.getOnlyExample().popEffect({"id":"e016","x":bounds.x + 51,"y":bounds.y + 51,"sc":2,"rate":5});
+            }
+            GuideTools.doModuleGuide("4",20);
          }
-         GuideTools.doModuleGuide("4",20);
+         finally
+         {
+            if(reply.params.eqid == GlobalData.$tempEquipCurrSelected) continueRiseBatch();
+            else stopRiseBatch();
+         }
       }
 
-      public function getAttBase(param1:String, param2:Boolean = false, param3:int = 1) : Sprite
+      // Keep the display objects alive across repeated upgrades. Preview
+      // rows have their own container and never share the base labels.
+      private function riseLabel(box:Sprite, index:int, value:String, color:uint, width:int) : TextField
+      {
+         var label:TextField = index < box.numChildren ? box.getChildAt(index) as TextField : null;
+         if(label == null)
+         {
+            label = GlobalTextStyle.getTextField(value,20,color,"left",width,46);
+            box.addChild(label);
+         }
+         else if(label.text != value) label.text = value;
+         return label;
+      }
+
+      public function getAttBase(param1:String, param2:Boolean = false, param3:int = 1, reuse:Sprite = null, current:Equip = null) : Sprite
       {
          var _tNo1:TextField;
+         var row:int = 0;
          var _equip:Equip;
          var _equipLv:int;
          var _tName:TextField;
@@ -657,10 +655,9 @@ package com.meng52.game.ui.panel
                }
                _loc6_ = _isUp ? param2.toString() : GlobalLanguageStr.getLanguageStr(param1) + (param3 ? " " : " +") + param2;
                _loc5_ = uint(param4 && !_isUp ? 65484 : _color);
-               _loc8_ = GlobalTextStyle.getTextField(_loc6_,20,!_isUp ? 16777215 : 65280,"left",_txtW,46);
+               _loc8_ = riseLabel(_box,row++,_loc6_,!_isUp ? 16777215 : 65280,_txtW);
                _loc8_.y = _attY + 20;
                _attY += _txtGap;
-               _box.addChild(_loc8_);
                createUpIcon(_loc8_);
             }
          };
@@ -673,10 +670,11 @@ package com.meng52.game.ui.panel
                _loc2_.x = param1.x - _loc2_.width - 10;
                _loc2_.y = param1.y + 2;
                _box.addChild(_loc2_);
+               row++;
             }
          };
-         var _box:Sprite = new Sprite();
          var _equipData:Object = !_isUp && mStatus_up && riseBefore != null ? riseBefore : GlobalData.$userData.my_equips[_eid];
+         var _box:Sprite = reuse && !_isUp ? reuse : new Sprite();
          var _txtGap:int = 34;
          var _txtW:int = GlobalData.$mStageWidth * 0.5;
          var _color:uint = _isUp ? 52275 : 16777215;
@@ -684,28 +682,27 @@ package com.meng52.game.ui.panel
          var _h_txt_h:Number = 46;
          if(_equipData == null)
          {
+            _box.name = "missingEquipment";
             _tNo1 = GlobalTextStyle.getTextField(GlobalLanguageStr.getLanguageStr(90084),24,_color,"left",_txtW,_h_txt_h);
             _tNo1.y = -29 - 20;
             _box.addChild(_tNo1);
             return _box;
          }
-         _equip = new Equip(_eid,_equipData);
+         _equip = current ? current : new Equip(_eid,_equipData);
          _equipLv = int(_equip.lv);
          if(!_isUp)
          {
-            _tName = GlobalTextStyle.getTextField(_equip.equipData.name,20,_color,"left",_txtW,_h_txt_h);
+            _tName = riseLabel(_box,row++,_equip.equipData.name,_color,_txtW);
             _tName.x = 65;
             _tName.y = -170;
-            _box.addChild(_tName);
             _attY = 5;
          }
          else
          {
             _attY = 5;
          }
-         _tLv = GlobalTextStyle.getTextField(GlobalLanguageStr.getLanguageStr(20079,_isUp ? _equipLv : _equip.lv),20,_color,"left",_txtW,_h_txt_h);
+         _tLv = riseLabel(_box,row++,GlobalLanguageStr.getLanguageStr(20079,_equipLv),_color,_txtW);
          _tLv.y = _attY - 20;
-         _box.addChild(_tLv);
          createUpIcon(_tLv);
          _attY = _tLv.y + _txtGap;
          createAttTxt(98140,_equip.getHpMax(_equipLv));
@@ -740,6 +737,7 @@ package com.meng52.game.ui.panel
          {
             createAttTxt(20273,_equip.getPoteNow(_equipLv),true,true);
          }
+         while(_box.numChildren > row) _box.removeChildAt(_box.numChildren - 1,true);
          return _box;
       }
    }

@@ -297,7 +297,7 @@ class NpcCultivator:
                 "attrs": {"team_num": 0, "dn": dn, "guild_graduate_skill": guild, "friend_len": 30},
                 "records": {"help_suids": {}, "help_fuids": {}}}
 
-    def units(self, profile: dict, *, scope: str, lines=None) -> list[dict]:
+    def units(self, profile: dict, *, scope: str, lines=None, lineup_bonds=None) -> list[dict]:
         """Serialize the NPC lineup through the player team path."""
         team = profile["team"][0]
         lines = lines or profile.get("lines") or [slot % 3 for slot in range(6)]
@@ -305,7 +305,7 @@ class NpcCultivator:
                      for slot, iid in enumerate(team)]
 
         def attributes(owner, iid):
-            return self.roster.battle_attributes(owner, iid, scope=scope)
+            return self.roster.battle_attributes(owner, iid, scope=scope, lineup_bonds=lineup_bonds)
 
         units = serialize_player_team(self.cfg, profile, 0, submitted, attributes)
         if scope == "arenaEnemy":
@@ -321,6 +321,9 @@ class NpcCultivator:
     def fit(self, aids, template, target_power, power_fn, seed, *, uid, name, scope, lines=None):
         """Find the cultivation progress whose real power is closest to target."""
         cache = {}
+        # Only cultivation varies within a fit. Hero IDs, quality and DN
+        # members are fixed. Never share these bonds with another lineup.
+        lineup_bonds = {}
         previous_profile = None
         previous_result = None
 
@@ -333,7 +336,7 @@ class NpcCultivator:
                 # same team on adjacent bisection steps. Keep the progress
                 # from this step for the recipe, even on a power cache hit.
                 if profile != previous_profile:
-                    units = self.units(profile, scope=scope, lines=lines)
+                    units = self.units(profile, scope=scope, lines=lines, lineup_bonds=lineup_bonds)
                     previous_result = (power_fn(units), units)
                     previous_profile = profile
                 power, units = previous_result

@@ -90,9 +90,12 @@ def base_unit(config, aid, level=1, slv=1, line=0, pos=0.2, leader=False, team=1
     # opposite side, exactly as Avatar.goFight(team, ..., posPer) does.
     pos_per = max(0.0, min(1.0, float(pos)))
     native_pos = round(line_pos * (1 - pos_per if int(team) == 1 else pos_per))
-    skill = _native_skill_snapshot(config, pl[10] if len(pl) > 10 else None, slv)
-    leader_skill = _native_skill_snapshot(config, pl[11] if len(pl) > 11 else None) if leader else None
-    skill_b = _native_skill_snapshot(config, pl[13] if len(pl) > 13 else None)
+    # Roster projections already carry the final skills (including explicit
+    # None). Do not construct deep copies that the overrides discard below.
+    supplied = overrides or {}
+    skill = None if "skill" in supplied else _native_skill_snapshot(config, pl[10] if len(pl) > 10 else None, slv)
+    leader_skill = _native_skill_snapshot(config, pl[11] if len(pl) > 11 else None) if leader and "leader_skill" not in supplied else None
+    skill_b = None if "skillB" in supplied else _native_skill_snapshot(config, pl[13] if len(pl) > 13 else None)
     result = {"aid":str(aid),"ap":stats["attack"],"morph":0,"buffs":{},"de_ma":stats["magic_defense"],"de_ph":stats["physical_defense"],"hp":stats["health"],"hp_max":stats["health"],"isme":team==1,"leader":1 if leader else 0,"line":int(line),"lv":level,"new_4attrs":{"hit":0,"flee":0,"crit":0,"tough":0},"pos":native_pos,"slv":int(slv),"tpl":[int(tl[i]) if len(tl)>i else 0 for i in range(3)]+[int(pl[8]) if len(pl)>8 else 0,int(pl[9]) if len(pl)>9 else 0],"talent":None,"skill":skill,"leader_skill":leader_skill,"book_skill":None,"skillB":skill_b,"skill_diff":_to_int(avatar.get("skill_diff", 0)),"modUnitType":avatar.get("modUnitType","hero")}
     for key in ("critRateMultiplier104", "critDamageMultiplier104"):
         if key in avatar:

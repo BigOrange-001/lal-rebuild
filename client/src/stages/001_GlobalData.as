@@ -1059,6 +1059,70 @@ package com.meng52.game.global
       private static var $profileSyncRevision:Number = -1;
       private static var $profileSyncAppliedEnvelope:Object = null;
 
+      // Retain the last server fields separately from the mutable UI. The
+      // inventory and equipment panels edit objects and split off relic slots.
+      private static var profileFields:Object = null;
+
+      public static function clientProfileRevision(uid:String) : Number
+      {
+         return profileFields && uid == $profileSyncUid && $userData && String($userData.uid) == uid ? $profileSyncRevision : -1;
+      }
+
+      private static function expandProfileDelta(sync:Object) : Boolean
+      {
+         if(!profileFields || sync.base_revision !== $profileSyncRevision || sync.profile != null) return false;
+         var profile:Object = {};
+         var key:String;
+         for(key in profileFields)
+         {
+            if(sync.changes.hasOwnProperty(key) || sync.removed.indexOf(key) >= 0) continue;
+            var bytes:ByteArray = profileFields[key];
+            bytes.position = 0;
+            profile[key] = bytes.readObject();
+         }
+         for(key in sync.patches)
+         {
+            var patch:Object = sync.patches[key];
+            if(!profile[key] || !patch || !patch.rows || !(patch.deleted is Array)) return false;
+            var iid:String;
+            for each(iid in patch.deleted) delete profile[key][iid];
+            for(iid in patch.rows) profile[key][iid] = patch.rows[iid];
+            sync.changes[key] = profile[key];
+         }
+         for(key in sync.changes) profile[key] = sync.changes[key];
+         sync.profile = profile;
+         sync.expanded = true;
+         return true;
+      }
+
+      private static function rememberProfileFields(sync:Object) : void
+      {
+         var delta:Boolean = sync.hasOwnProperty("base_revision");
+         var fields:Object = {};
+         var powerKeys:Array = ["avatars","my_equips","team","attrs","as_equips","squad_equips","abyss_relics","mod_state","lv","vip_lv","association"];
+         sync.rosterChanged = !delta || sync.changes.hasOwnProperty("avatars");
+         sync.powerChanged = !delta;
+         if(delta)
+         {
+            for each(var name:String in powerKeys)
+            {
+               if(sync.changes.hasOwnProperty(name) || sync.removed.indexOf(name) >= 0) sync.powerChanged = true;
+            }
+         }
+         for(var key:String in sync.profile)
+         {
+            if(delta && !sync.changes.hasOwnProperty(key))
+            {
+               fields[key] = profileFields[key];
+               continue;
+            }
+            var bytes:ByteArray = new ByteArray();
+            bytes.writeObject(sync.profile[key]);
+            fields[key] = bytes;
+         }
+         profileFields = fields;
+      }
+
       public static function isValidProfileSyncEnvelope(param1:Object, param2:String = null) : Boolean
       {
          var _profile:Object = param1 == null ? null : param1.profile;
@@ -1074,13 +1138,25 @@ package com.meng52.game.global
             }
             _expectedUid = String($userData.uid);
          }
-         if(param1 == null || param1.uid == null || _profile == null || _profile.uid == null
-            || String(param1.uid) != _expectedUid || String(_profile.uid) != String(param1.uid)
+         if(param1 == null || param1.uid == null || String(param1.uid) != _expectedUid
             || (!(_revisionValue is int) && !(_revisionValue is uint) && !(_revisionValue is Number))
             || isNaN(_revision) || !isFinite(_revision) || _revision < 0 || _revision != Math.floor(_revision))
          {
             return false;
          }
+         if(param1.unchanged === true || param1.hasOwnProperty("base_revision"))
+         {
+            // Login always needs a complete snapshot. Late receipts can
+            // complete their callbacks but must never rewind the active save.
+            if(param2 != null || _expectedUid != $profileSyncUid) return false;
+            if(param1.unchanged === true) return _profile == null && _revision <= $profileSyncRevision;
+            if(!param1.changes || !param1.patches || !(param1.removed is Array) ||
+               !(param1.base_revision is Number) || !(param1.base_revision >= 0 && param1.base_revision < _revision)) return false;
+            if(_revision <= $profileSyncRevision) return true;
+            if(param1.expanded !== true && !expandProfileDelta(param1)) return false;
+            _profile = param1.profile;
+         }
+         if(!_profile || String(_profile.uid) != _expectedUid) return false;
          for each(var _field:String in _required)
          {
             if(!_profile.hasOwnProperty(_field))
@@ -1094,6 +1170,7 @@ package com.meng52.game.global
       public static function seedProfileSync(param1:Object) : void
       {
          $profileSyncAppliedEnvelope = null;
+         profileFields = null;
          // Login may switch accounts (or re-enter the same account). Never
          // carry a previous user's temporary exploration formation selection.
          $explorationArmyTeam = {};
@@ -1120,6 +1197,9 @@ package com.meng52.game.global
             return false;
          }
 
+         _profile = param1.profile;
+         if(param1.delta_ready === true || param1.hasOwnProperty("base_revision")) rememberProfileFields(param1);
+         else profileFields = null;
          // This is the explicit persisted-profile projection. Do not replace
          // $userData: keys owned by the client (for example GameMap/BMtype),
          // mail counters, sessionid, and panel temp state are not in this list.

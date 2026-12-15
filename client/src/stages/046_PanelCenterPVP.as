@@ -872,7 +872,7 @@ package com.meng52.game.ui.screen
          if(_loc3_ || param1)
          {
             arenaRankTarget105 = this;
-            SendServiceAMFFun.send_user_get_rank_list(receiveArenaRankList105);
+            SendServiceAMFFun.send_user_get_rank_list(receiveArenaRankList105,{include_raids:true});
          }
          else
          {
@@ -914,7 +914,8 @@ package com.meng52.game.ui.screen
             this.addList();
             if(shareModal104) addChild(shareModal104);
             if(raidModal105) addChild(raidModal105);
-            loadRaids105();
+            if(mPVP_list.length > 7 && mPVP_list[7]) receiveRaids105({return_code:0,data:mPVP_list[7]});
+            else loadRaids105();
          }
       }
       
@@ -2439,36 +2440,38 @@ package com.meng52.game.ui.screen
       private function loadRaids105() : void
       {
          if(!stage || !mTabBar || mTabBar.selectedIndex!=1) return;
-         SendAndSelect.sendAndSelectService("user.get_arena_raids",{},function(reply:Object):void
+         SendAndSelect.sendAndSelectService("user.get_arena_raids",{},receiveRaids105);
+      }
+
+      private function receiveRaids105(reply:Object) : void
+      {
+         if(!stage || !mTabBar || mTabBar.selectedIndex!=1 || !reply || reply.return_code!=0) return;
+         raidRows105=reply.data.raids as Array;
+         if(raidRows105==null) raidRows105=[];
+         if(raidButton105)
          {
-            if(!stage || !mTabBar || mTabBar.selectedIndex!=1 || !reply || reply.return_code!=0) return;
-            raidRows105=reply.data.raids as Array;
-            if(raidRows105==null) raidRows105=[];
-            if(raidButton105)
+            raidButton105.text=raidRows105.length>1?"对手来袭 "+raidRows105.length:"对手来袭";
+            raidButton105.visible=raidRows105.length>0;
+            layoutArenaControls105();
+         }
+         var log:Array=reply.data.log as Array;
+         if(log && log.length)
+         {
+            var last:Object=log[0];
+            var key:String=last.name+"|"+last.result+"|"+last.old_rank+"|"+last.new_rank+"|"+last.attempt;
+            if(seenRaidLog105!=null && key!=seenRaidLog105)
             {
-               raidButton105.text=raidRows105.length>1?"对手来袭 "+raidRows105.length:"对手来袭";
-               raidButton105.visible=raidRows105.length>0;
-               layoutArenaControls105();
+               if(last.result=="defended") GlobalFunction.popToast("防守成功：击退 "+last.name+"，保住第"+int(last.new_rank)+"名","success");
+               else if(last.result=="lost") GlobalFunction.popToast("防守失败："+last.name+" 夺走名次，你降至第"+int(last.new_rank)+"名","info");
             }
-            var log:Array=reply.data.log as Array;
-            if(log && log.length)
-            {
-               var last:Object=log[0];
-               var key:String=last.name+"|"+last.result+"|"+last.old_rank+"|"+last.new_rank+"|"+last.attempt;
-               if(seenRaidLog105!=null && key!=seenRaidLog105)
-               {
-                  if(last.result=="defended") GlobalFunction.popToast("防守成功：击退 "+last.name+"，保住第"+int(last.new_rank)+"名","success");
-                  else if(last.result=="lost") GlobalFunction.popToast("防守失败："+last.name+" 夺走名次，你降至第"+int(last.new_rank)+"名","info");
-               }
-               seenRaidLog105=key;
-            }
-            else if(seenRaidLog105==null) seenRaidLog105="";
-            if(raidRows105.length && !raidModal105 && !shareModal104 && !shownRaids105[raidRows105[0].raid_id])
-            {
-               shownRaids105[raidRows105[0].raid_id]=true;
-               showRaid105(raidRows105[0]);
-            }
-         });
+            seenRaidLog105=key;
+         }
+         else if(seenRaidLog105==null) seenRaidLog105="";
+         if(raidRows105.length && !raidModal105 && !shareModal104 && !shownRaids105[raidRows105[0].raid_id])
+         {
+            shownRaids105[raidRows105[0].raid_id]=true;
+            showRaid105(raidRows105[0]);
+         }
       }
 
       private function showRaid105(row:Object) : void

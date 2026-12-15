@@ -392,8 +392,11 @@ package com.meng52.game.ui.panel
                }
             }
          }
-         GlobalData.$mGameClassObject.mLayoutUITop.mPanelTopMain.updateGold();
-         GlobalData.$tempTeamPowerTemp = GlobalFunction.getTeamPower(GlobalData.$userData.team[0]);
+         if(!GlobalFunction.isVersionedProfileReceipt(param1))
+         {
+            GlobalData.$mGameClassObject.mLayoutUITop.mPanelTopMain.updateGold();
+            GlobalData.$tempTeamPowerTemp = GlobalFunction.getTeamPower(GlobalData.$userData.team[0]);
+         }
          if(this.stage && GlobalData.$tempEquipCurrSelected == param3)
          {
             sanitizeBookFood();

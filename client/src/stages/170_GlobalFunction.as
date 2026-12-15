@@ -4922,7 +4922,7 @@ package com.meng52.game.global
          }
       }
 
-      private static function refreshProfileTopBar() : void
+      private static function refreshProfileTopBar(changes:Object = null) : void
       {
          var _game:Object = GlobalData.$mGameClassObject;
          var _layout:Object = null;
@@ -4941,12 +4941,14 @@ package com.meng52.game.global
          {
             return;
          }
-         _top.updateGold();
-         _top.updateCoin(0);
-         _top.updateEn(GlobalData.$userData.attrs.energy_extra as Date);
-         _top.updateExp(GlobalData.$userData.lv,GlobalData.$userData.exp);
-         _top.updateFragmentEn(GlobalData.$userData.attrs.fragment_energy);
-         _top.updateVip();
+         if(!changes || changes.hasOwnProperty("gold")) _top.updateGold();
+         if(!changes || changes.hasOwnProperty("coin")) _top.updateCoin(0);
+         var level:Boolean = !changes || changes.hasOwnProperty("lv");
+         var energy:Boolean = level || changes.hasOwnProperty("attrs");
+         if(energy || changes.hasOwnProperty("energy")) _top.updateEn(GlobalData.$userData.attrs.energy_extra as Date);
+         if(level || changes.hasOwnProperty("exp")) _top.updateExp(GlobalData.$userData.lv,GlobalData.$userData.exp);
+         if(energy || changes.hasOwnProperty("fragment_energy")) _top.updateFragmentEn(GlobalData.$userData.attrs.fragment_energy);
+         if(energy || changes.hasOwnProperty("vip_lv") || changes.hasOwnProperty("vip_exp") || changes.hasOwnProperty("vip_time")) _top.updateVip();
       }
 
       public static function refreshOwnedTeamPower() : void
@@ -4964,11 +4966,11 @@ package com.meng52.game.global
          {
             return false;
          }
-         GlobalData.$userData_avatarNum = GlobalData.rosterSlotCount();
+         if(param1.rosterChanged !== false) GlobalData.$userData_avatarNum = GlobalData.rosterSlotCount();
          // A rendered panel is a projection of a committed snapshot. Its
          // failure cannot turn an accepted gameplay operation into a retry.
-         try { refreshProfileTopBar(); } catch(topError:Error) { trace("profile top bar refresh: "+topError.message); }
-         try { refreshOwnedTeamPower(); } catch(powerError:Error) { trace("profile team power refresh: "+powerError.message); }
+         try { refreshProfileTopBar(param1.changes); } catch(topError:Error) { trace("profile top bar refresh: "+topError.message); }
+         try { if(param1.powerChanged !== false) refreshOwnedTeamPower(); } catch(powerError:Error) { trace("profile team power refresh: "+powerError.message); }
          if(GlobalData.$mEventDispatcher != null)
          {
             try { GlobalData.$mEventDispatcher.dispatchEventWith("profile_state_sync"); }

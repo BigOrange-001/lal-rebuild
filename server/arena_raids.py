@@ -139,17 +139,19 @@ class ArenaRaids:
                 "attempt": raid["attempt"], "bonds": raid.get("bonds", []),
                 "data_base": None, "expires": {"$date": raid["expires"]}}
 
+    def listing(self, profile, state):
+        rows = []
+        for raid in state["queue"]:
+            row = self._public(raid)
+            row["data_base"] = self.comp._compact(raid["units"])
+            rows.append(row)
+        return {"raids": rows, "log": copy.deepcopy(state["log"][:LOG_LIMIT]),
+                "rank": self.comp._rank(profile), "top_rank": RAID_TOP_RANK}
+
     def list(self, uid):
         def change(profile):
             self.comp._ensure_opponents(profile, uid)
-            state = self.tick(profile, uid)
-            rows = []
-            for raid in state["queue"]:
-                row = self._public(raid)
-                row["data_base"] = self.comp._compact(raid["units"])
-                rows.append(row)
-            return profile, {"raids": rows, "log": copy.deepcopy(state["log"][:LOG_LIMIT]),
-                             "rank": self.comp._rank(profile), "top_rank": RAID_TOP_RANK}
+            return profile, self.listing(profile, self.tick(profile, uid))
         return self.comp.store.atomic_update(uid, change)[0]
 
     def start(self, uid, params):

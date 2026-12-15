@@ -14,6 +14,7 @@ from battle_engine import _native_skill_snapshot
 from gameplay_competition import GameplayCompetition
 from gameplay_roster import GameplayRosterEquipment
 from player_store import GameplayFault, PlayerStore
+from squad_roster import active_squad, mirror_equipment
 
 
 class ArenaOpponentsTest(unittest.TestCase):
@@ -258,7 +259,7 @@ class ArenaOpponentsTest(unittest.TestCase):
                 "eid": "E_1001_6", "lv": 125, "halo": {"lv": 5, "exp": 0},
                 "magic": [10, 10, 10, 10], "symp": -1,
             }
-            profile["as_equips"][0] = ["arena-eq"]
+            profile["squad_equips"][active_squad(profile)][0][0] = "arena-eq"
             profile["attrs"]["dn"] = {"1": [35, bound_id, [99, 0, 0, 0, 0, 2]]}
             profile["attrs"]["guild_graduate_skill"] = {
                 "guild_attack": 1, "guild_health": 1, "guild_guard": 1,
@@ -294,7 +295,8 @@ class ArenaOpponentsTest(unittest.TestCase):
                              int((without_dn[stat] + researched_dn_bonus[stat]) * 1.02))
 
         no_equipment = copy.deepcopy(no_dn)
-        no_equipment["as_equips"] = [[] for _ in range(6)]
+        no_equipment["squad_equips"][active_squad(no_equipment)][0][0] = None
+        mirror_equipment(no_equipment)
         without_equipment = roster(no_equipment, orange_id)
         self.assertGreater(without_dn["hp"], without_equipment["hp"])
         self.assertGreater(without_dn["ap"], without_equipment["ap"])

@@ -175,6 +175,10 @@ package com.meng52.net
          }
          var _loc8_:Object = param2 == null ? {} : param2;
          _loc8_["actionID"] = param5 == "" ? "a" + new Date().getTime().toString() + Math.floor(Math.random() * 1000000000).toString() : param5;
+         if(param1 == "user.inventory_lock" || param1 == "user.avatar_limit_break" || param1 == "user.equip_dress" ||
+            param1 == "user.swallow_avatar" || param1 == "user.avatar_quick_skill_max" ||
+            param1 == "user.avatar_quick_level_max" || param1.indexOf("user.team_preset_") == 0) _loc8_.receipt_only = true;
+         if(param1.indexOf("user.zhuabao_") == 0) _loc8_.omit_pool = true;
          if(param1 == "user.login")
          {
             $profileBootstrapActionID = String(_loc8_["actionID"]);
@@ -183,6 +187,10 @@ package com.meng52.net
          _loc6_["reFunction"] = param3;
          _loc6_["sendTime"] = new Date();
          _loc6_["sendMethod"] = param1;
+         // Equipment uses its own in-flight guard. Leave Stop available
+         // during a batch and don't release another request's loading mask.
+         _loc6_.background = (param1 == "user.get_friends" && _loc8_.include_mail_badge === true) ||
+            param1 == "user.equip_rise" || param1 == "user.equip_rise_max";
          _loc6_["params"] = _loc8_;
          $serviceData[_loc8_["actionID"]] = _loc6_;
          if(param1 != "sys.get_config")
@@ -214,7 +222,8 @@ package com.meng52.net
             "app_version":$appVersion,
             "cfg_version":$cfgVersion
             ,"mod_digest":GlobalData.$modDigest
-            ,"client_capabilities":["skill.native-template.v1","skill.native-template.103","asset.image.card-frame","skill.effect-sequence.v1","skill.events.v1","skill.events.filters104.v1","unit.summon.v1","profile.omit-arena-opponents.v1"]
+            ,"profile_revision":GlobalData.clientProfileRevision($uid)
+            ,"client_capabilities":["profile.delta.v1","skill.native-template.v1","skill.native-template.103","asset.image.card-frame","skill.effect-sequence.v1","skill.events.v1","skill.events.filters104.v1","unit.summon.v1","profile.omit-arena-opponents.v1"]
          },reCheckFun,reErrorCheckFun);
          Tools.toTrace("发送消息：" + param1);
          DebugManager.instance().debug("<font color=\"#00ff00\">Send >>> " + param1 + "  " + _loc8_["actionID"] + "</font>");
@@ -228,7 +237,7 @@ package com.meng52.net
             "method":param1,
             "nowLoading":(param2 ? (param2.nowLoading ? param2.nowLoading : null) : null)
          };
-         $SendServiceAMFDispatcher.dispatchEvent($sendNetEventObj);
+         if(!_loc6_.background) $SendServiceAMFDispatcher.dispatchEvent($sendNetEventObj);
          if(SendServiceAMFFun.ignoreList.indexOf(param1) >= 0)
          {
             return;
@@ -516,12 +525,16 @@ package com.meng52.net
                   "holdLoading":(param1["params"] ? (param1["params"].holdLoading ? param1["params"].holdLoading : false) : false),
                   "method":_loc7_
                };
-               $SendServiceAMFDispatcher.dispatchEvent($reNetEventObj);
+               if(!$serviceData[_loc3_].background) $SendServiceAMFDispatcher.dispatchEvent($reNetEventObj);
                if($serviceData[_loc3_]["reFunction"] is Function)
                {
                   if($serviceData[_loc3_]["reFunction"] != null)
                   {
-                     ($serviceData[_loc3_]["reFunction"] as Function).apply(null,[param1]);
+                     var callback:Function = $serviceData[_loc3_]["reFunction"] as Function;
+                     // A completed rise can synchronously schedule the next
+                     // step. Keep checkRepeat active until its state is applied.
+                     if(_loc7_ == "user.equip_rise") delete $serviceData[_loc3_];
+                     callback.apply(null,[param1]);
                   }
                }
             }
@@ -536,7 +549,16 @@ package com.meng52.net
          finally
          {
             delete $serviceData[_loc3_];
-            clearTimeOut();
+            var waiting:Boolean = false;
+            for(var pending:* in $serviceData)
+            {
+               if(SendServiceAMFFun.ignoreList.indexOf($serviceData[pending].sendMethod) < 0)
+               {
+                  waiting = true;
+                  break;
+               }
+            }
+            if(!waiting) clearTimeOut();
          }
       }
       

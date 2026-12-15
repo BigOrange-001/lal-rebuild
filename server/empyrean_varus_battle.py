@@ -111,6 +111,13 @@ def execute(battle, owner, kind, action):
 
 def turn_start(battle, owner):
     st = battle.state(owner)
+    # The generic turn selects a new lane only after turn-start effects.
+    # Match the client's forced victory transfer before releasing the arrow.
+    if owner['hp'] > 0 and st.get('empyrean_channel'):
+        lanes = {unit['line'] for unit in foes(battle, owner)}
+        if lanes and owner['line'] not in lanes:
+            destination = min(lanes, key=lambda line: (abs(line - owner['line']), line))
+            battle._reline(owner, destination, forced=True)
     power = st.pop('empyrean_channel', None)
     if owner['hp'] <= 0:
         return

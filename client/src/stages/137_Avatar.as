@@ -32267,6 +32267,16 @@ package com.meng52.game.module.avatar
          {
             return false;
          }
+         // Recover a missed victory transfer before the closed-lane turn consumes the arrow.
+         if(abilityState.empyreanChannel && _currentMap.winnerList[line] == team && !_currentMap.isEnd())
+         {
+            var supportLine:int = _currentMap.getNaerestFightLine(line);
+            if(supportLine < _currentMap.gameMapData.line)
+            {
+               reline(supportLine,-2147483648,0,0,0,true,.32);
+               GameMap.actionDelay += .32;
+            }
+         }
          _focusAliveList = _currentMap.getAliveList(otherTeam) as Vector.<Avatar>;
          if(manualFocusTarget && (manualFocusTarget.hp <= 0 || manualFocusTarget.team == team || !_focusAliveList || _focusAliveList.indexOf(manualFocusTarget) < 0))
          {
@@ -32929,7 +32939,14 @@ package com.meng52.game.module.avatar
 
       public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false, glideTime:Number = 0, throughFront:Boolean = false) : void
       {
-         if(abilityState && (abilityState.sixTurret105 || !forced && abilityState.empyreanChannel)) return;
+         if(abilityState && abilityState.sixTurret105) return;
+         if(!forced && abilityState && abilityState.empyreanChannel)
+         {
+            // Older map stages omit the forced argument on victory transfers.
+            var map:GameMap = GameMap.currentMap;
+            if(!map || map.winnerList[line] != team || param2 != -2147483648 || map.isEnd(param1)) return;
+            forced = true;
+         }
          if(forced && abilityState.channel && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(forced && mundoPassive() && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(forced && param1==line && voliUnstoppable()) return;

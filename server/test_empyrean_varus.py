@@ -57,6 +57,20 @@ class EmpyreanVarusTest(unittest.TestCase):
         self.assertEqual(battle._get_de_ph(owner), armor)
         self.assertEqual(other['hp'], 10000)
 
+    def test_won_lane_transfers_before_pierce(self):
+        battle, owner = self.battle([0, 2, 1])
+        last, far, near = battle.b
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'skill'))
+        self.assertFalse(battle._reline(owner, 1))
+        battle._injured(last, 100000, 3, source=battle.a[1])
+        owner['_rooted'] = True
+        with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
+            battle.turn_start(owner)
+        self.assertEqual((owner['line'], owner['pos']), (1, battle._LINE_POS))
+        hit.assert_called_once_with(owner, near, 8, 1)
+        self.assertNotIn('empyrean_channel', battle.state(owner))
+        self.assertEqual(far['hp'], 10000)
+
     def test_new_mark_shortens_current_opening_preparation(self):
         battle, owner = self.battle([0])
         battle.max_rounds = 0

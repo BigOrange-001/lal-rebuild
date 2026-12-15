@@ -11,6 +11,7 @@ from gameplay_competition import GameplayCompetition
 from gameplay_social import (GameplaySocial, MAX_PENDING_REQUESTS, REQUEST_WINDOW_SECONDS,
                              IGNORE_COOLDOWN_WINDOWS)
 from player_store import PlayerStore
+from squad_roster import active_squad
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config/reconstruction/full-config.json"
 
@@ -47,7 +48,7 @@ class FriendNpcTest(unittest.TestCase):
                 "eid": "E_1001_6", "lv": gear_level, "halo": {"lv": 3, "exp": 0},
                 "magic": [20, 20, 20, 20], "symp": -1,
             }
-            profile["as_equips"][0] = ["friend-test-eq"]
+            profile["squad_equips"][active_squad(profile)][0][0] = "friend-test-eq"
             return profile, {}
         self.store.atomic_update(self.uid, change)
 

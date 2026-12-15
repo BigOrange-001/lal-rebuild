@@ -306,6 +306,7 @@ class Backend:
   self.clock=GameClock(database_path if database_path!=':memory:' else self.db)
   self.lock=threading.RLock()
   self.retry_cache={}
+  self._sync_base=None
   self.db.execute('CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY,salt TEXT NOT NULL,password_hash TEXT NOT NULL)')
   if 'spending_tier' not in {row[1] for row in self.db.execute('PRAGMA table_info(accounts)')}:
    self.db.execute("ALTER TABLE accounts ADD COLUMN spending_tier TEXT NOT NULL DEFAULT 'small'")
@@ -324,6 +325,58 @@ class Backend:
   self.mods=ModService(self.players,self.config,mods_root if mods_root is not None else default_mods)
  def password_hash(self,password,salt):
   return hashlib.pbkdf2_hmac('sha256',password.encode(),bytes.fromhex(salt),100000).hex()
+ def _profile_sync(self,uid,request,data):
+  # One detached projection for the active local session. The AMF responses
+  # get their own copy via native_dates. A lost reply, reconnect,
+  # context switch or midnight forces a new full projection.
+  method=request['method']
+  caps=request.get('client_capabilities')
+  caps=caps if isinstance(caps,list) else []
+  own_data=method in ('user.login','user.get','user.init_user','user.get_gift_msg') and isinstance(data,dict) and data.get('uid')==uid
+  if 'profile.delta.v1' not in caps:
+   snapshot=self.players.state_snapshot(uid)
+   if 'profile.omit-arena-opponents.v1' in caps:
+    omit_arena_opponents(snapshot['profile'])
+    if own_data:omit_arena_opponents(data)
+   return snapshot
+
+  if own_data:compact_profile(data)
+  store=self.players.context_for(uid)
+  login=method=='user.login'
+  session=data['sessionid'] if login else request.get('sessionid')
+  key=(uid,session,game_day(self.clock.now()),store)
+  previous=self._sync_base
+  base=request.get('profile_revision')
+  matched=(not login and previous is not None and previous[0]==key and
+           type(base) in (int,float) and base==previous[1])
+  if matched and store.state_revision(uid)==base:
+   return {'uid':uid,'revision':previous[1],'unchanged':True}
+
+  revision,profile=store.project_profile(uid)
+  compact_profile(profile)
+  snapshot={'uid':uid,'revision':revision}
+  if matched and revision>base:
+   old=previous[2]
+   changed={}
+   patches={}
+   for field,value in profile.items():
+    prior=old.get(field)
+    if field in old and type(value) is type(prior) and value==prior:continue
+    if field in ('avatars','my_equips','abyss_relics') and isinstance(prior,dict) and isinstance(value,dict):
+     rows={iid:row for iid,row in value.items() if iid not in prior or prior[iid]!=row}
+     deleted=list(prior.keys()-value.keys())
+     if len(rows)+len(deleted)<len(value):
+      patches[field]={'rows':rows,'deleted':deleted}
+      continue
+    changed[field]=value
+   snapshot.update(base_revision=previous[1],changes=native_dates(changed),
+                   patches=native_dates(patches),removed=list(old.keys()-profile.keys()))
+  else:
+   snapshot['profile']=native_dates(profile)
+   snapshot['delta_ready']=True
+  self._sync_base=(key,revision,profile)
+  return snapshot
+
  def call(self,request):
   if not isinstance(request,dict): raise RpcFault('InvalidRequest','RPC argument must be an object')
   method=request.get('method'); params=request.get('params')
@@ -405,15 +458,7 @@ class Backend:
      try:state_uid=self.players.authenticate(request)
      except GameplayFault:state_uid=None
     if state_uid is not None:
-     snapshot=self.players.state_snapshot(state_uid)
-     capabilities=request.get('client_capabilities')
-     if isinstance(capabilities,list) and 'profile.omit-arena-opponents.v1' in capabilities:
-      # Rank lists and battle starts supply their own opponent views. Only
-      # remove server NPC recipes from detached client profile projections.
-      omit_arena_opponents(snapshot['profile'])
-      if method in ('user.login','user.get','user.init_user','user.get_gift_msg') and isinstance(data,dict) and data.get('uid')==state_uid:
-       omit_arena_opponents(data)
-     reply['state_sync']=snapshot
+     reply['state_sync']=self._profile_sync(state_uid,request,data)
    if registration:
     if len(self.retry_cache)>=1000: self.retry_cache.pop(next(iter(self.retry_cache)))
     self.retry_cache[retry_key]=(time.monotonic(),reply)
@@ -435,6 +480,13 @@ class Backend:
     outgoing[response_uri]=remoting.Response({'code':error.code,'description':error.message,'actions':[]},status=remoting.STATUS_ERROR)
   context=ResponseContext() if outgoing.amfVersion==3 else None
   return remoting.encode(outgoing,strict=True,context=context).getvalue()
+
+def compact_profile(profile):
+ # Playback and current opponents have dedicated RPCs. Keep their full
+ # snapshots on disk, outside the frequently refreshed UI projection.
+ omit_arena_opponents(profile)
+ records=profile.get('records')
+ if isinstance(records,dict):records.pop('local_pvp_battle_reports',None)
 
 def omit_arena_opponents(profile):
  records=profile.get('records')

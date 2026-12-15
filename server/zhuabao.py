@@ -83,11 +83,12 @@ class Zhuabao:
    s["claimed"]={str(t):int(t in old) for t in MILESTONES};s["version"]=2
   s["count"]=s["total"]%300
   return s
- def info(self,p):
+ def info(self,p,include_pool=True):
   s=self.state(p);free=s["free_day"]!=game_day(self.store.clock.now())
-  return dict(count=s["count"],cycles=s["total"]//300,coin=p.get("coin",0),price=PRICE,ten_cost=draw_cost(10,free),free=free,milestones=[dict(tier=t,gift=g,claimed=s["count"]>=t and s["claimed"].get(str(t),0)>=s["total"]//300+int(s["count"]>=t),claimable=s["total"]//300+int(s["count"]>=t)>s["claimed"].get(str(t),0),pending=max(0,s["total"]//300+int(s["count"]>=t)-s["claimed"].get(str(t),0))) for t,g in MILESTONES.items()],pool=[dict(group=k,name=v["name"]) for k,rows in self.groups.items() for v in rows],summary=SUMMARY)
+  return dict(count=s["count"],cycles=s["total"]//300,coin=p.get("coin",0),price=PRICE,ten_cost=draw_cost(10,free),free=free,milestones=[dict(tier=t,gift=g,claimed=s["count"]>=t and s["claimed"].get(str(t),0)>=s["total"]//300+int(s["count"]>=t),claimable=s["total"]//300+int(s["count"]>=t)>s["claimed"].get(str(t),0),pending=max(0,s["total"]//300+int(s["count"]>=t)-s["claimed"].get(str(t),0))) for t,g in MILESTONES.items()],pool=[dict(group=k,name=v["name"]) for k,rows in self.groups.items() for v in rows] if include_pool else [],summary=SUMMARY)
  def dispatch(self,uid,method,params):
-  if method=="user.zhuabao_info":return self.info(copy.deepcopy(self.store.profile_raw(uid)))
+  include_pool=params.get("omit_pool") is not True
+  if method=="user.zhuabao_info":return self.info(self.store.profile_raw(uid),include_pool)
   action=params.get("actionID")
   if not isinstance(action,str) or not action:raise GameplayFault("InvalidRequest","缺少操作编号，请重新进入抓宝。")
   draw=method=="user.zhuabao_draw";n=params.get("num",1) if draw else params.get("tier")
@@ -108,5 +109,5 @@ class Zhuabao:
     if s["claimed"].get(str(n),0)>=available:raise GameplayFault("AlreadyClaimed","次数未达到或该奖励已经领取。")
     reward=self.milestone_reward(n)
     grant_reward(p,reward,{"cfg":self.cfg},allow_skin=True);s["claimed"][str(n)]=s["claimed"].get(str(n),0)+1
-   return p,dict(activity=self.info(p),awards=awards,gift=copy.deepcopy(reward))
+   return p,dict(activity=self.info(p,include_pool),awards=awards,gift=copy.deepcopy(reward))
   out,replayed=self.store.atomic_update(uid,mutate,method+":"+action,{"num" if draw else "tier":n});out["replayed"]=replayed;return out

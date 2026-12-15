@@ -214,10 +214,15 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
  def _settle_daily_rank(self,uid):
   # Settle at the first authenticated request of the new midnight-based day;
   # durable participation/mail markers make reconnects and retries idempotent.
+  today=game_day(self.clock.now())
+  key=(str(uid),today)
+  if getattr(self,'_settled_rank_day',None)==key:return
   for handler in self.gameplay_handlers:
    settle=getattr(handler,'settle_daily_rank',None)
    if callable(settle):
-    settle(uid,game_day(self.clock.now()))
+    result=settle(uid,today)
+    # Only cache a committed settlement. A missing reward band must retry.
+    if result and not result.get('pending_config'):self._settled_rank_day=key
     break
  def authenticate(self,request):
   row=self.db.execute('SELECT uid FROM sessions WHERE token=? AND expires>?',(request.get('sessionid',''),int(time.time()))).fetchone()
@@ -241,16 +246,19 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
   context=self.context_for(uid)
   if context is not self:return context.state_snapshot(uid)
   with self.lock:
-   _,stored,revision=self._normalized_profile(uid)
-   if revision is None:raise GameplayFault('UnknownPlayer','Player does not exist')
-   raw_profile=json.loads(stored,object_hook=_decode_date)
-   missing=[key for key in CLIENT_PROFILE_SYNC_REQUIRED_FIELDS if key not in raw_profile]
-   if missing:raise GameplayFault('InvalidProfileSyncProjection','Missing required client profile fields: '+','.join(missing))
-   profile={key:raw_profile[key] for key in CLIENT_PROFILE_SYNC_REQUIRED_FIELDS}
-   profile.update({key:raw_profile[key] for key in CLIENT_PROFILE_SYNC_OPTIONAL_FIELDS if key in raw_profile})
-   if 'pending_pve' in profile:
-    profile['pending_pve']=self._public_pve_intents(profile['pending_pve'])
-   return {'uid':uid,'revision':int(revision),'profile':profile}
+   revision,profile=self.project_profile(uid)
+   return {'uid':uid,'revision':revision,'profile':native_dates(profile)}
+ def project_profile(self,uid):
+  """Detached persisted-format fields. Call under the store lock on the resolved context."""
+  raw_profile,_,revision=self._normalized_profile(uid)
+  if revision is None:raise GameplayFault('UnknownPlayer','Player does not exist')
+  missing=[key for key in CLIENT_PROFILE_SYNC_REQUIRED_FIELDS if key not in raw_profile]
+  if missing:raise GameplayFault('InvalidProfileSyncProjection','Missing required client profile fields: '+','.join(missing))
+  profile={key:raw_profile[key] for key in CLIENT_PROFILE_SYNC_REQUIRED_FIELDS}
+  profile.update({key:raw_profile[key] for key in CLIENT_PROFILE_SYNC_OPTIONAL_FIELDS if key in raw_profile})
+  if 'pending_pve' in profile:
+   profile['pending_pve']=self._public_pve_intents(profile['pending_pve'])
+  return int(revision),profile
  def profile(self,uid):
   context=self.context_for(uid)
   if context is not self:return context.profile(uid)
@@ -460,7 +468,7 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
   normalize_relic_slots(p)
   from squad_roster import normalize_team
   normalize_team(p,self.config)
-  normalized=json.dumps(self._profile_json(p),ensure_ascii=False,separators=(',',':'))
+  normalized=json.dumps(p,default=self._profile_json,ensure_ascii=False,separators=(',',':'))
   if normalized!=profile_row[0]:
    with self.lock:
     self.db.execute('BEGIN IMMEDIATE')
@@ -640,7 +648,9 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
     normalize_account(updated,self.config)
     normalize_relic_slots(updated)
     if not isinstance(updated,dict) or not isinstance(response,(dict,list,int,float,str,bool,type(None))):raise GameplayFault('InvalidMutation','Mutator must return a profile object and JSON response value')
-    updated_json=json.dumps(self._profile_json(updated),ensure_ascii=False,separators=(',',':'))
+    # JSON-native inventories can go directly to the C encoder. Convert
+    # native dates at the boundary without cloning every item in Python.
+    updated_json=json.dumps(updated,default=self._profile_json,ensure_ascii=False,separators=(',',':'))
     response_json=json.dumps(self._profile_json(response),ensure_ascii=False,separators=(',',':'))
     if updated_json!=row[0]:
      self.db.execute('UPDATE players SET profile=? WHERE uid=?',(updated_json,uid))
@@ -846,7 +856,11 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
   if method=='user.get' and (not params.get('uid') or str(params.get('uid'))==str(uid)):return self.profile(uid)
   if method=='user.get_friends':
    for handler in self.gameplay_handlers:
-    if handler.__class__.__name__=='GameplaySocial':return handler.dispatch(uid,method,params)
+    if handler.__class__.__name__=='GameplaySocial':
+     result=handler.dispatch(uid,method,params)
+     if params.get('include_mail_badge') is True:
+      result['mail_badge']=self.db.execute('SELECT 1 FROM gift_mail WHERE uid=? AND claimed=0 LIMIT 1',(uid,)).fetchone() is not None
+     return result
    return {'friends_list':[],'apply_list':[]}
   if method=='user.get_msg':return self.mails(uid)
   if method=='user.read_msg':

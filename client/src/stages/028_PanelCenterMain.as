@@ -416,7 +416,7 @@ package com.meng52.game.ui.screen
          mBox_btns.addChild(mTxt_alchemy);
          _pop = new Sprite();
          addChild(_pop);
-         SendServiceAMFFun.send_user_get_friends(this.reService);
+         SendServiceAMFFun.send_user_get_friends(this.reService,{include_mail_badge:true});
          awardIcon();
          GlobalData.$mEventDispatcher.addEventListener("update_mail_tag",UPDATE_MAIL_TAG);
          getSoulIcon(PanelCenterSoul.checkSoulIcon().x);
@@ -488,11 +488,11 @@ package com.meng52.game.ui.screen
          {
             return;
          }
-         GlobalFunction.delLoading();
          GlobalData.$tempFriend = param1.data.friends_list;
          GlobalData.$tempFriendRequest = param1.data.apply_list;
          friendIcon();
-         SendServiceAMFFun.send_user_get_msg(this.reServiceMsg);
+         if(param1.data.hasOwnProperty("mail_badge")) mailIcon(Boolean(param1.data.mail_badge));
+         else SendServiceAMFFun.send_user_get_msg(this.reServiceMsg);
       }
       
       public function reServiceMsg(param1:Object) : void

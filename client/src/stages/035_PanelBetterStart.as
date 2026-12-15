@@ -11,7 +11,6 @@ package com.meng52.game.ui.panel
    import com.meng52.game.module.avatar.Avatar;
    import com.meng52.game.module.guide.GuideMaster;
    import com.meng52.game.module.skill.SkillSet;
-   import com.meng52.game.ui.effect.DisplayTools;
    import com.meng52.game.ui.element.ItemBetterElement;
    import com.meng52.game.ui.element.LOL_Button;
    import com.meng52.game.ui.element.LOL_Scale9Button;
@@ -29,10 +28,8 @@ package com.meng52.game.ui.panel
    import flash.geom.Point;
    import flash.geom.Rectangle;
    import starling.display.Image;
-   import starling.display.MovieClip;
    import starling.display.Quad;
    import starling.display.Sprite;
-   import starling.events.EnterFrameEvent;
    import starling.events.Event;
    import starling.events.Touch;
    import starling.events.TouchEvent;
@@ -73,33 +70,11 @@ package com.meng52.game.ui.panel
       
       private var mBox_clip:Sprite;
       
-      private var mClip_status:int = 0;
-      
-      private var mClip_statusB:int = 0;
-      
-      private var mClip_a:MovieClip;
-      
-      private var mClip_spr:Sprite;
-      
-      private var mClip_b_num:Number = 0;
-      
       private var mExp_bg:Image;
       
       private var mExpCurr_bg:Scale3Image;
       
       private var mExpCurrAdd_bg:Scale3Image;
-      
-      private var mClip_exp:Boolean = false;
-      
-      private var mClip_expTime:int = 0;
-      
-      private var mClip_expLast:int = 0;
-      
-      private var mClip_expLastMax:int = 0;
-      
-      private var mClip_expMax:int = 0;
-      
-      private var mMultiple:int = 0;
       
       private var mExp_old:Number = 0;
       
@@ -117,11 +92,6 @@ package com.meng52.game.ui.panel
       
       private var upLv:Boolean = false;
       
-      private var isUpdate:Boolean = false;
-      
-      private var upExp:Boolean = false;
-      
-      private var _attrs:*;
       
       private var mAtt_name:TextField;
       
@@ -340,7 +310,7 @@ package com.meng52.game.ui.panel
       
       private function quickFeed(skill:Boolean) : void
       {
-         if(!mAvatar || mClip_status || SendAndSelect.checkRepeat("user.swallow_avatar","") ||
+         if(!mAvatar || SendAndSelect.checkRepeat("user.swallow_avatar","") ||
             SendAndSelect.checkRepeat("user.avatar_quick_level_max","") || SendAndSelect.checkRepeat("user.avatar_quick_skill_max","")) return;
          var id:String = GlobalData.$tempAvatarBetter.id;
          var epoch:uint = mSwallowViewEpoch;
@@ -348,7 +318,6 @@ package com.meng52.game.ui.panel
          SendAndSelect.sendAndSelectService(skill ? "user.avatar_quick_skill_max" : "user.avatar_quick_level_max",{"aid":id},function(reply:Object):void
          {
             if(!GlobalFunction.didApplyProfileStateSync(reply)) return;
-            owner.refreshGlobalGold();
             if(!owner.stage || owner.mSwallowViewEpoch != epoch || !GlobalData.$tempAvatarBetter || GlobalData.$tempAvatarBetter.id != id) return;
             var result:Object = reply.data;
             GlobalFunction.clearAvatarBetterItems();
@@ -357,12 +326,9 @@ package com.meng52.game.ui.panel
             owner.upLv = int(result.avatar.lv) > owner.mAvatar.lv;
             owner.upSlv = int(result.avatar.slv) > owner.mAvatar.slv;
             owner.onMainEvent(null);
-            SoundManager.getOnlyExample().playSound(skill ? "skill1" : "avatarLvUp");
-            var bounds:Rectangle = owner.mBox_top.getChildByName("icon_avatar").getBounds(owner.stage);
-            LayoutUIAnimation.getOnlyExample().popEffect({"id":"e003","x":bounds.x+bounds.width/2,"y":bounds.y+bounds.height/2,"sc":1.4,"rate":5});
+            owner.showFeedEffect(1,skill);
             GlobalFunction.popToast((skill ? "技能 "+result.new_slv+" 级，消耗饼干 " : "等级 "+result.new_lv+"，消耗经验卡 ")+result.consumed_count+(skill ? " 个" : " 张"));
             GlobalData.$mEventDispatcher.dispatchEventWith("update_dn_team_ui");
-            GlobalData.$mEventDispatcher.dispatchEventWith("update_team_power");
          });
       }
 
@@ -390,24 +356,36 @@ package com.meng52.game.ui.panel
          }
       }
       
-      private function setClip() : void
+      // Animate a detached selection. It can finish after the player has
+      // selected new materials without owning input or changing the result.
+      private function playMaterials(group:Sprite) : void
       {
-         var _loc3_:ItemBetterElement = null;
-         var _loc5_:uint = 0;
-         var _loc2_:int = this.mBox_avatar.numChildren;
-         mBox_clip = new Sprite();
-         var _loc4_:Sprite = this.mBox_top.getChildByName("icon_avatar") as Sprite;
-         var _loc1_:Rectangle = null;
-         _loc5_ = 0;
-         while(_loc5_ < _loc2_)
+         if(!group || !stage || !mBox_top) return;
+         var icon:Sprite = mBox_top.getChildByName("icon_avatar") as Sprite;
+         var remaining:int = 0;
+         var done:Function = function():void
          {
-            _loc3_ = this.mBox_avatar.getChildAt(_loc5_) as ItemBetterElement;
-            if(_loc3_.data["id"] != null)
+            if(--remaining == 0 && group == mBox_clip)
             {
-               _loc1_ = _loc4_.getBounds(_loc3_);
-               _loc3_.setClipFun(_loc1_,setClip_b,_loc5_ * 3,5);
+               mBox_clip = null;
+               group.removeFromParent(true);
             }
-            _loc5_++;
+         };
+         mBox.setChildIndex(group,mBox.numChildren - 1);
+         for(var i:int = 0; i < group.numChildren; i++)
+         {
+            var item:ItemBetterElement = group.getChildAt(i) as ItemBetterElement;
+            if(icon && item && item.data && item.data.id != null)
+            {
+               remaining++;
+               item.setClipFun(icon.getBounds(item),done,i * 3,5);
+            }
+            else if(item) item.visible = false;
+         }
+         if(remaining == 0)
+         {
+            group.removeFromParent(true);
+            mBox_clip = null;
          }
       }
 
@@ -435,195 +413,22 @@ package com.meng52.game.ui.panel
          return true;
       }
       
-      public function setClip_b() : void
+      private function showFeedEffect(multiple:int, skill:Boolean) : void
       {
-         var _loc2_:Sprite = null;
-         var _loc1_:Rectangle = null;
-         if(mClip_status == 0)
+         if(!stage || !mBox_top) return;
+         var bounds:Rectangle = mBox_top.getChildByName("icon_avatar").getBounds(stage);
+         var xPos:Number = bounds.x + bounds.width * 0.5;
+         var yPos:Number = bounds.y + bounds.height * 0.5;
+         SoundManager.getOnlyExample().playSound(skill ? "skill1" : "avatarLvUp");
+         LayoutUIAnimation.getOnlyExample().popEffect({"id":"e003","x":xPos,"y":yPos,"sc":1.4,"rate":5});
+         if(multiple > 1)
          {
-            this.mClip_status = 1;
-            this.setJuggler();
-            _loc2_ = this.mBox_top.getChildByName("icon_avatar") as Sprite;
-            _loc1_ = _loc2_.getBounds(this);
-            _attrs = _attrs = {
-               "id":"e003",
-               "x":5,
-               "y":0,
-               "sc":1.4,
-               "a":0.5,
-               "rate":5
-            };
-            _attrs.par = this.mJugglerBox;
-            DisplayTools.addEffectOne(_attrs);
-            this.setChildIndex(mJugglerBox,this.numChildren - 1);
-            this.mJugglerBox.x = int(_loc1_.x + _loc1_.width * 0.5);
-            this.mJugglerBox.y = int(_loc1_.y + _loc1_.height * 0.5);
-         }
-      }
-      
-      public function setClip_super() : void
-      {
-         if(!stage)
-         {
-            return;
-         }
-         if(mMultiple <= 1)
-         {
-            return;
-         }
-         var _loc5_:Sprite = this.mBox_top.getChildByName("icon_avatar") as Sprite;
-         var _loc3_:Rectangle = _loc5_.getBounds(stage);
-         var _loc1_:int = int(_loc3_.x + _loc3_.width * 0.5) + 5;
-         var _loc2_:int = int(_loc3_.y + _loc3_.height * 0.5) + 2;
-         var _loc4_:Number = 1 + mMultiple * 0.4;
-         LayoutUIAnimation.getOnlyExample().popEffect({
-            "id":"e026",
-            "x":_loc1_,
-            "y":_loc2_,
-            "sc":_loc4_,
-            "s":{"id":"skill2"},
-            "rate":5
-         });
-      }
-      
-      override public function onENTER_FRAME_juggler(param1:EnterFrameEvent) : void
-      {
-         var step:int = 0;
-         while(step < 5 && this.mJuggler && stage != null)
-         {
-            advanceUpgradeFrame(param1);
-            step++;
+            LayoutUIAnimation.getOnlyExample().popSuperWord(multiple == 3 ? "50003" : "50004",multiple == 3 ? 2 : 1,0.65,0,0,5);
+            LayoutUIAnimation.getOnlyExample().popEffect({"id":"e026","x":xPos+5,"y":yPos+2,
+               "sc":1+multiple*0.4,"s":{"id":"skill2"},"rate":5});
          }
       }
 
-      private function advanceUpgradeFrame(param1:EnterFrameEvent) : void
-      {
-         var _loc6_:Boolean = false;
-         var _loc3_:int = 0;
-         var _loc7_:String = null;
-         var _loc5_:Number = NaN;
-         var _loc4_:Number = NaN;
-         var _loc2_:Number = NaN;
-         if(this.mJuggler)
-         {
-            this.mJuggler.advanceTime(param1.passedTime);
-            if(_attrs)
-            {
-               if(_attrs.isComplete)
-               {
-                  this.mClip_status += 1;
-                  if(this.mClip_status == 4)
-                  {
-                     this.mClip_status = 5;
-                     _attrs.removeFromParent(true);
-                     this.mJuggler.remove(_attrs);
-                  }
-                  else if(this.mClip_status < 4)
-                  {
-                  }
-               }
-            }
-            if(this.mClip_statusB == 3)
-            {
-               if(this.mClip_spr == null || this.mClip_spr.stage == null)
-               {
-                  this.mClip_statusB = 4;
-               }
-            }
-            if(this.mClip_statusB == 2)
-            {
-               _loc6_ = false;
-               if(this.mMultiple > 1)
-               {
-                  if(mAvatar.lv < mAvatar.getLvMax())
-                  {
-                     _loc6_ = true;
-                  }
-               }
-               if(!_loc6_)
-               {
-                  this.mClip_statusB += 15;
-               }
-               else
-               {
-                  _loc3_ = mMultiple == 3 ? 2 : 1;
-                  _loc7_ = _loc3_ == 2 ? "50003" : "50004";
-                  mClip_spr = LayoutUIAnimation.getOnlyExample().popSuperWord(_loc7_,_loc3_,0.65,0,0,5);
-                  this.mClip_statusB += 1;
-               }
-            }
-            if(this.mClip_statusB >= 4)
-            {
-               this.mClip_statusB += 1;
-               if(this.mClip_statusB >= 15)
-               {
-                  this.mClip_statusB = 0;
-                  setClip_super();
-                  this.mJuggler.purge();
-                  this.delJuggler();
-                  this.update();
-               }
-            }
-            if(this.mClip_statusB == 1)
-            {
-               if(!mClip_exp)
-               {
-                  _loc5_ = 0;
-                  _loc4_ = 0;
-                  if(mAvatar.lv >= mAvatar.getLvMax())
-                  {
-                     mClip_expTime = 0;
-                  }
-                  if(mClip_expTime > 0)
-                  {
-                     _loc5_ = mClip_expMax / 10;
-                     if(this.mExpCurr_bg.width < mClip_expMax)
-                     {
-                        _loc4_ = this.mExpCurr_bg.width + _loc5_;
-                        _loc4_ = Number(_loc4_ > mClip_expMax ? mClip_expMax : _loc4_);
-                        this.mExpCurr_bg.width = _loc4_;
-                        SoundManager.getOnlyExample().playAvatar("avatarExpUp");
-                     }
-                     else
-                     {
-                        mClip_expTime -= 1;
-                        this.mExpCurr_bg.width = 10;
-                        mAvatar.lv++;
-                        mAvatar.exp = 0;
-                        if(mAvatar.lv >= mAvatar.getLvMax())
-                        {
-                           SoundManager.getOnlyExample().playSound("skill1");
-                        }
-                        else
-                        {
-                           SoundManager.getOnlyExample().playSound("avatarLvUp");
-                        }
-                        setUI(false);
-                     }
-                  }
-                  else
-                  {
-                     SoundManager.getOnlyExample().playAvatar("avatarExpUp");
-                     _loc2_ = mClip_expMax * (mClip_expLast / mClip_expLastMax);
-                     _loc5_ = _loc2_ / 10;
-                     if(this.mExpCurr_bg.width < _loc2_)
-                     {
-                        _loc4_ = this.mExpCurr_bg.width + _loc5_;
-                        _loc4_ = Number(_loc4_ > mClip_expMax ? mClip_expMax : _loc4_);
-                        _loc4_ = _loc4_ > _loc2_ ? _loc2_ : _loc4_;
-                        this.mExpCurr_bg.width = _loc4_;
-                     }
-                     else
-                     {
-                        mClip_exp = true;
-                        this.mClip_statusB += 1;
-                     }
-                  }
-               }
-            }
-         }
-      }
-      
       private function re_swallow_avatar(param1:Object, param2:String, param3:Array, param4:uint) : void
       {
          if(GlobalFunction.isMalformedProfileReceipt(param1))
@@ -634,47 +439,47 @@ package com.meng52.game.ui.panel
          {
             RpcStaticCall.$remoting.reportDiagnostic("PROFILE_RECEIPT_LEGACY|method=user.swallow_avatar");
          }
-         var _loc8_:* = 0;
-         var _loc5_:Number = Number(param1.data.gold);
-         var _loc6_:String = param2;
-         var _loc3_:Array = param3;
-         var _loc9_:Avatar = new Avatar(_loc6_);
-         refreshGlobalGold();
-         if(isSameSwallowSelection(_loc6_,_loc3_))
+         var sameSelection:Boolean = isSameSwallowSelection(param2,param3);
+         if(sameSelection) GlobalFunction.clearAvatarBetterItems();
+         if(!GlobalFunction.isVersionedProfileReceipt(param1)) refreshGlobalGold();
+         if(param4 != mSwallowViewEpoch || !stage || !mAvatar || mAvatar.mData.aid != param2 ||
+            !GlobalData.$tempAvatarBetter || GlobalData.$tempAvatarBetter.id != param2)
          {
-            GlobalFunction.clearAvatarBetterItems();
-         }
-         if(param4 != mSwallowViewEpoch || this.stage == null || mAvatar == null || mAvatar.mData.aid != _loc6_)
-         {
-            _loc9_.clear();
             GlobalData.$mEventDispatcher.dispatchEventWith("update_dn_team_ui");
             return;
          }
-         this.setClip();
-         GlobalData.$tempAvatarBetter = param1.data.avatar;
-         GlobalData.$tempAvatarBetter["id"] = _loc6_;
-         var _loc2_:Avatar = new Avatar(_loc6_,param1.data.avatar);
-         var _loc7_:Number = _loc2_.getAllExp();
-         var _loc4_:Number = (_loc7_ - mExp_old) / mExp_add;
-         if(_loc4_ <= 0 || isNaN(_loc4_))
+         // The installed snapshot may already be newer than this receipt.
+         var row:Object = GlobalFunction.isVersionedProfileReceipt(param1) ? GlobalData.$userData.avatars[param2] : param1.data.avatar;
+         if(!row) return;
+         var before:Avatar = mAvatar;
+         var oldExp:Number = mExp_old;
+         var offered:Number = mExp_add;
+         var oldLevel:int = before.lv;
+         var oldSkill:int = before.slv;
+         var oldLove:Number = before.loveExp;
+         var oldPith:int = before.getPithNum();
+         GlobalData.$tempAvatarBetter = Tools.clone(row);
+         GlobalData.$tempAvatarBetter.id = param2;
+         if(mBox_clip) mBox_clip.removeFromParent(true);
+         mBox_clip = sameSelection ? mBox_avatar : null;
+         if(mBox_clip)
          {
-            this.mMultiple = 1;
+            mBox_clip.touchable = false;
+            mBox_clip.removeEventListener("touch",onTOUCH);
+            mBox_avatar = null;
          }
-         else
-         {
-            this.mMultiple = _loc4_ >= 3 ? 3 : Math.round(_loc4_);
-         }
-         upPith = _loc2_.getPithNum() > _loc9_.getPithNum();
-         upSlv = _loc2_.slv > _loc9_.slv;
-         upLove = _loc2_.loveExp > _loc9_.loveExp;
-         upLv = _loc2_.lv > _loc9_.lv;
-         upExp = _loc2_.exp > _loc9_.exp;
-         _loc2_.clear();
-         _loc9_.clear();
-         GlobalData.$mGameClassObject.touchable = false;
-         this.mClip_statusB += 1;
+         upLv = int(row.lv) > oldLevel;
+         upSlv = int(row.slv) > oldSkill;
+         upLove = Number(row.love_exp) > oldLove;
+         upPith = int(row.hp) + int(row.ap) + int(row.de_ph) + int(row.de_ma) > oldPith;
+         var skill:Boolean = upSlv;
          GuideMaster.getOnlyExample().guideWait();
-         checkBtn_selectStatus();
+         onMainEvent(null);
+         if(!stage || !mAvatar) return;
+         var ratio:Number = offered > 0 ? (mAvatar.getAllExp() - oldExp) / offered : 1;
+         var multiple:int = Math.max(1,Math.min(3,Math.round(ratio)));
+         playMaterials(mBox_clip);
+         showFeedEffect(multiple,skill);
       }
       
       override public function onREMOVED_FROM_STAGE(param1:Event) : void
@@ -682,14 +487,8 @@ package com.meng52.game.ui.panel
          mSwallowViewEpoch += 1;
          GlobalFunction.clearAvatarBetterItems();
          GlobalData.$mEventDispatcher.removeEventListener("update_avatar_better_start",onMainEvent);
-         if(mClip_a)
-         {
-            mClip_a.removeFromParent(true);
-         }
-         if(mClip_spr)
-         {
-            mClip_spr.removeFromParent(true);
-         }
+         if(mBox_clip) mBox_clip.removeFromParent(true);
+         mBox_clip = null;
          this.delUI();
          if(mAvatar)
          {
@@ -706,8 +505,6 @@ package com.meng52.game.ui.panel
             mBox_top.removeFromParent(true);
          }
          super.onREMOVED_FROM_STAGE(param1);
-         mClip_a = null;
-         mClip_spr = null;
          mAvatar = null;
          mBox = null;
          mBox_top = null;
@@ -792,12 +589,6 @@ package com.meng52.game.ui.panel
          var _loc10_:Scale3Textures = null;
          if(param1)
          {
-            GlobalData.$mGameClassObject.touchable = true;
-            this.mClip_status = 0;
-            this.mClip_statusB = 0;
-            this.mClip_b_num = 0;
-            this.mMultiple = 0;
-            mClip_exp = false;
             _loc21_ = GlobalData.$tempAvatarBetter;
             mAvatar = new Avatar(_loc21_.id);
             _loc16_ = 0;
@@ -869,7 +660,6 @@ package com.meng52.game.ui.panel
             mAtt_icon.name = "icon_avatar";
             this.mBox_top.addChild(mAtt_icon);
          }
-         _loc2_.initFightAttr();
          _loc2_.initFightAttr();
          if(mBox_info == null)
          {
@@ -1081,7 +871,7 @@ package com.meng52.game.ui.panel
             "y":0
          };
          var _loc29_:Number;
-         mClip_expMax = _loc29_ = this.mExp_bg.width - 8;
+         _loc29_ = this.mExp_bg.width - 8;
          if(mExpCurr_bg == null && mExpCurrAdd_bg == null)
          {
             _loc11_ = new Scale3Textures(GlobalFunction.getTexture("UI_bar_exp_2_0000"),_loc28_.f,_loc28_.s);
@@ -1111,8 +901,6 @@ package com.meng52.game.ui.panel
          this.mExpCurrAdd_bg.width = _loc3_ < _loc4_ ? _loc4_ : _loc3_ + 3;
          if(param1)
          {
-            mClip_expTime = 0;
-            this.checkExpToClip(GlobalData.$tempAvatarBetter.exp + _loc14_.exp,this.mAvatar,this.mAvatar.lv);
             this.setAvatarUIGroup();
          if(quickLevel) quickLevel.enabled = mAvatar.lv < mAvatar.getLvMax();
          if(quickSkill) quickSkill.enabled = mAvatar.slv < 10;
@@ -1225,24 +1013,6 @@ package com.meng52.game.ui.panel
          if(_loc2_)
          {
             GlobalData.$mGameClassObject.mLayoutUICenter.showPanel("center_better_select",false,true);
-         }
-      }
-      
-      private function checkExpToClip(param1:Number, param2:Avatar, param3:int) : void
-      {
-         var _loc4_:int = param3;
-         var _loc5_:Number = param2.getNextExp(_loc4_);
-         if(param1 <= _loc5_)
-         {
-            mClip_expLast = param1;
-            mClip_expLastMax = _loc5_;
-            return;
-         }
-         if(mClip_expTime < 99)
-         {
-            mClip_expTime += 1;
-            checkExpToClip(param1 - _loc5_,param2,_loc4_ + 1);
-            return;
          }
       }
       

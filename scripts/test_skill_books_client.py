@@ -90,14 +90,23 @@ console.log(JSON.stringify(GlobalData.$tempFoodForBook));'''
         self.assertEqual(self.run_js(script), ['fresh'])
 
     def test_passive_preview_and_cached_battle_stats_are_applied_once(self):
-        script = '''const Tools={toInt:Math.trunc};
-const unit={bondPanel104:(stat,value)=>value,mData:null,hpMax:0,hit:0,equips:[{getHit:()=>100}],mDestiny:{hit:10,hitP:0},buffs:{hitup:{value:5}},
+        script = '''const Tools={toInt:Math.trunc},int=v=>v|0,GameMap={currentMap:null};
+const unit={laughingBatmanSecondary:v=>v,ftbHitStat106:v=>v,djAura106:v=>v,abilityState:{},applyAbyssRelic104:(stat,value)=>value,bondPanel104:(stat,value)=>value,mData:null,hpMax:0,hit:0,equips:[{getHit:()=>100}],mDestiny:{hit:10,hitP:0},buffs:{hitup:{value:5}},
 skill2:{getEquipRate:()=>1},getBookCombatBonus:()=>.45,initializingFightAttributes:false,teamTalentFlat:()=>0};
 '''
         script += method('137_Avatar.as', 'getHit')
         script += '''let raw=unit.getHit();unit.hpMax=1000;unit.hit=159;
 console.log(JSON.stringify([raw,unit.getHit()]));'''
         self.assertEqual(self.run_js(script), [164, 164])
+
+    def damage_context(self):
+        # These fixtures isolate the native subtractive defense rule without
+        # skin, ranged attack or relic modifiers.
+        return """const int=Math.trunc,skinReworkWanted=()=>false,s2LiveMark=()=>false,currentAbilityAttack=()=>null;
+Object.assign(source,{skin2:{},abyssConversion104:()=>0,abyssPenetration104:()=>0});
+unit.ratioDamage104=()=>false;
+""" + method('137_Avatar.as', 'defenseDamage104', 'amount,defense,baseAttack') + method(
+            '137_Avatar.as', 'countDamage', 'param1,param2,param3,param4,param5=1,defenseBase=-1')
 
     def test_final_avatar_penetration_applies_to_either_defense(self):
         script = '''const Tools={toInt:v=>Math.trunc(Number(v.toFixed(5)))};
@@ -106,7 +115,7 @@ const unit={MIN_DAMAGE_RATE:.1,REAL_DAMAGE_RATE:.3,SIGN_DAMAGE_RATE:1.2};
 const source={avatarData:{},getBookCombatBonus:()=>.45};
 const target={avatarData:{},buffs:{},getDePh:()=>80,getDeMa:()=>80,getPhysicalDefense:()=>80,getMagicDefense:()=>80,checkTalent:()=>0};
 '''
-        script += method('137_Avatar.as', 'countDamage', 'param1,param2,param3,param4,param5=1')
+        script += self.damage_context()
         script += method('137_Avatar.as', 'getDefenseAgainst', 'source,damageType').replace('unit.getDefenseAgainst','target.getDefenseAgainst')
         script += '''console.log(JSON.stringify([unit.countDamage(source,target,100,1)[0],unit.countDamage(source,target,100,2)[0]]));'''
         self.assertEqual(self.run_js(script), [56, 56])
@@ -120,7 +129,7 @@ const target={avatarData:{},buffs:{sunder:{value:1.5}},getPhysicalDefense:()=>10
 '''
         script+=method('137_Avatar.as','getBookCombatBonus','stat').replace('unit.getBookCombatBonus','source.getBookCombatBonus')
         script+=method('137_Avatar.as','getDefenseAgainst','source,damageType').replace('unit.getDefenseAgainst','target.getDefenseAgainst')
-        script+=method('137_Avatar.as','countDamage','param1,param2,param3,param4,param5=1')
+        script += self.damage_context()
         script+='''const first=[source.getBookCombatBonus('penetration'),unit.countDamage(source,target,1000,1)[0],unit.countDamage(source,target,1000,2)[0]];
 target.buffs.sunder.value=4;first.push(unit.countDamage(source,target,1000,1)[0]);
 delete source.buffs.book_penetration;first.push(source.getBookCombatBonus('penetration'));
@@ -132,7 +141,7 @@ console.log(JSON.stringify(first));'''
 let roll=799;const Random={getRandom:()=>roll};
 const calls={burn:[],curse:0};
 const target={hp:1000,team:2,addBookBurn:(total,rounds)=>calls.burn.push([total,rounds]),addBuff:()=>calls.curse++};
-const unit={team:1,getBookCombatBonus:stat=>stat==='attack_burn'?.24:.08};
+const unit={team:1,camilleWild:false,getBookCombatBonus:stat=>stat==='attack_burn'?.24:.08};
 '''
         script += method('137_Avatar.as', 'applyBookAttackEffects', 'target,dealt')
         script += '''unit.applyBookAttackEffects(target,17);roll=800;

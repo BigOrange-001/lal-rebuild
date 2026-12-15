@@ -87,6 +87,19 @@ def prepare(output: Path, check: bool = False) -> dict:
     if not version:
         raise PreparationError("VERSION must contain a project version")
 
+    # The gateway otherwise builds the tables on the phone and hashes the
+    # whole combat config on the first arena request. Check mode is read-only.
+    sys.path.insert(0, str(REPO_ROOT / "server"))
+    try:
+        import prepared_config
+        if prepared_config.read_prepared(prepared_config.SOURCE) is None:
+            if check:
+                raise PreparationError("prepared-config.bin is missing or stale")
+            print("Refreshing the Android game tables and arena signature...", flush=True)
+            prepared_config.prepare()
+    finally:
+        sys.path.pop(0)
+
     modules = _iter_server_modules(REPO_ROOT / "server")
     # 1.0.2's upstream overlays read this data beside their Python module.
     # Copying only *.py produces an APK which cannot start its gateway.

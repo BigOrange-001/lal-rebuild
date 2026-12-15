@@ -106,7 +106,7 @@ class GameplayCompetition:
         if method not in self.METHODS: self._fail("NotImplemented",f"Competition method not reconstructed: {method}")
         if not isinstance(params,dict): self._fail("InvalidParameter","Expected an object")
         if method in FORMATION_METHODS: return self.formations.dispatch(uid,method,params)
-        if method=="user.get_rank_list": return self._rank_list(uid)
+        if method=="user.get_rank_list": return self._rank_list(uid,params.get("include_raids") is True)
         if method=="user.refresh_pvp_opponents": return self._refresh_pvp_opponents(uid,params)
         if method=="user.get_fragment_users": return self._fragment_users(uid)
         if method=="user.get_battle_users": return self._battle_users(uid,params)
@@ -486,11 +486,13 @@ class GameplayCompetition:
         records["pvp_opponents"]=batch
         records["pvp_opponent_generation"]=generation
         return batch
-    def _rank_list(self,uid):
+    def _rank_list(self,uid,include_raids=False):
         def change(profile):
             self._ensure_opponents(profile,uid)
-            self.raids.tick(profile,uid)
-            return profile,self._rank_payload(uid,profile)
+            state=self.raids.tick(profile,uid)
+            rows=self._rank_payload(uid,profile)
+            if include_raids:rows.append(self.raids.listing(profile,state))
+            return profile,rows
         return self.store.atomic_update(uid,change)[0]
     def _rank_payload(self,uid,p):
         rank=self._rank(p)

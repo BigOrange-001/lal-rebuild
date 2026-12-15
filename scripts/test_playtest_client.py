@@ -41,9 +41,7 @@ class PlaytestClientTests(unittest.TestCase):
         script = r'''
 const options = JSON.parse(require('fs').readFileSync(0,'utf8'));
 const noop=()=>{};
-let tasks=new Map(), serial=0, pending=[], sent=0, errors=0;
-const setTimeout=(fn)=>{tasks.set(++serial,fn); return serial;};
-const clearTimeout=(id)=>tasks.delete(id);
+let pending=[], sent=0, errors=0;
 const int=Number;
 const data={lv:options.level || 1};
 const GlobalData={activeSquad:()=>0,$tempEquipCurrSelected:'eq0',$userData:{my_equips:{eq0:data},gold:options.gold ?? 1000,team:[[]]},
@@ -58,7 +56,7 @@ const SendServiceAMFFun={send_user_equip_rise:(fn,params)=>{sent++;pending.push(
 });}};
 const LayoutUIAnimation={getOnlyExample:()=>({popWords:noop,popEffect:()=>{if(options.effectError)throw Error('GPU');}})};
 const SoundManager={getOnlyExample:()=>({playSound:noop})}, GuideTools={doModuleGuide:noop};
-const unit={stage:{},riseMax:null,riseInFlight:false,riseBefore:null,riseDelay:0,_btn_status:false,_riseBatchRemaining:0,
+const unit={stage:{},riseMax:null,riseInFlight:false,riseBefore:null,_btn_status:false,_riseBatchRemaining:0,
   mStatus_up:false,mPrice_num:0,mCurr_lv:1,mBox_equip:{},_spRule:{},mBtn_to:{enabled:true},
   mBtn_riseByonce:{name:'mbtn_risebyonce'},updateAttUIs:noop,mCurrEquip:{getBounds:()=>({x:0,y:0})}};
 '''
@@ -68,7 +66,7 @@ const unit={stage:{},riseMax:null,riseInFlight:false,riseBefore:null,riseDelay:0
                              ('re_equip_rise', 'reply')]:
             script += function('060_PanelEquipRise.as', name, params)
         script += r'''
-const SendAndSelect={sendAndSelectService:(method,params,cb)=>{
+const SendAndSelect={checkRepeat:()=>!!pending.length,sendAndSelectService:(method,params,cb)=>{
   if(method!=='user.equip_rise_max')throw Error(method);
   sent++;pending.push(()=>{data.lv=100;cb({params,data:[100,0,90,9]});});
 }};
@@ -80,10 +78,11 @@ if(options.businessError){pending=[];unit.onRiseError({data:{method:'user.equip_
 if(options.malformed){pending=[];unit.re_equip_rise({params:{eqid:'eq0'},bad:true});click();}
 if(options.stop)click();
 let turns=0;
-while((pending.length || tasks.size) && turns++<100){
-  if(pending.length){try{pending.shift()();}catch(e){if(!options.effectError)throw e;}}
-  else {const [id,fn]=tasks.entries().next().value; tasks.delete(id);fn();}
-  if(options.leave){unit.stage=null;}
+if(options.leave)unit.stage=null;
+while(pending.length && turns++<100){
+  if(pending.length!==1)throw Error("concurrent upgrades");
+  try{pending.shift()();}catch(e){if(!options.effectError)throw e;}
+  if(options.stopAt===turns)click();
 }
 console.log(JSON.stringify({sent,level:data.lv,remaining:unit._riseBatchRemaining,inFlight:unit.riseInFlight,
   running:unit._btn_status,button:unit.mBtn_riseByonce.text,errors,turns}));
@@ -100,10 +99,11 @@ console.log(JSON.stringify({sent,level:data.lv,remaining:unit._riseBatchRemainin
         self.assertEqual((result['sent'],result['level'],result['remaining']), (10,11,0))
         self.assertFalse(result['running'] or result['inFlight'])
         self.assertEqual(result['button'], '强化十次')
+        self.assertEqual(result['turns'], 10)
 
     def test_cap_gold_critical_and_stop_are_bounded(self):
         for options, expected in [({'cap':4},3), ({'gold':25},2), ({'crit':3,'cap':7},2),
-                                  ({'stop':True},1), ({'doubleClick':True},1), ({'leave':True},1)]:
+                                  ({'stop':True},1), ({'stopAt':3},4), ({'doubleClick':True},1), ({'leave':True},1)]:
             with self.subTest(options=options):
                 self.assertEqual(self.rise(**options)['sent'], expected)
 
@@ -188,6 +188,27 @@ const unit={mRadioBar:{selectedIndex:0},mList:{},mListY:0,mTips:null,
         script += "unit.connectNet('local','main');console.log(JSON.stringify({closed,url:unit.$remoting.url}));"
         self.assertEqual(self.run_js(script),{'closed':1,'url':'local'})
 
+    def test_feed_refreshes_before_effects_and_uses_latest_owned_card(self):
+        script = r'''
+const int=v=>v|0,Tools={clone:o=>({...o})},events=[];
+const GlobalData={$tempAvatarBetter:{id:'hero'},$userData:{avatars:{hero:{lv:4,slv:3}}},
+  $mEventDispatcher:{dispatchEventWith:()=>events.push('stale')}};
+const GlobalFunction={isMalformedProfileReceipt:()=>false,isLegacyProfileReceipt:()=>false,
+  isVersionedProfileReceipt:()=>true,clearAvatarBetterItems:()=>events.push('consumed')};
+const GuideMaster={getOnlyExample:()=>({guideWait:()=>{}})};
+const unit={stage:{},mSwallowViewEpoch:1,mExp_old:100,mExp_add:10,mBox_clip:null,mBox_avatar:null,
+  upLv:false,upSlv:false,upLove:false,upPith:false,isSameSwallowSelection:()=>true,
+  mAvatar:{mData:{aid:'hero'},lv:3,slv:2,loveExp:0,getPithNum:()=>0,getAllExp:()=>120},
+  onMainEvent:()=>events.push(GlobalData.$tempAvatarBetter.lv),
+  playMaterials:()=>events.push('fly'),showFeedEffect:(multiple,skill)=>events.push([multiple,skill])};
+'''
+        script += function('035_PanelBetterStart.as','re_swallow_avatar','param1,param2,param3,param4')
+        script += '''unit.re_swallow_avatar({data:{avatar:{lv:3}}},'hero',['food'],1);
+unit.isSameSwallowSelection=()=>false;
+unit.re_swallow_avatar({data:{avatar:{lv:2}}},'hero',['old'],0);
+console.log(JSON.stringify(events));'''
+        self.assertEqual(self.run_js(script), ['consumed',4,'fly',[2,True],'stale'])
+
     def test_failed_receipt_callback_is_removed_and_can_be_retried(self):
         body = method_body((STAGES/'003_SendAndSelect.as').read_text(encoding='utf-8'),'reCheckFun')
         body = body.replace('$serviceData[_loc3_]["reFunction"] is Function',
@@ -197,17 +218,21 @@ const int=Number, MainConfig={$testReSend:false}, Tools={toTrace:()=>{}};
 const DebugManager={instance:()=>({debug:()=>{}})};
 const GlobalFunction={profileReceiptKind:()=>1,isProfileBootstrapMethod:()=>false,applyProfileStateSync:()=>{}};
 function NetEvent(type){this.type=type;}
-let cleared=0;
-const unit={$serviceData:{a1:{reFunction:()=>{throw Error('UI failed');}}},
+let cleared=0, released=false;
+const unit={$serviceData:{a1:{sendMethod:'user.equip_rise',reFunction:()=>{
+  released=!unit.checkRepeat('user.equip_rise','');
+  throw Error('UI failed');
+}}},
   $systemTimer_nowSecond:0,$systemTimeDate:null,$profileBootstrapActionID:'',
   $reNetEventObj:null,$SendServiceAMFDispatcher:{dispatchEvent:()=>{}},
   setSystem:()=>{},clearTimeOut:()=>cleared++};
 '''
+        script += function('003_SendAndSelect.as','checkRepeat','param1,param2')
         script += f'unit.reply=(function(param1){{with(this){{{body}}}}}).bind(unit);'
         script += '''let failed=false;try{unit.reply({method:'user.equip_rise',params:{actionID:'a1'},
           server_now:{time:1000},return_code:0,state_sync:{}});}catch(e){failed=true;}
-          console.log(JSON.stringify({failed,cleared,pending:Object.keys(unit.$serviceData).length}));'''
-        self.assertEqual(self.run_js(script),{'failed':True,'cleared':1,'pending':0})
+          console.log(JSON.stringify({failed,cleared,released,pending:Object.keys(unit.$serviceData).length}));'''
+        self.assertEqual(self.run_js(script),{'failed':True,'cleared':1,'released':True,'pending':0})
 
 
 if __name__ == '__main__':

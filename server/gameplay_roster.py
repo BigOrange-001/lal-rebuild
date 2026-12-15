@@ -213,8 +213,21 @@ class GameplayRosterEquipment:
             self._normalize_available_culture(profile)
             self._normalize_profile_equips(profile)
             result = change(profile) or {}
-            self._normalize_profile_equips(profile)
             if not isinstance(result, dict): self._fail("InvalidMutation", "Roster handler must return response fields")
+            if method in ("user.avatar_quick_level_max", "user.avatar_quick_skill_max"):
+                # Feeding changes no equipment. The sync patch already covers
+                # the target and consumed cards, including on a retried action.
+                if params.get("receipt_only") is True:
+                    result.pop("avatars", None)
+                    return profile, result
+            else:
+                self._normalize_profile_equips(profile)
+            # These callbacks consume the committed state_sync and only need
+            # the operation result. Keep the original response for old clients.
+            if params.get('receipt_only') is True and method in (
+                'user.inventory_lock', 'user.avatar_limit_break', 'user.equip_dress',
+                'user.team_preset_save', 'user.team_preset_load', 'user.team_preset_delete', 'user.team_preset_rename'):
+                return profile, result
             return profile, {**profile, **result}
         answer, replayed = self.store.atomic_update(uid, mutate, idempotency_key=key, request_payload=params if key else None)
         if not isinstance(answer, dict):
@@ -236,7 +249,15 @@ class GameplayRosterEquipment:
             self._normalize_available_culture(profile)
             self._normalize_profile_equips(profile)
             result = change(profile)
-            self._normalize_profile_equips(profile)
+            if method == "user.swallow_avatar":
+                if params.get("receipt_only") is True:
+                    result.pop("avatars", None)
+            elif method in ("user.equip_rise", "user.equip_rise_max"):
+                # Only this item's level can affect its wash cap. Book feeding
+                # changes slv and removes materials, neither affects wash caps.
+                self._normalize_profile_equips(profile, only=params["eqid"])
+            elif method != "user.swallow_skillbook":
+                self._normalize_profile_equips(profile)
             return profile, result
         answer, _replayed = self.store.atomic_update(
             uid, mutate, idempotency_key=key,
@@ -251,7 +272,7 @@ class GameplayRosterEquipment:
         profile.get("avatars", {}).update(missing)
         return changed
 
-    def _normalize_profile_equips(self, profile):
+    def _normalize_profile_equips(self, profile, *, only=None):
         equips = profile.get("my_equips", {}) if isinstance(profile, dict) else {}
         if not isinstance(equips, dict):
             return False
@@ -260,7 +281,8 @@ class GameplayRosterEquipment:
         pending = attrs.get("equip_wash") if isinstance(attrs, dict) else None
         roll_policy = self.simple.get("equipment_roll_policy", {}) if isinstance(self.simple, dict) else {}
         exclusive_ids = set(roll_policy.get("exclusive_ids", [])) if isinstance(roll_policy, dict) else set()
-        for eqid, item in equips.items():
+        rows = equips.items() if only is None else ((only, equips[only]),)
+        for eqid, item in rows:
             if not isinstance(item, dict):
                 continue
             old_attrs = item.get("new_4attrs")
@@ -2715,7 +2737,7 @@ class GameplayRosterEquipment:
                     result[stat] += math.floor(base_stats[stat] * rate)
         return result
 
-    def battle_attributes(self, profile, hero_instance_id, *, hero_only=False, scope="owned"):
+    def battle_attributes(self, profile, hero_instance_id, *, hero_only=False, scope="owned", lineup_bonds=None):
         """Serialize owned stats, excluding equipment and global bonuses in exploration."""
         key, hero = self._hero(profile, hero_instance_id)
         base_id = hero.get("aid", key).split("|")[0]
@@ -2842,7 +2864,12 @@ class GameplayRosterEquipment:
         apply_stat_talent(stats, talent_row)
         from bonds_104 import profile_bonds, apply_stats, skill_ids
         bond_config = self.full_config.get('cfg', self.full_config)
-        bonds = profile_bonds(bond_config, profile, key, hero_only=hero_only)
+        if lineup_bonds is None:
+            bonds = profile_bonds(bond_config, profile, key, hero_only=hero_only)
+        else:
+            if key not in lineup_bonds:
+                lineup_bonds[key] = profile_bonds(bond_config, profile, key, hero_only=hero_only)
+            bonds = lineup_bonds[key]
         apply_stats(stats, aid, bonds)
         bond_skills = skill_ids(bond_config, aid, bonds)
         skill0 = self._skill(pl[10], max(1, int(hero.get("slv", 1))))

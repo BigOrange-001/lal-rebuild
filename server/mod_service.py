@@ -207,6 +207,12 @@ class ModService:
         uid = str(uid)
         with self.store.lock:
             self._refresh_base_calendar()
+            # Most saves have never selected a Mod. Avoid decoding the entire
+            # roster twice per RPC just to discover the absent key.
+            row = self.store.db.execute(
+                """SELECT instr(profile, '"mod_state"') FROM players WHERE uid=?""", (uid,)).fetchone()
+            if row and not row[0]:
+                return self.store
             _, state = self.state(uid)
             # A save that has applied Mod settings still needs an owner-bound
             # digest after its final patch is removed. Returning the legacy

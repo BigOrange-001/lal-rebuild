@@ -206,7 +206,7 @@ def apply_skin_tuning(normal, captain, passive):
     row = normal(1139)
     row['sixStarMasterHeroTarget106'] = 3
     text(row,
-         '优先锁定全场最低血比的3名敌方英雄（不足时由召唤物补足），驱散增益，造成{rank:1:1}攻击魔伤并眩晕{flat:1:3}回合，'
+         '优先锁定全场最低血比的3名敌方英雄（不足时由召唤物补足），对每个目标驱散全部正面增益，造成{rank:1:1}攻击魔伤并眩晕{flat:1:3}回合，'
          '同时施加中毒{flat:2:4}回合（每回合{rank:2:3}攻击毒伤）。')
 
     timing(captain(1226), cooldown=3)

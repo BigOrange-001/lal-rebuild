@@ -16,7 +16,7 @@ PARAMS={
 1210:({'hit':1,'third':1.2},{'entry':2.4,'exit':3.6},{'shield':2,'leech':.35}),
 1211:({'hit':2.8},{'hit':6.5},{'hit':2.2}),
 1213:({'hit':2.2,'shield':1.2},{'hit':4.2,'shot':2.4},{'hit':1.4,'heal':1}),
-1214:({'hit':2.6},{'hit':3.6,'bonus':1.8},{'shield':1.6,'stealCap':3}),
+1214:({'hit':2.6},{'hit':3.6,'bonus':1.8},{'shield':1.6}),
 1215:({'first':1.8,'second':2.6},{'hit':4.5,'collision':2.2},{'shield':1.8}),
 1216:({'hit':1.8,'cold':2.4},{'hit':2},{'hit':2}),
 1218:({'hit':3,'leech':.35},{'hit':2.4},{'entry':3.6,'shield':2.4}),

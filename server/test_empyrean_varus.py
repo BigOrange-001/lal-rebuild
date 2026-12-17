@@ -50,12 +50,36 @@ class EmpyreanVarusTest(unittest.TestCase):
                 battle, '_injured', wraps=battle._injured) as damage:
             battle.turn_start(owner)
         self.assertEqual([(id(c.args[1]), c.args[2]) for c in hit.call_args_list],
-                         [(id(first), 8), (id(second), 4.8)])
-        self.assertEqual(damage.call_args.args[:3], (first, 288, 3))
+                         [(id(first), 18), (id(second), 9)])
+        self.assertEqual(damage.call_args.args[:3], (first, 648, 3))
         self.assertEqual([len(battle.state(u).get('empyrean_marks', [])) for u in battle.b], [0, 0, 0])
         self.assertEqual(owner['_skill_cd'], initial_cd-1)
         self.assertEqual(battle._get_de_ph(owner), armor)
         self.assertEqual(other['hp'], 10000)
+
+    def test_won_lane_transfers_before_pierce(self):
+        battle, owner = self.battle([0, 2, 1])
+        last, far, near = battle.b
+        self.assertTrue(battle._apply_native_skill(owner, battle.b, 'skill'))
+        self.assertFalse(battle._reline(owner, 1))
+        battle._injured(last, 100000, 3, source=battle.a[1])
+        owner['_rooted'] = True
+        with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
+            battle.turn_start(owner)
+        self.assertEqual((owner['line'], owner['pos']), (1, battle._LINE_POS))
+        hit.assert_called_once_with(owner, near, 18, 1)
+        self.assertNotIn('empyrean_channel', battle.state(owner))
+        self.assertEqual(far['hp'], 10000)
+
+    def test_pierce_level_one_and_mid_rank(self):
+        for rank in (1, 5):
+            battle, owner = self.battle([0, 0, 0])
+            owner['skill'] = base_unit(self.cfg, 'A_1807_6', 50, rank, 0, .5, True, 1)['skill']
+            self.assertTrue(battle._apply_native_skill(owner, battle.b))
+            with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
+                battle.turn_start(owner)
+            power = 8 + rank
+            self.assertEqual([c.args[2] for c in hit.call_args_list], [power, power/2, power/2])
 
     def test_new_mark_shortens_current_opening_preparation(self):
         battle, owner = self.battle([0])
@@ -96,13 +120,19 @@ class EmpyreanVarusTest(unittest.TestCase):
         battle, owner = self.battle([0])
         target = battle.b[0]
         battle._add_buff(target, 'strong', 3, .25)
-        battle._add_buff(target, 'shield', 2, 100)
+        battle._add_buff(target, 'shield', 2, 1000000)
+        battle.add_purify_charges(target, 3)
         battle.ranged_state(target, 'ranged_giant', 2, bonus=100)
         mark(battle, owner, target)
         with patch.object(battle, '_roll_attack', return_value=1):
             self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
         self.assertIsNone(battle._buff(target, 'strong'))
-        self.assertIsNone(battle._buff(target, 'shield'))
+        self.assertGreater(battle._buff_value(target, 'shield'), 0)
+        self.assertLess(battle._buff_value(target, 'shield'), 1000000)
+        # Curse and stun each consume a layer after dispel.
+        self.assertEqual(battle._purify_layers(target), 1)
+        self.assertIsNone(battle._buff(target, 'curse'))
+        self.assertIsNone(battle._buff(target, 'stun'))
         self.assertIn('ranged_giant', battle.state(target))
         self.assertEqual(len(battle.state(target)['empyrean_marks']), 2)
 
@@ -123,7 +153,7 @@ class EmpyreanVarusTest(unittest.TestCase):
                 battle._run_unit_turn_base(owner, {1:battle.a, 2:battle.b}, 1)
             self.assertEqual([call.args[3] for call in hits.call_args_list], [1]*3 + [2]*6)
             self.assertEqual(owner['_skill_cd'], 6)
-            self.assertEqual(battle.state(owner)['empyrean_channel'], 8)
+            self.assertEqual(battle.state(owner)['empyrean_channel'], 18)
 
     def test_awakened_arrows_and_focus_only_refresh_marks_on_individual_hits(self):
         battle, owner = self.battle([0, 0])

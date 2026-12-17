@@ -3702,7 +3702,10 @@
           ]
         },
         "A_1228": {
-          "skill_rate": 0.32
+          "mechanics": {
+            "dj_opening_melodies": 2
+          },
+          "info": "战斗开始时，额外激活第二高副属性对应的旋律。"
         }
       },
       "focus": "A_1213",

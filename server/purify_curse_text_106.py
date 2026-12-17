@@ -11,10 +11,11 @@ runs once over the finished config and rewrites only those phrases.
 import re
 
 # Glossary lines shown in skill popups (skill_tips_105.aspart).
-PURIFY_TERM = '净化：每层抵消1个通用减益或1层诅咒，可无限叠加；获得时优先抵消最早的减益；单次驱散移除1层；英雄专属效果不受影响'
+PURIFY_TERM = '净化：可无限叠加，驱散不消耗层数。每层抵消1个通用减益或1层诅咒，优先抵消最早获得的减益。英雄专属效果不受影响'
+DISPEL_TERM = '驱散：按获得顺序移除通用正面增益，跳过护盾、净化、英雄专属效果和减益。后续诅咒、眩晕等仍会消耗净化'
 CURSE_TERM = '诅咒：与净化按层1比1抵消；每层可移除或阻止共2个通用增益，最多叠加3层；护盾和英雄专属效果不受影响'
 # return_msg_config 25018: the native skill-info line for purify actions.
-PURIFY_INFO = '净化：每层抵消1个通用减益或1层诅咒，获得时优先抵消最早的减益；英雄专属效果不受影响。'
+PURIFY_INFO = PURIFY_TERM + '。'
 
 _N = r'(?:\d+|\{flat:\d+:\d+\})'
 _R = _N + '回合'

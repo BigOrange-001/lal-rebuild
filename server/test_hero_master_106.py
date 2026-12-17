@@ -154,6 +154,24 @@ class MasterHeroBalanceTests(TestCase):
                 targets = battle._skill_targets(owner, [summon, *heroes], [0,0,9999,0,3], skill=skill, index=0)
                 self.assertEqual([target['hp'] for target in targets], [60, 70, 80])
 
+    def test_karma_dispels_and_stuns_three_lowest_ratio_heroes_across_lanes(self):
+        owner = base_unit(self.cfg, 'A_1139_6', 60, 10, team=1)
+        enemies = [base_unit(self.cfg, 'A_1002_6', 60, 10, team=2) for _ in range(5)]
+        battle = SkillCompleteBattle([owner], enemies, config=self.cfg)
+        battle.a[0].update(pos=1800, line=0)
+        for i, target in enumerate(battle.b):
+            target.update(line=i%3, pos=1750-i*50, hp_max=1000000, hp=(9-2*i)*100000)
+            battle._add_buff(target,'strong',3,.2)
+            battle._add_buff(target,'bless',3,1)
+            battle._add_buff(target,'shield',3,1000000)
+        with patch.object(battle, '_roll_attack', return_value=1):
+            self.assertTrue(battle._apply_native_skill(battle.a[0], battle.b))
+        for i, target in enumerate(battle.b):
+            self.assertEqual(bool(battle._buff(target,'strong')), i < 2)
+            self.assertEqual(bool(battle._buff(target,'bless')), i < 2)
+            self.assertEqual(bool(battle._buff(target,'stun')), i >= 2)
+            self.assertGreater(battle._buff_value(target,'shield'), 0)
+
     def test_karma_passive_requires_weakness_even_at_low_health(self):
         battle = self.battle(1139)
         owner, = battle.a

@@ -2383,7 +2383,7 @@ package com.meng52.game.module.avatar
                if(rangedHit106(front,0,2,effect,0,hpMax*action[5]))
                {
                   rangedPush106(front,250);
-                  if(rangedDispel106(front,true,false) || flag) rangedStatus106(front,"stun",1);
+                  if(front.dispelGoodBuffsForSkill()>0 || flag) rangedStatus106(front,"stun",1);
                }
                return true;
             case "six_ranged_janna_c":
@@ -2403,19 +2403,6 @@ package com.meng52.game.module.avatar
                return true;
          }
          return masterExecute106(kind,effect,action);
-      }
-
-      private function rangedDispel106(target:Avatar, allBuffs:Boolean = false, shield:Boolean = true) : Boolean
-      {
-         var removed:Boolean = false;
-         for each(var key:String in ["strong","steel","armor","hitup","critup","fleeup","toughup","shield"])
-         {
-            if(!target.buffs[key] || key == "shield" && !shield) continue;
-            target.removeBuff(key);
-            removed = true;
-            if(!allBuffs) break;
-         }
-         return removed;
       }
 
       private function rangedFangs106(target:Avatar, action:Array, effect:String) : Boolean
@@ -3283,7 +3270,7 @@ package com.meng52.game.module.avatar
                   if(rangedHit106(target,action[4],2,effect))
                   {
                      mark = true;
-                     rangedDispel106(target);
+                     target.dispelGoodBuffsForSkill(1);
                      if(abilityState.masterOverdrive) rangedHit106(target,action[6],3,effect,0,-1,-1,true);
                   }
                if(mark) rangedReduce106(skill1,1);
@@ -6269,7 +6256,7 @@ package com.meng52.game.module.avatar
                for each(target in foes)
                {
                   target.dispelShieldForSkill();
-                  // A single dispel takes one purify layer.
+                  // Static Field explicitly removes a shield and one purify layer.
                   target.removeBuff("purify",true);
                   abilityControl(target,"silence",1);
                   sixStarHit105(target,ratio,2,effect);
@@ -24392,7 +24379,7 @@ package com.meng52.game.module.avatar
             var victim:Avatar=lane[i];
             if(victim.hp<=0) continue;
             GameMap.actionDelay=launch+flight*Math.abs(victim.pos-start)/distance;
-            if(ftHit106(victim,power*(i==0 ? 1 : .6),1,TIMED_HIT_FX106) && victim.hp>0)
+            if(ftHit106(victim,power*(i==0 ? 1 : .5),1,TIMED_HIT_FX106) && victim.hp>0)
             {
                var marks:Array=victim.abilityState.empyreanMarks as Array;
                if(marks && marks.length)
@@ -24625,8 +24612,9 @@ package com.meng52.game.module.avatar
       private function djOrder106(stats:Array) : Array
       {
          var order:Array=[0,1,2,3];
-         order.sort(function(a:int,b:int):Number {return stats[b]-stats[a] || a-b;});
-         return order.slice(0,1+int(abilityState.djUnlock));
+         order.sort(function(a:int,b:int):Number {return stats[b]==stats[a] ? a-b : stats[b]-stats[a];});
+         var opening:int=int(skinBondNumber104("dj_opening_melodies",1));
+         return order.slice(0,opening+int(abilityState.djUnlock));
       }
 
       private function djAura106(key:int) : int
@@ -24656,7 +24644,7 @@ package com.meng52.game.module.avatar
          {
             if(order.length<4)
             {
-               abilityState.djUnlock=order.length;
+               abilityState.djUnlock=int(abilityState.djUnlock)+1;
                decemberFx106("b:dj_unlock",this);
             }
             else for each(target in abilityAllEnemies())
@@ -24826,7 +24814,7 @@ package com.meng52.game.module.avatar
             if(front.length) adjustedPull107(target,front[0],500);
             if(kind=="dec_idol_n")
             {
-               target.stripEarliestGood106();target.stripEarliestGood106();
+               target.dispelGoodBuffsForSkill(2);
                target.addBuff("sunder",1,1,0,-1,this);
             }
             decemberFx106("d:asolo",target);
@@ -25410,16 +25398,6 @@ package com.meng52.game.module.avatar
          if(rangedFoes106(this,radius,1).length) checkMove(false,distance);
       }
 
-      private function skinReworkDispel(target:Avatar, limit:int) : void
-      {
-         if(target.hp <= 0) return;
-         var keys:Array = [];
-         for(var key:String in target.buffs)
-            if(key != "shield" && Buff.LIST_BUFF.indexOf(key) >= 0) keys.push(key);
-         keys.sort();
-         for each(key in keys.slice(0,limit)) target.removeBuff(key,key == "purify");
-      }
-
       private function skinReworkWanted(attacker:Avatar) : Boolean
       {
          var mark:Object = abilityState["skinWanted"+attacker.team];
@@ -25514,7 +25492,7 @@ package com.meng52.game.module.avatar
             {
                rangedStatus106(target,"root",1);
                skinReworkMark(target);
-               if(skill.getNativeSetting("skinReworkBond",false)) skinReworkDispel(target,1);
+               if(skill.getNativeSetting("skinReworkBond",false)) target.dispelGoodBuffsForSkill(1);
             }
             target.skinReworkFocus();
             for each(var ally:Avatar in skinReworkAllies()) ally.respondFocus106(target);
@@ -25784,7 +25762,7 @@ package com.meng52.game.module.avatar
                var shield:Boolean = target.shieldValue104() > 0;
                if(skinReworkHit(target,v[4]))
                {
-                  skinReworkDispel(target,2);
+                  target.dispelGoodBuffsForSkill(2);
                   if(stunned.indexOf(target)>=0) skinReworkHit(target,v[5]*(shield ? 1.4 : 1),3,"",true);
                }
             }
@@ -26244,20 +26222,12 @@ package com.meng52.game.module.avatar
       private function s2Dispel(target:Avatar, all:Boolean = false) : int
       {
          if(!target || target.hp <= 0) return 0;
-         var count:int = 0; var stolen:Number = 0; var keys:Array=[];
-         for(var key:String in target.buffs) if(Buff.LIST_BUFF.indexOf(key)>=0) keys.push(key);
-         if(target.shieldValue104()>0 && keys.indexOf("shield")<0) keys.push("shield");
-         keys.sort();
-         for each(key in keys)
-         {
-            if(key == "shield") stolen = target.shieldValue104();
-            target.removeBuff(key,!all && key == "purify"); ++count; if(!all) break;
-         }
+         var count:int = target.dispelGoodBuffsForSkill(all ? -1 : 1);
          if(count)fxPulse104("cleanse",target);
          if(count && s2Family()==1214)
          {
             var ally:Avatar=s2Pick("ratio",true);
-            if(ally) ally.addBuff("shield",2,stolen>0 ? Math.min(stolen,s2Value(skillB,"stealCap")*getDamage()) : s2Value(skillB,"shield")*getDamage(),0,-1,this);
+            if(ally) ally.addBuff("shield",2,s2Value(skillB,"shield")*getDamage(),0,-1,this);
          }
          return count;
       }
@@ -30159,7 +30129,7 @@ package com.meng52.game.module.avatar
             stacked106 = true;
             _loc9_ = true;
          }
-         else if(buffs["curse"] && Buff.LIST_BUFF.indexOf(param1) != -1 && param1 != "purify" && param1 != "shield")
+         else if(buffs["curse"] && isCommonPositive106(param1))
          {
             // Each curse charge rejects one incoming good buff; shields pass.
             spendCurse106();
@@ -30450,11 +30420,22 @@ package com.meng52.game.module.avatar
          if(hadShield && shieldValue104()<=0) emitModEvent("shield_break",null,this);
       }
 
-      public function dispelGoodBuffsForSkill() : void
+      // Curse and dispel affect only common positive effects. Hero-specific
+      // buffs (e.g. rakanDodge and baobaoGift) are outside this pool.
+      private function isCommonPositive106(key:String) : Boolean
       {
-         removeAllGoodBuff();
+         return ["strong","taunt","bless","steel","armor","hitup","fleeup","critup","toughup","book_penetration"].indexOf(key) >= 0;
       }
 
+      public function dispelGoodBuffsForSkill(limit:int = -1) : int
+      {
+         if(hp <= 0) return 0;
+         var count:int = 0;
+         while((limit < 0 || count < limit) && stripEarliestGood106()) ++count;
+         return count;
+      }
+
+      // Evil also clears shields and has its own rules for incoming buffs.
       protected function removeAllGoodBuff() : void
       {
          removeIndependentShields104();
@@ -30547,8 +30528,7 @@ package com.meng52.game.module.avatar
          for(var key:String in buffs)
          {
             var entry:Buff = buffs[key] as Buff;
-            // Purify has already intercepted an incoming curse. Shields pass.
-            if(entry && key != "shield" && key != "purify" && Buff.LIST_BUFF.indexOf(key) > -1 && (!earliest || entry.seq < earliest.seq))
+            if(entry && isCommonPositive106(key) && (!earliest || entry.seq < earliest.seq))
             {
                earliest = entry;
                earliestKey = key;
@@ -32267,6 +32247,16 @@ package com.meng52.game.module.avatar
          {
             return false;
          }
+         // Recover a missed victory transfer before the closed-lane turn consumes the arrow.
+         if(abilityState.empyreanChannel && _currentMap.winnerList[line] == team && !_currentMap.isEnd())
+         {
+            var supportLine:int = _currentMap.getNaerestFightLine(line);
+            if(supportLine < _currentMap.gameMapData.line)
+            {
+               reline(supportLine,-2147483648,0,0,0,true,.32);
+               GameMap.actionDelay += .32;
+            }
+         }
          _focusAliveList = _currentMap.getAliveList(otherTeam) as Vector.<Avatar>;
          if(manualFocusTarget && (manualFocusTarget.hp <= 0 || manualFocusTarget.team == team || !_focusAliveList || _focusAliveList.indexOf(manualFocusTarget) < 0))
          {
@@ -32929,7 +32919,14 @@ package com.meng52.game.module.avatar
 
       public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false, glideTime:Number = 0, throughFront:Boolean = false) : void
       {
-         if(abilityState && (abilityState.sixTurret105 || !forced && abilityState.empyreanChannel)) return;
+         if(abilityState && abilityState.sixTurret105) return;
+         if(!forced && abilityState && abilityState.empyreanChannel)
+         {
+            // Older map stages omit the forced argument on victory transfers.
+            var map:GameMap = GameMap.currentMap;
+            if(!map || map.winnerList[line] != team || param2 != -2147483648 || map.isEnd(param1)) return;
+            forced = true;
+         }
          if(forced && abilityState.channel && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(forced && mundoPassive() && (!GameMap.currentMap || !GameMap.currentMap.isEnd(line))) return;
          if(forced && param1==line && voliUnstoppable()) return;

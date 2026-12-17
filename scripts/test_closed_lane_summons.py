@@ -10,9 +10,9 @@ from test_avatar_passive import NODE, ROOT, method_body
 HARNESS = r'''
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const methods = JSON.parse(fs.readFileSync(0, 'utf8'));
-const GameMapConfig = {lineOffset: 1200};
-const GlobalData = {$isPVE: false};
+const {methods, avatar} = JSON.parse(fs.readFileSync(0, 'utf8'));
+const GameMapConfig = {lineOffset: 1200, LINE_POS: 3000};
+const GlobalData = {$isPVE: false, $userData: {}};
 const int = Math.trunc;
 const queued = [];
 const GameMapLayer = {gl: {delayCall(fn) { queued.push(fn); }, closeLine() {}}};
@@ -65,6 +65,48 @@ lastLane.endAction();
 assert.equal(trophy.hp, 0);
 assert.equal(lastLane.winner, 1);
 assert.equal(lastLane.ended, true);
+
+// Use the actual Avatar movement gate and turn entry, including the case
+// where the original transfer was missed and the lane is already closed.
+const noop = () => {};
+const GameMap = {actionDelay: 0};
+const DisplayTools = {getAttrs: () => ({}), formatAttrs: noop};
+function Tween() { this.scaleTo = this.fadeTo = noop; }
+const trace = noop;
+Object.assign(GameMapLayer.gl, {addTween: noop, juggler: {removeTweens: noop}});
+for (const mode of ['normal', 'legacy', 'missed']) {
+    const shots = [];
+    const v = Object.assign(unit(0, 2), {
+        team: 1, otherTeam: 2, pos: 1050, offset: 0, fightRes: {}, buffs: {}, skin2: {},
+        abilityState: {empyreanChannel: 18}, abilitySerial: 0, manualFocusTarget: null,
+        isLeader: false, camilleWild: false, skill0: null, skill1: null, skill2: null, skillB: null,
+        getScale: () => 1, mundoPassive: noop, skin2Moved: noop, rangedMoved106: noop,
+        skinReworkMoved: noop, rakanAid: noop, refreshReline: noop, rakanSlide: noop,
+        laughingBatmanAction: noop, camilleAction: noop, champKaisaAction: noop,
+        advanceManualOwnerAction: noop, refreshIcon: noop, sennaTryDawn: noop,
+        kaisaTryCaptain104: noop, getTeamHp: noop, laughingBatmanShield: noop,
+        emitModEvent: noop, ftaRenekPreControl106: noop, ftbPreControl106: noop,
+        checkBuffOfSkillB: noop, heroFxStop106: noop,
+        abilityTurnStart() { this.empyreanTurn(); return true; },
+        empyreanPierce(power) { shots.push([this.line, power]); },
+    });
+    for (const [name, [params, body]] of Object.entries(avatar))
+        v[name] = new Function(...params, 'with (this) {' + body + '}').bind(v);
+    const m = GameMap.currentMap = map([v], [unit(1), unit(2)], [0, 0, 0]);
+    m.startAction = noop;
+    m.getAliveList = m.getLineAliveList;
+    v.reline(1);
+    assert.equal(v.line, 0, 'charging still blocks voluntary movement');
+    assert.equal(m.checkLineLose(2, 0), true);
+    if (mode === 'normal') m.endAction();
+    if (mode === 'legacy') v.reline(1, -2147483648, 0, 2, 0);
+    if (mode !== 'missed') assert.equal(v.line, 1, mode);
+    assert.equal(v.abilityState.empyreanChannel, 18);
+    v.checkAction();
+    assert.deepEqual(shots, [[1, 18]], mode);
+    assert.equal(v.pos, 3000);
+    assert.equal(v.abilityState.empyreanChannel, undefined);
+}
 '''
 
 
@@ -81,6 +123,13 @@ class ClosedLaneSummonTests(unittest.TestCase):
         methods = {name: (params, re.sub(r'for each\s*\(((?:var )?\w+) in ', r'for(\1 of ',
                                         method_body(source, name)))
                    for name, params in signatures.items()}
-        result = subprocess.run([NODE, '-e', HARNESS], input=json.dumps(methods),
+        source = (ROOT / 'client/src/stages/137_Avatar.as').read_text(encoding='utf-8')
+        avatar = {}
+        for name in ('reline', 'checkAction', 'empyreanTurn', 'empyreanInterrupt'):
+            params = re.search(r'function ' + name + r'\(([^)]*)\)', source).group(1)
+            args = re.sub(r':\w+', '', params).split(',') if params else []
+            body = re.sub(r'for each\s*\(((?:var )?\w+) in ', r'for(\1 of ', method_body(source, name))
+            avatar[name] = (args, body)
+        result = subprocess.run([NODE, '-e', HARNESS], input=json.dumps(dict(methods=methods, avatar=avatar)),
                                 capture_output=True, text=True, encoding='utf-8', timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)

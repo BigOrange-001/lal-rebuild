@@ -1,10 +1,16 @@
 """December spectral Fiddlesticks, DJ Sona and Annie battle rules."""
 from battle_engine import _DEBUFFS
 from december_battle_106 import coefficient
+from new_skin_bonds_104 import mechanic_value
 
 
 def allies(battle, owner, lane=False):
     return [unit for unit in owner['_team'] if unit['hp'] > 0 and (not lane or unit['line'] == owner['line'])]
+
+
+def melody_count(battle, dj):
+    opening = int(mechanic_value(battle._config, dj, 'dj_opening_melodies', 1))
+    return opening + battle.state(dj).get('dj_unlock', 0)
 
 
 def melodies(battle, dj):
@@ -14,7 +20,7 @@ def melodies(battle, dj):
     finally:
         battle._reading_dj_stats = False
     keys = sorted(values, key=values.get, reverse=True)
-    count = 1 + battle.state(dj).get('dj_unlock', 0)
+    count = melody_count(battle, dj)
     return {key: values[key] for key in keys[:count]}
 
 
@@ -65,7 +71,7 @@ def cast(battle, owner, kind, skill):
                 for unit in lane:
                     unit['_dj_dodge'] = True
     elif kind == 'dec_dj_c':
-        if state.get('dj_unlock', 0) < 3:
+        if melody_count(battle, owner) < 4:
             state['dj_unlock'] = state.get('dj_unlock', 0) + 1
         else:
             for unit in foes:
@@ -225,8 +231,7 @@ def tour_cast(battle, owner, kind, skill):
         if front:
             pull(battle, owner, target, 500, front[0])
         if kind=='dec_idol_n':
-            battle._strip_earliest_good(target)
-            battle._strip_earliest_good(target)
+            battle._remove_all_good(target, 2)
             battle._add_buff(target,'sunder',1,1,source=owner)
         lane_focus(battle,owner,target)
     return True

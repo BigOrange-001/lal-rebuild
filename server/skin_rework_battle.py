@@ -34,12 +34,7 @@ class SkinReworkBattle:
             self._check_move(owner, False, distance)
 
     def rework_dispel(self, target, count):
-        if target['hp'] <= 0:
-            return
-        from battle_engine import _GOOD_BUFFS
-        eligible = {entry.type for entry in target['_buffs'].values()} & (_GOOD_BUFFS - {'shield'})
-        for buff in sorted(eligible)[:count]:
-            self._remove_buff(target, buff, consume=buff == 'purify')
+        return self._remove_all_good(target, count)
 
     def rework_wanted(self, target, attacker):
         data = self.state(target).get('skin_rework', {}).get('wanted', {}).get(self._team_number(attacker))

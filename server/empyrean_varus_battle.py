@@ -111,6 +111,13 @@ def execute(battle, owner, kind, action):
 
 def turn_start(battle, owner):
     st = battle.state(owner)
+    # The generic turn selects a new lane only after turn-start effects.
+    # Match the client's forced victory transfer before releasing the arrow.
+    if owner['hp'] > 0 and st.get('empyrean_channel'):
+        lanes = {unit['line'] for unit in foes(battle, owner)}
+        if lanes and owner['line'] not in lanes:
+            destination = min(lanes, key=lambda line: (abs(line - owner['line']), line))
+            battle._reline(owner, destination, forced=True)
     power = st.pop('empyrean_channel', None)
     if owner['hp'] <= 0:
         return
@@ -122,7 +129,7 @@ def turn_start(battle, owner):
             for i, target in enumerate(lane):
                 if target['hp'] <= 0 or owner['hp'] <= 0:
                     continue
-                battle._native_damage(owner, target, power * (.6 if i else 1), 1)
+                battle._native_damage(owner, target, power * (.5 if i else 1), 1)
                 if battle._ability_last_hit and target['hp'] > 0:
                     stacks = len(battle.state(target).pop('empyrean_marks', []))
                     if stacks:

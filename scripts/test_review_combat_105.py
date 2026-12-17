@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def methods():
     source = (ROOT/'client/src/stages/137_Avatar.as').read_text('utf8')
-    names = ('s2Dispel', 'shieldValue104', 'removeIndependentShields104',
+    names = ('isCommonPositive106', 'stripEarliestGood106', 'dispelGoodBuffsForSkill', 's2Dispel', 'shieldValue104', 'removeIndependentShields104',
              'removeBuff', 'abilityDeath', 's2AnnieCore', 's2AnnieImmune',
-             's2AnnieStatus', 's2Family', 'removeAllDebuff', 'clearManualSkillDots',
+             's2AnnieStatus', 'skinReworkKind', 's2Family', 'removeAllDebuff', 'clearManualSkillDots',
              'addManualSkillDot')
     result = []
     for name in names:
@@ -53,7 +53,7 @@ function actor(id,team=1){
  u.beginAbilityAttack=()=>({});u.endAbilityAttack=()=>{};u.getDamage=()=>u.ap;
  u.addBuff=(key,round,value=0)=>{u.buffs[key]={round,value,type:key}};
  u.s2Pick=()=>roster.find(v=>v.team===u.team&&v!==u&&v.hp>0);
- u.s2Value=(skill,key)=>key==='stealCap'?.5:.25;
+ u.s2Value=(skill,key)=>{assert.equal(key,'shield');return .25};
  roster.push(u);return u;
 }
 function fresh(){roster=[];skin2AnnieChainDepth=0;skin2AnnieChain=[]}
@@ -66,23 +66,34 @@ class ReviewCombatTests(unittest.TestCase):
                                 capture_output=True, text=True, encoding='utf8')
         self.assertEqual(result.returncode, 0, result.stdout+'\n'+result.stderr)
 
-    def test_independent_and_mixed_shield_dispels_and_steal_cap(self):
+    def test_dispel_by_age_without_spending_shields_or_purify(self):
         self.run_case(r'''
 for(const all of [false,true])for(const ordinary of [0,100]){
  fresh();const thief=actor('thief'),ally=actor('ally'),target=actor('yasuo',2);
- target.buffs.yasuoShield104_1={type:'shield',value:200};
- target.buffs.yasuoShield104_2={type:'shield',value:450};
- if(ordinary)target.buffs.shield={type:'shield',value:ordinary};
- target.buffs.strong={type:'strong',value:1};
- assert.equal(thief.s2Dispel(target,all),all?2:1);
- assert.equal(target.shieldValue104(),0,'explicit dispel clears all independent shield pools');
- assert.equal(!!target.buffs.strong,!all,'single dispel leaves the next buff alone');
- assert.equal(ally.buffs.shield.value,500,'steal uses combined shields with the existing AP cap');
+ target.buffs.yasuoShield104_1={type:'shield',value:200,seq:1};
+ target.buffs.purify={type:'purify',value:3,seq:2};
+ target.buffs.rakanDodge={type:'rakanDodge',seq:3};
+ target.buffs.poison={type:'poison',seq:4};
+ if(ordinary)target.buffs.shield={type:'shield',value:ordinary,seq:5};
+ assert.equal(thief.s2Dispel(target,all),0);
+ assert.equal(ally.buffs.shield,undefined);
+ target.buffs.strong={type:'strong',seq:9};
+ target.buffs.steel={type:'steel',seq:6};
+ target.buffs.armor={type:'armor',seq:8};
+ target.buffs.bless={type:'bless',seq:7};
+ assert.equal(thief.s2Dispel(target,all),all?4:1);
+ assert.equal(target.buffs.steel,undefined);
+ assert.equal(ally.buffs.shield.value,250);
+ if(!all){
+  assert.equal(target.dispelGoodBuffsForSkill(2),2);
+  assert.ok(target.buffs.strong);
+  assert.equal(target.dispelGoodBuffsForSkill(),1);
+ }
+ assert.equal(target.shieldValue104(),200+ordinary);
+ assert.equal(target.buffs.purify.value,3);
+ assert.ok(target.buffs.rakanDodge && target.buffs.poison);
+ assert.equal(target.dispelGoodBuffsForSkill(),0);
 }
-fresh();const thief=actor('thief'),ally=actor('ally'),target=actor('yasuo',2);
-target.buffs.yasuoShield104_1={type:'shield',value:125};
-assert.equal(thief.s2Dispel(target),1);assert.equal(ally.buffs.shield.value,125);
-assert.equal(thief.s2Dispel(target),0,'empty shields do not count as another dispel');
 ''')
 
     def test_death_spread_respects_immunity_purify_and_annie_reaction(self):

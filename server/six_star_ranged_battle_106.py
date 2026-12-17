@@ -642,20 +642,12 @@ class SixStarRangedBattle(MasterRangedKits):
                 near = abs(target['pos']-owner['pos']) <= 400
                 if self.ranged_hit(owner, target, 0, raw=owner['hp_max']*values[1]):
                     self.ranged_push(target, 250)
-                    if self.ranged_dispel(target, all_buffs=True, shield=False) or near:
+                    if self.ranged_dispel(target, all_buffs=True) or near:
                         self.ranged_status(owner, target, 'stun', 1)
         return True
 
-    def ranged_dispel(self, target, *, all_buffs=False, shield=True):
-        removed = False
-        for kind, buff in tuple(target.get('_buffs', {}).items()):
-            if buff.type in ('strong', 'steel', 'armor', 'hitup', 'critup', 'fleeup', 'toughup') or shield and buff.type == 'shield':
-                self._remove_buff(target, kind)
-                removed = True
-                if not all_buffs:
-                    break
-        return removed
-
+    def ranged_dispel(self, target, *, all_buffs=False):
+        return self._remove_all_good(target, None if all_buffs else 1) > 0
 
     def ranged_delay(self, target, mode, duration, entry):
         owner = entry['owner']

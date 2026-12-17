@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_engine import ReferenceBattle
 from manual_ability_sim import SkillCompleteBattle
-from purify_curse_text_106 import (CURSE_TERM, PURIFY_INFO, PURIFY_TERM,
+from purify_curse_text_106 import (CURSE_TERM, DISPEL_TERM, PURIFY_INFO, PURIFY_TERM,
                                    apply_purify_curse_text, rewrite)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,12 +74,46 @@ class PurifyLayerTests(unittest.TestCase):
             self.target, 'poison', 'poison', 10, 0, 2, self.battle.a[0], 6, False))
         self.assertEqual(self.layers(), 1)
 
-    def test_single_dispel_takes_one_layer_and_dispel_all_takes_every_layer(self):
-        self.battle._add_buff(self.target, 'purify', 0, 3)
-        self.battle._remove_buff(self.target, 'purify', consume=True)
-        self.assertEqual(self.layers(), 2)
-        self.battle._remove_all_good(self.target)
-        self.assertEqual(self.layers(), 0)
+    def test_dispel_skips_protected_effects_and_preserves_first_acquisition_order(self):
+        from battle_engine import _Buff
+        b, t = self.battle, self.target
+        b._add_buff(t, 'purify', 0, 3)
+        b._add_buff(t, 'shield', 3, 200)
+        t['_buffs']['yasuoShield104_1'] = _Buff('shield', 2, 100)
+        for key in ('rakanDodge', 'baobaoGift', 'strong', 'taunt', 'armor', 'bless', 'strong'):
+            b._add_buff(t, key, 3, .2)
+        self.assertEqual(b._remove_all_good(t, 1), 1)
+        self.assertNotIn('strong', t['_buffs'])
+        self.assertEqual(b._remove_all_good(t, 2), 2)
+        self.assertIn('bless', t['_buffs'])
+        self.assertEqual(b._remove_all_good(t), 1)
+        self.assertEqual(b._remove_all_good(t, 2), 0)
+        self.assertEqual(set(t['_buffs']), {'purify','shield','yasuoShield104_1','rakanDodge','baobaoGift'})
+        self.assertEqual(self.layers(), 3)
+
+    def test_equipment_dispel_uses_its_own_target_and_removes_only_one(self):
+        b, t = self.battle, self.target
+        other = unit('A_1003_6', 2, 1000)
+        other.update(line=1, hp=100)
+        b._config['skill'] = {'equipment': {'equipment_base_action_count_104': 1}}
+        skill = dict(skid='equipment', pl=[0,0,200,0,0,1],
+                     actionTargetPolicies=[None, 'enemy_global_lowest_hp_ratio_hero'],
+                     actionTargetMaxTargets=[None, 1])
+        for target in (t, other):
+            for kind in ('purify', 'strong', 'armor'):
+                b._add_buff(target, kind, 2, 3)
+        b._act_dispel_good(b.a[0], [t, other], [], skill, ['dispel_good',1,'FX'], 1, {'kills':{}})
+        self.assertEqual(set(other['_buffs']), {'purify', 'armor'})
+        self.assertEqual(set(t['_buffs']), {'purify', 'strong', 'armor'})
+
+    def test_dispel_preserves_debuffs_and_explicit_break_still_works(self):
+        b, t = self.battle, self.target
+        for key in ('weak', 'poison', 'shield', 'steel', 'book_penetration'):
+            b._add_buff(t, key, 2, 100)
+        self.assertEqual(b._remove_all_good(t), 2)
+        self.assertEqual(set(t['_buffs']), {'weak', 'poison', 'shield'})
+        b._remove_buff(t, 'shield')
+        self.assertEqual(set(t['_buffs']), {'weak', 'poison'})
 
 
 class CurseLayerTests(unittest.TestCase):
@@ -108,6 +142,16 @@ class CurseLayerTests(unittest.TestCase):
         self.battle._add_buff(self.target, 'curse', 1)
         self.assertEqual(set(self.target['_buffs']), {'yasuoShield104_1', 'curse'})
         self.assertEqual(self.charges(), 1)
+
+    def test_curse_after_dispel_skips_hero_specific_buffs(self):
+        b, t = self.battle, self.target
+        b._add_buff(t, 'rakanDodge', 2, 50)
+        b._add_buff(t, 'strong', 2, .3)
+        self.assertEqual(b._remove_all_good(t), 1)
+        b._add_buff(t, 'curse', 1)
+        b._add_buff(t, 'baobaoGift', 2, .5)
+        self.assertEqual(set(t['_buffs']), {'rakanDodge', 'baobaoGift', 'curse'})
+        self.assertEqual(self.charges(), 2)
 
     def test_shields_are_neither_stripped_nor_blocked(self):
         self.battle._add_buff(self.target, 'shield', 2, 100)
@@ -336,6 +380,7 @@ class PurifyCurseTextTests(unittest.TestCase):
         avatar = (ROOT / 'client/src/stages/137_Avatar.as').read_text('utf-8')
         for source in (tips, skill_set):
             self.assertIn('"' + PURIFY_TERM + '"', source)
+            self.assertIn('"' + DISPEL_TERM + '"', source)
             self.assertIn('"' + CURSE_TERM + '"', source)
         self.assertIn('_loc1_["curse"] = "' + CURSE_TERM + '";', skill_set)
         self.assertIn('CURSE_CHARGES_PER_LAYER106:int = 2;', avatar)

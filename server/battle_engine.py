@@ -212,6 +212,10 @@ def serialize_player_team(config, profile, team_num, submitted_team, attributes_
 # Buff.LIST_BUFF / Buff.LIST_DEBUFF (140_Buff.as:57/59).
 _GOOD_BUFFS = frozenset(["shield", "strong", "taunt", "bless", "steel", "armor",
                          "hitup", "fleeup", "critup", "toughup", "purify", "book_penetration", "rakanDodge", "baobaoGift"])
+# Only common positive effects can be dispelled. Explicit shield breaks,
+# evil and other mechanics retain their own removal rules.
+_DISPELLABLE_BUFFS = frozenset(("strong", "taunt", "bless", "steel", "armor",
+                               "hitup", "fleeup", "critup", "toughup", "book_penetration"))
 _DEBUFFS = frozenset(["root", "stun", "silence", "weak", "sunder", "poison", "burn", "evil", "curse", "charm"])
 
 # checkBuffOfSkillB's literal OR list (079_Avatar.as:3547-3552). This is the
@@ -297,7 +301,7 @@ class _Buff:
 
 # Purify: each layer cancels one generic debuff (_DEBUFFS); layers never
 # expire and stack without limit. Curse: each layer holds two charges, each one
-# strips a held generic good buff (_GOOD_BUFFS) or blocks the next incoming
+# strips a held generic good buff (_DISPELLABLE_BUFFS) or blocks the next incoming
 # one; at most three layers. Hero-specific statuses (ability DOTs, marks,
 # independent shields) are outside both lists.
 CURSE_CHARGES_PER_LAYER = 2
@@ -447,7 +451,7 @@ class ReferenceBattle:
         if kind == "curse":
             self._gain_curse(unit, incoming)
             return
-        if container.get("curse") is not None and kind in _GOOD_BUFFS and kind != "shield":
+        if container.get("curse") is not None and kind in _DISPELLABLE_BUFFS:
             # Each curse charge rejects one incoming good buff; shields pass.
             self._spend_curse(unit)
             return
@@ -455,14 +459,14 @@ class ReferenceBattle:
             key = f'{SHIELD_PREFIX}{incoming.seq}' if kind == SHIELD else kind
             container[key] = incoming
             if kind == "evil":
-                self._remove_all_good(unit)
+                self._clear_good_for_evil(unit)
             return key if kind == SHIELD else None
         if kind in ("stun", "silence", "evil", "taunt", "bless", "camille_wild", "charm", DODGE):
             # Round-compare arm: the longer duration wins outright.
             if kind == DODGE or incoming.round >= current.round:
                 container[kind] = incoming
                 if kind == "evil":
-                    self._remove_all_good(unit)
+                    self._clear_good_for_evil(unit)
             return
         if kind in ("poison", "burn"):
             # Remaining total damage is preserved and re-spread over the new
@@ -583,12 +587,11 @@ class ReferenceBattle:
 
     def _strip_earliest_good(self, unit):
         container = unit.get("_buffs") or {}
-        # Purify has already intercepted an incoming curse. Shields pass.
         held = [(entry.seq, key) for key, entry in container.items()
-                if key in _GOOD_BUFFS and key not in ('shield', 'purify')]
+                if key in _DISPELLABLE_BUFFS]
         if not held:
             return False
-        container.pop(min(held)[1], None)
+        self._remove_buff(unit, min(held)[1])
         return True
 
     def _clear_other_debuffs(self, unit):
@@ -601,7 +604,16 @@ class ReferenceBattle:
         for key in [key for key, entry in dots.items() if 'bookRemaining' in entry]:
             del dots[key]
 
-    def _remove_all_good(self, unit):
+    def _remove_all_good(self, unit, limit=None):
+        """Dispel up to limit eligible effects in original acquisition order."""
+        if unit.get("hp", 0) <= 0:
+            return 0
+        count = 0
+        while (limit is None or count < limit) and self._strip_earliest_good(unit):
+            count += 1
+        return count
+
+    def _clear_good_for_evil(self, unit):
         container = unit.get("_buffs")
         if not isinstance(container, dict):
             return
@@ -2004,6 +2016,8 @@ class ReferenceBattle:
             targets = [u for u in enemies if u['hp']>0 and u['line']==attacker['line']]
         elif self._six_star_setting(skill,'Advance'):
             targets = self._skill_targets(attacker, enemies, pl, skill=skill, index=0)
+        elif self._config.get("skill", {}).get(skill.get("skid"), {}).get("sixStarMasterHeroTarget106"):
+            targets = self._skill_targets(attacker, enemies, pl, skill=skill, index=index)
         else:
             targets = self._skill_targets(attacker, enemies, pl)
         for target in targets:
@@ -2108,7 +2122,10 @@ class ReferenceBattle:
             raise ValueError("poison action needs a coefficient, type, dot and rounds")
         pl = skill.get("pl") or []
         magnitude = _to_int(float(action[3]) * self._ap_with_talent(attacker))
-        targets = self._six_locked_targets(context,self._skill_targets(attacker,enemies,pl))
+        if self._config.get("skill", {}).get(skill.get("skid"), {}).get("sixStarMasterHeroTarget106"):
+            targets = self._skill_targets(attacker, enemies, pl, skill=skill, index=index)
+        else:
+            targets = self._six_locked_targets(context,self._skill_targets(attacker,enemies,pl))
         total = 0
         for target in targets:
             if action[1] and action[2]:
@@ -2448,9 +2465,33 @@ class ReferenceBattle:
                 self._remove_buff(target, "shield")
 
     def _act_dispel_good(self, attacker, enemies, allies, skill, action, index, context):
-        """dispel_good (139_SkillSet.as:1578): strip every good buff."""
-        for target in self._skill_targets(attacker, enemies, skill.get("pl") or []):
-            self._remove_all_good(target)
+        """Use the action's target cap separately from the per-target buff limit."""
+        row = self._config.get("skill", {}).get(skill.get("skid"), {})
+        base_count = row.get("equipment_base_action_count_104")
+        limit = 1 if base_count is not None and index >= base_count else None
+        policies = skill.get("actionTargetPolicies") or []
+        policy = policies[index] if index < len(policies) else None
+        cap = self._policy_max_targets(skill, index, 1)
+        targets = [unit for unit in enemies if unit["hp"] > 0]
+        if policy in ("enemy_global_highest_hpmax_hero", "enemy_global_highest_attack_hero",
+                      "enemy_global_lowest_hp_ratio_hero"):
+            targets = [u for u in targets if self._get_type(u) == 1 and not u.get("summon_owner_token")]
+            if policy == "enemy_global_highest_hpmax_hero":
+                targets.sort(key=lambda u: (-u["hp_max"], u["line"], u["pos"]))
+            elif policy == "enemy_global_highest_attack_hero":
+                targets.sort(key=lambda u: (-self._get_damage(u), u["line"], u["pos"]))
+            else:
+                targets.sort(key=lambda u: (u["hp"]/max(1, u["hp_max"]), u["hp"], u["line"], u["pos"]))
+        elif policy == "enemy_lane_frontmost" and (cap != 1 or limit is not None):
+            args = self._policy_args(skill, index) or {}
+            reach = args.get("effectRange", self._get_cast_range(attacker, skill))
+            targets = [u for u in targets if u["line"] == attacker["line"]
+                       and abs(u["pos"] - attacker["pos"]) <= reach]
+            targets.sort(key=lambda u: u["pos"], reverse=self._team_number(attacker) == 1)
+        else:
+            targets = self._skill_targets(attacker, targets, skill.get("pl") or [], skill=skill, index=index)
+        for target in targets if cap < 0 else targets[:cap]:
+            self._remove_all_good(target, limit)
         context["kills"][index] = self._kill_record(
             [u for u in enemies if int(u.get("hp", 0)) > 0])
 

@@ -39,18 +39,18 @@ def apply_empyrean_varus(document):
          '击杀或助攻后进入虹烬觉醒，持续2回合。', []),
         (normal, '裂界贯星', 'pierce', 6, 6,
          '获得1层净化并原地引导1回合。期间双防提高50%，暂停普攻与集火，仍可施放万界罪链。眩晕会打断引导。\n'
-         '下个自身回合开始时射出一箭，贯穿本路。对首个目标造成{rank:0:4}攻击力的物理伤害，后续目标受到该伤害的60%。\n'
-         '随后引爆命中目标身上的全部至高裁决印记，每层造成目标此时已损生命值12%的真实伤害。', [4.0]),
+         '下个自身回合开始时射出一箭，贯穿本路。对首个目标造成{rank:0:4}攻击力的物理伤害，对后续每个目标造成{linear:450}攻击力的物理伤害。\n'
+         '随后引爆命中目标身上的全部至高裁决印记，每层造成目标此时已损生命值12%的真实伤害。', [9.0]),
         (captain, '万界罪链', 'chains', 1, 2,
-         '向最近的敌人投出锁链，造成175%攻击力的魔法伤害。命中后先驱散目标全部通用增益，再施加1层诅咒、眩晕1回合并施加1层至高裁决印记。\n'
+         '向最近的敌人投出锁链，造成175%攻击力的魔法伤害。命中首个目标后，先驱散全部正面增益，再施加1层诅咒、眩晕1回合并施加1层至高裁决印记。\n'
          '从下个自身回合开始，锁链每回合从上一波命中的每个目标向最近的两名新敌人蔓延，造成相同伤害并施加诅咒、眩晕和印记。同次施放对每个敌人最多命中一次。可跨路。', []),
     ):
         if sid in cfg['skill']:
             raise ValueError('Empyrean Varus skill identity is already in use')
         cfg['skill'][sid] = dict(
-            id=sid, name=name, info=info.replace('{rank:0:4}', f'{values[0]:.0%}') if values else info,
+            id=sid, name=name, info=info.replace('{rank:0:4}', f'{values[0]:.0%}').replace('{linear:450}', '450%') if values else info,
             rankInfoTemplate=info, res='S_9004_6',
-            pl=[prep, cd, 3001, 0, 0, 1], skillUp=[[0, 4, 4/9]] if values else None,
+            pl=[prep, cd, 3001, 0, 0, 1], skillUp=[[0, 4, 1.0]] if values else None,
             skill=[['manual_ability', 'empyrean_' + kind, 1, '', *values]],
             actionTargetPolicies=['ally_self'], actionTargetMaxTargets=[1], calibration_104=True,
         )

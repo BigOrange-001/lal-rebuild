@@ -196,7 +196,7 @@ class BaobaoTests(TestCase):
         b._add_buff(target, 'purify', 0, 1)
         self.assertTrue(b._buff(target, 'baobaoGift'))
         b._remove_all_good(pet)
-        self.assertIsNone(b._buff(pet, 'baobaoGift'))
+        self.assertIsNotNone(b._buff(pet, 'baobaoGift'))
         for _ in range(2):
             b._tick_buffs(target)
             self.assertTrue(b._buff(target, 'baobaoGift'))

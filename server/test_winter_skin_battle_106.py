@@ -85,6 +85,34 @@ class WinterSkinTests(unittest.TestCase):
         dj['hp']=0
         self.assertEqual(b._get_hit(ally),ally['new_4attrs']['hit'])
 
+    def test_all_star_dj_starts_with_two_melodies_and_reaches_finale_one_cast_earlier(self):
+        from bonds_104 import active_bonds, skill_ids
+        b = self.battle(1228)
+        dj, ally, other = b.a
+        active = active_bonds(self.cfg, dj['aid'], [dj['aid'], 'A_1213_6', 'A_1207_6'])
+        dj['bonds_104'] = [bond['id'] for bond in active]
+        self.assertEqual(dj['bonds_104'], ['b087'])
+        benefit = active[0]['benefits']['A_1228']
+        self.assertEqual(set(benefit), {'mechanics', 'info'})
+        self.assertIn('第二高', benefit['info'])
+        self.assertEqual(skill_ids(self.cfg, dj['aid'], active), {})
+        dj['new_4attrs'].update(hit=400, crit=400, tough=300, flee=500)
+        self.assertEqual(list(melodies(b,dj)), ['flee', 'hit'])
+        self.assertEqual(b._get_hit(ally)-ally['new_4attrs']['hit'], 200)
+        self.assertEqual(b._get_flee(ally)-ally['new_4attrs']['flee'], 250)
+        self.assertEqual(b._get_flee(other)-other['new_4attrs']['flee'], 0)
+        other['hp'] = 1
+        self.assertTrue(b._apply_native_skill(dj, b.b))
+        self.assertTrue(ally.get('_dj_dodge'))
+        self.assertGreater(other['hp'], 1)
+        with patch.object(b, '_native_damage') as hit:
+            for count in (3,4):
+                self.assertTrue(b._apply_native_skill(dj,b.b,'leader_skill'))
+                self.assertEqual(len(melodies(b,dj)), count)
+                hit.assert_not_called()
+            self.assertTrue(b._apply_native_skill(dj,b.b,'leader_skill'))
+            self.assertEqual(hit.call_count, len(b.b))
+
     def test_annie_shields_bear_on_summon_and_recast(self):
         b=self.battle(1221)
         owner=b.a[0]

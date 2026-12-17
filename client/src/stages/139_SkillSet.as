@@ -375,6 +375,7 @@ package com.meng52.game.module.skill
       private static const TIP_LINE_BUDGET105:int = 18;
       private static var tipTerms105:Array = [];
       private static const TIP_GLOSSARY105:Array = [
+         [["驱散"],"驱散：按获得顺序移除通用正面增益，跳过护盾、净化、英雄专属效果和减益。后续诅咒、眩晕等仍会消耗净化"],
          [["眩晕"],"眩晕：无法行动"],
          [["沉默"],"沉默：无法施放技能"],
          [["嘲讽"],"嘲讽：成为敌方攻击和技能的优先目标"],
@@ -385,7 +386,7 @@ package com.meng52.game.module.skill
          [["灼伤","灼烧","点燃"],"灼伤：持续伤害，期间受到治疗降低40%"],
          [["流血"],"流血：持续伤害，对护盾造成3倍伤害"],
          [["神佑"],"神佑：阵亡时立即复活"],
-         [["净化"],"净化：每层抵消1个通用减益或1层诅咒，可无限叠加；获得时优先抵消最早的减益；单次驱散移除1层；英雄专属效果不受影响"],
+         [["净化"],"净化：可无限叠加，驱散不消耗层数。每层抵消1个通用减益或1层诅咒，优先抵消最早获得的减益。英雄专属效果不受影响"],
          [["真实伤害"],"真实伤害：无视物防和法防"],
          [["附加伤害"],"附加伤害：按已造成的伤害追加，不再计算防御"]
       ];
@@ -419,7 +420,8 @@ package com.meng52.game.module.skill
          // Generic terms only while the popup still fits without scrolling.
          for each(var entry:Array in TIP_GLOSSARY105)
          {
-            if(!tipMentions105(scanned,entry[0],terms)) continue;
+            var searchText:String = entry[0][0] == "驱散" ? scanned.replace(/(?:不可被?|无法)驱散/g,"") : scanned;
+            if(!tipMentions105(searchText,entry[0],terms)) continue;
             var text:String = "[" + tipGlossaryText105(entry) + "]";
             var cost:int = tipLineCount105(text) + (notes.length ? 0 : 1);
             if(used + cost > TIP_LINE_BUDGET105) continue;
@@ -2196,6 +2198,9 @@ package com.meng52.game.module.skill
                   _loc21_ = 0;
                   var dispelGoodCap:Array = skillSetData.actionTargetMaxTargets;
                   var dispelGoodLimit:int = dispelGoodCap && _loc14_ < dispelGoodCap.length && dispelGoodCap[_loc14_] !== null && dispelGoodCap[_loc14_] !== undefined ? int(dispelGoodCap[_loc14_]) : 1;
+                  if(dispelGoodLimit == -1) dispelGoodLimit = _loc3_.length;
+                  // Equipment riders explicitly dispel one buff per recipient.
+                  var dispelPerTarget:int = _loc14_ >= baseActionCount104() ? 1 : -1;
                   if(dispelGoodLimit > 0)
                   {
                      while(_loc21_ < _loc3_.length && _loc21_ < dispelGoodLimit)
@@ -2203,7 +2208,7 @@ package com.meng52.game.module.skill
                         _loc13_ = _loc3_[_loc21_];
                         if(_loc13_ && _loc13_.hp > 0)
                         {
-                           _loc13_.dispelGoodBuffsForSkill();
+                           _loc13_.dispelGoodBuffsForSkill(dispelPerTarget);
                            queueDirectActionEffect(String(_loc20_[_loc20_.length - 1]),_loc13_,"b");
                         }
                         _loc21_++;

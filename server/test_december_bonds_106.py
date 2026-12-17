@@ -40,11 +40,11 @@ class DecemberBondTests(unittest.TestCase):
             (1137, 'leader_skill', 'b055', ('E_3009_6',), (5*1.192,)),
             (1207, 'skill', 'b079', ('E_5008_6',), (1.512*1.192,)),
             (1207, 'leader_skill', 'b079', ('E_4014_6',), (.35*1.512*1.192,)),
-            (1223, 'skill', 'b088', ('E_1001_5',), (.75*1.512,1.576)),
+            (1223, 'skill', 'b088', ('E_1001_5',), (.55*1.512,1.576)),
             (1223, 'leader_skill', 'b088', ('E_5006_6',), ((1.1*1.512*1.192),)),
-            (1228, 'skill', 'b087', ('E_4007_6',), (1.2*1.512*(1+1.6*.2057142857),)),
-            (1228, 'leader_skill', 'b087', ('E_3005_6',), (5.2*1.512*1.192,)),
-            (1218, 'skill', None, ('E_1030_6','E_4010_6'), (1.75*(1+1.6*.134),.5*(1+1.6*.7657142857))),
+            (1228, 'skill', 'b087', ('E_4007_6',), (.9*(1+1.6*.2057142857),)),
+            (1228, 'leader_skill', 'b087', ('E_3005_6',), (5.2*1.192,)),
+            (1218, 'skill', None, ('E_1030_6','E_4010_6'), (1.25*(1+1.6*.134),.5*(1+1.6*.7657142857))),
         ]
         for family, slot, bond, items, expected in cases:
             with self.subTest(family=family, slot=slot):
@@ -140,8 +140,10 @@ class DecemberBondTests(unittest.TestCase):
                         continue
                     count += 1
                     self.assertIn('【装备·',row['info'])
-                    self.assertIn(f'{{rank:{idx}:{position}}}',row['rankInfoTemplate'])
+                    # The 1.0.7 balance pass renders the explicit rank range on these two kits.
+                    expected = {1218: '9.6%至19.2%', 1228: '1.6%至3.2%'}.get(family, f'{{rank:{idx}:{position}}}')
+                    self.assertIn(expected, row['rankInfoTemplate'].split('【装备·', 1)[1])
                     self.assertAlmostEqual(action[position],low)
                     self.assertAlmostEqual(_native_skill_snapshot(self.cfg,sid,10)['skills'][idx][position],high)
             counts[family] = count
-        self.assertEqual(counts,{1137:8,1218:2,1228:10})
+        self.assertEqual(counts,{1137:8,1218:2,1228:2})

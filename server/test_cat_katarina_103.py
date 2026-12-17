@@ -84,11 +84,11 @@ class CatKatarina103Tests(unittest.TestCase):
         b._injured(b.b[0],10,3,source=b.a[0])
         self.assertEqual([u['hp'] for u in b.b[1:]],[9880]*3)
         self.assertEqual(b.state(b.a[0])['cat_count'],1)
-    def test_revival_does_not_count_as_a_kill_and_dispel_removes_all_charges(self):
+    def test_revival_does_not_count_as_a_kill_and_dispel_preserves_all_charges(self):
         b=self.battle(2,True);b.b[0]['hp']=1;b._add_buff(b.b[0],'bless',2)
         b._injured(b.b[0],100,3,source=b.a[0]);self.assertEqual(b.b[1]['hp'],10000)
         b.add_purify_charges(b.a[0],2);b._add_buff(b.a[0],'purify',3)
         self.assertEqual(b._buff_value(b.a[0],'purify'),3)
-        b._remove_all_good(b.a[0]);self.assertIsNone(b._buff(b.a[0],'purify'))
+        b._remove_all_good(b.a[0]);self.assertEqual(b._purify_layers(b.a[0]),3)
 
 if __name__=='__main__':unittest.main()

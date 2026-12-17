@@ -129,7 +129,7 @@ def turn_start(battle, owner):
             for i, target in enumerate(lane):
                 if target['hp'] <= 0 or owner['hp'] <= 0:
                     continue
-                battle._native_damage(owner, target, power * (.6 if i else 1), 1)
+                battle._native_damage(owner, target, power * (.5 if i else 1), 1)
                 if battle._ability_last_hit and target['hp'] > 0:
                     stacks = len(battle.state(target).pop('empyrean_marks', []))
                     if stacks:

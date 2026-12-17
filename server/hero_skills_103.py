@@ -87,7 +87,7 @@ def apply_hero_skills_103(document):
             ['stat_flat', 'crit', 6000, 1, 'FX60_HIT'],
             ['damage', 3.12, 2, 'FX_A_1137_MAGIC'],
         ], ['enemy_lane_frontmost'] * 3 + ['ally_self'] * 3 + ['enemy_lane_frontmost'],
-            '先驱散当前分路最近敌人的增益并诅咒1回合，再净化自身1回合，'
+            '锁定本路最近的敌人，先驱散全部正面增益并施加1层诅咒，再净化自身1回合，'
             '提高自身精准和暴击各{flat:4:2}点，持续1回合，'
             '最后对原目标造成{rank:6:1}攻击的魔法伤害。准备1，冷却3。',
             upgrades=[[4, 2, 2000 / 3], [5, 2, 2000 / 3], [6, 1, 3.12 / 9]], caps=[1] * 7)

@@ -78,7 +78,7 @@ for (const mode of ['normal', 'legacy', 'missed']) {
     const shots = [];
     const v = Object.assign(unit(0, 2), {
         team: 1, otherTeam: 2, pos: 1050, offset: 0, fightRes: {}, buffs: {}, skin2: {},
-        abilityState: {empyreanChannel: 8}, abilitySerial: 0, manualFocusTarget: null,
+        abilityState: {empyreanChannel: 18}, abilitySerial: 0, manualFocusTarget: null,
         isLeader: false, camilleWild: false, skill0: null, skill1: null, skill2: null, skillB: null,
         getScale: () => 1, mundoPassive: noop, skin2Moved: noop, rangedMoved106: noop,
         skinReworkMoved: noop, rakanAid: noop, refreshReline: noop, rakanSlide: noop,
@@ -101,9 +101,9 @@ for (const mode of ['normal', 'legacy', 'missed']) {
     if (mode === 'normal') m.endAction();
     if (mode === 'legacy') v.reline(1, -2147483648, 0, 2, 0);
     if (mode !== 'missed') assert.equal(v.line, 1, mode);
-    assert.equal(v.abilityState.empyreanChannel, 8);
+    assert.equal(v.abilityState.empyreanChannel, 18);
     v.checkAction();
-    assert.deepEqual(shots, [[1, 8]], mode);
+    assert.deepEqual(shots, [[1, 18]], mode);
     assert.equal(v.pos, 3000);
     assert.equal(v.abilityState.empyreanChannel, undefined);
 }

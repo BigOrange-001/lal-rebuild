@@ -183,6 +183,9 @@ def build():
             benefits[families[0]] = {'stats': {'ap': .24}}
         elif name == '赏金猎团':
             benefits[families[0]] = {'skill_rate': .44, 'passive_skill_rate': .44}
+        if name == '全明星赛':
+            benefits['A_1228'] = {'mechanics': {'dj_opening_melodies': 2},
+                                  'info': '战斗开始时，额外激活第二高副属性对应的旋律。'}
         if name == '武道争锋':
             # Yi has no orange card: use the quality-independent panel budget.
             benefits['A_1012'] = {'stats': {'ap': .32, 'hp': .32}}

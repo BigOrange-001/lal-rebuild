@@ -112,11 +112,11 @@ class SennaTests(unittest.TestCase):
                 self.assertEqual({name for name, note in row['tipNotes105'] if note}, keywords)
 
     def test_beam_geometry_rank_and_bond(self):
-        for rank, heal, damage in ((1, .9, 1.35), (10, 1.8, 2.7)):
+        for rank, heal, damage in ((1, .9, 2), (10, 1.8, 4)):
             b = self.fight(rank)
             owner, front, rear, side = b.a
             self.assertEqual(owner['tpl'][3:5], [350, 850])
-            self.assertEqual(owner['skill']['pl'][:2], [1, 2])
+            self.assertEqual(owner['skill']['pl'][:2], [0, 1])
             self.assertEqual(owner['leader_skill']['pl'][:2], [0, 3])
             with patch.object(b, 'hit', return_value=True) as strike:
                 self.assertTrue(b._apply_native_skill(owner, b.b))

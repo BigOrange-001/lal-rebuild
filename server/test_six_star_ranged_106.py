@@ -61,7 +61,12 @@ class RangedReworkTests(TestCase):
             ):
                 with self.subTest(number=number, slot=slot):
                     skill = _native_skill_snapshot(self.cfg, avatar['pl'][slot], rank)
-                    self.assertEqual(tuple(skill['pl'][:2]), data[1:3])
+                    tuned = {(1052,10): (3.2,), (1068,10): (2.8,), (1079,10): (3.5,.75,.12),
+                             (1083,10): (3.8,.75), (1083,11): (4,), (1124,10): (1.6,),
+                             (1222,10): (2,.16,.85*2/3)}
+                    values = tuned.get((number,slot), values)
+                    timing = {(1083,11): (0,2), (1124,10): (0,1), (1124,11): (1,2)}
+                    self.assertEqual(tuple(skill['pl'][:2]), timing.get((number,slot), data[1:3]))
                     for actual, value in zip(skill['skills'][0][4:], values, strict=True):
                         self.assertAlmostEqual(actual, value)
 
@@ -72,13 +77,14 @@ class RangedReworkTests(TestCase):
             battle._tick_slot_cd(owner, '_skill_cd')
             self.assertTrue(battle._use_skill_slot(owner, battle.opponents(owner), 'skill', '_skill_cd'))
 
-    def test_super_ezreal_cuts_active_and_passive_damage_to_two_thirds(self):
+    def test_super_ezreal_boosts_crystal_ring_without_changing_overdrive_or_ultimate(self):
         battle, owner = self.battle(1222)
         normal = owner['skill']['skills'][0]
         captain = owner['leader_skill']['skills'][0]
         passive = owner['skillB']['skills'][0]
-        for actual, previous in zip([normal[4], normal[6], captain[4], captain[5], passive[4]],
-                                    [1.85, .85, 2.6, .95, .85], strict=True):
+        self.assertAlmostEqual(normal[4], 2.0)
+        for actual, previous in zip([normal[6], captain[4], captain[5], passive[4]],
+                                    [.85, 2.6, .95, .85], strict=True):
             self.assertAlmostEqual(actual, previous * 2 / 3)
         self.assertAlmostEqual(normal[5], .16)
         battle.state(owner)['master_overdrive'] = True

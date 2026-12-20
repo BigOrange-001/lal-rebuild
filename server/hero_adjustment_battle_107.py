@@ -95,7 +95,8 @@ def execute(b, owner, skill, kind):
             b._injured(snake,int(snake['hp_max']*recovery),4,source=owner)
     elif kind == 'mushroom':
         old = state.get('iron_mushroom')
-        unit = b._spawn_summon(owner,'A_2018_2',1,2,skill_level=1,spawn_distance=0)
+        summon = steps[0]
+        unit = b._spawn_summon(owner,summon[2],summon[1],summon[3],skill_level=1,spawn_distance=0)
         if not unit: return False
         if old and old['hp']>0: old['hp']=0
         state['iron_mushroom'] = unit

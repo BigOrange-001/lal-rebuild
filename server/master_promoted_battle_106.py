@@ -161,7 +161,11 @@ class MasterPromotedKits(MasterSkinKits):
                 for key, entry in tuple(state.items()):
                     if isinstance(key, tuple) and key[0] == 'master_shen_zone' and entry['owner']['hp'] > 0:
                         shen = entry['owner']
-                        charges = self.state(shen).setdefault('six_shen', dict(charges=0, ratio=shen['skill']['skills'][0][4]))
+                        # A bond can replace the barrier with a different action set.
+                        action = next((a for a in shen['skill']['skills'] if a[:2] == ['manual_ability', 'six_shen_n']), None)
+                        if action is None:
+                            continue
+                        charges = self.state(shen).setdefault('six_shen', dict(charges=0, ratio=action[4]))
                         charges['charges'] += 1
         elif event == 'heal_done' and hero == 1004 and owner.get('skillB') and target and self.promoted_slot(owner):
             if overheal:

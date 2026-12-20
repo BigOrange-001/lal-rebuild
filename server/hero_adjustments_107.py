@@ -33,7 +33,7 @@ COEFFICIENTS = {
     (1223,10): [(0,4,.55,1.1)], (1227,10): [(0,12,.75),(2,5,.907,1.813)],
     (1227,11): [(0,4,3.57),(0,5,1.53),(0,6,1.7),(0,7,1.36),(0,8,.4)],
     (1227,13): [(0,5,2.6)], (1228,10): [(0,4,.9,1.8)],
-    (1310,10): [(i,1,.52,1.04) for i in range(3)],
+    (1310,10): [(i,1,.5,1) for i in range(3)],
     (1811,10): [(1,1,.65,1.3),(2,1,.75,1.5),(3,1,.95,1.9),(5,1,.08,.16),(7,1,.35,.7)],
     (1811,11): [(1,1,1.6),(2,1,1.1),(3,1,1.8)], (1811,13): [(0,5,.65)],
 }
@@ -118,7 +118,7 @@ def adjust_row(cfg, key, row, source, spec):
         description = spec['info'].replace('连续造成2次110%至220%', f'分别造成{first}和{second}')
     if key == (1310,10) and len({a[1] for a in actions[:3]})>1:
         amounts = '、'.join(percent_range(a[1], a[1]*2) for a in actions[:3])
-        description = spec['info'].replace('每轮造成52%至104%', f'三轮依次造成{amounts}')
+        description = spec['info'].replace('每次造成50%至100%', f'三次依次造成{amounts}')
     if key == (1023,11):
         # Both impacts use the same base ratio. Only the bounce has an equipment affinity.
         row['talonPrimary107'] = 1.792
@@ -129,6 +129,7 @@ def adjust_row(cfg, key, row, source, spec):
         actions[3][1] = 0
         row['actionTargetPolicyArgs'][2]['radius'] = 350
     if key == (1310,10):
+        row['steelWavePierce107'] = .5
         # Remove the former crit buff without shifting appended equipment effects.
         del actions[3]
         for field in ('actionTargetPolicies','actionTargetMaxTargets','actionTargetGroups','actionTargetLocks','actionTargetPolicyArgs'):
@@ -138,7 +139,8 @@ def adjust_row(cfg, key, row, source, spec):
             for entry in growth:
                 if entry[0]>3: entry[0]-=1
     if key == (1310,11):
-        actions[0][3] = 2
+        actions[0][1] = 1.4
+        actions[0][3] = 4
         row['captainSummonMultiplier'] = 1
     if key == (1310,13):
         row['pl'][1] = 1
@@ -165,8 +167,12 @@ def apply_hero_adjustments(document):
             slot = SLOTS[field]
             sid = cfg['avatar'][aid]['pl'][slot]
             source = copy.deepcopy(cfg['skill'][sid])
-            for variant in variants(simple,aid,field,sid):
+            resolved = variants(simple,aid,field,sid)
+            for variant in resolved:
                 adjust_row(cfg,(int(number),slot),cfg['skill'][variant],source,spec)
+            if (number, slot) == ('1310', 10) and simple.get('abyss_relic_schema'):
+                from abyss_relics import bind_relic_skill_variants
+                bind_relic_skill_variants(cfg, resolved, refresh=True)
     cfg['avatar']['A_1022_6'].setdefault('tipTerms105',{})['魅惑'] = cfg['avatar']['A_1810_6']['tipTerms105']['魅惑']
     cfg['avatar']['A_1811_6']['critDamageMultiplier104'] = 1
     apply_affinities(cfg)

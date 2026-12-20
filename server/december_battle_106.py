@@ -109,10 +109,11 @@ def after_damage(battle, source, target, lost, kind, ctx):
             dot = battle._buff(source, key)
             if dot:
                 battle._add_buff(target, key, dot.round, dot.value, source, dot.poison_hp_rate_104)
-        for key, dot in (source.get('_manual_dots') or {}).items():
+        for key, dot in tuple((source.get('_manual_dots') or {}).items()):
             if dot['kind'] not in ('burn','poison'):
                 continue
-            origin = key.split(':',2)[-1] if key.startswith('zed:') else key
+            # Some effects use a (skill, caster) tuple instead of a string id.
+            origin = key.split(':', 2)[-1] if isinstance(key, str) and key.startswith('zed:') else key
             copied = f"zed:{dot['kind']}:{origin}"
             if battle._add_manual_skill_dot(target,copied,dot['kind'],dot['apTick'],dot['hpMaxFraction'],
                                             dot['round'],source,dot['damageType'],False):

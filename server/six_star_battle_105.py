@@ -35,7 +35,7 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
         ratio = action[4]
         state = self.state(owner)
         if kind == 'six_adjust_karthus_n':
-            foes = self.six_star_lane(owner,600,front=True)
+            foes = self.six_star_lane(owner, self._get_cast_range(owner, skill), front=True)
             if not foes: return False
             group = [foes[0], *self.six_next_radius(owner,foes[0],200,3,(foes[0],))]
             factor = self.equipment_part(skill,'isolated_hit',2) if len(group)==1 else 1

@@ -1902,12 +1902,21 @@ class ReferenceBattle:
             others = sorted((u for u in enemies if u is not primary and u['hp']>0 and u['line']==primary['line']),
                             key=lambda u:abs(u['pos']-primary['pos']))
             targets = [primary, *others[:2]]
+        pierce = 0
+        if action[-1] == 'FX_STEEL_LANE_WAVE':
+            pierce = self._config.get('skill', {}).get(skill.get('skid'), {}).get('steelWavePierce107', 0)
+            if pierce:
+                # Each wave crosses the living formation, independent of taunt and hit rolls.
+                direction = -1 if self._team_number(attacker) == 1 else 1
+                order = {id(u): j for j, u in enumerate(enemies)}
+                targets = sorted(targets, key=lambda u: (direction * u['pos'], order[id(u)]))
         total = 0
         first = None
         landed = []
-        for target in targets:
+        for passed, target in enumerate(targets):
             before = target['hp']
-            dealt = self._native_damage(attacker, target, action[1], action[2])
+            ratio = action[1] * (1 + passed * pierce) if pierce else action[1]
+            dealt = self._native_damage(attacker, target, ratio, action[2])
             if self._six_star_setting(skill,'Orb') or self._six_star_setting(skill,'LeeCombo'):
                 dealt = min(before,max(0,before-target['hp']))
             total += dealt

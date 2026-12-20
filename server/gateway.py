@@ -272,10 +272,13 @@ def build_static_config(path):
  apply_hero_mechanic_terms(document)
  from hero_adjustments_107 import apply_hero_adjustments
  apply_hero_adjustments(document)
+ from output_tuning import apply_output_tuning
+ apply_output_tuning(document)
  from hero_active_quality_106 import synchronize_five_star_kits
  synchronize_five_star_kits(document)
  from skin_reworks import apply_skin_reworks
  apply_skin_reworks(document)
+ apply_output_tuning(document, reworked=True)
  from panel_balance_106 import apply_action_types
  apply_action_types(document["cfg"])
  return document

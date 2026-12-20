@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from bonds_104 import active_bonds, skill_ids
 from equipment_bonds_104 import apply_equipment_stats, equipped_bonds, skill_id
+from hero_adjustments_107 import variants
 from native_skill_snapshot import _native_skill_snapshot
 import test_six_star_balance_105 as fixtures
 
@@ -141,15 +142,74 @@ class HeroAdjustmentTests(TestCase):
         final, = live_snakes()
         self.assertIsNot(final, replacement)
 
-    def test_iron_mushroom_uses_owners_panel_and_last_two_turns(self):
+    def test_steel_wave_crosses_living_enemies_from_the_front_on_either_side(self):
+        for side in (1, 2):
+            with self.subTest(side=side):
+                battle, owner, foes = self.fixture.arena(1310, [
+                    (0, 700, 100000), (0, 1300, 100000), (0, 850, 100000),
+                    (0, 1100, 100000), (0, 1400, 0), (1, 1350, 100000)])
+                if side == 2:
+                    battle.a, battle.b = battle.b, battle.a
+                    for unit in [owner, *foes]:
+                        unit['isme'] = not unit['isme']
+                        unit['pos'] = 3000 - unit['pos']
+                battle._add_buff(foes[0], 'taunt', 2)
+                with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
+                    self.assertTrue(self.fixture.cast(battle, owner))
+                hits = [(id(call.args[1]), *call.args[2:4]) for call in hit.call_args_list]
+                wave = [(id(foes[j]), m, 1) for j, m in ((1, 1), (3, 1.5), (2, 2), (0, 2.5))]
+                self.assertEqual(hits, wave * 3)
+
+    def test_steel_wave_recounts_after_front_dies_and_keeps_equipment_scaling(self):
+        aid = 'A_1310_6'
+        sid = self.cfg['avatar'][aid]['pl'][10]
+        self.assertEqual(sid, self.cfg['avatar']['A_1310_5']['pl'][10])
+        for sk in variants(self.cfg['system_simple'], aid, 'skill', sid):
+            with self.subTest(skill=sk):
+                battle, owner, foes = self.fixture.arena(1310, [(0, 1300, 1), (0, 500, 100000)])
+                owner['skill'] = _native_skill_snapshot(self.cfg, sk, 10)
+                coeff = [a[1] for a in owner['skill']['skills'][:3]]
+                if sk == sid:
+                    self.assertEqual(coeff, [1, 1, 1])
+                self.assertEqual([a[1] * 2 for a in _native_skill_snapshot(self.cfg, sk, 1)['skills'][:3]], coeff)
+                with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
+                    self.assertTrue(self.fixture.cast(battle, owner))
+                self.assertLessEqual(foes[0]['hp'], 0)
+                self.assertEqual([x.args[2] for x in hit.call_args_list if x.args[1] is foes[1]],
+                                 [coeff[0] * 1.5, coeff[1], coeff[2]])
+
+    def test_steel_wave_relic_copies_keep_rank_and_piercing(self):
+        from abyss_relics import A_TYPES, main_text, variant_id
+        aid = 'A_1310_6'
+        sid = self.cfg['avatar'][aid]['pl'][10]
+        skills = self.cfg['skill']
+        for base in variants(self.cfg['system_simple'], aid, 'skill', sid):
+            for kind in A_TYPES:
+                for ancient in (True, False):
+                    sk = variant_id(base, kind, ancient)
+                    with self.subTest(skill=sk):
+                        relic = skills[sk]
+                        self.assertEqual(relic['steelWavePierce107'], .5)
+                        self.assertEqual(relic['rankGrowth104'], skills[base]['rankGrowth104'])
+                        self.assertEqual(relic['info'], skills[base]['info'] + '\n' + main_text(relic['abyss_relic_A']))
+                        self.assertEqual(_native_skill_snapshot(self.cfg, sk, 10)['skills'],
+                                         _native_skill_snapshot(self.cfg, base, 10)['skills'])
+
+    def test_iron_mushroom_inherits_140_percent_of_the_panel_for_four_turns(self):
         battle, owner, foes = self.fixture.arena(1310, [(0,1300,100000),(0,1050,50000),(1,1380,100)])
         self.assertEqual(owner['skillB']['skills'][0][0], 'purify')
         self.assertEqual(owner['skillB']['pl'][1], 1)
+        self.assertEqual(owner['leader_skill']['pl'][:2], [0, 3])
+        owner['new_4attrs'].update(hit=1000, flee=2000, crit=3000, tough=4000)
+        panel = battle._summon_panel_snapshot(owner)
         self.assertTrue(self.fixture.cast(battle,owner,'leader_skill'))
         mushroom = battle.state(owner)['iron_mushroom']
         self.assertEqual(mushroom['pos'],owner['pos'])
-        self.assertEqual(battle._get_damage(mushroom),battle._get_damage(owner))
-        for count in (5,5,0):
+        for key, value in panel.items():
+            actual = mushroom.get(key, mushroom['new_4attrs'].get(key))
+            self.assertEqual(actual, int(value * 1.4), key)
+        self.assertEqual(battle._buff(mushroom, 'summon').round, 4)
+        for count in (5,5,5,5,0):
             with patch.object(battle,'_native_damage',wraps=battle._native_damage) as hit:
                 battle._run_unit_turn(mushroom,{1:battle.a,2:battle.b},1)
                 missiles = [call.args for call in hit.call_args_list if call.args[0] is mushroom]

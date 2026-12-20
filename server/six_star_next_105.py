@@ -86,7 +86,9 @@ def apply_next(avatars, normal, captain, passive):
     action(passive(1098), 'karthus_p', 0, 0, 3001, MAGIC, [],
            '每场首次被击杀时，若本路还有其他友军存活，保留1点生命，立即连续释放两次小技能，随后死亡。')
 
-    timing(normal(1103), 0, 0)
+    row = normal(1103)
+    timing(row, 0, 0)
+    endpoint(row, 0, 1, 1.2)  # 虚无烈焰满级每跳 120%，持续 4 回合。
     row = captain(1103)
     endpoint(row, 0, 12, .85)
     row['skill'][0][13] = 4

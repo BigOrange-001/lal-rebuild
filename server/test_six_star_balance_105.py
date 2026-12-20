@@ -63,7 +63,7 @@ class SixStarBalanceTests(TestCase):
             (1001,10,1,1,4), (1003,10,2,1,.2), (1006,10,0,1,1), (1006,10,0,2,.05),
             (1006,10,2,1,.5), (1007,10,1,1,3), (1007,11,0,1,1), (1007,11,1,1,4.5),
             (1009,13,1,6,.12), (1010,10,3,1,.7), (1011,11,0,4,3), (1011,13,0,4,2),
-            (1012,10,0,4,1.85), (1012,11,0,4,.6), (1012,11,0,5,.2),
+            (1012,10,0,4,4.2), (1012,11,0,4,.6), (1012,11,0,5,.2),
             (1013,11,0,4,5), (1013,13,0,6,.8), (1014,10,1,1,1), (1014,11,0,1,1.2),
             (1014,13,0,12,1.2), (1015,10,5,1,1), (1015,11,0,4,1.2), (1015,13,0,5,9),
             (1016,11,4,1,1.25), (1016,13,0,4,3.33), (1017,10,4,1,.5), (1017,10,5,1,1),
@@ -83,7 +83,7 @@ class SixStarBalanceTests(TestCase):
             self.assertAlmostEqual(self.snapshot(1014,level=level)['skills'][0][1],1.2)
         timing = {
             (1001,10):(1,2), (1002,13):(0,0), (1003,10):(1,1), (1007,10):(0,2), (1007,11):(1,3),
-            (1009,10):(1,1), (1010,10):(1,1), (1011,10):(1,1), (1011,11):(1,1),
+            (1009,10):(1,1), (1010,10):(0,1), (1011,10):(0,1), (1011,11):(1,1),
             (1012,10):(1,2), (1012,11):(0,3), (1012,13):(0,0), (1013,11):(2,2), (1013,13):(0,5),
             (1015,10):(0,3), (1015,11):(0,0), (1015,13):(0,0), (1016,10):(1,1), (1016,13):(0,0),
             (1017,10):(0,2), (1018,13):(0,0), (1020,10):(1,2), (1021,13):(0,0),
@@ -126,9 +126,9 @@ class SixStarBalanceTests(TestCase):
     def test_extended_rank_endpoints(self):
         endpoints = (
             (1115,10,0,4,1.8), (1115,11,0,4,3), (1117,13,0,4,3),
-            (1119,10,1,1,1.2), (1119,10,2,1,1.55), (1119,13,0,5,.6),
+            (1119,10,1,1,1.9), (1119,10,2,1,2.6), (1119,13,0,5,.6),
             (1120,11,0,4,.99), (1123,10,0,1,.35), (1123,10,1,3,.2), (1123,11,2,1,2.35),
-            (1124,10,0,4,.60), (1124,11,0,4,8), (1125,10,0,4,1.2), (1125,11,0,4,5.5),
+            (1124,10,0,4,1.6), (1124,11,0,4,8), (1125,10,0,4,1.2), (1125,11,0,4,5.5),
             (1126,11,1,3,.8), (1126,11,8,1,1.25), (1128,10,3,4,.8), (1128,11,0,1,1),
             (1136,11,0,4,.95), (1214,10,0,4,3), (1214,11,0,4,2.75), (1214,13,0,4,1.7),
             (1223,10,0,4,1.1), (1227,10,2,5,1.813), (1227,13,0,5,2.6),
@@ -145,7 +145,7 @@ class SixStarBalanceTests(TestCase):
             self.assertAlmostEqual(self.snapshot(1227,level=level)['skills'][0][12],.75)
 
     def test_reaction_annie_global_and_mixed_burn_layers(self):
-        self.assertAlmostEqual(self.snapshot(1029)['skills'][0][2], .65)
+        self.assertAlmostEqual(self.snapshot(1029)['skills'][0][2], .80)
         battle, owner, enemies = self.arena(1029, [(0,1300,100000), (1,1300,100000)])
         self.assertTrue(self.cast(battle, owner))
         self.assertTrue(all(battle._has_manual_dot_kind(u, 'burn') for u in enemies))
@@ -155,13 +155,13 @@ class SixStarBalanceTests(TestCase):
         battle._status_received(target, 'burn')
         self.assertEqual(target['hp'], 100000)
         battle._add_book_burn(target, 500, 3, owner)
-        self.assertEqual(target['hp'], 98100)
+        self.assertEqual(target['hp'], 97800)
         self.assertFalse(battle._has_manual_dot_kind(target, 'burn'))
         self.assertTrue(battle._has_manual_dot_kind(enemies[0], 'burn'))
         self.assertIsNotNone(battle._buff(target, 'stun'))
         for _ in range(4):
             battle._add_buff(target, 'burn', 2, 100, source=owner)
-        self.assertEqual(target['hp'], 97780)
+        self.assertEqual(target['hp'], 97480)
         self.assertIsNone(battle._buff(target, 'burn'))
 
     def test_pure_dot_rolls_on_application_per_target(self):
@@ -742,7 +742,7 @@ class SixStarBalanceTests(TestCase):
             (1008,10):(1,1), (1008,11):(2,0), (1024,10):(0,1), (1024,11):(2,2),
             (1026,10):(1,2), (1026,11):(2,2), (1130,10):(0,1), (1130,11):(2,3),
             (1131,10):(1,2), (1131,11):(2,2), (1132,11):(3,3), (1133,10):(0,3),
-            (1133,11):(0,4), (1135,10):(1,1), (1135,11):(2,2), (1142,10):(0,1),
+            (1133,11):(0,4), (1135,10):(0,1), (1135,11):(2,2), (1142,10):(0,1),
         }
         for key, value in expected.items():
             with self.subTest(hero=key[0],slot=key[1]):
@@ -759,7 +759,7 @@ class SixStarBalanceTests(TestCase):
             with self.subTest(hero=ident,slot=slot,step=step,field=field):
                 self.assertAlmostEqual(self.snapshot(ident,slot)['skills'][step][field],value)
         combo=self.snapshot(1026)['skills'][2]
-        self.assertAlmostEqual(combo[1]+combo[4],3.6)
+        self.assertAlmostEqual(combo[1]+combo[4],4.7)
         self.assertEqual(self.snapshot(1130,level=1)['skills'][0][6],1)
 
     def test_irelia_front_recast_numbers_and_immunity(self):

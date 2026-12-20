@@ -3358,13 +3358,18 @@ package com.meng52.game.module.avatar
          if(kind == "azir")
          {
             var soldiers:Array = masterPets106("sand");
+            var soldierStrike:Number = .45;
+            if(skillB && skillB.skills)
+               for each(var passiveAction:Array in skillB.skills)
+                  if(passiveAction[0] == "manual_ability" && passiveAction[1] == "six_ranged_azir_p" && passiveAction.length > 4)
+                     soldierStrike = Number(passiveAction[4]);
             for(var i:int=0;i<soldiers.length;i++)
             {
                attack = beginAbilityAttack(this,"response");
                try
                {
                   for each(var unit:Avatar in rangedFoes106(soldiers[i] as Avatar,320,-1,true))
-                     if(rangedHit106(unit,i == 0 ? .45 : .225,2,"FX_A_1124_MAGIC"))
+                     if(rangedHit106(unit,i == 0 ? soldierStrike : soldierStrike*.5,2,"FX_A_1124_MAGIC"))
                      {
                         heroFx106("t:jayce_bolt",unit,{from:soldiers[i]});
                         rangedState106(unit,"masterHitdown_"+abilityIndex,1,{amount:2000},true);
@@ -3673,8 +3678,10 @@ package com.meng52.game.module.avatar
                {
                   unit = abilityState[key].owner as Avatar;
                   if(!unit || unit.hp <= 0) continue;
+                  if(!unit.skill0 || !unit.skill0.skills || !unit.skill0.skills.length ||
+                     unit.skill0.skills[0][1] != "six_shen_n") continue;
                   if(!unit.abilityState.sixShen105)
-                     unit.abilityState.sixShen105 = {charges:0,ratio:Number(unit.skill0.getNativeAction()[4])};
+                     unit.abilityState.sixShen105 = {charges:0,ratio:Number(unit.skill0.skills[0][4])};
                   unit.heroFx106("b:fb_shield",this);
                   unit.abilityState.sixShen105.charges++;
                }
@@ -6011,7 +6018,7 @@ package com.meng52.game.module.avatar
          if(kind=="mushroom")
          {
             var old:Avatar=abilityState.ironMushroom as Avatar;
-            unit=adjustedSummon107("A_2018_2",1,2);
+            unit=adjustedSummon107(String(a[0][2]),Number(a[0][1]),int(a[0][3]));
             if(!unit) return false;
             if(old && old.hp>0) {old.hp=0;old.dead();}
             abilityState.ironMushroom=unit;
@@ -6203,7 +6210,7 @@ package com.meng52.game.module.avatar
          var anchor:int;
          if(kind=="six_adjust_karthus_n")
          {
-            foes=sixStarLane105(600,true);
+            foes=sixStarLane105(sourceSkill.getCastRange(),true);
             if(!foes.length) return false;
             primary=foes[0];
             foes=[primary].concat(abilityCandidates(otherTeam,line,primary.pos,200,3,false,"nearest",[primary]));
@@ -33540,9 +33547,27 @@ package com.meng52.game.module.avatar
             // Keep the normal miss, crit, shield and injury paths for each unit.
             var waveHitDelay:Number = GameMap.actionDelay + 0.18;
             var waveEndDelay:Number = waveHitDelay;
+            var steelRow107:Object = isSteelLaneWave && skill0 ? GlobalData.$mConfig_skill[skill0.skillSetData.id] : null;
+            var pierce107:Number = steelRow107 && steelRow107.steelWavePierce107 ? Number(steelRow107.steelWavePierce107) : 0;
+            var passed107:int = 0;
+            if(pierce107 > 0)
+            {
+               // The front of the enemy formation is independent of taunt or manual focus.
+               param1 = param1.slice();
+               param1.sort(function(a:Avatar,b:Avatar):Number
+               {
+                  if(a.pos == b.pos) return a.abilityIndex - b.abilityIndex;
+                  return a.team == 1 ? a.pos - b.pos : b.pos - a.pos;
+               });
+            }
             for each(var waveTarget:Avatar in param1)
             {
                GameMap.actionDelay = waveHitDelay;
+               if(pierce107 > 0)
+               {
+                  _loc14_ = Tools.toInt(recoveryBase * param3 * (1 + passed107 * pierce107));
+                  passed107++;
+               }
                if(statusOnly ? !hostileEffectLands(waveTarget,_loc25_) : _loc42_ && checkMiss(this,waveTarget,_loc25_))
                {
                   if(skillB && avatarData.skill_diff == 1) GlobalData.skillBoo = true;

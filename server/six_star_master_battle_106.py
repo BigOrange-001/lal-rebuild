@@ -292,10 +292,12 @@ class MasterRangedKits(MasterPromotedKits):
         self.promoted_basic(caster,target,landed)
         state = self.state(caster)
         if kind == 'azir':
+            passive = (caster.get('skillB') or {}).get('skills', [])
+            strike = next((a[4] for a in passive if a[:2] == ['manual_ability', 'six_ranged_azir_p'] and len(a) > 4), .45)
             for i, soldier in enumerate(self.master_pets(caster, 'sand')):
                 with self.context(caster, 'response'):
                     for enemy in self.ranged_foes(caster, soldier, 320, forward=True):
-                        if self.ranged_hit(caster, enemy, .45*(1 if i == 0 else .5)):
+                        if self.ranged_hit(caster, enemy, strike*(1 if i == 0 else .5)):
                             self.ranged_state(enemy, ('master_hitdown', state['index']), 1, debuff=True, amount=2000)
         elif kind == 'super_ezreal' and state.get('master_overdrive') and landed:
             with self.context(caster, 'response'):

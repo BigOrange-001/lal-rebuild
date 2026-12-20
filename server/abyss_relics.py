@@ -215,13 +215,19 @@ def ensure_relic_skill_variants(document):
     for mapping in simple.get('equipment_skill_variants_104',{}).values():
         for source,variants in mapping.items():
             if source in sources: sources.update(variants.values())
+    bind_relic_skill_variants(cfg, sources)
+    return document
+
+
+def bind_relic_skill_variants(cfg, sources, *, refresh=False):
+    """Rebind only the affected normal skills after a late balance overlay."""
     # Mod heroes may have no normal skill (pl[10] is None); only real skill IDs get variants.
     for source in sorted(s for s in sources if isinstance(s, str) and s):
         if source not in cfg['skill']: continue
         for kind in A_TYPES:
             for ancient in (False,True):
                 sid = variant_id(source,kind,ancient)
-                if sid in cfg['skill']:continue
+                if not refresh and sid in cfg['skill']:continue
                 # Configuration arrays are read-only. Share unchanged data so
                 # AMF3 and deepcopy preserve references instead of replicating
                 # every action matrix for every relic/quality combination.
@@ -235,7 +241,6 @@ def ensure_relic_skill_variants(document):
                         row[policy]['skillId']=sid
                 row['info'] = str(row.get('info',''))+'\n'+main_text(row['abyss_relic_A'])
                 cfg['skill'][sid] = row
-    return document
 
 
 def apply_relic_config(document):

@@ -276,16 +276,43 @@ class SkinReworkTests(TestCase):
         battle._injured(ally, 1000, 3, source=enemy, ignore_toughness=True)
         self.assertEqual(ally['hp'], 398700)
 
-    def test_garen_redirects_displacement_and_blind(self):
+    def test_garen_leaves_displacement_on_the_carry_but_redirects_blind(self):
         battle, (knight, ally, _), (enemy, *_) = self.battle(1201)
         old = knight['pos'], ally['pos']
-        with battle.context(enemy, 'active'):
+        with battle.context(enemy, 'active'), patch.object(battle, '_roll_attack', return_value=1) as roll:
             battle._check_move(ally, False, 100, forced=True)
+            roll.assert_not_called()
             battle.rework_blind(enemy, ally)
-        self.assertEqual((knight['pos'], ally['pos']), (old[0]+100, old[1]))
+            roll.assert_called_once_with(enemy, knight, no_crit=True)
+        self.assertEqual((knight['pos'], ally['pos']), (old[0], old[1]+100))
         self.assertIn('skin_rework_blind', battle.state(knight))
         self.assertNotIn('skin_rework_blind', battle.state(ally))
-        self.assertEqual(battle.rework_state(knight)['garen_charge'], 4)
+        self.assertEqual(battle.rework_state(knight)['garen_charge'], 2)
+        with battle.context(enemy, 'active'):
+            battle._reline(ally, 2, forced=True)
+        self.assertEqual((knight['line'], ally['line']), (0, 2))
+        self.assertEqual(battle.rework_state(knight)['garen_charge'], 2)
+
+    def test_garen_native_control_rolls_once_against_the_actual_recipient(self):
+        for kind in ('silence', 'stun'):
+            for evaded, stunned in ((True, False), (False, False), (True, True)):
+                with self.subTest(kind=kind, evaded=evaded, stunned=stunned):
+                    battle, (knight, carry, _), (enemy, *_) = self.battle(1201)
+                    if stunned:
+                        battle._add_buff(knight, 'stun', 1)
+                    elif evaded:
+                        battle.add_purify_charges(knight, 1)
+                    carry['_dj_dodge'] = True
+                    with patch.object(battle, '_skill_targets', return_value=[carry]), \
+                            patch.object(battle, '_roll_attack', return_value=int(not evaded)) as roll:
+                        getattr(battle, '_act_' + kind)(enemy, [carry], [enemy], {}, [kind, 0, 0, 2], 0, {'targets': {}})
+                    roll.assert_called_once_with(enemy, carry if stunned else knight, no_crit=True)
+                    self.assertIsNone(battle._buff(carry, kind))
+                    self.assertEqual(bool(battle._buff(knight, kind)), not evaded or (stunned and kind == 'stun'))
+                    self.assertEqual(battle.rework_state(knight).get('garen_charge', 0), 0 if evaded else 2)
+                    if evaded:
+                        self.assertNotIn('villain', battle.rework_state(knight))
+                        self.assertEqual(battle._purify_layers(knight), int(not stunned))
 
     def test_garen_sweep_all_in_400_only_silences_front_and_shields_pair(self):
         for side in (1, 2):

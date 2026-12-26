@@ -61,6 +61,7 @@ class SixStarRangedBattle(MasterRangedKits):
         if debuff:
             if key in ('ranged_polymorph', 'ranged_blind', 'skin_rework_blind', 'ranged_disarm') and self._vow_knights:
                 unit = self.garen_control_target(unit, (self._context() or {}).get('owner'))
+                if unit is None:return False
             if unit['hp'] <= 0 or self._status_immune(unit):
                 return False
             if key == 'ranged_polymorph':
@@ -770,8 +771,11 @@ class SixStarRangedBattle(MasterRangedKits):
 
     def ranged_fear(self, owner):
         for enemy in self.ranged_foes(owner, radius=400):
-            if self._hostile_effect_lands(owner, enemy):
+            covered = self.garen_interceptor(enemy, owner) is not None
+            landed = self._hostile_effect_lands(owner, enemy)
+            if covered or landed:
                 self.ranged_status(owner, enemy, 'silence', 1)
+            if landed:
                 self.ranged_status(owner, enemy, 'sunder', 2, .30)
         self.ranged_cd(owner, CAPTAIN_CD, 1)
 

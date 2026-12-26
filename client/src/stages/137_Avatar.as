@@ -1861,7 +1861,7 @@ package com.meng52.game.module.avatar
          {
             if(key=="rangedPolymorph" || key=="rangedBlind" || key=="skinBlind" || key=="rangedDisarm")
                target = target.vowControlTarget(this);
-            if(target.hp <= 0 || target.s2AnnieImmune()) return false;
+            if(!target || target.hp <= 0 || target.s2AnnieImmune()) return false;
             if(target.mundoInterceptControl(key)) return false;
             if(target.voliInterceptControl(key)) return false;
             if(target.buffs["purify"])
@@ -2619,9 +2619,10 @@ package com.meng52.game.module.avatar
       {
          for each(var unit:Avatar in rangedFoes106(this,400))
          {
-            if(!hostileEffectLands(unit)) continue;
-            rangedStatus106(unit,"silence",1);
-            rangedStatus106(unit,"sunder",2,.30);
+            var covered:Boolean = unit.vowCanIntercept(this);
+            var landed:Boolean = hostileEffectLands(unit);
+            if(covered || landed) rangedStatus106(unit,"silence",1);
+            if(landed) rangedStatus106(unit,"sunder",2,.30);
          }
          rangedReduce106(skill1,1);
       }
@@ -5163,7 +5164,7 @@ package com.meng52.game.module.avatar
          for each(var target:Avatar in ftcLane106().slice(0,2))
          {
             target=target.vowControlTarget(this);
-            if(target.s2AnnieImmune()) continue;
+            if(!target || target.s2AnnieImmune()) continue;
             if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
             fxPulse104("ft_rammus_taunt",target);
             target.abilityState.ftcRammusTaunt={owner:this,until:target.abilitySerial+2,debuff:true};
@@ -6768,7 +6769,7 @@ package com.meng52.game.module.avatar
          target.addBuff("shield",duration,Tools.toInt((healthOnly ? getHpMax() : getDamage()+0.1*getHpMax())*coefficient),0,-1,ratioDamage104() ? this : null);
       }
 
-      private static function vowControlKind(kind:String) : Boolean
+      public static function vowControlKind(kind:String) : Boolean
       {
          return kind=="stun" || kind=="silence" || kind=="root" || kind=="charm" ||
             kind=="camille_wild" || kind=="rangedPolymorph";
@@ -6777,7 +6778,8 @@ package com.meng52.game.module.avatar
       private function abilityControl(target:Avatar, kind:String, duration:int, value:Number = 0) : void
       {
          if(!target || target.hp <= 0) return;
-         if(vowControlKind(kind)) target = target.vowControlTarget(this);
+         if(vowControlKind(kind)) target = target.vowControlTarget(this,kind);
+         if(!target) return;
          if(target.mundoInterceptControl(kind)) return;
          if(target.voliInterceptControl(kind)) return;
          if(target.sixBatchKayleImmune105(kind)) return;
@@ -26132,19 +26134,27 @@ package com.meng52.game.module.avatar
          return null;
       }
 
-      private function vowControlTarget(source:Avatar = null) : Avatar
+      private function vowControlTarget(source:Avatar = null, kind:String = null) : Avatar
       {
          var context:Object = currentAbilityAttack();
          if(!source && context) source = context.owner as Avatar;
          if(!source || source.team == team) return this;
          var knight:Avatar = vowGuardian();
          if(!knight) return this;
+         // A missed control consumes neither the carry's dodge nor the knight's cleanse.
+         if(!knight.buffs.stun && !source.hostileEffectLands(knight)) return null;
          if(skinReworkHero(source))
          {
             knight.abilityState.vowVillain = source;
             knight.abilityState.vowUntil = knight.manualOwnerActionSerial+3;
          }
          if(knight.buffs.stun) return this;
+         // Preserve this cast's damage sharing if its own control stuns the knight.
+         if(kind == "stun" && context && context.owner === source)
+         {
+            if(!context.vowStuns) context.vowStuns = {};
+            context.vowStuns[abilityIndex] = knight;
+         }
          knight.vowGain(2);
          knight.heroFx106("d:gvow",this,{soundKey:"vow:block"});
          return knight;
@@ -26156,7 +26166,9 @@ package com.meng52.game.module.avatar
          if(!transferred && source && source.team != team)
          {
             var knight:Avatar = vowGuardian();
-            if(knight && !knight.buffs.stun)
+            var cast:Object = currentAbilityAttack();
+            var covered:Boolean = cast && cast.owner === source && cast.vowStuns && cast.vowStuns[abilityIndex] === knight;
+            if(knight && (covered || !knight.buffs.stun))
             {
                var portion:int = Math.round(amount*knight.skillB.skills[0][4]);
                if(portion > 0)
@@ -30123,7 +30135,8 @@ package com.meng52.game.module.avatar
       {
          if(!vowChecked && vowControlKind(param1))
          {
-            var recipient:Avatar = vowControlTarget(param6);
+            var recipient:Avatar = vowControlTarget(param6,param1);
+            if(!recipient) return;
             if(recipient !== this)
             {
                recipient.addBuff(param1,param2,param3,param4,param5,param6,true);
@@ -32898,13 +32911,8 @@ package com.meng52.game.module.avatar
          }
       }
 
-      public function checkMove(param1:Boolean, param2:int = 0, param3:Avatar = null, param4:Number = -1, param5:Boolean = false, param6:String = null, vowChecked:Boolean = false) : Number
+      public function checkMove(param1:Boolean, param2:int = 0, param3:Avatar = null, param4:Number = -1, param5:Boolean = false, param6:String = null) : Number
       {
-         if(param5 && param2 && !vowChecked)
-         {
-            var guardMove:Avatar = vowControlTarget();
-            if(guardMove !== this) return guardMove.checkMove(param1,param2,param3,param4,param5,param6,true);
-         }
          if(abilityState.sixTurret105 || param5 && abilityState.channel) return 0;
          if(param5 && mundoPassive()) return 0;
          if(param5 && voliUnstoppable()) return 0;
@@ -33132,17 +33140,8 @@ package com.meng52.game.module.avatar
          }
       }
 
-      public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false, glideTime:Number = 0, throughFront:Boolean = false, vowChecked:Boolean = false) : void
+      public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false, glideTime:Number = 0, throughFront:Boolean = false) : void
       {
-         if(forced && !vowChecked && GameMap.currentMap && !GameMap.currentMap.isEnd(line))
-         {
-            var guardMove:Avatar = vowControlTarget();
-            if(guardMove !== this)
-            {
-               guardMove.reline(param1,param2,param3,param4,param5,forced,glideTime,throughFront,true);
-               return;
-            }
-         }
          if(abilityState && abilityState.sixTurret105) return;
          if(!forced && abilityState && abilityState.empyreanChannel)
          {
@@ -33328,9 +33327,29 @@ package com.meng52.game.module.avatar
          return null;
       }
 
-      public function hostileEffectLands(target:Avatar, effect:* = null) : Boolean
+      private function vowCanIntercept(source:Avatar) : Boolean
       {
-         return hp > 0 && target && target.hp > 0 && (target.team == team || !checkMiss(this,target,effect));
+         if(!source || source.team == team) return false;
+         var knight:Avatar = vowGuardian();
+         return knight && !knight.buffs.stun;
+      }
+
+      public function hostileEffectLands(target:Avatar, effect:* = null, statusKind:String = null) : Boolean
+      {
+         if(hp <= 0 || !target || target.hp <= 0) return false;
+         // Defer only the transferred control. vowControlTarget rolls on its actual recipient.
+         if(vowControlKind(statusKind) && target.vowCanIntercept(this)) return true;
+         return target.team == team || !checkMiss(this,target,effect);
+      }
+
+      private function attackContactMiss107(target:Avatar, effect:*, status:Buff, statusOnly:Boolean, canMiss:Boolean) : Boolean
+      {
+         if(statusOnly) return !hostileEffectLands(target,effect,status.type);
+         if(!canMiss || !checkMiss(this,target,effect)) return false;
+         // A native damage + control action checks the two recipients independently.
+         if(status && vowControlKind(status.type) && target.vowCanIntercept(this))
+            target.addBuff(status.type,status.round,status.value,0,-1,this);
+         return true;
       }
 
       public function checkMiss(param1:Avatar, param2:Avatar, param3:* = null) : Boolean
@@ -33730,7 +33749,7 @@ package com.meng52.game.module.avatar
             for each(var contactTarget104:Avatar in param1)
             {
                if(!contactTarget104 || contactTarget104.hp<=0) continue;
-               if(statusOnly ? !hostileEffectLands(contactTarget104,_loc25_) : _loc42_ && checkMiss(this,contactTarget104,_loc25_)) continue;
+               if(attackContactMiss107(contactTarget104,_loc25_,param7,statusOnly,_loc42_)) continue;
                _loc46_ = _loc42_ ? countDamage(this,contactTarget104,_loc14_,param2,param9,defenseBase) : [_loc14_,false];
                _loc20_ = _loc42_ ? checkCrit(this,contactTarget104) : 1;
                if(sixCritical105 && param2==1 && _loc20_>1) _loc46_ = sixStarCriticalDamage105(contactTarget104,_loc14_,param9);
@@ -33785,7 +33804,7 @@ package com.meng52.game.module.avatar
                   _loc14_ = Tools.toInt(recoveryBase * param3 * (1 + passed107 * pierce107));
                   passed107++;
                }
-               if(statusOnly ? !hostileEffectLands(waveTarget,_loc25_) : _loc42_ && checkMiss(this,waveTarget,_loc25_))
+               if(attackContactMiss107(waveTarget,_loc25_,param7,statusOnly,_loc42_))
                {
                   if(skillB && avatarData.skill_diff == 1) GlobalData.skillBoo = true;
                }
@@ -33836,7 +33855,7 @@ package com.meng52.game.module.avatar
             if(shotgunTargets) {pelletGap=Math.abs(pos-_loc10_.pos);_loc14_=int(shotgunBase*Number(basicPassive105[pelletGap<=200 ? 4 : pelletGap<=350 ? 5 : 6]));}
                _loc23_ = _loc28_ * (_loc10_.pos - _loc26_) / param8;
                GameMap.actionDelay += _loc23_;
-               if(statusOnly ? !hostileEffectLands(_loc10_) : _loc42_ && checkMiss(this,_loc10_))
+               if(attackContactMiss107(_loc10_,null,param7,statusOnly,_loc42_))
                {
                   if(skillB)
                   {
@@ -33925,7 +33944,7 @@ package com.meng52.game.module.avatar
                _loc47_ = _loc28_;
             }
             primaryContact106 = GameMap.actionDelay;
-            if(statusOnly ? !hostileEffectLands(_loc10_,_loc27_.h) : _loc42_ && checkMiss(this,_loc10_,_loc27_.h))
+            if(attackContactMiss107(_loc10_,_loc27_.h,param7,statusOnly,_loc42_))
             {
                if(skillB)
                {
@@ -34006,7 +34025,7 @@ package com.meng52.game.module.avatar
                if(_loc10_ != _loc12_)
                {
                   GameMap.actionDelay = primaryContact106;
-                  if(statusOnly ? !hostileEffectLands(_loc12_) : _loc42_ && checkMiss(this,_loc12_))
+                  if(attackContactMiss107(_loc12_,null,param7,statusOnly,_loc42_))
                   {
                      if(skillB)
                      {
@@ -34085,7 +34104,7 @@ package com.meng52.game.module.avatar
                      GameMap.actionDelay += _loc23_;
                   }
                   _loc11_ = _loc12_;
-                  if(statusOnly ? !hostileEffectLands(_loc12_,_loc27_.h) : _loc42_ && checkMiss(this,_loc12_,_loc27_.h))
+                  if(attackContactMiss107(_loc12_,_loc27_.h,param7,statusOnly,_loc42_))
                   {
                      if(skillB)
                      {

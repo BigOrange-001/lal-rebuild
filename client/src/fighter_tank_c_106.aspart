@@ -219,7 +219,7 @@
          for each(var target:Avatar in ftcLane106().slice(0,2))
          {
             target=target.vowControlTarget(this);
-            if(target.s2AnnieImmune()) continue;
+            if(!target || target.s2AnnieImmune()) continue;
             if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
             fxPulse104("ft_rammus_taunt",target);
             target.abilityState.ftcRammusTaunt={owner:this,until:target.abilitySerial+2,debuff:true};

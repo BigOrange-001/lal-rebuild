@@ -848,17 +848,23 @@ class ReferenceBattle:
             return multiplier * attacker.get("critDamageMultiplier104", 1) * aura
         return 1
 
-    def _hostile_effect_lands(self, source, target):
+    def _hostile_effect_lands(self, source, target, status_kind=None):
         if source['hp'] <= 0 or target['hp'] <= 0:
             return False
+        # A protected control rolls on the knight when the status is delivered.
+        # Do not spend the original target's dodge or roll twice.
+        if status_kind and getattr(self, '_vow_knights', None):
+            from corporate_mundo_battle import CC_KINDS
+            if status_kind in CC_KINDS and self.garen_interceptor(target, source) is not None:
+                return True
         return (self._team_number(source) == self._team_number(target) or not self._attack
                 or bool(self._roll_attack(source, target, no_crit=True)))
 
-    def _status_action_lands(self, source, target, coefficient, damage_type):
+    def _status_action_lands(self, source, target, coefficient, damage_type, status_kind=None):
         if coefficient and damage_type:
             self._native_damage(source, target, coefficient, damage_type)
             return True
-        return self._hostile_effect_lands(source, target)
+        return self._hostile_effect_lands(source, target, status_kind)
 
     def _crit_damage_rate(self, unit):
         return 1
@@ -2063,8 +2069,8 @@ class ReferenceBattle:
         else:
             targets = self._skill_targets(attacker, enemies, pl)
         for target in targets:
-            if self._status_action_lands(attacker, target, action[1], action[2]):
-                self._add_buff(target, "stun", int(action[3]), 0)
+            if self._status_action_lands(attacker, target, action[1], action[2], "stun"):
+                self._add_buff(target, "stun", int(action[3]), 0, source=attacker)
         if targets:
             context["targets"][index] = targets[0]
 
@@ -2076,8 +2082,8 @@ class ReferenceBattle:
             rounds = int(action[3])
             if self._condition_matches(str(action[4]), target, context, skill, index):
                 rounds += int(action[5])
-            if self._status_action_lands(attacker, target, action[1], action[2]):
-                self._add_buff(target, "stun", rounds, 0)
+            if self._status_action_lands(attacker, target, action[1], action[2], "stun"):
+                self._add_buff(target, "stun", rounds, 0, source=attacker)
         context["kills"][index] = self._kill_record(
             [u for u in enemies if int(u.get("hp", 0)) > 0])
 
@@ -2091,8 +2097,8 @@ class ReferenceBattle:
         else:
             targets = self._six_locked_targets(context,self._skill_targets(attacker,enemies,pl))
         for target in targets:
-            if self._status_action_lands(attacker, target, action[1], action[2]):
-                self._add_buff(target, "silence", int(action[3]), 0)
+            if self._status_action_lands(attacker, target, action[1], action[2], "silence"):
+                self._add_buff(target, "silence", int(action[3]), 0, source=attacker)
         if targets:
             context["targets"][index] = targets[0]
 

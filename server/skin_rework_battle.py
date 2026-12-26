@@ -396,16 +396,29 @@ class SkinReworkBattle:
         owner['hp'] += increase
         owner['_vow_recovery'] = 1 + layers * owner['skillB']['skills'][0][7]
 
-    def garen_control_target(self, target, source):
+    def garen_interceptor(self, target, source):
+        if not self._vow_knights or source is None or self._team_number(source) == self._team_number(target):
+            return None
+        owner = self.garen_guardian(target)
+        return owner if owner is not None and not self._buff(owner, 'stun') else None
+
+    def garen_control_target(self, target, source, kind=None):
         if not self._vow_knights or source is None or self._team_number(source) == self._team_number(target):
             return target
         owner = self.garen_guardian(target)
         if owner is None:
             return target
+        # Resolve the transferred control once, before marks, will or cleanse.
+        if not self._buff(owner, 'stun') and not self._hostile_effect_lands(source, owner):
+            return None
         if self.hero(source):
             self.rework_state(owner)['villain'] = (source, self.state(owner)['serial'] + 3)
         if self._buff(owner, 'stun'):
             return target
+        # A stun taken for the carry must not cut off the rest of that same cast.
+        cast = self._context(source)
+        if kind == 'stun' and cast is not None:
+            cast.setdefault('vow_stuns', {})[id(target)] = owner
         self.garen_will(owner, 2)
         return owner
 
@@ -416,7 +429,9 @@ class SkinReworkBattle:
             return amount
         if not transferred and source and self._team_number(source) != self._team_number(target):
             guard = self.garen_guardian(target)
-            if guard and not self._buff(guard, 'stun'):
+            cast = self._context(source)
+            covered = cast is not None and cast.get('vow_stuns', {}).get(id(target)) is guard
+            if guard and (covered or not self._buff(guard, 'stun')):
                 share = int(amount * guard['skillB']['skills'][0][4] + .5)
                 if share:
                     self._injured(guard, share, 8, source=source, derived=True,

@@ -244,7 +244,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def control(self, owner, target, kind, duration, value=0):
         if not target or target.get('hp',0)<=0:return
         if kind in mundo.CC_KINDS:
-            target = self.garen_control_target(target, owner)
+            target = self.garen_control_target(target, owner, kind)
+            if target is None:return
         if mundo.intercept_control(self, target, kind):return
         if voli.intercept_control(self, target, kind):return
         if self.six_batch_kayle_immune(target, kind):return
@@ -885,7 +886,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1, *, vow_checked=False):
         if not vow_checked and kind in mundo.CC_KINDS and self._vow_knights:
             caster = source or (self._context() or {}).get('owner')
-            unit = self.garen_control_target(unit, caster)
+            unit = self.garen_control_target(unit, caster, kind)
+            if unit is None:return
         if self.state(unit).get('fta_trynd_undying') and kind=='stun': return
         if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
         if mundo.intercept_control(self, unit, kind):return
@@ -1308,8 +1310,6 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return result
 
     def _check_move(self, unit, forward, distance=0, forced=False):
-        if forced and distance and self._vow_knights:
-            unit = self.garen_control_target(unit, (self._context() or {}).get('owner'))
         if not forced and (self.state(unit).get('empyrean_channel') or self.state(unit).get('janna_channel')):
             return False
         if unit.get("aid") == "A_1218_6" and not forced:return False
@@ -1334,8 +1334,6 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return result
 
     def _reline(self, unit, line, pos=None, offset=None, forced=False, *, through_front=False):
-        if forced and self._vow_knights:
-            unit = self.garen_control_target(unit, (self._context() or {}).get('owner'))
         if not forced and (self.state(unit).get('empyrean_channel') or self.state(unit).get('janna_channel')):
             return False
         if unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):

@@ -191,7 +191,7 @@ class SixStarFtcBattle:
         self._add_buff(owner, 'armor', 2, action[5], source=owner)
         for target in self.six_star_lane(owner, front=True)[:2]:
             target = self.garen_control_target(target, owner)
-            if self._status_immune(target):
+            if target is None or self._status_immune(target):
                 continue
             if self._buff(target, 'purify'):
                 self._remove_buff(target, 'purify', consume=True)

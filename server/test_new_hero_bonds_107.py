@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from battle_engine import base_unit
-from bonds_104 import profile_bonds
+from bonds_104 import active_bonds, apply_stats, profile_bonds, skill_ids
 from champion_camille_battle import execute as camille_execute, trigger_fmvp as camille_trigger_fmvp
 from champion_kaisa_battle import apply_beacon as kaisa_apply_beacon, detonate_beacon as kaisa_detonate_beacon
 from empyrean_varus_battle import after_damage as varus_after_damage, execute as varus_execute, turn_start as varus_turn_start
@@ -239,25 +239,63 @@ class NewHeroBondsTests(unittest.TestCase):
             b.six_followup_turn(tm)
             self.assertEqual(tm['hp'], 90650 if bonded else 90500)
 
+    def test_focused_stat_bonds_only_change_the_intended_panel_stat(self):
+        by_id = {b['id']: b for b in self.cfg['system_simple']['bonds_104']}
+        self.assertNotIn('mechanism', by_id['b096'])
+        cases = [('b021', 1006, 'ap', 140), ('b075', 1215, 'ap', 140),
+                 ('b096', 1201, 'hp', 140), ('b096', 1211, 'ap', 140),
+                 ('b104', 1131, 'ap', 152), ('b107', 1216, 'ap', 152),
+                 ('b132', 1140, 'ap', 128)]
+        for key, number, stat, expected in cases:
+            aid = f'A_{number}_6'
+            with self.subTest(bond=key, hero=aid):
+                team = [f'{family}_6' for family in by_id[key]['families']]
+                self.assertFalse(active_bonds(self.cfg, aid, [aid]))
+                bonds = active_bonds(self.cfg, aid, team)
+                self.assertEqual([b['id'] for b in bonds], [key])
+                self.assertFalse(skill_ids(self.cfg, aid, bonds))
+                stats = dict(hp=100, ap=100, de_ph=100, de_ma=100)
+                wanted = {**stats, stat: expected}
+                apply_stats(stats, aid, bonds)
+                self.assertEqual(stats, wanted)
+        # Caitlyn keeps her independent pursuit skill while Night Watch is active.
+        pursuit = skill_ids(self.cfg, 'A_1211_6', [by_id['b088']])
+        self.assertIn('skill', pursuit)
+        combined = skill_ids(self.cfg, 'A_1211_6', [by_id['b088'], by_id['b096']])
+        # Combinations can be assigned different generated skill IDs.
+        for field in ('skill', 'skillUp', 'info', 'pl'):
+            self.assertEqual(self.cfg['skill'][combined['skill']].get(field),
+                             self.cfg['skill'][pursuit['skill']].get(field))
+
+    def test_defense_pair_costs_one_stat_slot(self):
+        for bond in self.cfg['system_simple']['bonds_104']:
+            if not (bond['id'].startswith('b') and bond['id'][1:].isdigit()):
+                continue
+            for family, benefit in bond['benefits'].items():
+                stats = benefit.get('stats', {})
+                if not {'de_ph', 'de_ma'} <= stats.keys():
+                    continue
+                with self.subTest(bond=bond['id'], hero=family):
+                    budget = {2: .28, 3: .40, 4: .52, 5: .64}[len(bond['families'])]
+                    share = budget / (len(stats) - 1)
+                    self.assertEqual(stats, dict.fromkeys(stats, share))
+
     def test_stat_bonds_match_server_and_native_harness(self):
         harness = stat_tests.StatPower103Tests()
         stat_tests.StatPower103Tests.setUpClass()
-        harness.avatar_methods['empyreanDefense'] = ('value,magic', 'return value;')
-        harness.avatar_methods['laughingBatmanSecondary'] = ('value', 'return value;')
-        harness.avatar_methods['djAura106'] = ('slot', 'return 0;')
         roster = GameplayRosterEquipment(None, self.doc)
 
         cases = [
             (['A_1144_6', 'A_1223_6', 'A_1139_6'],
              {'A_1144_6': {'ap': 1.2, 'hp_max': 1.2},
               'A_1223_6': {'ap': 1.2, 'hp_max': 1.2},
-              'A_1139_6': {'hp_max': 1 + .4 / 3, 'de_ph': 1 + .4 / 3, 'de_ma': 1 + .4 / 3}},
+              'A_1139_6': {'hp_max': 1.2, 'de_ph': 1.2, 'de_ma': 1.2}},
              ('senna_sentinels_107',)),
             (['A_1225_6', 'A_1128_6', 'A_1129_6'],
              {'A_1129_6': {'ap': 1.2, 'hp_max': 1.2}},
              ('batman_gotham_107',)),
             (['A_1225_6', 'A_1309_6', 'A_1311_6'],
-             {'A_1225_6': {'hp_max': 1 + .4 / 3, 'de_ph': 1 + .4 / 3, 'de_ma': 1 + .4 / 3},
+             {'A_1225_6': {'hp_max': 1.2, 'de_ph': 1.2, 'de_ma': 1.2},
               'A_1309_6': {'ap': 1.2, 'hp_max': 1.2},
               'A_1311_6': {'ap': 1.2, 'hp_max': 1.2}},
              ('batman_heroes_107',)),
@@ -277,8 +315,8 @@ class NewHeroBondsTests(unittest.TestCase):
               'A_1127_6': {'ap': 1.2, 'hp_max': 1.2}},
              ('kaisa_ig_107',)),
             (['A_1804_6', 'A_1045_6'],
-             {'A_1804_6': {'hp_max': 1 + .28 / 3, 'de_ph': 1 + .28 / 3, 'de_ma': 1 + .28 / 3},
-              'A_1045_6': {'hp_max': 1 + .28 / 3, 'de_ph': 1 + .28 / 3, 'de_ma': 1 + .28 / 3}},
+             {'A_1804_6': {'hp_max': 1.14, 'de_ph': 1.14, 'de_ma': 1.14},
+              'A_1045_6': {'hp_max': 1.14, 'de_ph': 1.14, 'de_ma': 1.14}},
              ('dafeiyu_lulu_107',)),
         ]
 
@@ -313,6 +351,16 @@ class NewHeroBondsTests(unittest.TestCase):
         self.assertIn('极境双冠激活时', self.cfg['skill']['S_98618063_6']['info'])
         self.assertIn('穿戴影刃战靴时', self.cfg['skill']['S_98618063_6']['info'])
 
+    def test_batman_shield_at_opening_and_refresh(self):
+        for equipped in (False, True):
+            bat = base_unit(self.cfg, 'A_1225_6', 60, 10, 0, .80, True, 1)
+            foe = base_unit(self.cfg, 'A_1001_6', 60, 10, 0, .30, False, 2)
+            bat.update(hp=10000, hp_max=10000, equipment_bonds_104=['E_4021_6'] if equipped else [])
+            b = self._battle([bat], [foe])
+            self.assertEqual(b._buff_value(b.a[0], 'shield'), 3000 if equipped else 2500)
+            batman_shield_at_turn_start(b, b.a[0])
+            self.assertEqual(b._buff_value(b.a[0], 'shield'), 3000 if equipped else 2500)
+
     def test_new_hero_equipment_mechanic_bonds(self):
         # 1. Senna E_1020_6: +15% beam heal and damage.
         for equipped in (False, True):
@@ -329,15 +377,6 @@ class NewHeroBondsTests(unittest.TestCase):
                 self.assertTrue(senna_cast(b, s, 'senna_beam', s['skill']['skills'][0]))
             self.assertAlmostEqual(hit_mock.call_args.args[2], 1.35 * (1.15 if equipped else 1.0))
             self.assertEqual(s['hp'] - 50000, int(1000 * .9 * (1.15 if equipped else 1.0)))
-
-        # 2. Laughing Batman E_4021_6: 26% vs 20% turn-start shield.
-        for equipped in (False, True):
-            bat = base_unit(self.cfg, 'A_1225_6', 60, 10, 0, .80, True, 1)
-            foe = base_unit(self.cfg, 'A_1001_6', 60, 10, 0, .30, False, 2)
-            bat.update(hp=10000, hp_max=10000, equipment_bonds_104=['E_4021_6'] if equipped else [])
-            b = self._battle([bat], [foe])
-            batman_shield_at_turn_start(b, b.a[0])
-            self.assertEqual(b._buff_value(b.a[0], 'shield'), 2600 if equipped else 2000)
 
         # 3. Empyrean Varus E_4024_6: 15% vs 12% missing-HP mark detonation.
         for equipped in (False, True):
@@ -379,9 +418,9 @@ class NewHeroBondsTests(unittest.TestCase):
     def test_new_hero_equipment_stat_bonds_server_and_native(self):
         harness = stat_tests.StatPower103Tests()
         stat_tests.StatPower103Tests.setUpClass()
-        harness.avatar_methods['empyreanDefense'] = ('value,magic', 'return value;')
+        # Isolate equipment as before. Arena power currently omits Batman's
+        # passive secondary multiplier, although the in-battle getters use it.
         harness.avatar_methods['laughingBatmanSecondary'] = ('value', 'return value;')
-        harness.avatar_methods['djAura106'] = ('slot', 'return 0;')
         roster = GameplayRosterEquipment(None, self.doc)
 
         cases = [

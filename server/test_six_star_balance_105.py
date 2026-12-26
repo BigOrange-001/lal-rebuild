@@ -584,12 +584,13 @@ class SixStarBalanceTests(TestCase):
         self.assertIsNone(battle._buff(foes[0], 'strong'))
         aid = 'A_1006_6'
         simple = self.cfg['system_simple']
-        for source in (self.cfg['avatar'][aid]['pl'][10], simple['bond_skill_variants_104'][aid]['b021']['skill']):
-            crowned = skill_id(self.cfg, aid, source, simple['equipment_bonds_104'][aid])
-            raw = _native_skill_snapshot(self.cfg, source, 10)['skills']
-            boosted = _native_skill_snapshot(self.cfg, crowned, 10)['skills']
-            self.assertEqual(raw[:2], boosted[:2])
-            self.assertGreater(boosted[2][1], raw[2][1])
+        self.assertFalse(simple['bond_skill_variants_104'][aid]['b021'])
+        source = self.cfg['avatar'][aid]['pl'][10]
+        crowned = skill_id(self.cfg, aid, source, simple['equipment_bonds_104'][aid])
+        raw = _native_skill_snapshot(self.cfg, source, 10)['skills']
+        boosted = _native_skill_snapshot(self.cfg, crowned, 10)['skills']
+        self.assertEqual(raw[:2], boosted[:2])
+        self.assertGreater(boosted[2][1], raw[2][1])
 
     def test_sona_captain_weak_before_stun_all_lane_and_crit(self):
         battle, owner, foes = self.arena(1006, [(0, 1300-i*80, 100000) for i in range(4)] +

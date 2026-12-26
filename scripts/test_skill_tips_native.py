@@ -98,6 +98,14 @@ let cases=0;
  assert.ok(text.includes('[眩晕：无法行动]'));assert.ok(!text.includes('附加伤害：'));
  cases++;
 }
+{ // Multiple DOT aliases and purify share one rule, even on the same page.
+ for (const body of ['获得1层净化。','附加烧伤。','附加流血。','净化、中毒和灼烧。']) {
+  const text=skill('S_DOT',body,0,1).getInfoDetails();
+  assert.equal(text.split('[持续伤害：').length,2,text);
+  assert.ok(text.includes('若有净化则消耗1层，本回合所有持续伤害减半'),text);
+  assert.ok(methods.tipLineCount105(text)<=methods.TIP_LINE_BUDGET105,text);
+ }
+}
 { // Skills without a hero leave no stale colors behind.
  methods.formatTip105(skill('S6','造成伤害。',0,0).getInfoDetails());
  assert.equal(methods.tipTerms105.length,0);

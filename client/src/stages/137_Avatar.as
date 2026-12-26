@@ -3934,6 +3934,7 @@ package com.meng52.game.module.avatar
          rangedOpening106();
          sennaOpening();
          voliOpening();
+         laughingBatmanShield();
          skinReworkOpening();
       }
 
@@ -6583,11 +6584,7 @@ package com.meng52.game.module.avatar
          var index:int=0;
          while(index<4 && layers.indexOf(prefix+index)>=0) ++index;
          var next:String=prefix+index;
-         if(target.yasuoImmune104("bleed") || target.s2AnnieImmune() || target.hasModBuff("purify"))
-         {
-            target.addManualSkillDot(next,"bleed",getDamage()*ratio,0,3,this,1);
-            return;
-         }
+         if(target.yasuoImmune104("bleed") || target.s2AnnieImmune()) return;
          target.addManualSkillDot(next,"bleed",getDamage()*ratio,0,3,this,1);
          for each(key in layers) target.manualSkillDots[key].round=3;
          if(layers.length>=4 && !abilityState.sixBloodrage105)
@@ -23337,6 +23334,14 @@ package com.meng52.game.module.avatar
          return action && !camilleWild && !initializingFightAttributes ? int(value * Number(action[4])) : value;
       }
 
+      private function laughingBatmanDefense(value:int) : int
+      {
+         var action:Array = laughingBatmanAction(skillB,"armor");
+         if(!action || camilleWild) return value;
+         var bonus:Number = Number(action[11]) * (hp < hpMax * Number(action[12]) ? 2 : 1);
+         return int(value * (1 + bonus));
+      }
+
       private function laughingBatmanShield() : void
       {
          var action:Array = laughingBatmanAction(skillB,"armor");
@@ -23364,10 +23369,14 @@ package com.meng52.game.module.avatar
       {
          var action:Array = laughingBatmanAction(skillB,"armor");
          if(!action || camilleWild) return;
-         var damage:int = int(Number(abilityState.laughingBatmanTaken || 0) * Number(action[7]));
+         var recorded:Number = Number(abilityState.laughingBatmanTaken || 0);
+         var damage:int = int(recorded * Number(action[7]));
+         var tick:int = int(recorded * Number(action[10]));
          delete abilityState.laughingBatmanTaken;
          if(damage <= 0) return;
-         var foes:Array = abilityAllEnemies();
+         var foes:Array = [];
+         for each(var foe:Avatar in abilityAllEnemies())
+            if(skinReworkHero(foe)) foes.push(foe);
          foes.sort(function(a:Avatar,b:Avatar):Number {
             return Number(b.abilityState.laughingBatmanDealt || 0) - Number(a.abilityState.laughingBatmanDealt || 0) || a.abilityIndex - b.abilityIndex;
          });
@@ -23381,7 +23390,8 @@ package com.meng52.game.module.avatar
             if(target.hp <= 0) continue;
             for(var charge:int = 0; charge < int(action[8]); charge++)
                target.addBuff("curse",0,1,0,-1,this);
-            target.addManualSkillDot("laughingBatmanArmor","poison",damage / Number(action[9]),0,int(action[9]),this,6,true);
+            target.addManualSkillDot("laughingBatmanArmor","poison",tick,0,int(action[9]),this,6,true);
+            target.addManualSkillDot("laughingBatmanArmor","burn",tick,0,int(action[9]),this,7,true);
          }
       }
 
@@ -25922,6 +25932,13 @@ package com.meng52.game.module.avatar
             var candidates:Array = skinReworkAllies();
             var index:int = candidates.indexOf(this);
             if(index >= 0) candidates.splice(index,1);
+            // Keep a living vow reserved even while its knight is stunned or displaced.
+            for each(var knight:Avatar in skinReworkAllies(false))
+            {
+               if(knight === this || knight.skinReworkKind() != 1201) continue;
+               index = candidates.indexOf(knight.abilityState.skinGarenGuard);
+               if(index >= 0) candidates.splice(index,1);
+            }
             ally = rangedPick106(candidates,"attack",true);
             abilityState.skinGarenGuard = ally;
             if(ally) heroFx106("d:gvow",ally,{soundKey:"vow:bind"});
@@ -26160,10 +26177,10 @@ package com.meng52.game.module.avatar
          return knight;
       }
 
-      private function vowDamage(amount:int, source:Avatar, transferred:Boolean) : int
+      private function vowDamage(amount:int, source:Avatar, direct:Boolean) : int
       {
          if(amount <= 0) return amount;
-         if(!transferred && source && source.team != team)
+         if(direct && source && source.team != team)
          {
             var knight:Avatar = vowGuardian();
             var cast:Object = currentAbilityAttack();
@@ -26279,6 +26296,7 @@ package com.meng52.game.module.avatar
          }
          else if(event == "death")
          {
+            delete abilityState.skinGarenGuard;
             for each(ally in skinReworkAllies(false))
                if(ally.abilityState.skinGarenGuard === this && ally.skinReworkKind() == 1201) ally.vowPartner();
             var contributors:Dictionary = abilityState.skinKhaContributors as Dictionary;
@@ -30021,7 +30039,7 @@ package com.meng52.game.module.avatar
          if(yasuoImmune104(param2)) return;
          if(s2AnnieImmune()) return;
          if(!param1 || (param2 != "poison" && param2 != "burn" && param2 != "bleed") || !isFinite(param3) || param3 < 0 || !isFinite(param4) || param4 < 0 || param5 < 1) return;
-         // Hero ability DOTs are hero-specific: purify neither blocks nor cancels them.
+         // Purify mitigates damage once per owner turn, preserving stacks and durations.
          if(!manualSkillDots) manualSkillDots = {};
          if(stack) param1 += ":layer:" + (++manualDotSerial);
          _loc1_ = {"kind":param2,"apTick":Math.max(0,int(param3)),"hpMaxFraction":param4,"damageType":param7,"round":param5,"source":param6};
@@ -30293,7 +30311,7 @@ package com.meng52.game.module.avatar
          }
          if(buffs["purify"])
          {
-            if(Buff.LIST_DEBUFF.indexOf(param1) != -1 || param1 == "camille_wild")
+            if((param1 != "burn" && param1 != "poison" && Buff.LIST_DEBUFF.indexOf(param1) != -1) || param1 == "camille_wild")
             {
                removeBuff("purify",true);
                _loc8_ = 10526880;
@@ -30683,30 +30701,11 @@ package com.meng52.game.module.avatar
          for(var key:String in buffs)
          {
             var entry:Buff = buffs[key] as Buff;
-            if(entry && Buff.LIST_DEBUFF.indexOf(key) > -1 && (!earliest || entry.seq < earliest.seq))
+            if(entry && key != "burn" && key != "poison" && Buff.LIST_DEBUFF.indexOf(key) > -1 && (!earliest || entry.seq < earliest.seq))
             {
                earliest = entry;
                earliestKey = key;
             }
-         }
-         var relicIndex:int = -1;
-         var earliestSeq:int = earliest ? earliest.seq : int.MAX_VALUE;
-         if(abyssDots104)
-         {
-            for(var index:int = 0; index < abyssDots104.length; ++index)
-            {
-               var seq:int = int(abyssDots104[index].seq);
-               if(seq < earliestSeq)
-               {
-                  relicIndex = index;
-                  earliestSeq = seq;
-               }
-            }
-         }
-         if(relicIndex >= 0)
-         {
-            abyssDots104.splice(relicIndex,1);
-            return true;
          }
          if(!earliest) return false;
          if(earliestKey == "curse") spendCurse106(true);
@@ -30770,6 +30769,19 @@ package com.meng52.game.module.avatar
          if(param1=="camille_wild") camilleQueueWild(null);
          if(param1=="purify") purifyExhausted106();
          if(_loc2_.type=="shield") queueVitalBar104();
+      }
+
+      private function purifyDotDamage(amount:int) : int
+      {
+         if(amount <= 0 || hp <= 0) return amount;
+         // Phantasm precedes checkBuff. All DOT sources share the same owner turn.
+         if(abilityState.purifiedDotTurn !== manualOwnerActionSerial)
+         {
+            if(!buffs.purify) return amount;
+            abilityState.purifiedDotTurn = manualOwnerActionSerial;
+            removeBuff("purify",true);
+         }
+         return int(amount / 2);
       }
 
       private function purifyExhausted106() : void
@@ -31467,7 +31479,7 @@ package com.meng52.game.module.avatar
             if(GameMap.currentMap) _loc4_ = int(rangedDefense106(_loc4_,true));
          }
          _loc4_ = empyreanDefense(_loc4_,false);
-         return GameMap.currentMap && !initializingFightAttributes ? voliDefense(_loc4_) : _loc4_;
+         return GameMap.currentMap && !initializingFightAttributes ? voliDefense(laughingBatmanDefense(_loc4_)) : _loc4_;
       }
 
       public function getDeMa(param1:int = -1, param2:int = -1, param3:Boolean = false) : int
@@ -31566,7 +31578,7 @@ package com.meng52.game.module.avatar
             if(GameMap.currentMap) _loc4_ = int(rangedDefense106(_loc4_,false));
          }
          _loc4_ = empyreanDefense(Math.max(_loc4_,0),true);
-         return GameMap.currentMap && !initializingFightAttributes ? voliDefense(_loc4_) : _loc4_;
+         return GameMap.currentMap && !initializingFightAttributes ? voliDefense(laughingBatmanDefense(_loc4_)) : _loc4_;
       }
 
       public function getSpeed(param1:Boolean = false) : int
@@ -32606,7 +32618,7 @@ package com.meng52.game.module.avatar
             _gl.delayCall(_currentMap.endAction,GameMap.actionDelay);
             return true;
          }
-         if(!(cocoon && cocoon.skip) && !buffs.stun && laughingBatmanAction(skillB,"armor"))
+         if(!(cocoon && cocoon.skip) && !buffs.stun && !rakanCharmed() && laughingBatmanAction(skillB,"armor"))
          {
             laughingBatmanRetaliate();
             if(hp <= 0 || _currentMap.isEnd())
@@ -34569,7 +34581,9 @@ package com.meng52.game.module.avatar
                else param1 = int(skinReworkIncoming(param1,param7 || param5,param4,dotKind));
                param1 = abyssModifyDamage104(param1,param7,param4,dotKind,param2>1,derivedDamage104);
             }
-            param1 = vowDamage(param1,param7 || param5,vowShare);
+            var vowDirect:Boolean = param4 >= 1 && param4 <= 3 && !dotKind && !derivedDamage104 && !relicDerived && !vowShare;
+            param1 = vowDamage(param1,param7 || param5,vowDirect);
+            if(dotKind) param1 = purifyDotDamage(param1);
             settledCriticalDamage104=Math.max(0,param1);
             _loc9_ = buffs["shield"] as Buff;
             if(shieldValue104()>0)
@@ -36024,11 +36038,6 @@ package com.meng52.game.module.avatar
             var dotAmount:int = int(source.abyssApWithTalent104() * Number(normal.value));
             if(sixBatchKayleImmune105(dotName) || yasuoImmune104(dotName)) return;
             if(s2AnnieImmune()) return;
-            if(buffs["purify"])
-            {
-               removeBuff("purify",true);
-               return;
-            }
             if(!abyssDots104) abyssDots104 = [];
             var existing:Object = null;
             for each(var row:Object in abyssDots104)

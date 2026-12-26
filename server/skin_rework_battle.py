@@ -370,7 +370,13 @@ class SkinReworkBattle:
         state = self.rework_state(owner)
         partner = state.get('garen_guard')
         if partner is None or partner['hp'] <= 0:
-            partner = self.ranged_high(self.ranged_allies(owner, exclude=True))
+            # Opening order breaks ties. Stuns and lane changes suspend a vow
+            # without freeing its partner for a second knight.
+            reserved = {id(ally) for knight in self._vow_knights
+                        if knight is not owner and knight['hp'] > 0
+                        and (ally := self.rework_state(knight).get('garen_guard')) is not None}
+            partner = self.ranged_high(u for u in self.ranged_allies(owner, exclude=True)
+                                       if id(u) not in reserved)
             state['garen_guard'] = partner
         # A temporary attack boost or a lane change cannot steal a living vow.
         if partner is not None and partner['line'] == owner['line']:
@@ -422,12 +428,12 @@ class SkinReworkBattle:
         self.garen_will(owner, 2)
         return owner
 
-    def garen_damage(self, target, amount, source, *, transferred=False):
+    def garen_damage(self, target, amount, source, *, direct):
         # Split settled damage once, before either shield. Only the receiving
         # knight's own mitigation applies to the transferred portion.
         if amount <= 0 or target['hp'] <= 0:
             return amount
-        if not transferred and source and self._team_number(source) != self._team_number(target):
+        if direct and source is not None and self._team_number(source) != self._team_number(target):
             guard = self.garen_guardian(target)
             cast = self._context(source)
             covered = cast is not None and cast.get('vow_stuns', {}).get(id(target)) is guard
@@ -637,6 +643,8 @@ class SkinReworkBattle:
         elif event == 'damage_dealt' and kind == 1097 and target and self.hero(target):
             self.rework_state(target).setdefault('kha_contributors', {})[owner['_owner_token']] = owner
         elif event == 'death':
+            if kind == 1201:
+                self.rework_state(owner).pop('garen_guard', None)
             for knight in self._vow_knights:
                 if knight['hp'] > 0 and self.rework_state(knight).get('garen_guard') is owner:
                     self.garen_partner(knight)

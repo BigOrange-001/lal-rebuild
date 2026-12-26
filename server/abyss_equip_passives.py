@@ -327,10 +327,6 @@ def after_damage(battle, source, target, health_damage, shield_damage, damage_ty
         if battle._status_immune(target):return
         if getattr(battle, 'six_batch_kayle_immune', lambda unit, kind: False)(target, dot['kind']):return
         if getattr(battle,'yasuo_immune',lambda unit,kind:False)(target,dot['kind']):return
-        if battle._buff(target,'purify'):
-            # Match native debuff admission via the ordinary buff guard.
-            if battle._buff(target,'purify'): battle._remove_buff(target,'purify',consume=True)
-            return
         from battle_engine import _Buff
         rows = target.setdefault('_relic_dots', [])
         for existing in rows:

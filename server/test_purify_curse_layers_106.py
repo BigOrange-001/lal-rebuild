@@ -1,6 +1,9 @@
 """Layered purify and curse: each purify layer cancels one debuff, each curse
 layer strips or blocks two good buffs, and neither counts down by rounds."""
+import json
 import re
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -247,7 +250,7 @@ class ManualAbilityLayerTests(unittest.TestCase):
                'skill': {'TEST': {}}, 'system_simple': {}}
         return SkillCompleteBattle(a, b, config=cfg)
 
-    def test_purify_cancels_one_ordinary_or_relic_debuff_in_acquisition_order(self):
+    def test_purify_skips_existing_dots_but_still_removes_stun(self):
         from unittest.mock import patch
         from abyss_equip_passives import after_damage
 
@@ -262,17 +265,89 @@ class ManualAbilityLayerTests(unittest.TestCase):
         b._add_buff(target, 'burn', 2, 10)
         apply_relic(10)
         b._add_buff(target, 'stun', 2)
-        apply_relic(10)  # Refresh keeps the acquisition order.
+        apply_relic(10)  # Refresh, not a second layer.
         apply_relic(11)
         b.add_purify_charges(target, 1)
-        self.assertIsNone(b._buff(target, 'burn'))
-        self.assertEqual([dot['kind'] for dot in target['_relic_dots']], ['burn', 'poison'])
-        b.add_purify_charges(target, 1)
-        self.assertIsNotNone(b._buff(target, 'stun'))
-        self.assertEqual([dot['kind'] for dot in target['_relic_dots']], ['poison'])
+        self.assertIsNone(b._buff(target, 'stun'))
+        self.assertIsNotNone(b._buff(target, 'burn'))
         b.add_purify_charges(target, 2)
-        self.assertFalse(target['_relic_dots'])
-        self.assertFalse(target['_buffs'])
+        apply_relic(11)
+        b._add_buff(target, 'poison', 2, 10)
+        self.assertEqual(b._purify_layers(target), 2)
+        self.assertEqual([dot['kind'] for dot in target['_relic_dots']], ['burn', 'poison'])
+        b.turn_start(target)
+        b._tick_buffs(target)
+        self.assertEqual(b._purify_layers(target), 1)
+        self.assertEqual(target['hp'], 1000 - (50 + 50 + 60 + 10) * .6)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed for native DOT rules')
+    def test_native_purify_protects_ticks_without_blocking_darius_bleed_refresh(self):
+        from test_stat_power_103 import methods
+        native = methods('137_Avatar.as', {'sixStarBleed105': 'target,ratio,fury',
+                                           'purifyDotDamage': 'amount'})
+        script = """
+const assert = require('node:assert/strict'), int = Math.trunc;
+const target = {
+  hp: 1000, manualOwnerActionSerial: 1, abilityState: {}, buffs: {purify: 1},
+  manualSkillDots: {}, hasModBuff(k){return !!this.buffs[k]},
+  yasuoImmune104(){return false}, s2AnnieImmune(){return false},
+  addManualSkillDot(k,kind,ap,fraction,round){this.manualSkillDots[k]={round}},
+  removeBuff(k){assert.ok(this.buffs[k]); delete this.buffs[k]}
+};
+const owner = {id: 1, abilityState: {}, getDamage(){return 100}, addManualBattleStack(){}};
+const code = NATIVE;
+for (const [name,[params,body]] of Object.entries(code)) {
+  (name==='sixStarBleed105' ? owner : target)[name] = Function(params, 'with(this){'+body+'}');
+}
+for(let i=0;i<4;i++) owner.sixStarBleed105(target,0.2,1);
+for (const dot of Object.values(target.manualSkillDots)) dot.round=1;
+owner.sixStarBleed105(target,0.2,1);
+assert.deepEqual(Object.values(target.manualSkillDots).map(dot=>dot.round),[3,3,3,3,3]);
+assert.equal(owner.abilityState.sixBloodrage105,true);
+assert.equal(target.purifyDotDamage(0),0);
+assert.equal(target.buffs.purify,1);
+assert.equal(target.purifyDotDamage(100),50);
+assert.equal(target.buffs.purify,undefined);
+assert.equal(target.purifyDotDamage(60),30);
+target.manualOwnerActionSerial++;
+assert.equal(target.purifyDotDamage(60),60);
+""".replace('NATIVE', json.dumps(native))
+        run = subprocess.run(['node'], input=script, text=True, encoding='utf8', capture_output=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_phantasm_book_bleed_and_burn_share_the_last_charge(self):
+        b = self.battle()
+        owner, target = b.a[0], b.b[0]
+        b.state(target)[('malz', 1)] = dict(owner=owner, until=1, ticks=3, tick_damage=100, hops=0)
+        b._add_book_burn(target, 200, 2, owner)
+        b._add_manual_skill_dot(target, 'a', 'bleed', 100, 0, 2, owner, 1, True)
+        b._add_buff(target, 'burn', 2, 100, source=owner)
+        b.add_purify_charges(target, 1)
+        b.turn_start(target)
+        self.assertEqual((target['hp'], b._purify_layers(target)), (950, 0))
+        b._tick_buffs(target)
+        self.assertEqual(target['hp'], 800)
+        b._injured(target, 100, 3, source=owner)
+        self.assertEqual(target['hp'], 700)
+        b.turn_start(target)
+        b._tick_buffs(target)
+        self.assertEqual(target['hp'], 300)
+
+    def test_purify_dot_cost_is_per_recipient_and_only_on_positive_damage(self):
+        b = self.battle()
+        a, t = b.a[0], b.b[0]
+        for unit in (a, t):
+            b.add_purify_charges(unit, 3)
+            b._injured(unit, 0, 6, dot_kind='poison')
+            self.assertEqual(b._purify_layers(unit), 3)
+            b._add_buff(unit, 'shield', 1, 90)
+            b._injured(unit, 100, 6, dot_kind='bleed')
+            self.assertEqual(unit['hp'], 980)
+            b._injured(unit, 100, 7, dot_kind='burn')
+            self.assertEqual(unit['hp'], 930)
+            self.assertEqual(b._purify_layers(unit), 2)
+            b._add_buff(unit, 'curse', 0, 1)
+            self.assertEqual(b._purify_layers(unit), 1)
 
     def test_curse_does_not_block_independent_shield_generation(self):
         from unittest.mock import patch

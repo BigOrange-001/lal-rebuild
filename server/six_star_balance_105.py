@@ -159,13 +159,17 @@ def apply_six_star_balance(document):
              '自身普攻或释放队长技能时，存活的分身也会执行同类动作。')
 
     row = normal(1006)
-    row['skill'][0].insert(2, .05 / RATE)
+    rewrite(row, [1, 1, 3000, 0, 1, 1], [
+        ['cure', .40 / RATE, 0, HEAL],
+        ['caster_ap_shield', .60 / RATE, 1, SHIELD],
+        ['strong', .60, 1, STRONG],
+    ], '为本路所有友军回复{rank:0:1}攻击力的生命并提供{rank:1:1}攻击力护盾1回合。全体友军获得{rank:2:1}力量1回合。',
+        ['ally_lane_all', 'ally_lane_all', 'ally_all'], [-1, -1, -1])
     row['sixStarExactHeal105'] = True
-    row['actionTargetPolicies'] = ['ally_lane_lowest_hp_ratio_n']*3
-    row['actionTargetMaxTargets'] = [2]*3
-    endpoint(row, 0, 1, 1)
-    endpoint(row, 2, 1, .5)
-    text(row, '治疗本路生命比例最低的2名友军，各恢复{rank:0:1}自身攻击力加{rank:0:2}自身最大生命值，并赋予精准和{rank:2:1}力量，持续1回合。')
+    row['actionTargetPolicyArgs'] = [None, None, {'effectRange': 9999}]
+    compound(captain(1006), 'sona_c', 2, 3, 3000, MAGIC, [3, .66, 5000],
+             '对本路所有敌人先施加{rank:0:5}虚弱3回合，再眩晕1回合，随后造成{rank:0:4}攻击魔伤。'
+             '本路全体友军获得{flat:0:6}暴击2回合。')
 
     row = normal(1007)
     timing(row, warmup=0)

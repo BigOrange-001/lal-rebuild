@@ -14,7 +14,7 @@ TRUE_PREFIXES = ('真-', '真·')
 # damage/effect multipliers instead of inline coefficients.
 MANUAL_COEFFICIENTS = {
     'six_gangplank_c': (4,), 'six_yi_c': (4, 5), 'six_blitz_c': (4,),
-    'six_akali_c': (4,),
+    'six_akali_c': (4,), 'six_sona_c': (4, 5, 6), 'six_nami_c': (4, 5, 6),
 }
 
 
@@ -66,11 +66,14 @@ def _ordinary_captain(skills, source_id, sid):
         # Render from the coefficients, so a rounded six-star tooltip never
         # supplies the input to the five-star calculation (e.g. Ezreal's third hit).
         def rank_value(match):
-            action, position = map(int, match.groups())
-            percent = row['skill'][action][position] * 100
+            kind, action, position = match.groups()
+            value = row['skill'][int(action)][int(position)]
+            if kind == 'flat':
+                return str(round(value))
+            percent = value * 100
             return f'{percent:.2f}'.rstrip('0').rstrip('.') + '%'
 
-        description = re.sub(r'\{rank:(\d+):(\d+)\}', rank_value, template)
+        description = re.sub(r'\{(rank|flat):(\d+):(\d+)\}', rank_value, template)
         row['info'] = re.sub(r'\{linear:([\d.]+)\}',
                              lambda m: f'{float(m[1]):.2f}'.rstrip('0').rstrip('.') + '%', description)
     skills[sid] = row

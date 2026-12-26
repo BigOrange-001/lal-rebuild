@@ -905,6 +905,11 @@ class ReferenceBattle:
                  fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
         before=int(target.get('hp',0));shield_before=self._buff_value(target,'shield');had_shield=shield_before>0
         revived_before = target.get('_equip_revived',False)
+        gnar_shield = had_shield and target.get('aid') == 'A_1123_6' and source is not None
+        if gnar_shield:
+            if receipt is None:
+                receipt = {}
+            receipt['shield_absorbed'] = 0
         result = self._injured_base(target, amount, damage_type, source, dot_kind, receipt=receipt,
                                     fixed_recovery=fixed_recovery, derived=derived, is_crit=is_crit,
                                     ignore_toughness=ignore_toughness)
@@ -922,6 +927,10 @@ class ReferenceBattle:
             if actual:
                 self._emit_mod_event(target,'damage_taken',source,target,actual)
                 self._emit_mod_event(source,'damage_dealt',source,target,actual)
+            elif gnar_shield and receipt['shield_absorbed'] > 0 and not self._buff(target, 'camille_wild'):
+                # Count a shield-only hit once for Gnar, without reporting HP damage to other effects.
+                from battle_mod_events import emit
+                emit(self, target, 'damage_taken', source, target, receipt['shield_absorbed'])
             if damage_type in (1,2,3) and source is not None:
                 self._emit_mod_event(source,'hit',source,target,actual)
             if shield_broke:
@@ -970,6 +979,15 @@ class ReferenceBattle:
             if was_alive and amount > 0:
                 self._emit_mod_event(target, 'healed', healer, target, healed, overheal)
                 self._emit_mod_event(healer, 'heal_done', healer, target, healed, overheal)
+                if (healed and healer.get('aid') == 'A_2904100_5' and self._get_type(target) == 1
+                        and not target.get('summon_owner_token') and healer.get('summon_owner_token') is not None):
+                    allies = self.a if self._team_number(healer) == 1 else self.b
+                    owner = next((u for u in allies if u.get('_owner_token') == healer['summon_owner_token']
+                                  and u.get('aid') == 'A_1212_6'), None)
+                    if owner is not None and not self._buff(owner, 'camille_wild'):
+                        # Share the owner's passive gate, not a second heal or relic event.
+                        from battle_mod_events import emit
+                        emit(self, owner, 'heal_done', owner, target, healed, overheal)
                 self._on_healing_received(target, amount, overheal)
             return -healed
         if int(damage_type) in (0, 5) or amount <= 0:
@@ -1193,6 +1211,11 @@ class ReferenceBattle:
             return alive[:int(priority)]
         if policy == 'ally_self':
             return [attacker] if any(u is attacker for u in alive) else []
+        if policy == 'ally_lane_lowest_hp_ratio_any' and attacker.get('aid') == 'A_2904100_5':
+            # A dumpling heals up to two nearby patients, not just the nearest unit (itself).
+            patients = self._find_aim_list(attacker, alive, self._get_cast_range(attacker, skill), pl[5] == 0)
+            patients.sort(key=lambda u: (u['hp']/max(1, u['hp_max']), u['hp'], u['pos'], u['aid']))
+            return patients[:self._policy_max_targets(skill, index, 2)]
         if policy == 'ally_lane_lowest_hp_ratio_n' and self._six_star_setting(skill,'ExactHeal'):
             lane = sorted((u for u in alive if u['line']==attacker['line']),
                           key=lambda u:u['hp']/max(1,u['hp_max']))

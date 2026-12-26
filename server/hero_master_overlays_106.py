@@ -68,6 +68,21 @@ def apply_promoted_upgrades(avatars, normal, captain, passive):
     text(passive(1003),
          '施放主动技能后，对本路前排敌人造成{rank:0:5}攻击魔伤并附加涌动2回合，同时回复自身{rank:1:5}攻击生命。')
 
+    endpoint(normal(1004), 0, 1, 1.50)
+    endpoint(captain(1004), 0, 1, 4.50)
+    endpoint(captain(1004), 3, 1, .45)
+    captain(1004)['skill'][3][3] = 0
+    endpoint(captain(1004), 4, 1, .45)
+    # Keep Soraka's accuracy independent of both her panel and skill rank.
+    # Apply before bonds and relics copy the kit. Full replacements own their actions.
+    for row, hit in ((normal(1004), 10000), (captain(1004), 15000)):
+        row['skill'][2] = ['stat_flat', 'hit', hit, 1, 'FX60_HIT']
+        row['skillUp'] = [entry for entry in row.get('skillUp') or [] if entry[0] != 2]
+        row.setdefault('rankFixedPaths105', []).append([2, 2])
+    text(normal(1004),
+         '治疗本路生命值最低的英雄，治疗量为恢复基数的{rank:0:1}。净化目标并提高其{flat:2:2}点命中，持续1回合。')
+    text(captain(1004),
+         '治疗并净化全体友军，治疗量为恢复基数的{rank:0:1}。全体命中提高{flat:2:2}点，同时提高相当于索拉卡{rank:3:1}韧性的韧性并获得{rank:4:1}力量，持续1回合。')
     text(passive(1004),
          '治疗其他友方英雄后若其生命未满，额外为其回复{rank:0:5}攻击＋{rank:0:6}自身最大生命的生命。'
          '主动治疗溢出的60%转为2回合护盾；真-祈愿命中生命低于45%的友军时，赋予其30%直伤减免1回合。')

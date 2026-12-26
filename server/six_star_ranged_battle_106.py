@@ -57,11 +57,6 @@ class SixStarRangedBattle(MasterRangedKits):
         state[name] = (self.round_index, used + 1)
         return True
 
-    @staticmethod
-    def ranged_end_giant(unit, entry):
-        unit['hp_max'] -= entry['bonus']
-        unit['hp'] = min(unit['hp'], unit['hp_max'])
-
     def ranged_state(self, unit, key, rounds, *, debuff=False, **data):
         if debuff:
             if unit['hp'] <= 0 or self._status_immune(unit):
@@ -228,17 +223,17 @@ class SixStarRangedBattle(MasterRangedKits):
         host = self.ranged_link(owner, 'orianna', refresh=not captain)
         state = self.state(owner)
         if not captain:
-            attack_shield, health_shield, ratio = values
-            state['ranged_ball_shield'] = (attack_shield, health_shield)
+            attack_shield, defense, ratio = values
+            state['ranged_ball_shield'] = attack_shield
+            state['ranged_ball_defense'] = defense
         else:
             ratio = values[0]
             normal = ((owner.get('skill') or {}).get('skills') or [[]])[0]
-            shield = normal[4:6] if normal[:2] == ['manual_ability', 'six_ranged_orianna_n'] else (1.8, .10)
-            attack_shield, health_shield = state.get('ranged_ball_shield', shield)
-        self.ranged_shield(owner, host, self._get_damage(owner)*attack_shield + owner['hp_max']*health_shield)
+            fallback = normal[4] if normal[:2] == ['manual_ability', 'six_ranged_orianna_n'] else .6
+            attack_shield = state.get('ranged_ball_shield', fallback)
+            self._add_buff(host, 'toughup', 2, 20000, source=owner)
+        self.ranged_shield(owner, host, self._get_damage(owner)*attack_shield)
         for target in self.ranged_foes(owner, host, 400 if captain else 320, 4 if captain else 3):
-            if captain:
-                self.ranged_pull(target, host['pos'], 220)
             if self.ranged_hit(owner, target, ratio):
                 if captain:
                     self.ranged_status(owner, target, 'stun', 1)
@@ -449,12 +444,15 @@ class SixStarRangedBattle(MasterRangedKits):
             target = self.ranged_low(self.ranged_allies(owner))
             self._remove_all_debuff(target)
             state = self.state(target)
-            old = state.get('ranged_giant', {}).get('bonus', 0)
-            bonus = int(owner['hp_max']*values[0])
-            target['hp_max'] += bonus-old
-            target['hp'] = min(target['hp_max'], target['hp']+bonus)
-            self.ranged_state(target, 'ranged_giant', 2, bonus=bonus)
-            self._add_buff(target, 'steel', 2, .60)
+            giant = state.setdefault('ranged_giant', dict(base=target['hp_max'], layers=0, bonus=0))
+            giant['layers'] += 1
+            # Add only this layer's delta. Never multiply an earlier growth or overwrite other HP effects.
+            total = int(giant['base'] * giant['layers'] * values[0] + .5)
+            gain = total - giant['bonus']
+            giant['bonus'] = total
+            target['hp_max'] += gain
+            target['hp'] += gain
+            self.ranged_heal(owner, target, self._get_damage(owner)*values[2])
             for enemy in self.ranged_foes(owner, target, 320):
                 if self.ranged_hit(owner, enemy, 0, raw=owner['hp_max']*values[1]):
                     self.ranged_push(enemy, 250)
@@ -463,13 +461,9 @@ class SixStarRangedBattle(MasterRangedKits):
             target = self.ranged_link(owner, 'lulu', refresh=True)
             self.ranged_shield(owner, target, owner['hp_max']*values[0])
             self._add_buff(target, 'strong', 2, .30)
-            self._add_buff(target, 'critup', 2, 3000)
-            enemy = self.ranged_high(self.ranged_foes(owner))
-            if self.ranged_hit(owner, enemy, 0, raw=owner['hp_max']*values[1]):
-                self.ranged_status(owner, enemy, 'silence', 1)
-                self.ranged_state(enemy, 'ranged_disarm', 1, debuff=True)
-                self.ranged_state(enemy, 'ranged_polymorph', 2, debuff=True, attack=.35)
-                self.ranged_status(owner, enemy, 'sunder', 2, .25)
+            base = max(0, self._get_crit(target)-self._buff_value(target, 'critup'))
+            self._add_buff(target, 'critup', 2, int(base*values[1]), source=owner)
+            self.ranged_state(target, 'pix_silence', 2)
         return True
 
     def _ranged_taric(self, owner, captain, values):
@@ -617,20 +611,25 @@ class SixStarRangedBattle(MasterRangedKits):
             self.ranged_state(target, 'ranged_blind', 2, debuff=True)
         return True
 
+    def janna_pulse(self, owner, ratio, *, opening=False):
+        heal = int(self._get_damage(owner)*ratio)
+        for ally in self.six_followup_allies(owner):
+            self._add_buff(ally, 'purify', 1, 2 if opening else 1, source=owner)
+            self.ranged_heal(owner, ally, heal)
+
     def _ranged_janna(self, owner, captain, values):
         if captain:
-            pushed = 0
+            if self._buff(owner, 'silence') or self.state(owner).get('janna_channel'):
+                return False
+            self.state(owner)['janna_channel'] = values[0]
             for target in self.ranged_foes(owner, radius=550):
-                near = abs(target['pos']-owner['pos']) <= 400
-                if self.ranged_push(target, 600) and near:
-                    pushed += 1
-            for ally in self.ranged_allies(owner):
-                self._remove_all_debuff(ally)
-                heal = (owner['hp_max']*values[0]+self._get_damage(owner)*values[1])*(1+.40*pushed)
-                self.ranged_heal(owner, ally, heal)
-                self.ranged_state(ally, ('ranged_monsoon', owner['_owner_token']), 2, reduction=.18 if pushed else 0)
+                self.ranged_push(target, 600)
+            if self.state(owner).get('janna_channel'):
+                self.janna_pulse(owner, values[0], opening=True)
         else:
-            ally = self.ranged_high(self.ranged_allies(owner))
+            ally = self.ranged_high(self.ranged_allies(owner, exclude=True)) or owner
+            self._add_buff(ally, 'purify', 1, 2, source=owner)
+            self._add_buff(ally, 'fleeup', 2, 5000, source=owner)
             shield = owner['hp_max']*values[0]
             previous = self._buff(ally, 'shield')
             self.ranged_shield(owner, ally, shield)
@@ -702,9 +701,6 @@ class SixStarRangedBattle(MasterRangedKits):
                 state.pop(key)
                 self.ranged_heal(entry['owner'], owner, entry['amount'])
                 self.ranged_cd(owner, CAPTAIN_CD, 2)
-            elif key == 'ranged_giant':
-                state.pop(key)
-                self.ranged_end_giant(owner, entry)
         if owner['hp'] <= 0 or self._buff(owner, 'camille_wild'):
             return
         kind = self.ranged_kind(owner)
@@ -996,13 +992,17 @@ class SixStarRangedBattle(MasterRangedKits):
         return bool(entry and self._buff(ally, 'shield') is entry['shield'] and entry['shield'].value > 0)
 
     def ranged_defense_bonus(self, unit):
-        factor = 1
+        state = self.state(unit)
+        factor = 1 + .10*state.get('ranged_giant', {}).get('layers', 0)
         flat = 0
         for owner in self.ranged_allies(unit):
             kind = self.ranged_kind(owner)
-            if kind == 'orianna' and self.state(owner).get('ranged_link') is unit:
-                factor += .45
-            elif kind == 'taric' and (owner is unit or self.state(owner).get('ranged_link') is unit):
+            source = self.state(owner)
+            link = source.get('ranged_link')
+            # Defense reads may receive a shallow stat snapshot, with the actual host's battle state.
+            if kind == 'orianna' and link and self.state(link) is state:
+                factor += source.get('ranged_ball_defense', 0)
+            elif kind == 'taric' and (owner is unit or link is unit):
                 flat += .45*owner['de_ph']
         return flat, factor
 
@@ -1110,6 +1110,9 @@ class SixStarRangedBattle(MasterRangedKits):
 
     def _get_speed(self, unit):
         value = super()._get_speed(unit)
+        if any(self.state(owner).get('ranged_ball_defense') and self.state(owner).get('ranged_link') is unit
+               for owner in self.ranged_allies(unit)):
+            value = int(value*1.30)
         return int(value*1.30) if any(self.ranged_kind(owner) == 'janna' for owner in self.ranged_allies(unit)) else value
 
     def _get_raw_attack_range(self, unit):

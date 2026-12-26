@@ -2611,7 +2611,8 @@ package com.meng52.game.module.skill
                   if(_loc3_.length > 0 && captainRow && captainRow.sixStarExactHeal105 && _loc20_.length==4)
                   {
                      var exactHeal105:int=int(avatar.getDamage()*Number(_loc20_[1])+avatar.getHpMax()*Number(_loc20_[2]));
-                     for(var patientIndex105:int=0;patientIndex105<Math.min(2,_loc3_.length);++patientIndex105)
+                     var patientCount107:int=getActionAoeIndex(_loc14_,_loc7_,_loc3_)+1;
+                     for(var patientIndex105:int=0;patientIndex105<patientCount107;++patientIndex105)
                         _loc3_[patientIndex105].injured(exactHeal105,1,DisplayTools.getAttrs(String(_loc20_[3])),4,avatar,false,avatar);
                   }
                   else if(_loc3_.length > 0)

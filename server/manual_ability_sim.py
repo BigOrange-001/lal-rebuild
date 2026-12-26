@@ -1199,7 +1199,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def _basic_attack(self, attacker, target, *, focus=False, lucian_second=False):
         if (attacker['aid'] == baobao.BOMB or attacker.get('_iron_mushroom') or self.state(attacker).get('empyrean_channel') or
-                self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm')):
+                self.state(attacker).get('fiddle_drain') or self.state(attacker).get('janna_channel') or self.state(attacker).get('ranged_disarm')):
             return
         if self._buff(attacker, 'camille_wild'):
             with self.context(attacker, 'basic'):
@@ -1305,7 +1305,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return result
 
     def _check_move(self, unit, forward, distance=0, forced=False):
-        if not forced and self.state(unit).get('empyrean_channel'):
+        if not forced and (self.state(unit).get('empyrean_channel') or self.state(unit).get('janna_channel')):
             return False
         if unit.get("aid") == "A_1218_6" and not forced:return False
         if unit.get("_six_star_turret") or forced and self.state(unit).get("channel"):return False
@@ -1329,7 +1329,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return result
 
     def _reline(self, unit, line, pos=None, offset=None, forced=False, *, through_front=False):
-        if not forced and self.state(unit).get('empyrean_channel'):
+        if not forced and (self.state(unit).get('empyrean_channel') or self.state(unit).get('janna_channel')):
             return False
         if unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
             return False

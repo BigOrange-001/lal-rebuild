@@ -38,6 +38,11 @@ def rebind_six_star_components(cfg, plan):
     from six_star_ftc_106 import EQUIP_CHANGES_FTC
     # Keep the original item's relative strength when its skill component
     # survives the rewrite. A removed component has no coefficient to boost.
+    # The crown still boosts the same heal. Only the following hit buff changed.
+    crown = next(e for e in plan['heroes']['A_1004_6']['affinities'] if e['slot'] == 'normal')
+    crown['signature'] = ['cure', 'purify', 'stat_flat']
+    song = next(e for e in plan['heroes']['A_1006_6']['affinities'] if e['slot'] == 'normal')
+    song['signature'] = ['cure', 'caster_ap_shield', 'strong']
     changes = {
         'A_1005_6': [None, None],
         'A_1007_6': [(), None],

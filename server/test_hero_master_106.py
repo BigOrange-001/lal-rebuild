@@ -125,7 +125,7 @@ class MasterHeroBalanceTests(TestCase):
         battle.turn_start(owner)
         self.assertFalse(battle.master_pets(owner, 'wolf'))
 
-    def test_lulu_giant_survives_dispel_until_expiry(self):
+    def test_lulu_giant_survives_dispel_and_stacks_additively(self):
         battle = self.battle(1045)
         owner = battle.a[0]
         owner['hp'] = 1
@@ -139,9 +139,15 @@ class MasterHeroBalanceTests(TestCase):
         self.assertIsNone(battle._buff(owner, 'strong'))
         self.assertEqual((owner['hp_max'], owner['hp']), (raised, raised))
         state = battle.state(owner)
-        state['serial'] = state['ranged_giant']['until']
-        battle.ranged_owner_turn(owner)
-        self.assertEqual((owner['hp_max'], owner['hp']), (previous, previous))
+        self.assertEqual(raised, 130000)
+        for _ in range(4):
+            battle.turn_start(owner)
+        self.assertEqual(owner['hp_max'], raised)
+        for expected in (160000, 190000):
+            self.assertTrue(battle._apply_native_skill(owner, battle.b, 'leader_skill'))
+            self.assertEqual(owner['hp_max'], expected)
+        self.assertEqual(state['ranged_giant']['layers'], 3)
+        self.assertAlmostEqual(battle.ranged_defense_bonus(owner)[1], 1.30)
 
     def test_teemo_selects_lowest_ratio_heroes_before_summons(self):
         for number in (1309, 1139):

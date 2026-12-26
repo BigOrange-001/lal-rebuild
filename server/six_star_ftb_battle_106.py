@@ -284,7 +284,15 @@ class SixStarFtbBattle:
         targets = [primary, *self.six_ftb_radius(owner, primary, 250, 2, (primary,))]
         for target in targets:
             if self.six_ftb_magic_hit(owner, target, action[4]) and target['hp'] > 0:
+                start = target['pos']
                 self._check_move(target, False, 150, forced=True)
+                if target is primary and target['pos'] != start:
+                    edge = self._LINE_POS if self._team_number(target) == 1 else 0
+                    direction = 1 if edge else -1
+                    if target['pos'] == edge or any(
+                            (other['pos'] - start) * direction >= 0
+                            for other in self.six_ftb_radius(owner, target, 200, excluded=(target,))):
+                        self.control(owner, target, 'stun', 1)
                 self.control(owner, target, 'weak', 2, percent_debuff(action[5]))
         return True
 
@@ -298,10 +306,14 @@ class SixStarFtbBattle:
         targets = list(anchors)
         for anchor in anchors:
             targets.extend(self.six_ftb_radius(owner, anchor, 250, excluded=targets))
+        hits = 0
         for target in targets:
             if self.six_ftb_magic_hit(owner, target, action[4]):
+                hits += 1
                 self.control(owner, target, 'sunder', 2, percent_debuff(action[5]))
                 self.six_ftb_add_status(target, 'ftb_hit_down', action[6])
+        if hits >= 2 and owner['hp'] > 0:
+            self._tick_slot_cd(owner, '_skill_cd')
         return True
 
     def six_ftb_finished(self, owner, slot):

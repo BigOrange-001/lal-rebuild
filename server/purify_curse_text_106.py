@@ -1,7 +1,7 @@
 """Skill texts for layered purify and curse.
 
 Purify and curse no longer count down by rounds: each purify layer cancels
-one generic debuff (the earliest held when gained, otherwise the next incoming
+one generic non-DOT debuff (the earliest held when gained, otherwise the next incoming
 one) and layers stack without limit; each curse layer strips two generic good
 buffs or blocks the next two, up to three layers. Hero-specific statuses are
 outside both. Skill texts written for the old
@@ -11,11 +11,12 @@ runs once over the finished config and rewrites only those phrases.
 import re
 
 # Glossary lines shown in skill popups (skill_tips_105.aspart).
-PURIFY_TERM = '净化：可无限叠加，驱散不消耗层数。每层抵消1个通用减益或1层诅咒，优先抵消最早获得的减益。英雄专属效果不受影响'
+PURIFY_TERM = '净化：可无限叠加，驱散不消耗。每层抵消1个通用减益或1层诅咒，优先抵消最早获得的减益'
 DISPEL_TERM = '驱散：按获得顺序移除通用正面增益，跳过护盾、净化、英雄专属效果和减益。后续诅咒、眩晕等仍会消耗净化'
 CURSE_TERM = '诅咒：与净化按层1比1抵消；每层可移除或阻止共2个通用增益，最多叠加3层；护盾和英雄专属效果不受影响'
 # return_msg_config 25018: the native skill-info line for purify actions.
-PURIFY_INFO = PURIFY_TERM + '。'
+DOT_PURIFY_INFO = '自身回合首次受到持续伤害时，若有净化则消耗1层，本回合所有持续伤害减半。'
+PURIFY_INFO = PURIFY_TERM + '。' + DOT_PURIFY_INFO
 
 _N = r'(?:\d+|\{flat:\d+:\d+\})'
 _R = _N + '回合'
@@ -87,4 +88,7 @@ def apply_purify_curse_text(document):
     messages = cfg.get('return_msg_config')
     if isinstance(messages, dict) and '25018' in messages:
         messages['25018'] = PURIFY_INFO
+        for key in ('25004', '25005'):
+            if isinstance(messages.get(key), str) and DOT_PURIFY_INFO not in messages[key]:
+                messages[key] += DOT_PURIFY_INFO
     return document

@@ -247,7 +247,7 @@ class ManualAbilityLayerTests(unittest.TestCase):
                'skill': {'TEST': {}}, 'system_simple': {}}
         return SkillCompleteBattle(a, b, config=cfg)
 
-    def test_purify_cancels_one_ordinary_or_relic_debuff_in_acquisition_order(self):
+    def test_purify_skips_existing_dots_but_still_removes_stun(self):
         from unittest.mock import patch
         from abyss_equip_passives import after_damage
 
@@ -262,17 +262,54 @@ class ManualAbilityLayerTests(unittest.TestCase):
         b._add_buff(target, 'burn', 2, 10)
         apply_relic(10)
         b._add_buff(target, 'stun', 2)
-        apply_relic(10)  # Refresh keeps the acquisition order.
+        apply_relic(10)  # Refresh, not a second layer.
         apply_relic(11)
         b.add_purify_charges(target, 1)
-        self.assertIsNone(b._buff(target, 'burn'))
-        self.assertEqual([dot['kind'] for dot in target['_relic_dots']], ['burn', 'poison'])
-        b.add_purify_charges(target, 1)
-        self.assertIsNotNone(b._buff(target, 'stun'))
-        self.assertEqual([dot['kind'] for dot in target['_relic_dots']], ['poison'])
+        self.assertIsNone(b._buff(target, 'stun'))
+        self.assertIsNotNone(b._buff(target, 'burn'))
         b.add_purify_charges(target, 2)
-        self.assertFalse(target['_relic_dots'])
-        self.assertFalse(target['_buffs'])
+        apply_relic(11)
+        b._add_buff(target, 'poison', 2, 10)
+        self.assertEqual(b._purify_layers(target), 2)
+        self.assertEqual([dot['kind'] for dot in target['_relic_dots']], ['burn', 'poison'])
+        b.turn_start(target)
+        b._tick_buffs(target)
+        self.assertEqual(b._purify_layers(target), 1)
+        self.assertEqual(target['hp'], 1000 - (50 + 50 + 60 + 10) * .6)
+
+    def test_phantasm_book_bleed_and_burn_share_the_last_charge(self):
+        b = self.battle()
+        owner, target = b.a[0], b.b[0]
+        b.state(target)[('malz', 1)] = dict(owner=owner, until=1, ticks=3, tick_damage=100, hops=0)
+        b._add_book_burn(target, 200, 2, owner)
+        b._add_manual_skill_dot(target, 'a', 'bleed', 100, 0, 2, owner, 1, True)
+        b._add_buff(target, 'burn', 2, 100, source=owner)
+        b.add_purify_charges(target, 1)
+        b.turn_start(target)
+        self.assertEqual((target['hp'], b._purify_layers(target)), (950, 0))
+        b._tick_buffs(target)
+        self.assertEqual(target['hp'], 800)
+        b._injured(target, 100, 3, source=owner)
+        self.assertEqual(target['hp'], 700)
+        b.turn_start(target)
+        b._tick_buffs(target)
+        self.assertEqual(target['hp'], 300)
+
+    def test_purify_dot_cost_is_per_recipient_and_only_on_positive_damage(self):
+        b = self.battle()
+        a, t = b.a[0], b.b[0]
+        for unit in (a, t):
+            b.add_purify_charges(unit, 3)
+            b._injured(unit, 0, 6, dot_kind='poison')
+            self.assertEqual(b._purify_layers(unit), 3)
+            b._add_buff(unit, 'shield', 1, 90)
+            b._injured(unit, 100, 6, dot_kind='bleed')
+            self.assertEqual(unit['hp'], 980)
+            b._injured(unit, 100, 7, dot_kind='burn')
+            self.assertEqual(unit['hp'], 930)
+            self.assertEqual(b._purify_layers(unit), 2)
+            b._add_buff(unit, 'curse', 0, 1)
+            self.assertEqual(b._purify_layers(unit), 1)
 
     def test_curse_does_not_block_independent_shield_generation(self):
         from unittest.mock import patch

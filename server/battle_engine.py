@@ -436,14 +436,14 @@ class ReferenceBattle:
                 return
             if incoming.value <= 0 < current.value:
                 incoming.round = max(incoming.round, current.round)
-        # Purify has priority over every debuff, including evil and curse:
+        # Purify has priority over generic non-DOT debuffs, including evil and curse:
         # each gained layer first cancels the earliest debuff held.
         if kind == "purify":
             self._gain_purify(unit, incoming)
             return
         # Guard order follows the client's addBuff: purify, else evil, then curse.
         if container.get("purify") is not None:
-            if kind in _DEBUFFS or kind == "camille_wild":
+            if (kind in _DEBUFFS and kind not in ('poison', 'burn')) or kind == "camille_wild":
                 # Each purify layer refuses one incoming debuff.
                 self._remove_buff(unit,'purify',consume=True)
                 return
@@ -533,13 +533,9 @@ class ReferenceBattle:
     def _cancel_earliest_debuff(self, unit):
         """Remove one generic debuff (one curse layer); False when none is held."""
         container = unit.get("_buffs") or {}
-        held = min(((entry.seq, key) for key, entry in container.items() if key in _DEBUFFS),
-                   default=None)
-        dots = unit.get('_relic_dots') or []
-        relic = min(range(len(dots)), key=lambda index: dots[index].get('seq', 0), default=None)
-        if relic is not None and (held is None or dots[relic].get('seq', 0) < held[0]):
-            dots.pop(relic)
-            return True
+        # All DOT sources share the same per-turn protection at damage time.
+        held = min(((entry.seq, key) for key, entry in container.items()
+                    if key in _DEBUFFS and key not in ('poison', 'burn')), default=None)
         if held is None:
             return False
         key = held[1]
@@ -548,6 +544,17 @@ class ReferenceBattle:
         else:
             self._remove_buff(unit, key, clear_shields=False, clear_relic_dots=False)
         return True
+
+    def _purify_dot_damage(self, target, amount):
+        # Malzahar ticks before checkBuff, relics and ability DOTs during it.
+        # Use the recipient's turn, even if a reaction spends the last charge.
+        turn = target.get('_mod_owner_turn', (target.get('_ability') or {}).get('serial', 0))
+        if target.get('_purified_dot_turn') != turn:
+            if not self._purify_layers(target):
+                return amount
+            target['_purified_dot_turn'] = turn
+            self._remove_buff(target, 'purify', consume=True)
+        return int(amount / 2)
 
     def _gain_curse(self, unit, incoming):
         """A new layer strips up to two good buffs, the rest block later ones."""
@@ -636,6 +643,10 @@ class ReferenceBattle:
     def _tick_buffs(self, unit):
         """checkBuff (137_Avatar.as:2857): per-owner-turn buff expiry and DOTs."""
         from abyss_equip_passives import tick_dots, turn_regen
+        # Standalone buff sweeps have no outer turn counter. A full turn
+        # already began before phantasm and must retain its protection.
+        if '_mod_owner_turn' not in unit and not (unit.get('_ability') or {}).get('serial'):
+            unit.pop('_purified_dot_turn', None)
         turn_regen(self,unit)
         had_relic_dots = bool(unit.get('_relic_dots'))
         tick_dots(self,unit)
@@ -1032,7 +1043,11 @@ class ReferenceBattle:
         else:
             amount = modify_damage(self,source,target,amount,damage_type,dot_kind,is_crit,derived)
         if getattr(self, '_vow_knights', None):
-            amount = self.garen_damage(target, amount, source, transferred=shared)
+            # Periodic damage retains its caster for credit, but is not a direct hit.
+            direct = damage_type in (1, 2, 3) and not (dot_kind or derived or derived_relic or shared)
+            amount = self.garen_damage(target, amount, source, direct=direct)
+        if dot_kind and amount > 0 and target['hp'] > 0:
+            amount = self._purify_dot_damage(target, amount)
         if receipt is not None:receipt['settled']=amount
         absorbed = 0
         shields = [(k,v) for k,v in target.get('_buffs',{}).items() if v.type == 'shield']
@@ -1341,7 +1356,7 @@ class ReferenceBattle:
         """137_Avatar.as:2392 addManualSkillDot.
 
         Guards: non-empty key, a known kind, finite ap>=0, finite fraction>=0,
-        rounds>=1. An armed purify absorbs the application and is consumed.
+        rounds>=1. Purify mitigates ticks, never the application.
         """
         if self._status_immune(target) or not key or kind not in ("poison", "burn", "bleed"):
             return False
@@ -1351,7 +1366,7 @@ class ReferenceBattle:
             return False
         if _to_int(rounds) < 1:
             return False
-        # Hero ability DOTs are hero-specific: purify neither blocks nor cancels them.
+        # Purify leaves DOT durations, stacks and secondary effects intact.
         if stack:
             self._manual_dot_serial = int(getattr(self, "_manual_dot_serial", 0)) + 1
             key = "%s:layer:%d" % (key, self._manual_dot_serial)

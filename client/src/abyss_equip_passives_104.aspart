@@ -365,11 +365,6 @@
             var dotAmount:int = int(source.abyssApWithTalent104() * Number(normal.value));
             if(sixBatchKayleImmune105(dotName) || yasuoImmune104(dotName)) return;
             if(s2AnnieImmune()) return;
-            if(buffs["purify"])
-            {
-               removeBuff("purify",true);
-               return;
-            }
             if(!abyssDots104) abyssDots104 = [];
             var existing:Object = null;
             for each(var row:Object in abyssDots104)

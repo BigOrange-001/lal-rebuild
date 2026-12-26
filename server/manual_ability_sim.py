@@ -38,6 +38,7 @@ KINDS = frozenset(f'{hero}_{slot}' for hero in (
     'tahm','caitlyn','kaelthas','karthus','aoxing') for slot in ('n','c'))
 
 
+import laughing_batman_battle as batman
 import december_battle_106 as december
 import winter_skin_battle_106 as winter
 
@@ -85,6 +86,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         senna.opening_bond(self)
         for unit in self.a + self.b:
             rakan.grant_feather(self, unit)
+            if unit['hp'] > 0 and not unit.get('summon_owner'):
+                batman.shield_at_turn_start(self, unit)
 
     def state(self, unit):
         if '_ability' not in unit:
@@ -302,13 +305,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         base=dict(unit,de_ph=self.six_reaction_defense(unit,'de_ph'))
         value = self.six_ftb_defense_ph(unit, super()._get_de_ph(base, ignore_sunder))
         value = empyrean.defense(self, unit, self.six_ftc_defense(unit, value, 'de_ph'), False)
-        return voli.defense_value(self, unit, value)
+        return voli.defense_value(self, unit, batman.defense(self, unit, value))
 
     def _get_de_ma(self, unit, ignore_sunder=False):
         base=dict(unit,de_ma=self.six_reaction_defense(unit,'de_ma'))
         value = self.six_ftc_defense(unit, super()._get_de_ma(base, ignore_sunder), 'de_ma')
         value = empyrean.defense(self, unit, value, True)
-        return voli.defense_value(self, unit, value)
+        return voli.defense_value(self, unit, batman.defense(self, unit, value))
 
     def _summon_panel_snapshot(self, owner):
         from laughing_batman_battle import armor
@@ -909,7 +912,6 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         relic_value = relic_origin=='relic_status' or kind=='shield' and relic_origin=='relic_shield'
         # Purify layers and curse charges are counts, not scaled amounts.
         if ctx and value and kind not in ('summon','purify','curse') and not relic_value:value*=ctx['effect_factor']
-        accepts_poison = kind=='poison' and not self._buff(unit,'purify')
         result=super()._add_buff(unit,kind,rounds,value,source=source if source is not None else (ctx['owner'] if ctx else None),poison_hp_rate_104=poison_hp_rate_104)
         if shield_before is not None and (self._buff_value(unit, 'shield') > shield_before
                                           or kind == 'shield' and self._buff(unit, kind) is not previous):
@@ -930,7 +932,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 self.six_reaction_stun(unit)
                 self.six_next_stun(unit)
                 self.ranged_stunned(unit)
-        if accepts_poison and self._buff(unit,'poison'):
+        if kind == 'poison' and self._buff(unit,'poison'):
             from hero_adjustment_battle_107 import poison_reaction
             poison_reaction(self,unit)
         if kind == 'burn':

@@ -62,21 +62,39 @@ class LaughingBatmanTests(unittest.TestCase):
         self.assertEqual([getter(owner) for getter in
                           (battle._get_hit, battle._get_flee, battle._get_crit, battle._get_tough)],
                          [200, 400, 1600, 800])
+        self.assertEqual(battle._buff_value(owner, 'shield'), 2500)
         shield_at_turn_start(battle, owner)
-        self.assertEqual(battle._buff_value(owner, 'shield'), 2000)
+        self.assertEqual(battle._buff_value(owner, 'shield'), 2500)
         rear, front, off_lane = battle.b[:3]
-        battle._injured(owner, 5600, 3, source=front, derived=True)
-        self.assertEqual(owner['_laughing_batman_damage_taken'], 5000)
-        rear['_laughing_batman_damage_dealt'] = 6100
-        off_lane['_laughing_batman_damage_dealt'] = 6000
+        battle._injured(owner, 6600, 3, source=front, derived=True)
+        self.assertEqual(owner['_laughing_batman_damage_taken'], 6000)
+        rear['_laughing_batman_damage_dealt'] = 7100
+        off_lane['_laughing_batman_damage_dealt'] = 7000
+        battle.b[-1].update(summon_owner=front['aid'], _laughing_batman_damage_dealt=9999)
         hp = [unit['hp'] for unit in battle.b]
         before_action(battle, owner)
         self.assertNotIn('_laughing_batman_damage_taken', owner)
-        self.assertEqual([old - unit['hp'] for old, unit in zip(hp, battle.b)], [3300, 0, 3300, 0, 0, 0])
+        self.assertEqual([old - unit['hp'] for old, unit in zip(hp, battle.b)], [3600, 0, 3600, 0, 0, 0])
         for foe in (rear, off_lane):
             self.assertEqual(len(battle._buff(foe, 'curse').curse_layers), 2)
-            poison, = foe['_manual_dots'].values()
-            self.assertEqual((poison['apTick'], poison['round']), (1650, 2))
+            self.assertEqual(sorted((d['kind'], d['apTick'], d['round']) for d in foe['_manual_dots'].values()),
+                             [('burn', 900, 3), ('poison', 900, 3)])
+        owner['_laughing_batman_damage_taken'] = 1000
+        before_action(battle, owner)
+        self.assertEqual(len(rear['_manual_dots']), 4)
+
+    def test_defense_threshold_is_strict_and_reversible(self):
+        battle = self.battle()
+        owner = battle.a[0]
+        owner.update(de_ph=1000, de_ma=800)
+        for hp, expected in ((10000, (1500, 1200)), (5000, (1500, 1200)),
+                             (4999, (2000, 1600)), (6000, (1500, 1200))):
+            owner['hp'] = hp
+            self.assertEqual((battle._get_de_ph(owner), battle._get_de_ma(owner)), expected)
+        battle._add_buff(owner, 'camille_wild', 1)
+        self.assertEqual((battle._get_de_ph(owner), battle._get_de_ma(owner)), (1000, 800))
+        purple = self.battle(star=5)
+        self.assertEqual(purple._buff_value(purple.a[0], 'shield'), 0)
 
     def test_armor_scales_stat_gains_without_scaling_reductions(self):
         battle = self.battle()

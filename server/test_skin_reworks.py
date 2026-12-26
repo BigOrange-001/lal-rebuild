@@ -235,7 +235,7 @@ class SkinReworkTests(TestCase):
         self.assertEqual(reserve['hp'], 399700)
         self.assertEqual(remote['hp'], 400000)
 
-    def test_garen_splits_every_settled_hit_before_shields(self):
+    def test_garen_splits_direct_hits_before_shields(self):
         battle, (knight, ally, _), (enemy, *_) = self.battle(1201)
         battle.ranged_shield(knight, knight, 400)
         battle.ranged_shield(knight, ally, 100)
@@ -245,15 +245,73 @@ class SkinReworkTests(TestCase):
         self.assertEqual(knight['hp_max'], 560000)
         self.assertEqual(knight['hp_max']-knight['hp'], sum([700,658,616,574,532,490])-400)
         self.assertEqual(battle.rework_state(knight)['garen_charge'], 5)
-        before = ally['hp']
-        battle._injured(ally, 2000, 6, source=enemy, dot_kind='burn', ignore_toughness=True)
-        self.assertLess(ally['hp'], before)
-        self.assertLess(knight['hp'], 560000-3170)
         knight['hp'] = 300000
         battle.ranged_heal(ally, knight, 1000)
         self.assertEqual(knight['hp'], 301250)
         battle.ranged_shield(ally, knight, 1000)
         self.assertEqual(battle._buff_value(knight, 'shield'), 1250)
+
+    def test_garen_excludes_periodic_and_indirect_damage_even_with_an_enemy_source(self):
+        battle, (knight, carry, _), (enemy, *_) = self.battle(1201)
+        for kind in ('burn', 'poison'):
+            battle._add_buff(carry, kind, 1, 1000, source=enemy)
+            before = carry['hp']
+            battle._tick_buffs(carry)
+            self.assertLess(carry['hp'], before)
+        battle._add_manual_skill_dot(carry, 'bleed', 'bleed', 1000, 0, 1, enemy, 1, False)
+        battle._tick_buffs(carry)
+        for damage_type, source, extras in (
+                (6, enemy, {'dot_kind': 'phantasm'}), (3, enemy, {'dot_kind': 'burn'}),
+                (3, enemy, {'derived': True}), (8, enemy, {}), (3, None, {}), (3, carry, {})):
+            before = carry['hp']
+            battle._injured(carry, 1000, damage_type, source=source, ignore_toughness=True, **extras)
+            self.assertLess(carry['hp'], before)
+        self.assertEqual((knight['hp'], knight['hp_max']), (400000, 400000))
+        self.assertEqual(battle.rework_state(knight).get('garen_charge', 0), 0)
+        for damage_type in (1, 2, 3):
+            before = carry['hp']
+            battle._injured(carry, 1000, damage_type, source=enemy, ignore_toughness=True)
+            self.assertEqual(before - carry['hp'], 300)
+        self.assertEqual(battle.rework_state(knight)['garen_charge'], 3)
+
+    def test_garen_vows_are_exclusive_on_opening_and_rebinding(self):
+        units = [self.unit(n, 1) for n in (1201, 1201, 1008, 1008, 1008)]
+        for unit, attack in zip(units, (2000, 1000, 9000, 8000, 7000)):
+            unit['ap'] = attack
+        battle = SkillCompleteBattle(units, [self.unit(1008, 2)], config=self.cfg)
+        first, second, carry, other, reserve = battle.a
+        enemy = battle.b[0]
+        self.assertIs(battle.garen_partner(first), carry)
+        self.assertIs(battle.garen_partner(second), other)
+        battle.garen_shields(second, .1)
+        self.assertEqual(battle._buff_value(carry, 'shield'), 0)
+        self.assertEqual(battle._buff_value(other, 'shield'), 40000)
+        battle._add_buff(first, 'stun', 1)
+        battle._injured(carry, 1000, 3, source=enemy, ignore_toughness=True)
+        self.assertEqual(carry['hp'], 399000)
+        carry['hp'] = 1
+        battle._injured(carry, 1000, 3, source=enemy, ignore_toughness=True)
+        self.assertIs(battle.rework_state(first)['garen_guard'], reserve)
+        self.assertIs(battle.garen_partner(second), other)
+
+    def test_garen_chain_stops_after_one_transfer(self):
+        units = [self.unit(n, 1) for n in (1201, 1201, 1008)]
+        units[-1]['ap'] = 50000
+        battle = SkillCompleteBattle(units, [self.unit(1008, 2)], config=self.cfg)
+        first, second, carry = battle.a
+        enemy = battle.b[0]
+        self.assertIs(battle.garen_partner(first), carry)
+        self.assertIs(battle.garen_partner(second), first)
+        battle._injured(carry, 1000, 3, source=enemy, ignore_toughness=True)
+        self.assertEqual([u['hp_max'] - u['hp'] for u in battle.a], [700, 0, 300])
+        battle.control(enemy, carry, 'silence', 1)
+        self.assertTrue(battle._buff(first, 'silence'))
+        self.assertIsNone(battle._buff(second, 'silence'))
+        self.assertEqual(battle.rework_state(second).get('garen_charge', 0), 0)
+        carry['hp'] = 1
+        battle._injured(carry, 1000, 3, source=enemy, ignore_toughness=True)
+        self.assertIs(battle.garen_partner(first), second)
+        self.assertIs(battle.garen_partner(second), first)
 
     def test_garen_redirects_control_until_stunned_and_resumes_after_cleanse(self):
         battle, (knight, ally, _), (enemy, caster, *_) = self.battle(1201)
@@ -369,6 +427,8 @@ class SkinReworkTests(TestCase):
         self.assertEqual(set(self.cfg['avatar'][aid]['tipTerms105']), {'黄金意志', '大反派', '誓约友军'})
         self.assertIn('大反派', dict(skills[panel[11]]['tipNotes105']))
         self.assertIn('黄金意志', dict(skills[panel[13]]['tipNotes105']))
+        self.assertIn('直接伤害', skills[panel[13]]['info'])
+        self.assertIn('未被其他盖伦守护', skills[panel[13]]['info'])
         normal = panel[10]
         base = _native_skill_snapshot(self.cfg, normal, 10)['skills'][0]
         for index, rate in enumerate([2., .10, .02], 4):

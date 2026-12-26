@@ -78,8 +78,8 @@ GROUPS = [
  ('堕落天翼','role',[1120,1133],'light'),
  ('天界裁决','fan',[1998,1120],'light'),
  ('暗裔战火','region',[1113,1133],'grave'),
- ('龙与烈焰','fan',[1114,1098,1143],'storm'),
- ('烈焰法王','role',[1098,1068],'storm'),
+ ('灾厄低语','fan',[1114,1098,1143],'storm'),
+ ('冥火挽歌','role',[1098,1068],'storm'),
  ('金甲神将','skin',[1226,1201,1215],'banner'),
  ('神装破阵','skin',[1222,1226],'duel'),
  ('极地救援','skin',[1202,1309],'frost'),
@@ -105,7 +105,7 @@ GROUPS = [
  ('疾风龙拳','skin',[1219,1215],'duel'),
  ('日光潮汐','role',[1020,1131],'light'),
  ('帝王威仪','role',[1124,1027],'storm'),
- ('天火圣辉','fan',[1998,1098],'light'),
+ ('生死回响','fan',[1998,1098],'light'),
  ('年节乐章','skin',[1221,1228],'light'),
  ('寒霜议会','region',[1081,1002,1117,1049],'frost'),
  ('艾欧尼亚护法','role',[1018,1015,1016,1026],'guard'),
@@ -161,24 +161,53 @@ def mechanism(name, style, replace=False, captain=False):
             'info': info + (' 保持原技能强化等级。' if replace else '')}
 
 
+# Preserve the IDs assigned to the later skin bonds when regenerating the plan.
+LATE_GROUPS = {
+    131: ('时空折跃', 'skin', [1140, 1134], 'light'),
+    132: ('未来协同', 'skin', [1140, 1310], 'light'),
+}
+
+# These heroes gain panel stats, leaving their skill coefficients untouched.
+PANEL_GROUPS = {
+    (21, 1006): ('ap',),
+    (75, 1215): ('ap',),
+    (96, 1201): ('hp',),
+    (96, 1211): ('ap',),
+    (104, 1131): ('ap',),
+    (107, 1216): ('ap',),
+    (132, 1140): ('ap',),
+}
+
+
+def panel_stats(budget, *groups):
+    # Physical and magic defense cover different damage types and share one slot.
+    share = budget / len(groups)
+    return {'stats': {stat: share for group in groups
+                      for stat in (('de_ph', 'de_ma') if group == 'defense' else (group,))}}
+
+
 def build():
     bonds = []
-    for index, (name, relation, members, style) in enumerate(GROUPS):
+    for index, (name, relation, members, style) in [*enumerate(GROUPS, 1), *LATE_GROUPS.items()]:
         families = ['A_' + str(n) for n in members]
         n = len(members)
+        budget = {2:.28, 3:.40, 4:.52, 5:.64}[n]
         benefits = {}
         for i, family in enumerate(families):
-            if i == 0 and n >= 3:
+            override = PANEL_GROUPS.get((index, members[i]))
+            if override:
+                benefits[family] = panel_stats(budget, *override)
+            elif i == 0 and n >= 3:
                 benefits[family] = {}
             elif i % 3 == 2:
                 benefits[family] = {'skill_rate': {2:.25,3:.32,4:.44,5:.56}[n]}
             elif i % 3 == 1 and style in ('assassin', 'barrage', 'duel'):
                 benefits[family] = {'secondary': ['crit', 'hit'] if style != 'assassin' else ['flee', 'hit']}
             else:
-                keys = ['hp','de_ph','de_ma'] if style in ('guard','banner') else ['ap','hp'] if style in ('light','tide') else ['ap']
-                budget = {2:.28,3:.40,4:.52,5:.64}[n]
-                benefits[family] = {'stats': {key: budget / len(keys) for key in keys}}
-        values_only = name in ('赏金猎团', '暗夜追猎')
+                groups = (('hp', 'defense') if style in ('guard', 'banner') else
+                          ('ap', 'hp') if style in ('light', 'tide') else ('ap',))
+                benefits[family] = panel_stats(budget, *groups)
+        values_only = name in ('赏金猎团', '暗夜追猎', '夜巡执法')
         if name == '暗夜追猎':
             benefits[families[0]] = {'stats': {'ap': .24}}
         elif name == '赏金猎团':
@@ -189,10 +218,12 @@ def build():
         if name == '武道争锋':
             # Yi has no orange card: use the quality-independent panel budget.
             benefits['A_1012'] = {'stats': {'ap': .32, 'hp': .32}}
-        bond = {'id': f'b{index+1:03}', 'name': name, 'relation': relation, 'families': families, 'benefits': benefits}
+        bond = {'id': f'b{index:03}', 'name': name, 'relation': relation, 'families': families, 'benefits': benefits}
         if n >= 3 and not values_only:
             bond['focus'] = families[0]
-            bond['mechanism'] = {'normal': mechanism(name, style, n >= 4)}
+            # The renamed bond still has its original skill title.
+            skill_name = '龙与烈焰' if index == 73 else name
+            bond['mechanism'] = {'normal': mechanism(skill_name, style, n >= 4)}
             if n >= 4:
                 bond['mechanism']['captain'] = mechanism(name, style, True, True)
                 customize_rework(bond, members[0])

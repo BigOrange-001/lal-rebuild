@@ -14,6 +14,14 @@ def secondary(battle, owner, amount):
     return amount * action[4] if action and not battle._buff(owner, 'camille_wild') else amount
 
 
+def defense(battle, owner, value):
+    action = armor(owner)
+    if not action or battle._buff(owner, 'camille_wild'):
+        return value
+    bonus = action[11] * (2 if owner['hp'] < owner['hp_max'] * action[12] else 1)
+    return int(value * (1 + bonus))
+
+
 def shield_at_turn_start(battle, owner):
     if not (action := armor(owner)) or battle._buff(owner, 'camille_wild') or blocks_shield(battle, owner):
         return
@@ -39,10 +47,14 @@ def record_damage(battle, source, target, taken):
 def before_action(battle, owner):
     if not (action := armor(owner)) or battle._buff(owner, 'camille_wild'):
         return
-    amount = int(owner.pop('_laughing_batman_damage_taken', 0) * action[7])
+    recorded = owner.pop('_laughing_batman_damage_taken', 0)
+    amount = int(recorded * action[7])
     if not amount:
         return
-    targets = sorted(battle.opponents(owner), key=lambda unit: -unit.get('_laughing_batman_damage_dealt', 0))[:2]
+    tick = int(recorded * action[10])
+    heroes = (unit for unit in battle.opponents(owner) if battle.hero(unit))
+    targets = sorted(heroes, key=lambda unit: (-unit.get('_laughing_batman_damage_dealt', 0),
+                                              battle.state(unit)['index']))[:2]
     for target in targets:
         if owner['hp'] <= 0:
             break
@@ -50,8 +62,9 @@ def before_action(battle, owner):
         if target['hp'] > 0:
             for _ in range(action[8]):
                 battle._add_buff(target, 'curse', 0, 1, source=owner)
-            battle._add_manual_skill_dot(target, 'laughing_batman_armor', 'poison', amount / action[9],
-                                         0, action[9], owner, 6, True)
+            for kind, damage_type in (('poison', 6), ('burn', 7)):
+                battle._add_manual_skill_dot(target, 'laughing_batman_armor', kind, tick,
+                                             0, action[9], owner, damage_type, True)
 
 
 def uses_ability(owner, ability):

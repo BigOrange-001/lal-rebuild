@@ -1,6 +1,9 @@
 """Layered purify and curse: each purify layer cancels one debuff, each curse
 layer strips or blocks two good buffs, and neither counts down by rounds."""
+import json
 import re
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -276,6 +279,41 @@ class ManualAbilityLayerTests(unittest.TestCase):
         b._tick_buffs(target)
         self.assertEqual(b._purify_layers(target), 1)
         self.assertEqual(target['hp'], 1000 - (50 + 50 + 60 + 10) * .6)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed for native DOT rules')
+    def test_native_purify_protects_ticks_without_blocking_darius_bleed_refresh(self):
+        from test_stat_power_103 import methods
+        native = methods('137_Avatar.as', {'sixStarBleed105': 'target,ratio,fury',
+                                           'purifyDotDamage': 'amount'})
+        script = """
+const assert = require('node:assert/strict'), int = Math.trunc;
+const target = {
+  hp: 1000, manualOwnerActionSerial: 1, abilityState: {}, buffs: {purify: 1},
+  manualSkillDots: {}, hasModBuff(k){return !!this.buffs[k]},
+  yasuoImmune104(){return false}, s2AnnieImmune(){return false},
+  addManualSkillDot(k,kind,ap,fraction,round){this.manualSkillDots[k]={round}},
+  removeBuff(k){assert.ok(this.buffs[k]); delete this.buffs[k]}
+};
+const owner = {id: 1, abilityState: {}, getDamage(){return 100}, addManualBattleStack(){}};
+const code = NATIVE;
+for (const [name,[params,body]] of Object.entries(code)) {
+  (name==='sixStarBleed105' ? owner : target)[name] = Function(params, 'with(this){'+body+'}');
+}
+for(let i=0;i<4;i++) owner.sixStarBleed105(target,0.2,1);
+for (const dot of Object.values(target.manualSkillDots)) dot.round=1;
+owner.sixStarBleed105(target,0.2,1);
+assert.deepEqual(Object.values(target.manualSkillDots).map(dot=>dot.round),[3,3,3,3,3]);
+assert.equal(owner.abilityState.sixBloodrage105,true);
+assert.equal(target.purifyDotDamage(0),0);
+assert.equal(target.buffs.purify,1);
+assert.equal(target.purifyDotDamage(100),50);
+assert.equal(target.buffs.purify,undefined);
+assert.equal(target.purifyDotDamage(60),30);
+target.manualOwnerActionSerial++;
+assert.equal(target.purifyDotDamage(60),60);
+""".replace('NATIVE', json.dumps(native))
+        run = subprocess.run(['node'], input=script, text=True, encoding='utf8', capture_output=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_phantasm_book_bleed_and_burn_share_the_last_charge(self):
         b = self.battle()

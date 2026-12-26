@@ -6584,11 +6584,7 @@ package com.meng52.game.module.avatar
          var index:int=0;
          while(index<4 && layers.indexOf(prefix+index)>=0) ++index;
          var next:String=prefix+index;
-         if(target.yasuoImmune104("bleed") || target.s2AnnieImmune() || target.hasModBuff("purify"))
-         {
-            target.addManualSkillDot(next,"bleed",getDamage()*ratio,0,3,this,1);
-            return;
-         }
+         if(target.yasuoImmune104("bleed") || target.s2AnnieImmune()) return;
          target.addManualSkillDot(next,"bleed",getDamage()*ratio,0,3,this,1);
          for each(key in layers) target.manualSkillDots[key].round=3;
          if(layers.length>=4 && !abilityState.sixBloodrage105)
@@ -32622,7 +32618,7 @@ package com.meng52.game.module.avatar
             _gl.delayCall(_currentMap.endAction,GameMap.actionDelay);
             return true;
          }
-         if(!(cocoon && cocoon.skip) && !buffs.stun && laughingBatmanAction(skillB,"armor"))
+         if(!(cocoon && cocoon.skip) && !buffs.stun && !rakanCharmed() && laughingBatmanAction(skillB,"armor"))
          {
             laughingBatmanRetaliate();
             if(hp <= 0 || _currentMap.isEnd())

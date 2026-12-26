@@ -96,6 +96,18 @@ class LaughingBatmanTests(unittest.TestCase):
         purple = self.battle(star=5)
         self.assertEqual(purple._buff_value(purple.a[0], 'shield'), 0)
 
+    def test_charm_delays_retaliation_and_preserves_the_record(self):
+        battle = self.battle(lines=1)
+        owner = battle.a[0]
+        battle._injured(owner, 5000, 3, source=battle.b[0], derived=True)
+        battle._add_buff(owner, 'charm', 2, source=battle.b[0])
+        battle.max_rounds = 1
+        battle.run()
+        self.assertGreaterEqual(owner.get('_laughing_batman_damage_taken', 0), 5000)
+        for enemy in battle.b:
+            self.assertFalse(battle._buff(enemy, 'curse'))
+            self.assertFalse(enemy.get('_manual_dots'))
+
     def test_armor_scales_stat_gains_without_scaling_reductions(self):
         battle = self.battle()
         owner = battle.a[0]

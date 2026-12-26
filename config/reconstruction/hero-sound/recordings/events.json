@@ -231,5 +231,83 @@
     "accent_seconds": 0.124,
     "duration_seconds": 0.245,
     "recipe": "scripts/render_champion_rakan_sound.py"
+  },
+  "vow:bind": {
+    "bank": "GoldenVow",
+    "events": [
+      "d:gvow",
+      "foley"
+    ],
+    "accent_seconds": 0.08,
+    "duration_seconds": 0.64,
+    "recipe": "scripts/render_golden_vow.py"
+  },
+  "vow:block": {
+    "bank": "GoldenVow",
+    "events": [
+      "d:gaegis",
+      "foley"
+    ],
+    "accent_seconds": 0.05,
+    "duration_seconds": 0.43,
+    "recipe": "scripts/render_golden_vow.py"
+  },
+  "vow:slash": {
+    "bank": "GoldenVow",
+    "events": [
+      "d:glion",
+      "foley"
+    ],
+    "accent_seconds": 0.16,
+    "duration_seconds": 0.71,
+    "recipe": "scripts/render_golden_vow.py"
+  },
+  "vow:shield": {
+    "bank": "GoldenVow",
+    "events": [
+      "d:gmane",
+      "foley"
+    ],
+    "accent_seconds": 0.1,
+    "duration_seconds": 0.51,
+    "recipe": "scripts/render_golden_vow.py"
+  },
+  "vow:verdict": {
+    "bank": "GoldenVow",
+    "events": [
+      "d:gverdict",
+      "foley"
+    ],
+    "accent_seconds": 0.45,
+    "duration_seconds": 1.48,
+    "recipe": "scripts/render_golden_vow.py"
+  },
+  "vow:triumph": {
+    "bank": "GoldenVow",
+    "events": [
+      "d:gpurge",
+      "foley"
+    ],
+    "accent_seconds": 0.16,
+    "duration_seconds": 0.86,
+    "recipe": "scripts/render_golden_vow.py"
+  },
+  "mark:g_will": {
+    "bank": "GoldenVow",
+    "events": [
+      "foley"
+    ],
+    "accent_seconds": 0.06,
+    "duration_seconds": 0.24,
+    "recipe": "scripts/render_golden_vow.py"
+  },
+  "mark:g_villain": {
+    "bank": "GoldenVow",
+    "events": [
+      "d:glion"
+    ],
+    "accent_seconds": 0.08,
+    "duration_seconds": 0.29,
+    "recipe": "scripts/render_golden_vow.py"
   }
 }

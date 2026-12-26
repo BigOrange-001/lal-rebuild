@@ -1859,6 +1859,8 @@ package com.meng52.game.module.avatar
       {
          if(debuff)
          {
+            if(key=="rangedPolymorph" || key=="rangedBlind" || key=="skinBlind" || key=="rangedDisarm")
+               target = target.vowControlTarget(this);
             if(target.hp <= 0 || target.s2AnnieImmune()) return false;
             if(target.mundoInterceptControl(key)) return false;
             if(target.voliInterceptControl(key)) return false;
@@ -5160,6 +5162,7 @@ package com.meng52.game.module.avatar
          addBuff("armor",2,action[5],0,-1,this);
          for each(var target:Avatar in ftcLane106().slice(0,2))
          {
+            target=target.vowControlTarget(this);
             if(target.s2AnnieImmune()) continue;
             if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
             fxPulse104("ft_rammus_taunt",target);
@@ -6765,9 +6768,16 @@ package com.meng52.game.module.avatar
          target.addBuff("shield",duration,Tools.toInt((healthOnly ? getHpMax() : getDamage()+0.1*getHpMax())*coefficient),0,-1,ratioDamage104() ? this : null);
       }
 
+      private static function vowControlKind(kind:String) : Boolean
+      {
+         return kind=="stun" || kind=="silence" || kind=="root" || kind=="charm" ||
+            kind=="camille_wild" || kind=="rangedPolymorph";
+      }
+
       private function abilityControl(target:Avatar, kind:String, duration:int, value:Number = 0) : void
       {
          if(!target || target.hp <= 0) return;
+         if(vowControlKind(kind)) target = target.vowControlTarget(this);
          if(target.mundoInterceptControl(kind)) return;
          if(target.voliInterceptControl(kind)) return;
          if(target.sixBatchKayleImmune105(kind)) return;
@@ -6777,10 +6787,10 @@ package com.meng52.game.module.avatar
          {
             if(target.buffs["purify"]) { target.removeBuff("purify",true); return; }
             target.abilityState.root = {until:target.abilitySerial+duration,debuff:true};
-            target.addBuff("root",duration);
+            target.addBuff("root",duration,0,0,-1,null,true);
             return;
          }
-         target.addBuff(kind,duration,value);
+         target.addBuff(kind,duration,value,0,-1,null,true);
       }
 
       private function abilityDash(target:Avatar, enemySide:Boolean = false) : Boolean
@@ -8715,7 +8725,7 @@ package com.meng52.game.module.avatar
       private static const heroFinisherAudio106:Object = {
          "p:entrance":true,"p:quickness":true,"r:ult":true,"u:ult":true,"empyrean:pierce":true,"s:dawn":true,"a:sonaUlt":true,"a:ezWorldie":true,"a:verdict":true,"a:karmaNova2":true,
          "b:cait_snipe":true,"b:lee_kick":true,"c:yult2":true,"c:wflood":true,"c:estar4":true,
-         "b:zed_burst":true,"b:morde_rise":true,"b:kayle_ascend":true,"d:gverdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
+         "b:zed_burst":true,"b:morde_rise":true,"b:kayle_ascend":true,"d:gverdict":true,"vow:verdict":true,"d:kchrono":true,"d:fswarm":true,"d:nstorm":true,
          "e:anova":true,"e:kjudge":true,"e:gshell":true,"m:fmvp":true,"f:crash":true,
          "w:apex":true,"demon:fury":true,"night:whirl":true,"t:nunu_zero":true,"t:poppy_verdict":true
       };
@@ -8806,6 +8816,9 @@ package com.meng52.game.module.avatar
 
       private static function heroMarkSound106(group:String, row:Object) : void
       {
+         if(row.key=="vowPartner") return; // The bond plays once on binding, never on stun recovery.
+         if(row.key=="vowWill") {heroSound106("mark:g_will",true);return;}
+         if(row.key=="vowVillain") {heroSound106("mark:g_villain",true);return;}
          var name:String;
          switch(group)
          {
@@ -19035,6 +19048,7 @@ package com.meng52.game.module.avatar
       {
          switch(kind)
          {
+            case "gcleave": return .62;
             case "glion": return 1;
             case "gmane": return .9;
             case "gverdict": return 1.6;
@@ -19233,7 +19247,17 @@ package com.meng52.game.module.avatar
          var dx:Number=tx-sx;var dy:Number=ty-sy;var nx:Number=-Math.sin(ang);var ny:Number=Math.cos(ang);
          var i:int;var p:Number;var u:Number;var s:Number;var f:Number;var e:Number;var px:Number;var py:Number;var r:Number;
          var GOLD:uint=0xFFC840;var PALE:uint=0xFFF2C0;var DEEP:uint=0xE08A20;var BLUE:uint=0x7AA4FF;
-         if(kind=="glion")
+         if(kind=="gcleave")
+         {
+            // The trailing edge of the same sweep. Only the front target gets the seal.
+            e=hfxDEnv106(t,.14,.44,.08,.26);
+            if(e>0)
+            {
+               hfxDP106(out,"crescent",tx,ty,.65,.48,-.75,.78*e,GOLD);
+               hfxDSparks106(out,seed,t,tx,ty,5,.18,.34,36,PALE);
+            }
+         }
+         else if(kind=="glion")
          {
             // Golden Lion Charge: a gold charge line, a crossing lion slash with the mane flaring, then the silence seal.
             p=t/.16;
@@ -19276,7 +19300,7 @@ package com.meng52.game.module.avatar
          }
          else if(kind=="gverdict")
          {
-            // King's Verdict: a golden circle marks the weakest foe, the great sword falls and the judgement flashes.
+            // Golden Verdict: a golden circle marks the selected foe, the great sword falls and the judgement flashes.
             e=hfxDEnv106(t,0,.75,.2,.3);
             hfxDP106(out,"dial",tx,ty+30,.3+.12*hfxOut106(t/.45),.3+.12*hfxOut106(t/.45),-t*1.5,.5*e,GOLD,true,.42);
             hfxDP106(out,"crest",tx,ty+30,.55,.55,0,.35*e,PALE,true,.42);
@@ -19311,7 +19335,7 @@ package com.meng52.game.module.avatar
          }
          else if(kind=="gpurge")
          {
-            // A verdict that kills cleanses the lane: a golden ring climbs each ally.
+            // The golden ring rises over the recipient of the kill reward.
             for(i=0;i<2;i++)
             {
                p=(t-i*.14)/.7;
@@ -20203,6 +20227,8 @@ package com.meng52.game.module.avatar
          var ph:Number=t*2+seed*.7;var r:Number;
          switch(kind)
          {
+            case "g_will": return [(index-2)*11,36-Math.abs(index-2)*2,.19,.19,ph*.4,index<count ? .84 : .16,index<count ? 0xFFDB63 : 0xA69F85,true];
+            case "g_villain": return [-36,-23+Math.sin(ph)*2,.66,.66,.24,.95,0xFF592A,true];
             case "g_guard": return [34+Math.sin(ph)*2,20,.55,.55,0,.32+.1*Math.sin(t*3),0xFFC840,true];
             case "a_charm":
                r=t*2.6+index*Math.PI;
@@ -20490,6 +20516,9 @@ package com.meng52.game.module.avatar
             case "command": return unit && unit.skin2.bearOwner ? "e_command" : "";
             case "bearGrowth": return unit && unit.skin2.bearOwner ? "e_bear" : "";
             case "summon": return unit && unit.skin2.bearOwner ? "e_summon" : "";
+            case "vowPartner": return "g_guard";
+            case "vowWill": return "g_will";
+            case "vowVillain": return "g_villain";
             case "guarding":
                owner=row.link as Avatar;
                return owner && owner.s2Family()==1201 ? "g_guard" : "";
@@ -20512,6 +20541,8 @@ package com.meng52.game.module.avatar
          switch(hfxDStateKind106(row))
          {
             case "g_guard": return ["d:crest"];
+            case "g_will": return ["d:star","d:star","d:star","d:star","d:star"];
+            case "g_villain": return ["d:sword"];
             case "a_charm": return ["d:heart","d:heart"];
             case "r_awake": return ["d:moon","d:star"];
             case "r_dance": return ["d:moon","d:moon","d:moon"];
@@ -25881,9 +25912,65 @@ package com.meng52.game.module.avatar
          if(!abilityState.skinEkkoBursts) rangedReduce106(skill1,1);
       }
 
-      private function skinReworkCharge() : void
+      private function vowPartner() : Avatar
       {
-         if(hp > 0) abilityState.skinGarenCharge = Math.min(3,int(abilityState.skinGarenCharge)+1);
+         var ally:Avatar = abilityState.skinGarenGuard as Avatar;
+         if(!ally || ally.hp <= 0)
+         {
+            var candidates:Array = skinReworkAllies();
+            var index:int = candidates.indexOf(this);
+            if(index >= 0) candidates.splice(index,1);
+            ally = rangedPick106(candidates,"attack",true);
+            abilityState.skinGarenGuard = ally;
+            if(ally) heroFx106("d:gvow",ally,{soundKey:"vow:bind"});
+         }
+         return ally && ally.line == line ? ally : null;
+      }
+
+      private function vowGain(layers:int) : void
+      {
+         var old:int = int(abilityState.skinGarenCharge);
+         if(hp <= 0 || old >= 5) return;
+         if(!old) abilityState.vowBaseHp = hpMax;
+         layers = Math.min(5,old+layers);
+         abilityState.skinGarenCharge = layers;
+         var bonus:int = Math.round(abilityState.vowBaseHp*skillB.skills[0][6]*layers);
+         var gain:int = bonus-int(abilityState.vowHpBonus);
+         abilityState.vowHpBonus = bonus;
+         abilityState.vowRecovery = 1+layers*skillB.skills[0][7];
+         hpMax += gain;
+         hp += gain;
+         rangedHealthDisplay106();
+      }
+
+      private function vowShields(rate:Number, delay:Number, silent:Boolean = false) : void
+      {
+         for each(var unit:Avatar in [this,vowPartner()])
+         {
+            if(!unit || unit.hp <= 0 || unit.voliBlocksShield()) continue;
+            rangedShield106(unit,hpMax*rate);
+            heroFx106(unit === this ? "d:gmane" : "d:gaegis",unit,
+                      {delay:delay,soundKey:"vow:shield",soundHandled:silent});
+            silent = true;
+         }
+      }
+
+      private function vowVillain() : Avatar
+      {
+         var marked:Avatar = abilityState.vowVillain as Avatar;
+         return marked && marked.hp > 0 && marked.line == line &&
+            manualOwnerActionSerial <= abilityState.vowUntil ? marked : null;
+      }
+
+      private function vowTarget(foes:Array) : Avatar
+      {
+         var marked:Avatar = vowVillain();
+         if(marked && foes.indexOf(marked) >= 0) return marked;
+         var best:Avatar = null;
+         for each(var enemy:Avatar in foes)
+            if(skinReworkHero(enemy) && enemy.hp > 0 && (!best || enemy.hp < best.hp ||
+               enemy.hp == best.hp && enemy.abilityIndex < best.abilityIndex)) best = enemy;
+         return best;
       }
 
       private function skinReworkGaren(slot:int, v:Array, foes:Array) : void
@@ -25891,30 +25978,42 @@ package com.meng52.game.module.avatar
          var target:Avatar;
          if(slot == 0)
          {
-            var front:Array = skinReworkFront(400,2);
-            for each(target in front)
-               if(skinReworkHit(target,v[4],1) && target === front[0]) rangedStatus106(target,"silence",1);
-            rangedShield106(this,hpMax*v[5]+getDamage()*v[6]);
+            var front:Array = skinReworkFront(400);
+            var batch:Object = beginParallelVisualBatch();
+            batch.areaImpact = true;
+            try
+            {
+               for each(target in front)
+               {
+                  setParallelVisualWave(batch,0);
+                  if(target === front[0]) heroFx106("d:glion",target,{soundKey:"vow:slash"});
+                  else heroFx106("d:gcleave",target,{soundKey:"vow:slash",soundHandled:true});
+                  if(skinReworkHit(target,v[4],1,"FX60_MAGIC") && target === front[0])
+                     rangedStatus106(target,"silence",1);
+               }
+            }
+            finally { endParallelVisualBatch(batch); }
+            vowShields(v[5]+v[6]*int(abilityState.skinGarenCharge),.1);
             return;
          }
-         addPurifyCharges(1);
-         var ally:Avatar = abilityState.skinGarenGuard as Avatar;
-         if(ally && ally.hp > 0 && ally.line == line) ally.addPurifyCharges(1);
-         target = rangedPick106(foes,"ratio");
-         var ratio:Number = v[4]*(1+.80*(1-target.hp/target.hpMax))*(1+.25*int(abilityState.skinGarenCharge));
-         delete abilityState.skinGarenCharge;
-         if(target.shieldValue104() > 0) ratio *= 1.35;
-         if(skinReworkHit(target,ratio,3) && target.hp <= 0 && skinReworkHero(target))
-            for each(ally in skinReworkAllies())
-            {
-               ally.addPurifyCharges(1);
-               rangedShield106(ally,.15*hpMax);
-            }
+         target = vowTarget(foes);
+         if(!target) return;
+         var ratio:Number = v[4]+v[5]*int(abilityState.skinGarenCharge);
+         if(target === vowVillain()) ratio *= 1+v[6];
+         heroFx106("d:gverdict",target,{soundKey:"vow:verdict"});
+         if(skinReworkHit(target,ratio,3,"FX60_MAGIC") && target.hp <= 0 && hp > 0)
+         {
+            rangedHeal106(this,v[7]*hpMax);
+            addPurifyCharges(1);
+            heroFx106("d:gpurge",this,{delay:.45,soundKey:"vow:triumph"});
+            vowShields(v[8],.45,true);
+         }
       }
 
       private function skinReworkCan(key:String) : Boolean
       {
          if(hp <= 0 || abilityState.skinAniviaEgg || !GameMap.currentMap) return false;
+         if(key == "skin_rework_1201_1") return vowTarget(s2Lane()) != null;
          if(key == "skin_rework_1211_1") return skinReworkCaitlynTarget() != null;
          if(key == "skin_rework_1097_1") return skinReworkKhaTarget() != null;
          if(key == "skin_rework_1216_1" && skinReworkStunned().length) return true;
@@ -25944,6 +26043,7 @@ package com.meng52.game.module.avatar
 
       private function skinReworkOpening() : void
       {
+         if(skinReworkKind() == 1201) vowPartner();
          if(skinReworkKind() == 1215) skinReworkLeeShields();
          if(skinReworkKind() == 1097) skinReworkEvolve();
       }
@@ -26023,14 +26123,56 @@ package com.meng52.game.module.avatar
          return 1;
       }
 
-      private function skinReworkGuardian() : Avatar
+      private function vowGuardian() : Avatar
       {
-         for each(var ally:Avatar in skinReworkAllies())
-            if(ally.skinReworkKind() == 1201 && ally.abilityState.skinGarenGuard === this && ally.abilityState.skinGarenActive) return ally;
+         if(!GameMap.currentMap || hp <= 0 || isManualSummonUnit) return null;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+            if(ally !== this && ally.hp > 0 && ally.line == line && ally.skinReworkKind() == 1201 &&
+               ally.vowPartner() === this) return ally;
          return null;
       }
 
-      private function skinReworkIncoming(amount:Number, source:Avatar, kind:int, dot:String, guards:Array) : Number
+      private function vowControlTarget(source:Avatar = null) : Avatar
+      {
+         var context:Object = currentAbilityAttack();
+         if(!source && context) source = context.owner as Avatar;
+         if(!source || source.team == team) return this;
+         var knight:Avatar = vowGuardian();
+         if(!knight) return this;
+         if(skinReworkHero(source))
+         {
+            knight.abilityState.vowVillain = source;
+            knight.abilityState.vowUntil = knight.manualOwnerActionSerial+3;
+         }
+         if(knight.buffs.stun) return this;
+         knight.vowGain(2);
+         knight.heroFx106("d:gvow",this,{soundKey:"vow:block"});
+         return knight;
+      }
+
+      private function vowDamage(amount:int, source:Avatar, transferred:Boolean) : int
+      {
+         if(amount <= 0) return amount;
+         if(!transferred && source && source.team != team)
+         {
+            var knight:Avatar = vowGuardian();
+            if(knight && !knight.buffs.stun)
+            {
+               var portion:int = Math.round(amount*knight.skillB.skills[0][4]);
+               if(portion > 0)
+               {
+                  knight.injured(portion,1,null,8,source,false,source,null,"",true,false,-1,null,true);
+                  knight.vowGain(1);
+                  amount -= portion;
+               }
+            }
+         }
+         if(abilityState.skinGarenCharge)
+            amount = int(Number(amount)*(100-int(abilityState.skinGarenCharge)*Math.round(100*skillB.skills[0][5]))/100);
+         return amount;
+      }
+
+      private function skinReworkIncoming(amount:Number, source:Avatar, kind:int, dot:String) : Number
       {
          if(!GameMap.currentMap || !source || source.team == team) return amount;
          if(source.skinReworkKind() == 1211 && (kind >= 1 && kind <= 3 || kind >= 6 && kind <= 8) && Math.abs(source.pos-pos)>1000)
@@ -26038,21 +26180,7 @@ package com.meng52.game.module.avatar
          if(kind < 1 || kind > 3 || dot) return amount;
          var hero:int = skinReworkKind();
          if(abilityState.skinAniviaEgg) amount *= .50;
-         if(hero == 1210 && shieldValue104() > 0 || hero == 1201 && skinReworkAllies().length == 1) amount *= .80;
-         var guardian:Avatar = skinReworkGuardian();
-         if(guardian)
-         {
-            amount *= .85;
-            var attack:Object = currentAbilityAttack();
-            if(attack && attack.owner === source && attack.kind == "active" && !guardian.abilityState.skinGarenUsed)
-            {
-               guardian.abilityState.skinGarenUsed = true;
-               guardian.skinReworkCharge();
-               guardian.injured(int(amount*.20),1,null,8,source,false,source,null,"",true);
-               guards.push(guardian);
-               amount *= .60;
-            }
-         }
+         if(hero == 1210 && shieldValue104() > 0) amount *= .80;
          return amount;
       }
 
@@ -26074,8 +26202,6 @@ package com.meng52.game.module.avatar
             abilityState.skinEkkoPrevious = abilityState.skinEkkoRecord;
             abilityState.skinEkkoRecord = {lane:line,pos:pos,lost:Number(abilityState.skinEkkoLost || 0)};
          }
-         else if(kind == 1201)
-            abilityState.skinGarenActive = false;
          else if(kind == 1216 && abilityState.skinAniviaEgg)
          {
             if(!abilityState.skinAniviaSkipped)
@@ -26101,14 +26227,6 @@ package com.meng52.game.module.avatar
          var ally:Avatar;
          if(event == "turn_end" && hp > 0)
          {
-            if(kind == 1201)
-            {
-               var allies:Array = skinReworkAllies();
-               allies.splice(allies.indexOf(this),1);
-               abilityState.skinGarenGuard = rangedPick106(allies,"ratio");
-               abilityState.skinGarenUsed = false;
-               abilityState.skinGarenActive = true;
-            }
             var ult:Object = abilityState.skinRivenUlt;
             if(kind == 1210 && ult && manualOwnerActionSerial >= ult.until)
             {
@@ -26142,12 +26260,6 @@ package com.meng52.game.module.avatar
                   finally {endAbilityAttack(reaction);}
                }
          }
-         else if(event == "shield_break")
-         {
-            if(kind == 1201) skinReworkCharge();
-            var guardian:Avatar = skinReworkGuardian();
-            if(guardian) guardian.skinReworkCharge();
-         }
          else if(event == "damage_dealt" && kind == 1097 && skinReworkHero(target))
          {
             if(!target.abilityState.skinKhaContributors) target.abilityState.skinKhaContributors = new Dictionary();
@@ -26155,6 +26267,8 @@ package com.meng52.game.module.avatar
          }
          else if(event == "death")
          {
+            for each(ally in skinReworkAllies(false))
+               if(ally.abilityState.skinGarenGuard === this && ally.skinReworkKind() == 1201) ally.vowPartner();
             var contributors:Dictionary = abilityState.skinKhaContributors as Dictionary;
             delete abilityState.skinKhaContributors;
             for(var contributor:Object in contributors)
@@ -26829,6 +26943,16 @@ package com.meng52.game.module.avatar
       {
          var result:Array=[];var key:String;var state:Object;var unit:Avatar;var kind:String;var count:int;
          if(hp<=0) return result;
+         if(skinReworkKind() == 1201)
+         {
+            var protectedAlly:Avatar = abilityState.skinGarenGuard as Avatar;
+            if(protectedAlly && protectedAlly.hp>0 && protectedAlly.line==line && !buffs.stun)
+               result.push({key:"vowPartner",kind:"guard",target:protectedAlly,link:this});
+            if(abilityState.skinGarenCharge)
+               result.push({key:"vowWill",kind:"growth",target:this,count:int(abilityState.skinGarenCharge)});
+            var villain:Avatar = vowVillain();
+            if(villain) result.push({key:"vowVillain",kind:"exposed",target:villain});
+         }
          var partner:Avatar=abilityState.sennaPartner as Avatar;
          if(partner && partner.hp>0) result.push({key:"sennaBond",kind:"guard",target:partner,link:this});
          if(champKaisaHasBeacon106()) result.push({key:"champKaisaBeacon106",kind:"exposed",target:this});
@@ -29995,8 +30119,17 @@ package com.meng52.game.module.avatar
          }
       }
 
-      public function addBuff(param1:String, param2:int, param3:Number = 0, param4:Number = 0, param5:int = -1, param6:Avatar = null) : void
+      public function addBuff(param1:String, param2:int, param3:Number = 0, param4:Number = 0, param5:int = -1, param6:Avatar = null, vowChecked:Boolean = false) : void
       {
+         if(!vowChecked && vowControlKind(param1))
+         {
+            var recipient:Avatar = vowControlTarget(param6);
+            if(recipient !== this)
+            {
+               recipient.addBuff(param1,param2,param3,param4,param5,param6,true);
+               return;
+            }
+         }
          var isShield:Boolean=param1=="shield" || param1==RAKAN_SHIELD;
          if(abilityState.ftaUndying && param1=="stun") return;
          if(mundoInterceptControl(param1)) return;
@@ -30021,6 +30154,7 @@ package com.meng52.game.module.avatar
          if(isShield && ratioDamage104()) param3 = Tools.toInt(param3 * precisionRecovery105(source || this));
          if(isShield && source) param3 *= source.getRecoveryTalentMultiplier();
          if(isShield && source) param3 = source.abyssAmplifyHeal104(param3);
+         if(isShield && abilityState.vowRecovery) param3 = Tools.toInt(param3*abilityState.vowRecovery);
          if(isShield && source && source.abilityState && source.abilityState.champKaisaShield106)
             param3 = Tools.toInt(param3 * (1 + Number(source.abilityState.champKaisaShield106)));
          var _loc11_:Buff = new Buff(isShield ? "shield" : param1,param2,param3);
@@ -32764,8 +32898,13 @@ package com.meng52.game.module.avatar
          }
       }
 
-      public function checkMove(param1:Boolean, param2:int = 0, param3:Avatar = null, param4:Number = -1, param5:Boolean = false, param6:String = null) : Number
+      public function checkMove(param1:Boolean, param2:int = 0, param3:Avatar = null, param4:Number = -1, param5:Boolean = false, param6:String = null, vowChecked:Boolean = false) : Number
       {
+         if(param5 && param2 && !vowChecked)
+         {
+            var guardMove:Avatar = vowControlTarget();
+            if(guardMove !== this) return guardMove.checkMove(param1,param2,param3,param4,param5,param6,true);
+         }
          if(abilityState.sixTurret105 || param5 && abilityState.channel) return 0;
          if(param5 && mundoPassive()) return 0;
          if(param5 && voliUnstoppable()) return 0;
@@ -32993,8 +33132,17 @@ package com.meng52.game.module.avatar
          }
       }
 
-      public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false, glideTime:Number = 0, throughFront:Boolean = false) : void
+      public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false, glideTime:Number = 0, throughFront:Boolean = false, vowChecked:Boolean = false) : void
       {
+         if(forced && !vowChecked && GameMap.currentMap && !GameMap.currentMap.isEnd(line))
+         {
+            var guardMove:Avatar = vowControlTarget();
+            if(guardMove !== this)
+            {
+               guardMove.reline(param1,param2,param3,param4,param5,forced,glideTime,throughFront,true);
+               return;
+            }
+         }
          if(abilityState && abilityState.sixTurret105) return;
          if(!forced && abilityState && abilityState.empyreanChannel)
          {
@@ -34192,7 +34340,7 @@ package com.meng52.game.module.avatar
          return Tools.toInt(Math.max(0,Number(amount)-spent/factor));
       }
 
-      public function injured(param1:int, param2:Number = 1, param3:* = null, param4:int = -1, param5:Avatar = null, param6:Boolean = false, param7:Avatar = null, param8:Buff = null, dotKind:String = "", derivedDamage104:Boolean = false, fixedRecovery105:Boolean = false, originalFighterDamageType:int = -1, healReceipt:Object = null) : int
+      public function injured(param1:int, param2:Number = 1, param3:* = null, param4:int = -1, param5:Avatar = null, param6:Boolean = false, param7:Avatar = null, param8:Buff = null, dotKind:String = "", derivedDamage104:Boolean = false, fixedRecovery105:Boolean = false, originalFighterDamageType:int = -1, healReceipt:Object = null, vowShare:Boolean = false) : int
       {
          var poisonAttack:Object=currentAbilityAttack();
          if(param7 && param7.avatarData.id=="A_1033_6" && param7.skillB && !dotKind && param4>=1 && param4<=3 &&
@@ -34215,7 +34363,6 @@ package com.meng52.game.module.avatar
             skillB && avatarData.id=="A_1119_6" || param7 && param7.skillB && param7.avatarData.id=="A_1126_6"))
             param1=sixBatchIncoming105(param1,param7,param4,dotKind);
          var modShieldBefore:Number = shieldValue104();
-         var skinReworkGuards:Array = [];
          var nurseHealAmount:int = 0;
          var abilityDamageTaken:Number = 0;
          var statisticsShield104:Number = 0;
@@ -34316,6 +34463,7 @@ package com.meng52.game.module.avatar
             var bookHealer:Avatar = param7 || param5 || this;
             if(!fixedRecovery105 && abyssOrigin104 != "relic_lifesteal" && ratioDamage104()) param1 = Tools.toInt(param1 * precisionRecovery105(bookHealer));
             param1 = int(bookHealer.abyssAmplifyHeal104(param1));
+            if(abilityState.vowRecovery) param1 = Tools.toInt(param1*abilityState.vowRecovery);
             param1 = Tools.toInt(param1 * (1 + bookHealer.getBookCombatBonus("healing")));
             if(hasManualDotKind("burn"))
             {
@@ -34395,9 +34543,14 @@ package com.meng52.game.module.avatar
                if(abilityState.sixMorganaSources105 || param7 && param7.skillB && param7.avatarData.id=="A_1024_6")
                   param1 = sixFollowupIncoming105(param1,param7,param4,dotKind);
             }
-            if(relicDerived) param1 = relicRaw;
-            else param1 = int(skinReworkIncoming(param1,param7 || param5,param4,dotKind,skinReworkGuards));
-            param1 = abyssModifyDamage104(param1,param7,param4,dotKind,param2>1,derivedDamage104);
+            if(vowShare) param1 = relicRaw;
+            else
+            {
+               if(relicDerived) param1 = relicRaw;
+               else param1 = int(skinReworkIncoming(param1,param7 || param5,param4,dotKind));
+               param1 = abyssModifyDamage104(param1,param7,param4,dotKind,param2>1,derivedDamage104);
+            }
+            param1 = vowDamage(param1,param7 || param5,vowShare);
             settledCriticalDamage104=Math.max(0,param1);
             _loc9_ = buffs["shield"] as Buff;
             if(shieldValue104()>0)
@@ -34695,9 +34848,6 @@ package com.meng52.game.module.avatar
                emitModEvent("death",param7,this,modActualDamage);
             }
          }
-         for each(var skinGuard:Avatar in skinReworkGuards)
-            if(skinGuard.hp > 0)
-               skinGuard.rangedShield106(this,skinGuard.hpMax*skinGuard.skillB.skills[0][4]+skinGuard.getDamage()*skinGuard.skillB.skills[0][5]);
          if(param4 == 6 || param4 == 7 || param4 == 8)
          {
             GameMap.actionDelay += 1;

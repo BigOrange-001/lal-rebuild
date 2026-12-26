@@ -384,6 +384,7 @@
       {
          switch(kind)
          {
+            case "gcleave": return .62;
             case "glion": return 1;
             case "gmane": return .9;
             case "gverdict": return 1.6;
@@ -582,7 +583,17 @@
          var dx:Number=tx-sx;var dy:Number=ty-sy;var nx:Number=-Math.sin(ang);var ny:Number=Math.cos(ang);
          var i:int;var p:Number;var u:Number;var s:Number;var f:Number;var e:Number;var px:Number;var py:Number;var r:Number;
          var GOLD:uint=0xFFC840;var PALE:uint=0xFFF2C0;var DEEP:uint=0xE08A20;var BLUE:uint=0x7AA4FF;
-         if(kind=="glion")
+         if(kind=="gcleave")
+         {
+            // The trailing edge of the same sweep. Only the front target gets the seal.
+            e=hfxDEnv106(t,.14,.44,.08,.26);
+            if(e>0)
+            {
+               hfxDP106(out,"crescent",tx,ty,.65,.48,-.75,.78*e,GOLD);
+               hfxDSparks106(out,seed,t,tx,ty,5,.18,.34,36,PALE);
+            }
+         }
+         else if(kind=="glion")
          {
             // Golden Lion Charge: a gold charge line, a crossing lion slash with the mane flaring, then the silence seal.
             p=t/.16;
@@ -625,7 +636,7 @@
          }
          else if(kind=="gverdict")
          {
-            // King's Verdict: a golden circle marks the weakest foe, the great sword falls and the judgement flashes.
+            // Golden Verdict: a golden circle marks the selected foe, the great sword falls and the judgement flashes.
             e=hfxDEnv106(t,0,.75,.2,.3);
             hfxDP106(out,"dial",tx,ty+30,.3+.12*hfxOut106(t/.45),.3+.12*hfxOut106(t/.45),-t*1.5,.5*e,GOLD,true,.42);
             hfxDP106(out,"crest",tx,ty+30,.55,.55,0,.35*e,PALE,true,.42);
@@ -660,7 +671,7 @@
          }
          else if(kind=="gpurge")
          {
-            // A verdict that kills cleanses the lane: a golden ring climbs each ally.
+            // The golden ring rises over the recipient of the kill reward.
             for(i=0;i<2;i++)
             {
                p=(t-i*.14)/.7;
@@ -1552,6 +1563,8 @@
          var ph:Number=t*2+seed*.7;var r:Number;
          switch(kind)
          {
+            case "g_will": return [(index-2)*11,36-Math.abs(index-2)*2,.19,.19,ph*.4,index<count ? .84 : .16,index<count ? 0xFFDB63 : 0xA69F85,true];
+            case "g_villain": return [-36,-23+Math.sin(ph)*2,.66,.66,.24,.95,0xFF592A,true];
             case "g_guard": return [34+Math.sin(ph)*2,20,.55,.55,0,.32+.1*Math.sin(t*3),0xFFC840,true];
             case "a_charm":
                r=t*2.6+index*Math.PI;
@@ -1839,6 +1852,9 @@
             case "command": return unit && unit.skin2.bearOwner ? "e_command" : "";
             case "bearGrowth": return unit && unit.skin2.bearOwner ? "e_bear" : "";
             case "summon": return unit && unit.skin2.bearOwner ? "e_summon" : "";
+            case "vowPartner": return "g_guard";
+            case "vowWill": return "g_will";
+            case "vowVillain": return "g_villain";
             case "guarding":
                owner=row.link as Avatar;
                return owner && owner.s2Family()==1201 ? "g_guard" : "";
@@ -1861,6 +1877,8 @@
          switch(hfxDStateKind106(row))
          {
             case "g_guard": return ["d:crest"];
+            case "g_will": return ["d:star","d:star","d:star","d:star","d:star"];
+            case "g_villain": return ["d:sword"];
             case "a_charm": return ["d:heart","d:heart"];
             case "r_awake": return ["d:moon","d:star"];
             case "r_dance": return ["d:moon","d:moon","d:moon"];

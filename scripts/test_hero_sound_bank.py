@@ -43,6 +43,19 @@ class HeroSoundBank(unittest.TestCase):
             self.assertIsNotNone(call, art)
             self.assertIn('soundKey:"empyrean:' + sound + '"', call[1])
 
+    def test_golden_vow_uses_one_slash_one_shield_and_kill_only_chime(self):
+        avatar = (ROOT / "client/src/stages/137_Avatar.as").read_text("utf8")
+        knight = method(avatar, "skinReworkGaren")
+        for key in ("bind", "block", "slash", "shield", "verdict", "triumph"):
+            self.assertIn("vow:" + key, self.index)
+        self.assertIn('heroFx106("d:gcleave",target,{soundKey:"vow:slash",soundHandled:true})', knight)
+        shield = method(avatar, "vowShields")
+        self.assertIn('soundKey:"vow:shield",soundHandled:silent', shield)
+        self.assertIn('silent = true', shield)
+        self.assertLess(knight.index('soundKey:"vow:verdict"'), knight.index('target.hp <= 0'))
+        self.assertGreater(knight.index('soundKey:"vow:triumph"'), knight.index('target.hp <= 0'))
+        self.assertIn('vowShields(v[8],.45,true)', knight)
+
     def test_visual_timeline_coverage(self):
         avatar = (ROOT / "client/src/stages/137_Avatar.as").read_text("utf8")
         for path in (ROOT / "client/src").glob("*.aspart"):

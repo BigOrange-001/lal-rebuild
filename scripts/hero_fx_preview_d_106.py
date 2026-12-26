@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,21 +62,33 @@ def mark(kind, ids, at, until=None, unit=0, count=None, points=None):
 E3 = [(240, 300), (196, 214), (288, 150)]
 ALLY = 'A_1212_6'
 SCENES = [
-    dict(id='garen', title='盖伦 · 金狮突击 / 骑士誓约', dur=3.0,
-         note='金狮突击：一道金色冲锋线冲到前排敌人身上，两道交叉的金色斩痕带着狮鬃般的金光炸开，随后头顶浮出蓝色的沉默封印；盖伦身周狮鬃金环一闪，胸前浮现盾徽（护盾）。骑士誓约：被守护的友军身侧常驻一枚淡金盾徽；友军受击时，一条金色光索从盖伦连到友军，盾徽亮起并给友军套上护盾。',
-         units=[unit('A_1201_6', 1, (240, 560), label='盖伦'), unit(ALLY, 1, (330, 650))] + enemies((240, 300)),
-         fx=[dict(kind='glion', src=0, tgt=2, at=.1, seed=11), dict(kind='gmane', src=0, tgt=0, at=.3, seed=12),
-             dict(kind='gvow', src=0, tgt=1, at=1.9, seed=13), dict(kind='gaegis', src=0, tgt=1, at=2.0, seed=14)],
-         marks=[mark('g_guard', ['crest'], 1.3, unit=1)],
-         texts=[hit(2, .3, '-2140'), hit(1, 2.0, '-860'), hit(0, 2.0, '-150')]),
-    dict(id='garen_ult', title='盖伦 · 王者裁决（击杀后净化）', dur=2.6,
-         note='王者裁决：残血敌人脚下先亮起旋转的金色审判圆环，一柄巨剑从天而降插入目标，十字金光、冲击波和狮鬃金环同时炸开，剑身在伤害数字升起前就已消散，金色光点上浮（真伤）。击杀英雄时，每名友军身上一圈金环向上升起并飘出星光（净化）。',
-         units=[unit('A_1201_6', 1, (240, 560), label='盖伦'), unit(ALLY, 1, (165, 650)), unit('A_1207_6', 1, (320, 650))]
-         + enemies((240, 300, ), (196, 214)),
-         fx=[dict(kind='gverdict', src=0, tgt=4, at=.1, seed=21)]
-         + [dict(kind='gpurge', src=0, tgt=i, at=.85 + .05 * n, seed=22 + i) for n, i in enumerate((0, 1, 2))],
-         values=dict(hp=[dict(unit=4, at=.55, value=0)]),
-         texts=[hit(4, .58, '-5320', GOLD, 26)]),
+    dict(id='garen_vow', title='骑士之誓 · 代受控制', dur=3.0,
+         sounds=[('vow:bind', .1), ('mark:g_will', .5), ('vow:block', 1.48), ('mark:g_villain', 1.48)],
+         note='金色盾徽标出誓约友军。盖伦替他承伤和承受沉默，脚下的星光记录黄金意志层数，红剑标出大反派。',
+         units=[unit('A_1201_6', 1, (216, 477)), unit(ALLY, 1, (315, 612))] + enemies((236, 230)),
+         fx=[dict(kind='gvow', src=0, tgt=1, at=.1, seed=10), dict(kind='gvow', src=0, tgt=1, at=1.48, seed=11)],
+         marks=[mark('g_guard', ['crest'], 0, unit=1), mark('g_will', ['star']*5, .5, 1.47, count=1),
+                mark('g_will', ['star']*5, 1.48, count=3), mark('g_villain', ['sword'], 1.48, unit=2)],
+         texts=[hit(1, .5, '-3000'), hit(0, .5, '-7000'), hit(0, 1.6, '沉默', CYAN)]),
+    dict(id='garen', title='金狮突击 · 顺劈与双盾', dur=2.2,
+         sounds=[('vow:slash', .28), ('vow:shield', .68)],
+         note='顺劈覆盖前排及其身后400范围，只有首个目标受到沉默。盖伦和誓约友军同时获得护盾。',
+         units=[unit('A_1201_6', 1, (213, 480)), unit(ALLY, 1, (322, 610))] + enemies((281, 349), (177, 244), (284, 142)),
+         fx=[dict(kind='glion', src=0, tgt=2, at=.28, seed=11), dict(kind='gmane', src=0, tgt=0, at=.68, seed=12),
+             dict(kind='gaegis', src=0, tgt=1, at=.68, seed=14)]
+         + [dict(kind='gcleave', src=0, tgt=i, at=.28, seed=12+i) for i in (3, 4)],
+         marks=[mark('g_guard', ['crest'], 0, unit=1), mark('g_will', ['star']*5, 0, count=3)],
+         texts=[hit(i, .5, '-21400') for i in (2, 3, 4)]),
+    dict(id='garen_ult', title='黄金裁决 · 击杀奖励', dur=2.6,
+         sounds=[('vow:verdict', .32), ('vow:triumph', .95)],
+         note='圣剑优先落在大反派身上。击杀后盖伦回血并获得净化，自己和誓约友军同时获得护盾，黄金意志保留。',
+         units=[unit('A_1201_6', 1, (213, 485), .52), unit(ALLY, 1, (322, 610))] + enemies((284, 338), (183, 270), (280, 143)),
+         fx=[dict(kind='gverdict', src=0, tgt=3, at=.32, seed=21), dict(kind='gpurge', src=0, tgt=0, at=.95, seed=22),
+             dict(kind='gmane', src=0, tgt=0, at=.95, seed=23), dict(kind='gaegis', src=0, tgt=1, at=.95, seed=24)],
+         marks=[mark('g_guard', ['crest'], 0, unit=1), mark('g_villain', ['sword'], 0, .76, unit=3),
+                mark('g_will', ['star']*5, 0, count=5)],
+         values=dict(hp=[dict(unit=3, at=.77, value=0), dict(unit=0, at=.95, value=.9575)]),
+         texts=[hit(3, .79, '-715000', GOLD, 26), hit(0, .98, '+245000', GREEN)]),
     dict(id='ahri', title='阿狸·歌姬 · 魅力主打歌 / 温柔返场（溢疗护盾）', dur=2.4,
          note='魅力主打歌：一颗粉色爱心沿着音符弧线飞向前排及其后方敌人，命中处爱心放大炸开成音符和火花；随后两名残血友军身上飘起音符与小爱心回血。溢出的治疗化作一层粉色泡泡护盾，带一枚爱心闪光。',
          units=[unit('A_1207_6', 1, (240, 570), label='阿狸·歌姬'), unit(ALLY, 1, (165, 650)), unit('A_1201_6', 1, (320, 650))]
@@ -320,11 +333,40 @@ def render(out, art, scenes):
     run([sdk / 'bin/adl.exe', build / 'app.xml', build, '--', out, art, build / 'scenes.json'], timeout=1800)
 
 
+def mix_sounds(ffmpeg, frames, scene):
+    """Decode the bank the client plays and apply its priority and overlap gains."""
+    import numpy as np
+
+    bank = (ROOT / 'client/resources/app/assets/audio/hero_fx106.bank').read_bytes()
+    header = int.from_bytes(bank[:4], 'big') + 4
+    index = json.loads(bank[4:header])
+    rate = 32000
+    mix = np.zeros(round(rate * scene['dur']))
+    ends = []
+    for cue, at in scene['sounds']:
+        offset, size = index[cue]
+        raw = bank[header+offset:header+offset+size]
+        pcm = subprocess.run([ffmpeg, '-v', 'error', '-i', 'pipe:0', '-ac', '1', '-ar', str(rate),
+                              '-f', 'f32le', 'pipe:1'], input=raw, stdout=subprocess.PIPE, check=True).stdout
+        samples = np.frombuffer(pcm, dtype='<f4')
+        start = round(rate * at)
+        active = sum(stop > start for stop in ends)
+        volume = .38 if cue.startswith('mark:') else .95 if cue == 'vow:verdict' else .76
+        mix[start:start+len(samples)] += samples * volume / np.sqrt(1 + .24 * active)
+        ends.append(start+len(samples))
+    path = frames.with_suffix('.wav')
+    with wave.open(str(path), 'wb') as stream:
+        stream.setparams((1, 2, rate, 0, 'NONE', ''))
+        stream.writeframes(np.rint(np.clip(mix, -1, 1) * 32767).astype('<i2').tobytes())
+    return ['-i', path, '-c:a', 'libopus', '-b:a', '96k']
+
+
 def encode(out, scenes):
     ffmpeg = next((TOOLS / 'pythonlibs/imageio_ffmpeg/binaries').glob('ffmpeg*.exe'))
     for scene in scenes:
         frames = out / scene['id']
         run([ffmpeg, '-loglevel', 'error', '-y', '-framerate', 30, '-i', frames / '%04d.png',
+             *(mix_sounds(ffmpeg, frames, scene) if scene.get('sounds') else []),
              '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', 28, '-pix_fmt', 'yuv420p', out / f"{scene['id']}.webm"])
         # Every fifth frame, for reviewing the timing at a glance.
         run([ffmpeg, '-loglevel', 'error', '-y', '-i', frames / '%04d.png', '-vf',
@@ -333,7 +375,7 @@ def encode(out, scenes):
 
 def index(out, scenes):
     cards = ''.join(
-        f'<article><h2>{s["title"]}</h2><video src="{s["id"]}.webm" autoplay loop muted playsinline></video>'
+        f'<article><h2>{s["title"]}</h2><video src="{s["id"]}.webm" autoplay loop muted playsinline controls></video>'
         f'<p>{s["note"]}</p></article>' for s in scenes)
     (out / 'index.html').write_text(f'''<!doctype html><html lang="zh"><meta charset="utf-8">
 <title>英雄特效 · D 组</title><style>
@@ -347,7 +389,7 @@ article p{{color:#b8c6be;line-height:1.65;font-size:13.5px;margin:10px 0 2px}}
 .tex{{margin-top:26px}}.tex img{{width:100%;border-radius:8px;border:1px solid #2c3a36}}
 </style><main><h1>英雄特效 · D 组（代码绘制）</h1>
 <p class="lead">画面由客户端里同一份特效代码逐帧绘制（AIR 运行），角色卡片、血条和伤害数字只是示意，用来检查遮挡。
-盖伦、阿狸·歌姬、锐雯·月兔、艾尼维亚、费德提克、安妮·新春与提伯斯、艾克。尚未在真机或模拟器上播放。</p>
+</p>
 <div class="grid">{cards}</div>
 <div class="tex"><h2>代码绘制的 {len(textures())} 张贴图</h2><img src="textures.png"></div></main></html>
 ''', encoding='utf-8')

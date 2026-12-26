@@ -214,16 +214,154 @@ class SkinReworkTests(TestCase):
         self.assertEqual(owner['pos'], 2100)
         self.assertEqual(battle.rework_state(owner)['ekko_bursts'], 2)
 
-    def test_garen_guard_transfer_and_next_action_cleanse(self):
-        battle, (owner, ally, _), (attacker, *_) = self.battle(1201)
-        battle._emit_mod_event(owner, 'turn_end', owner, owner)
-        with battle.context(attacker, 'active'):
-            battle._injured(ally, 1000, 3, source=attacker, ignore_toughness=True)
-        self.assertEqual(ally['hp'], 400_000-510)
-        self.assertEqual(owner['hp'], 400_000-170)
-        self.assertTrue(battle._buff_value(ally, 'shield'))
-        self.assertEqual(battle.rework_state(owner)['garen_charge'], 1)
-        battle.rework_turn(owner)
+    def test_garen_opens_on_highest_attack_and_rebinds_on_death(self):
+        units = [self.unit(i, 1) for i in [1201, 1008, 1008, 1008]]
+        units[2]['ap'] += 5000
+        units[3].update(line=1, ap=50000)
+        battle = SkillCompleteBattle(units, [self.unit(1008, 2)], config=self.cfg)
+        knight, reserve, carry, remote = battle.a
+        state = battle.rework_state(knight)
+        self.assertIs(state['garen_guard'], carry)
+        reserve['ap'] += 10000
+        battle._emit_mod_event(knight, 'turn_end', knight, knight)
+        self.assertIs(state['garen_guard'], carry)
+        battle._injured(carry, 1000, 3, source=battle.b[0], ignore_toughness=True)
+        carry['hp'] = 1
+        battle._injured(carry, 1000, 3, source=battle.b[0], ignore_toughness=True)
+        self.assertIs(state['garen_guard'], reserve)
+        self.assertEqual(state['garen_charge'], 2)
+        self.assertFalse(knight.get('leader'))
+        battle._injured(reserve, 1000, 3, source=battle.b[0], ignore_toughness=True)
+        self.assertEqual(reserve['hp'], 399700)
+        self.assertEqual(remote['hp'], 400000)
+
+    def test_garen_splits_every_settled_hit_before_shields(self):
+        battle, (knight, ally, _), (enemy, *_) = self.battle(1201)
+        battle.ranged_shield(knight, knight, 400)
+        battle.ranged_shield(knight, ally, 100)
+        for i in range(6):
+            battle._injured(ally, 1000, 3, source=enemy, ignore_toughness=True)
+            self.assertEqual(ally['hp'], 400100-300*(i+1))
+        self.assertEqual(knight['hp_max'], 560000)
+        self.assertEqual(knight['hp_max']-knight['hp'], sum([700,658,616,574,532,490])-400)
+        self.assertEqual(battle.rework_state(knight)['garen_charge'], 5)
+        before = ally['hp']
+        battle._injured(ally, 2000, 6, source=enemy, dot_kind='burn', ignore_toughness=True)
+        self.assertLess(ally['hp'], before)
+        self.assertLess(knight['hp'], 560000-3170)
+        knight['hp'] = 300000
+        battle.ranged_heal(ally, knight, 1000)
+        self.assertEqual(knight['hp'], 301250)
+        battle.ranged_shield(ally, knight, 1000)
+        self.assertEqual(battle._buff_value(knight, 'shield'), 1250)
+
+    def test_garen_redirects_control_until_stunned_and_resumes_after_cleanse(self):
+        battle, (knight, ally, _), (enemy, caster, *_) = self.battle(1201)
+        battle.control(enemy, ally, 'silence', 2)
+        self.assertIsNone(battle._buff(ally, 'silence'))
+        self.assertTrue(battle._buff(knight, 'silence'))
+        battle.control(enemy, ally, 'root', 1)
+        self.assertIn('root', battle.state(knight))
+        self.assertNotIn('root', battle.state(ally))
+        battle._add_buff(ally, 'stun', 1, source=caster)
+        self.assertTrue(battle._buff(knight, 'stun'))
+        self.assertEqual(battle.rework_state(knight)['garen_charge'], 5)
+        self.assertIs(battle.garen_verdict_target(knight, battle.b)[0], caster)
+        battle.control(caster, ally, 'silence', 1)
+        self.assertTrue(battle._buff(ally, 'silence'))
+        battle._injured(ally, 1000, 3, source=enemy, ignore_toughness=True)
+        self.assertEqual(ally['hp'], 399000)
+        battle.add_purify_charges(knight, 3)
+        self.assertIsNone(battle._buff(knight, 'stun'))
+        battle._injured(ally, 1000, 3, source=enemy, ignore_toughness=True)
+        self.assertEqual(ally['hp'], 398700)
+
+    def test_garen_redirects_displacement_and_blind(self):
+        battle, (knight, ally, _), (enemy, *_) = self.battle(1201)
+        old = knight['pos'], ally['pos']
+        with battle.context(enemy, 'active'):
+            battle._check_move(ally, False, 100, forced=True)
+            battle.rework_blind(enemy, ally)
+        self.assertEqual((knight['pos'], ally['pos']), (old[0]+100, old[1]))
+        self.assertIn('skin_rework_blind', battle.state(knight))
+        self.assertNotIn('skin_rework_blind', battle.state(ally))
+        self.assertEqual(battle.rework_state(knight)['garen_charge'], 4)
+
+    def test_garen_sweep_all_in_400_only_silences_front_and_shields_pair(self):
+        for side in (1, 2):
+            battle, (knight, ally, remote), enemies = self.battle(1201, side)
+            front, second, third, outside = enemies
+            third['pos'] = front['pos'] + (-400 if side == 1 else 400)
+            outside.update(line=0, pos=front['pos'] + (-401 if side == 1 else 401))
+            battle.garen_will(knight, 5)
+            with patch.object(battle, '_roll_attack', return_value=1):
+                self.assertTrue(self.cast(battle, knight))
+            self.assertEqual([u['hp'] < 400000 for u in enemies], [True, True, True, False])
+            self.assertEqual([bool(battle._buff(u,'silence')) for u in enemies], [True, False, False, False])
+            self.assertEqual([battle._buff_value(u,'shield') for u in (knight,ally,remote)], [140000,112000,0])
+
+    def test_garen_verdict_hero_priority_mark_expiry_and_no_reward_on_survival(self):
+        battle, (knight, ally, _), (front, low, marked, _) = self.battle(1201)
+        front.update(hp=100000, hp_max=1000000)
+        low.update(hp=80000, hp_max=100000)
+        self.assertIs(battle.garen_verdict_target(knight, battle.b)[0], low)
+        battle.control(marked, ally, 'silence', 1)
+        battle.garen_will(knight, 3)
+        with patch.object(battle, 'rework_hit', return_value=True) as strike:
+            self.assertTrue(self.cast(battle, knight, True))
+            self.assertIs(strike.call_args.args[1], marked)
+            self.assertAlmostEqual(strike.call_args.args[2], 14.3)
+            self.assertEqual(strike.call_args.args[3], 3)
+        self.assertEqual(battle._purify_layers(knight), 0)
+        self.assertTrue(battle._buff(knight, 'silence'))
+        self.assertFalse(battle._buff(ally, 'shield'))
+        battle.state(knight)['serial'] += 4
+        self.assertIs(battle.garen_verdict_target(knight, battle.b)[0], low)
+
+    def test_garen_verdict_kill_keeps_will_and_cooldown(self):
+        battle, (knight, ally, remote), (enemy, *others) = self.battle(1201)
+        battle.garen_will(knight, 5)
+        knight['hp'] = 200000
+        enemy['hp'] = 1
         with patch.object(battle, '_roll_attack', return_value=1):
-            self.assertTrue(self.cast(battle, owner, True))
-        self.assertEqual(battle._purify_layers(ally), 1)
+            self.assertTrue(self.cast(battle, knight, True))
+        self.assertLessEqual(enemy['hp'], 0)
+        self.assertTrue(all(u['hp'] == 400000 for u in others))
+        self.assertEqual(battle.rework_state(knight)['garen_charge'], 5)
+        self.assertEqual(knight['_skill_cd_leader'], 3)
+        self.assertEqual(knight['hp'], 445000)
+        self.assertEqual([battle._purify_layers(u) for u in (knight,ally,remote)], [1,0,0])
+        self.assertEqual([battle._buff_value(u,'shield') for u in (knight,ally,remote)], [175000,140000,0])
+
+    def test_garen_rank_tooltips_and_shield_affinity_share_the_live_coefficients(self):
+        aid = 'A_1201_6'
+        panel = self.cfg['avatar'][aid]['pl']
+        skills = self.cfg['skill']
+        self.assertEqual([skills[panel[i]]['name'] for i in (10,11,13)],
+                         ['金狮突击', '黄金裁决', '骑士之誓'])
+        self.assertEqual(set(self.cfg['avatar'][aid]['tipTerms105']), {'黄金意志', '大反派', '誓约友军'})
+        self.assertIn('大反派', dict(skills[panel[11]]['tipNotes105']))
+        self.assertIn('黄金意志', dict(skills[panel[13]]['tipNotes105']))
+        normal = panel[10]
+        base = _native_skill_snapshot(self.cfg, normal, 10)['skills'][0]
+        for index, rate in enumerate([2., .10, .02], 4):
+            self.assertAlmostEqual(base[index], rate)
+            self.assertIn('{rank:0:' + str(index) + '}', skills[normal]['rankInfoTemplate'])
+        perks = equipped_bonds(self.cfg, aid, ['E_3001_5'])
+        equipped = skill_id(self.cfg, aid, normal, perks)
+        modified = _native_skill_snapshot(self.cfg, equipped, 10)['skills'][0]
+        self.assertEqual(modified[4], base[4])
+        for index in (5, 6):
+            self.assertAlmostEqual(modified[index], base[index]*(1+perks[0]['strength']))
+
+    def test_garen_mutual_vows_never_return_the_same_hit(self):
+        battle = SkillCompleteBattle([self.unit(1201, 1), self.unit(1201, 1)],
+                                     [self.unit(1008, 2)], config=self.cfg)
+        first, second = battle.a
+        enemy = battle.b[0]
+        battle._injured(first, 1000, 3, source=enemy, ignore_toughness=True)
+        self.assertEqual([u['hp_max']-u['hp'] for u in battle.a], [300,700])
+        battle.control(enemy, first, 'silence', 1)
+        self.assertIsNone(battle._buff(first, 'silence'))
+        self.assertTrue(battle._buff(second, 'silence'))
+        self.assertEqual(battle.rework_state(second)['garen_charge'], 3)

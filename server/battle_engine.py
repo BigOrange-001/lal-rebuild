@@ -418,6 +418,8 @@ class ReferenceBattle:
         if is_shield and ratio_enabled(self._combat_rules):
             value = to_int(value * self._precision_recovery(shield_source or unit))
         value = amplify_shield(shield_source,"shield" if is_shield else kind,value)
+        if is_shield and '_vow_recovery' in unit:
+            value = to_int(value * unit['_vow_recovery'])
         if is_shield and shield_source is not None:
             from champion_kaisa_battle import shield_factor
             factor = shield_factor(self, shield_source)
@@ -960,6 +962,8 @@ class ReferenceBattle:
             if not fixed_recovery and getattr(self, "_equip_origin", None) != "relic_lifesteal":
                 amount = to_int(amount * self._precision_recovery(healer))
             amount = amplify_healing(healer,amount)
+            if '_vow_recovery' in target:
+                amount = to_int(amount * target['_vow_recovery'])
             amount = _to_int(amount * (1 + self._book_bonus(healer, 'healing')))
             if self._has_manual_dot_kind(target, "burn"):
                 amount = _to_int(amount * .6)
@@ -1008,7 +1012,8 @@ class ReferenceBattle:
             amount = to_int(amount / opposed_power(tough - critical))
         if dot_kind:
             amount = _to_int(amount * (1 + self._talent(target, 16)))
-        if not derived_relic:
+        shared = receipt is not None and 'vow_share' in receipt
+        if not derived_relic and not shared:
             if self._has_manual_dot_kind(target,'poison'):
                 amount = _to_int(amount * 1.2)
             from champion_rakan_battle import incoming_damage as rakan_incoming_damage
@@ -1016,7 +1021,12 @@ class ReferenceBattle:
             from champion_kaisa_battle import incoming_damage
             amount = incoming_damage(self, target, amount, damage_type, source, derived=derived)
             amount = self._damage_modifiers_104(target, amount, damage_type, source)
-        amount = modify_damage(self,source,target,amount,damage_type,dot_kind,is_crit,derived)
+        if shared:
+            amount = receipt['vow_share']
+        else:
+            amount = modify_damage(self,source,target,amount,damage_type,dot_kind,is_crit,derived)
+        if getattr(self, '_vow_knights', None):
+            amount = self.garen_damage(target, amount, source, transferred=shared)
         if receipt is not None:receipt['settled']=amount
         absorbed = 0
         shields = [(k,v) for k,v in target.get('_buffs',{}).items() if v.type == 'shield']

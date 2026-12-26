@@ -59,6 +59,8 @@ class SixStarRangedBattle(MasterRangedKits):
 
     def ranged_state(self, unit, key, rounds, *, debuff=False, **data):
         if debuff:
+            if key in ('ranged_polymorph', 'ranged_blind', 'skin_rework_blind', 'ranged_disarm') and self._vow_knights:
+                unit = self.garen_control_target(unit, (self._context() or {}).get('owner'))
             if unit['hp'] <= 0 or self._status_immune(unit):
                 return False
             if key == 'ranged_polymorph':

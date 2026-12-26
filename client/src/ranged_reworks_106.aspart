@@ -72,6 +72,8 @@
       {
          if(debuff)
          {
+            if(key=="rangedPolymorph" || key=="rangedBlind" || key=="skinBlind" || key=="rangedDisarm")
+               target = target.vowControlTarget(this);
             if(target.hp <= 0 || target.s2AnnieImmune()) return false;
             if(target.buffs["purify"])
             {

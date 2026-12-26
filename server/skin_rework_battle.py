@@ -366,31 +366,98 @@ class SkinReworkBattle:
         if not state['ekko_bursts']:
             self.ranged_cd(owner, CAPTAIN_CD, 1)
 
-    def rework_charge_guard(self, owner):
-        if owner['hp'] > 0:
-            state = self.rework_state(owner)
-            state['garen_charge'] = min(3, state.get('garen_charge', 0)+1)
+    def garen_partner(self, owner):
+        state = self.rework_state(owner)
+        partner = state.get('garen_guard')
+        if partner is None or partner['hp'] <= 0:
+            partner = self.ranged_high(self.ranged_allies(owner, exclude=True))
+            state['garen_guard'] = partner
+        # A temporary attack boost or a lane change cannot steal a living vow.
+        if partner is not None and partner['line'] == owner['line']:
+            return partner
+
+    def garen_guardian(self, target):
+        if target['hp'] > 0:
+            return next((u for u in self._vow_knights if u is not target and u['hp'] > 0
+                         and self._team_number(u) == self._team_number(target)
+                         and self.garen_partner(u) is target), None)
+
+    def garen_will(self, owner, gain):
+        state = self.rework_state(owner)
+        layers = min(5, state.get('garen_charge', 0) + gain)
+        if owner['hp'] <= 0 or layers == state.get('garen_charge'):
+            return
+        state['garen_charge'] = layers
+        base = state.setdefault('garen_base_hp', owner['hp_max'])
+        total = int(base * owner['skillB']['skills'][0][6] * layers + .5)
+        increase = total - state.get('garen_hp_bonus', 0)
+        state['garen_hp_bonus'] = total
+        owner['hp_max'] += increase
+        owner['hp'] += increase
+        owner['_vow_recovery'] = 1 + layers * owner['skillB']['skills'][0][7]
+
+    def garen_control_target(self, target, source):
+        if not self._vow_knights or source is None or self._team_number(source) == self._team_number(target):
+            return target
+        owner = self.garen_guardian(target)
+        if owner is None:
+            return target
+        if self.hero(source):
+            self.rework_state(owner)['villain'] = (source, self.state(owner)['serial'] + 3)
+        if self._buff(owner, 'stun'):
+            return target
+        self.garen_will(owner, 2)
+        return owner
+
+    def garen_damage(self, target, amount, source, *, transferred=False):
+        # Split settled damage once, before either shield. Only the receiving
+        # knight's own mitigation applies to the transferred portion.
+        if amount <= 0 or target['hp'] <= 0:
+            return amount
+        if not transferred and source and self._team_number(source) != self._team_number(target):
+            guard = self.garen_guardian(target)
+            if guard and not self._buff(guard, 'stun'):
+                share = int(amount * guard['skillB']['skills'][0][4] + .5)
+                if share:
+                    self._injured(guard, share, 8, source=source, derived=True,
+                                  receipt={'vow_share': share})
+                    self.garen_will(guard, 1)
+                    amount -= share
+        if self.rework_kind(target) == 1201:
+            layers = self.rework_state(target).get('garen_charge', 0)
+            # Work in percentage points so 700 at 30% reduction lands for 490.
+            reduction = round(100 * target['skillB']['skills'][0][5]) * layers
+            amount = int(amount * (100 - reduction) / 100)
+        return amount
+
+    def garen_shields(self, owner, rate):
+        for ally in (owner, self.garen_partner(owner)):
+            if ally is not None:
+                self.ranged_shield(owner, ally, owner['hp_max'] * rate)
+
+    def garen_verdict_target(self, owner, foes):
+        villain, until = self.rework_state(owner).get('villain', (None, -1))
+        if self.state(owner)['serial'] <= until and any(u is villain for u in foes):
+            return villain, True
+        return min((u for u in foes if self.hero(u)),
+                   key=lambda u: (u['hp'], self.state(u)['index']), default=None), False
 
     def rework_garen(self, owner, slot, v, foes):
         if slot == 0:
-            for index, target in enumerate(self.rework_front(owner, 400, 2)):
+            for index, target in enumerate(self.rework_front(owner, 400)):
                 if self.rework_hit(owner, target, v[0], 1) and index == 0:
                     self.ranged_status(owner, target, 'silence', 1)
-            self.ranged_shield(owner, owner, owner['hp_max']*v[1]+self._get_damage(owner)*v[2])
-            return
-        state = self.rework_state(owner)
-        self.add_purify_charges(owner, 1)
-        partner = state.get('garen_guard')
-        if partner and partner['hp'] > 0 and partner['line'] == owner['line']:
-            self.add_purify_charges(partner, 1)
-        target = self.ranged_low(foes)
-        damage = v[0]*(1+.80*(1-target['hp']/target['hp_max']))*(1+.25*state.pop('garen_charge', 0))
-        if self._buff_value(target, 'shield') > 0:
-            damage *= 1.35
-        if self.rework_hit(owner, target, damage, 3) and target['hp'] <= 0 and self.hero(target):
-            for ally in self.rework_allies(owner):
-                self.add_purify_charges(ally, 1)
-                self.ranged_shield(owner, ally, owner['hp_max']*.15)
+            self.garen_shields(owner, v[1] + v[2] * self.rework_state(owner).get('garen_charge', 0))
+            return True
+        target, marked = self.garen_verdict_target(owner, foes)
+        if target is None:
+            return False
+        ratio = (v[0] + v[1] * self.rework_state(owner).get('garen_charge', 0)) * (1 + v[2] if marked else 1)
+        if self.rework_hit(owner, target, ratio, 3) and target['hp'] <= 0 and owner['hp'] > 0:
+            self.ranged_heal(owner, owner, v[3] * owner['hp_max'])
+            self.add_purify_charges(owner, 1)
+            self.garen_shields(owner, v[4])
+        return True
 
     def rework_cast(self, owner, key, skill):
         _, _, number, slot = key.split('_')
@@ -410,6 +477,8 @@ class SkinReworkBattle:
         elif not foes:
             return False
         values = skill['skills'][0][4:]
+        if number == 1201:
+            return self.rework_garen(owner, slot, values, foes)
         if number == 1211:
             self.rework_caitlyn(owner, slot, values, foes, self.six_star_row(skill))
         elif number == 1210:
@@ -418,13 +487,15 @@ class SkinReworkBattle:
             self.rework_ekko(owner, slot, values)
         else:
             cast = {1209:self.rework_teemo, 1215:self.rework_lee, 1097:self.rework_khazix,
-                    1216:self.rework_anivia, 1201:self.rework_garen}[number]
+                    1216:self.rework_anivia}[number]
             cast(owner, slot, values, foes)
         return True
 
     def rework_opening(self, unit):
         kind = self.rework_kind(unit)
-        if kind == 1215:
+        if kind == 1201:
+            self.garen_partner(unit)
+        elif kind == 1215:
             self.rework_lee_shields(unit)
         elif kind == 1097:
             self.rework_evolve(unit)
@@ -476,12 +547,7 @@ class SkinReworkBattle:
         return 1.18 if any(self.rework_kind(u) == 1210 and self._buff_value(u,'shield') > 0
                            for u in self.rework_allies(owner)) else 1
 
-    def rework_guardian(self, target):
-        return next((u for u in self.rework_allies(target) if self.rework_kind(u) == 1201
-                     and self.rework_state(u).get('garen_guard') is target
-                     and self.rework_state(u).get('garen_active')), None)
-
-    def rework_incoming(self, target, amount, kind, source, dot_kind, guards):
+    def rework_incoming(self, target, amount, kind, source, dot_kind):
         if source is not None and self.rework_kind(source) == 1211 and kind in (1,2,3,6,7,8) and abs(source['pos']-target['pos']) > 1000:
             amount *= 1.2
         if kind not in (1, 2, 3) or dot_kind or source is None or self._team_number(source) == self._team_number(target):
@@ -491,18 +557,6 @@ class SkinReworkBattle:
             amount *= .50
         if self.rework_kind(target) == 1210 and self._buff_value(target,'shield') > 0:
             amount *= .80
-        if self.rework_kind(target) == 1201 and len(self.rework_allies(target)) == 1:
-            amount *= .80
-        if (owner := self.rework_guardian(target)) is not None:
-            amount *= .85
-            ctx = self._context(source)
-            owner_state = self.rework_state(owner)
-            if ctx and ctx['kind'] == 'active' and not owner_state.get('garen_used'):
-                owner_state['garen_used'] = True
-                self.rework_charge_guard(owner)
-                self._injured(owner, amount*.20, 8, source=source, derived=True)
-                guards.append(owner)
-                amount *= .60
         return amount
 
     def rework_lethal(self, target):
@@ -521,8 +575,6 @@ class SkinReworkBattle:
             state = self.rework_state(owner)
             state['ekko_previous'] = state.get('ekko_record')
             state['ekko_record'] = (owner['line'], owner['pos'], state.get('ekko_lost', 0))
-        elif kind == 1201:
-            self.rework_state(owner)['garen_active'] = False
         elif kind == 1216:
             state = self.rework_state(owner)
             if state.get('anivia_egg'):
@@ -543,10 +595,6 @@ class SkinReworkBattle:
         kind = self.rework_kind(owner)
         if event == 'turn_end' and kind and owner['hp'] > 0:
             state = self.rework_state(owner)
-            if kind == 1201:
-                state['garen_guard'] = self.ranged_low([u for u in self.rework_allies(owner) if u is not owner])
-                state['garen_used'] = False
-                state['garen_active'] = True
             if kind == 1210 and state.get('riven_ult') and self.state(owner)['serial'] >= state['riven_ult'][0]:
                 _, ratio = state.pop('riven_ult')
                 with self.context(owner, 'reaction'):
@@ -571,14 +619,12 @@ class SkinReworkBattle:
                     with self.context(ally, 'reaction') as ctx:
                         ctx['skin_ice_assist'] = True
                         self.rework_hit(ally, target, ally['skillB']['skills'][0][4])
-        elif event == 'shield_break':
-            if kind == 1201:
-                self.rework_charge_guard(owner)
-            if (guard := self.rework_guardian(owner)) is not None:
-                self.rework_charge_guard(guard)
         elif event == 'damage_dealt' and kind == 1097 and target and self.hero(target):
             self.rework_state(target).setdefault('kha_contributors', {})[owner['_owner_token']] = owner
         elif event == 'death':
+            for knight in self._vow_knights:
+                if knight['hp'] > 0 and self.rework_state(knight).get('garen_guard') is owner:
+                    self.garen_partner(knight)
             for kha in self.rework_state(owner).pop('kha_contributors', {}).values():
                 if kha['hp'] > 0 and 2 in self.rework_state(kha).get('evolutions', ()):
                     self.ranged_cd(kha, NORMAL_CD)

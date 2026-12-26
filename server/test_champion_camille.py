@@ -38,6 +38,46 @@ class ChampionCamilleTests(unittest.TestCase):
         enemies = enemies or [self.unit('A_1028_6', 2, 1, .20), self.unit('A_1001_5', 2, 1, .26)]
         return SkillCompleteBattle([owner, *extra_allies], enemies, config=self.cfg)
 
+    def test_vow_keeps_hook_and_damage_on_carry_and_only_redirects_stun(self):
+        for mode in ('hit', 'dodge', 'cleanse', 'stunned'):
+            with self.subTest(mode=mode):
+                enemies = [self.unit('A_1028_6', 2, 1, .15), self.unit('A_1201_6', 2, 1, .30)]
+                for unit, ap in zip(enemies, (50000, 1000)):
+                    unit.update(hp=1000000, hp_max=1000000, ap=ap)
+                battle = self.battle(enemies)
+                owner = battle.a[0]
+                carry, knight = battle.b
+                start = knight['pos']
+                if mode == 'cleanse':
+                    battle.add_purify_charges(knight, 1)
+                if mode == 'stunned':
+                    battle._add_buff(knight, 'stun', 1)
+                # Settle one fixed hit through the real sharing path, independently of the stun.
+                impacts = []
+                def strike(source, victim, *args, **kwargs):
+                    if not impacts:
+                        battle._injured(victim, 1000, 3, source=source, ignore_toughness=True)
+                    impacts.append(victim)
+                with patch.object(battle, 'hit', side_effect=strike), \
+                        patch.object(battle, '_roll_attack', return_value=int(mode != 'dodge')) as roll:
+                    self.assertTrue(battle._apply_native_skill(owner, battle.b))
+                self.assertEqual(knight['pos'], start)
+                self.assertGreater(carry['pos'], start)
+                self.assertIs(impacts[0], carry)
+                self.assertEqual(carry['hp'], 1000000 - (1000 if mode == 'stunned' else 300))
+                self.assertEqual(bool(battle._buff(carry, 'stun')), mode == 'stunned')
+                if mode == 'stunned':
+                    roll.assert_not_called()
+                else:
+                    roll.assert_called_once_with(owner, knight, no_crit=True)
+                    self.assertEqual(bool(battle._buff(knight, 'stun')), mode == 'hit')
+                    self.assertEqual(battle._purify_layers(knight), 0)
+                    self.assertEqual(battle.rework_state(knight)['garen_charge'], 1 if mode == 'dodge' else 3)
+                if mode == 'hit':
+                    with battle.context(owner, 'active'):
+                        battle._injured(carry, 1000, 3, source=owner, ignore_toughness=True)
+                    self.assertEqual(carry['hp'], 1000000 - 300 - 1000)
+
     def test_engage_spawns_at_cast_origin_and_trophies_coexist(self):
         battle = self.battle(extra_allies=(self.unit(CHAMPION, 1, 2, .80),))
         owner, friend = battle.a

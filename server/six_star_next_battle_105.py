@@ -341,6 +341,7 @@ class SixStarNextBattle:
     def six_next_interrupt(self, unit):
         state = self.state(unit)
         state.pop('next_requiem', None)
+        state.pop('janna_channel', None)
         if state.pop('next_storm', None):
             state.pop('next_charge', None)
 
@@ -349,6 +350,10 @@ class SixStarNextBattle:
         if self._buff(owner, 'stun') or self._buff(owner, 'silence') or self._buff(owner, 'camille_wild'):
             self.six_next_interrupt(owner)
             return False
+        if state.get('janna_channel'):
+            with self.context(owner, 'active'):
+                self.janna_pulse(owner, state['janna_channel'])
+            return True
         requiem = state.pop('next_requiem', None)
         storm = state.get('next_storm')
         if not requiem and not storm:

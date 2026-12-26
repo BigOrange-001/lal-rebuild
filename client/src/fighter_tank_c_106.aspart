@@ -218,7 +218,8 @@
          addBuff("armor",2,action[5],0,-1,this);
          for each(var target:Avatar in ftcLane106().slice(0,2))
          {
-            if(target.s2AnnieImmune()) continue;
+            target=target.vowControlTarget(this);
+            if(!target || target.s2AnnieImmune()) continue;
             if(target.buffs.purify) { target.removeBuff("purify",true); continue; }
             fxPulse104("ft_rammus_taunt",target);
             target.abilityState.ftcRammusTaunt={owner:this,until:target.abilitySerial+2,debuff:true};

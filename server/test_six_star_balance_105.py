@@ -60,8 +60,8 @@ class SixStarBalanceTests(TestCase):
                     if index!=10:
                         self.assertEqual(_native_skill_snapshot(self.cfg,sid,10),_native_skill_snapshot(self.cfg,sid,1))
         endpoints = [
-            (1001,10,1,1,4), (1003,10,2,1,.2), (1006,10,0,1,1), (1006,10,0,2,.05),
-            (1006,10,2,1,.5), (1007,10,1,1,3), (1007,11,0,1,1), (1007,11,1,1,4.5),
+            (1001,10,1,1,4), (1003,10,2,1,.2), (1006,10,0,1,.4), (1006,10,1,1,.6),
+            (1006,10,2,1,.6), (1007,10,1,1,3), (1007,11,0,1,1), (1007,11,1,1,4.5),
             (1009,13,1,6,.12), (1010,10,3,1,.7), (1011,11,0,4,3), (1011,13,0,4,2),
             (1012,10,0,4,4.2), (1012,11,0,4,.6), (1012,11,0,5,.2),
             (1013,11,0,4,5), (1013,13,0,6,.8), (1014,10,1,1,1), (1014,11,0,1,1.2),
@@ -544,6 +544,192 @@ class SixStarBalanceTests(TestCase):
         self.assertEqual(owner[normal_cd], 0)
         self.assertEqual(owner['skill']['pl'][1], 4)
 
+    def test_soraka_flat_hit_preserves_crown_healing_and_replacement_skills(self):
+        from abyss_relics import A_TYPES, variant_id
+        aid = 'A_1004_6'
+        simple = self.cfg['system_simple']
+        bonds = simple['bond_skill_variants_104'][aid]
+        base, captain = self.cfg['avatar'][aid]['pl'][10:12]
+        for source in (base, bonds['b033']['skill']):
+            crowned = skill_id(self.cfg, aid, source, simple['equipment_bonds_104'][aid])
+            self.assertNotEqual(crowned, source)
+            for level in (1, 10):
+                regular = _native_skill_snapshot(self.cfg, source, level)['skills']
+                equipped = _native_skill_snapshot(self.cfg, crowned, level)['skills']
+                self.assertGreater(equipped[0][1], regular[0][1])
+                self.assertEqual(equipped[1:], regular[1:])
+                self.assertEqual(regular[2], ['stat_flat', 'hit', 10000, 1, 'FX60_HIT'])
+            for kind in A_TYPES:
+                relic = self.cfg['skill'][variant_id(crowned, kind, True)]
+                self.assertEqual(relic['skill'][2], regular[2])
+                self.assertIn('10000点命中', relic['info'])
+        for sid, amount in ((captain, 15000), (self.cfg['avatar']['A_1004_5']['pl'][11], 11250)):
+            row = self.cfg['skill'][sid]
+            self.assertEqual(row['skill'][2], ['stat_flat', 'hit', amount, 1, 'FX60_HIT'])
+            self.assertEqual(row['skill'][3][2], 'tough')
+            self.assertIn(f'命中提高{amount}点', row['info'])
+        for slot in ('skill', 'leader_skill'):
+            replacement = self.cfg['skill'][bonds['b104'][slot]]
+            self.assertFalse(any(a[:2] == ['stat_flat', 'hit'] for a in replacement['skill']))
+
+    def test_sona_local_heal_and_shield_global_strength(self):
+        allies = [(0, 1750, 80500), (0, 1780, 81000), (0, 2750, 81500), (1, 200, 100)]
+        battle, owner, foes = self.arena(1006, [(0, 1400, 100000)], allies, leader=False)
+        self.assertTrue(self.cast(battle, owner))
+        self.assertEqual([u['hp'] for u in battle.a[1:]], [80900, 81400, 81900, 100])
+        self.assertEqual([battle._buff_value(u, 'shield') for u in battle.a], [600]*4+[0])
+        for u in battle.a:
+            buff = battle._buff(u, 'strong')
+            self.assertEqual((buff.value, buff.round), (.6, 1))
+        self.assertIsNone(battle._buff(foes[0], 'strong'))
+        aid = 'A_1006_6'
+        simple = self.cfg['system_simple']
+        for source in (self.cfg['avatar'][aid]['pl'][10], simple['bond_skill_variants_104'][aid]['b021']['skill']):
+            crowned = skill_id(self.cfg, aid, source, simple['equipment_bonds_104'][aid])
+            raw = _native_skill_snapshot(self.cfg, source, 10)['skills']
+            boosted = _native_skill_snapshot(self.cfg, crowned, 10)['skills']
+            self.assertEqual(raw[:2], boosted[:2])
+            self.assertGreater(boosted[2][1], raw[2][1])
+
+    def test_sona_captain_weak_before_stun_all_lane_and_crit(self):
+        battle, owner, foes = self.arena(1006, [(0, 1300-i*80, 100000) for i in range(4)] +
+                                          [(1, 1500, 100000)], [(0, 1800, 70000), (1, 1500, 50000)])
+        battle._add_buff(foes[0], 'purify', 1, 1)
+        self.assertTrue(self.cast(battle, owner, 'leader_skill'))
+        self.assertFalse(battle._buff(foes[0], 'weak'))
+        for enemy in foes[:4]:
+            self.assertEqual(battle._buff(enemy, 'stun').round, 1)
+            self.assertLess(enemy['hp'], 100000)
+        self.assertEqual(battle._buff(foes[3], 'weak').round, 3)
+        self.assertAlmostEqual(battle._buff_value(foes[3], 'weak'), .66/.34)
+        self.assertEqual(foes[-1]['hp'], 100000)
+        self.assertIsNone(battle._buff(foes[-1], 'stun'))
+        self.assertEqual([battle._buff_value(u, 'critup') for u in battle.a], [5000, 5000, 0])
+        self.assertFalse(any(battle._buff(u, 'strong') for u in battle.a))
+
+    def test_soraka_base_ratios(self):
+        small = self.snapshot(1004)['skills']
+        big = self.snapshot(1004, 11)['skills']
+        self.assertEqual((small[0][1], big[0][1]), (1.5, 4.5))
+        self.assertEqual((big[3][1], big[3][3], big[4][1]), (.45, 0, .45))
+
+    def test_pix_consumed_once_per_active_cast_not_by_basic_or_repeat_hits(self):
+        battle, owner, foes = self.arena(1045, [(0, 1400, 100000), (0, 1300, 100000), (1, 1200, 100000)],
+                                        [(0, 1700, 90000)], leader=False)
+        ally = battle.a[1]
+        ally['new_4attrs']['crit'] = 8000
+        self.assertTrue(self.cast(battle, owner))
+        self.assertEqual(battle._buff_value(ally, 'shield'), 60000)
+        self.assertEqual(battle._buff_value(ally, 'critup'), 6400)
+        self.assertAlmostEqual(battle._buff_value(ally, 'strong'), .30)
+        self.assertTrue(all(foe['hp']==100000 for foe in foes))
+        battle._basic_attack(ally, foes[0])
+        self.assertIsNone(battle._buff(foes[0], 'silence'))
+        battle._add_buff(foes[0], 'purify', 1, 1)
+        with battle.context(ally, 'active', {'skid':'test'}):
+            for foe in (foes[0], foes[0], foes[1]):
+                battle._native_damage(ally, foe, 1, 1)
+        self.assertIsNone(battle._buff(foes[0], 'silence'))
+        self.assertEqual(battle._buff(foes[1], 'silence').round, 1)
+        with battle.context(ally, 'active', {'skid':'test'}):
+            battle._native_damage(ally, foes[2], 1, 1)
+        self.assertIsNone(battle._buff(foes[2], 'silence'))
+        self.assertTrue(self.cast(battle, owner))
+        for _ in range(3):
+            battle.turn_start(ally)
+        self.assertNotIn('pix_silence', battle.state(ally))
+
+    def test_orianna_frontline_defense_speed_shield_and_tough_no_pull(self):
+        battle, owner, foes = self.arena(1071, [(0, 1350, 100000)], [(0, 1500, 50000), (0, 1850, 80000)])
+        host = battle.a[1]
+        host.update(de_ph=1000, de_ma=1500, speed=200)
+        self.assertTrue(self.cast(battle, owner))
+        self.assertEqual((battle._get_de_ph(host), battle._get_de_ma(host)), (4000, 6000))
+        self.assertEqual(battle._get_speed(host), 260)
+        self.assertEqual(battle._buff_value(host, 'shield'), 600)
+        self.assertTrue(self.cast(battle, owner, 'leader_skill'))
+        self.assertEqual(foes[0]['pos'], 1350)
+        self.assertEqual(battle._get_tough(host), 20000)
+        self.assertEqual(battle._get_tough(battle.a[2]), 0)
+        host['pos'] = 1950
+        self.assertTrue(self.cast(battle, owner))
+        self.assertEqual(battle._get_de_ph(host), 1000)
+        self.assertEqual(battle._get_speed(host), 200)
+
+    def test_janna_repeats_healing_and_cleanse_not_push_until_interrupted(self):
+        battle, owner, foes = self.arena(1094, [(0, 1350, 100000)], [(0, 1800, 60000), (1, 1700, 20000)])
+        ally, remote = battle.a[1:]
+        self.assertTrue(self.cast(battle, owner))
+        self.assertEqual(battle._purify_layers(ally), 2)
+        self.assertEqual(battle._buff_value(ally, 'shield'), 30000)
+        self.assertEqual(battle._buff_value(ally, 'fleeup'), 5000)
+        foes[0]['pos'] = 1300
+        self.assertTrue(self.cast(battle, owner, 'leader_skill'))
+        self.assertEqual((foes[0]['pos'], ally['hp'], remote['hp']), (700, 61500, 20000))
+        self.assertEqual([battle._purify_layers(u) for u in battle.a], [2, 4, 0])
+        foes[0]['pos'] = 1300
+        battle._check_move(owner, True, 200)
+        self.assertEqual(owner['pos'], 1700)
+        before = foes[0]['hp']
+        battle._basic_attack(owner, foes[0])
+        self.assertEqual(foes[0]['hp'], before)
+        self.assertTrue(battle._run_unit_turn_base(owner, [battle.a, battle.b], 0))
+        self.assertEqual((foes[0]['pos'], ally['hp'], remote['hp']), (1300, 63000, 20000))
+        self.assertEqual(battle._purify_layers(ally), 5)
+        battle.control(foes[0], owner, 'silence', 1)
+        self.assertIn('janna_channel', battle.state(owner))
+        for _ in range(3):
+            battle.control(foes[0], owner, 'silence', 1)
+        self.assertNotIn('janna_channel', battle.state(owner))
+        self.assertFalse(battle.six_next_channel_turn(owner))
+
+    def test_gnar_shielded_hits_count_once_and_obey_rage_cooldown(self):
+        battle, owner, foes = self.arena(1123, [(0, 1500, 100000), (1, 1500, 100000)])
+        foe = foes[0]
+        battle._add_buff(owner, 'shield', 3, 1000)
+        battle._injured(owner, 500, 3, source=foe)
+        self.assertEqual(owner['hp'], 100000)
+        self.assertIsNone(battle._buff(foe, 'stun'))
+        battle._injured(owner, 100, 3, source=foe)
+        self.assertEqual(owner['hp'], 100000)
+        self.assertEqual(battle._buff(foe, 'stun').round, 1)
+        self.assertIsNone(battle._buff(foes[1], 'stun'))
+        battle._remove_buff(foe, 'stun')
+        battle.round_index += 1
+        battle._injured(owner, 100, 3, source=foe)
+        owner['_mod_owner_turn'] = owner['_mod_event_ready']
+        battle._injured(owner, 800, 3, source=foe)
+        self.assertLess(owner['hp'], 100000)
+        self.assertIsNone(battle._buff(foe, 'stun'))
+        battle._injured(owner, 100, 3, source=foe)
+        self.assertTrue(battle._buff(foe, 'stun'))
+
+    def test_zongzi_effective_heal_shares_owners_lane_passive(self):
+        allies = [(0, 1540, 20000), (0, 1550, 30000), (1, 1540, 10000)]
+        battle, owner, foes = self.arena(1212, [(0, 1400, 100000)], allies, leader=False)
+        for _ in range(2):
+            self.assertTrue(self.cast(battle, owner))
+        pet, second = battle.a[-2:]
+        pet['pos'] = second['pos'] = 1520
+        a, b, remote = battle.a[1:4]
+        battle._injured(second, 100, 4, source=pet)
+        self.assertIsNone(battle._buff(owner, 'shield'))
+        self.assertTrue(self.cast(battle, pet))
+        self.assertGreater(a['hp'], 20000)
+        self.assertGreater(b['hp'], 30000)
+        for unit in (owner, a, b):
+            self.assertGreater(battle._buff_value(unit, 'shield'), 0)
+            self.assertIsNotNone(battle._buff(unit, 'purify'))
+        self.assertIsNone(battle._buff(remote, 'shield'))
+        battle._remove_buff(a, 'shield')
+        battle._injured(a, 100, 4, source=second)
+        battle._injured(a, 100, 4, source=owner)
+        self.assertIsNone(battle._buff(a, 'shield'))
+        battle.round_index += 1
+        owner['_mod_owner_turn'] = owner['_mod_event_ready']
+        battle._injured(a, 100, 4, source=second)
+        self.assertGreater(battle._buff_value(a, 'shield'), 0)
+
     def test_existing_event_passives(self):
         b, owner, enemies = self.arena(1001, [(0,1400,100000)])
         foe=enemies[0]
@@ -605,7 +791,7 @@ class SixStarBalanceTests(TestCase):
     def test_active_skill_and_kill_recast(self):
         b, owner, enemies = self.arena(1006, [(0,1400,100000)], [(0,1750,50000),(0,1780,60000),(0,1500,70000)])
         self.assertTrue(self.cast(b,owner))
-        self.assertEqual([ally['hp'] for ally in b.a[1:]],[58222,66000,70000])
+        self.assertEqual([ally['hp'] for ally in b.a[1:]],[52622,60400,70400])
 
         b, owner, enemies = self.arena(1010, [(0,1450,10),(0,1400,100000),(0,1350,100000)])
         with patch.object(b,'_apply_native_skill',wraps=b._apply_native_skill) as cast:
@@ -741,7 +927,7 @@ class SixStarBalanceTests(TestCase):
         expected = {
             (1008,10):(1,1), (1008,11):(2,0), (1024,10):(0,1), (1024,11):(2,2),
             (1026,10):(1,2), (1026,11):(2,2), (1130,10):(0,1), (1130,11):(2,3),
-            (1131,10):(1,2), (1131,11):(2,2), (1132,11):(3,3), (1133,10):(0,3),
+            (1131,10):(0,2), (1131,11):(2,2), (1132,11):(3,3), (1133,10):(0,3),
             (1133,11):(0,4), (1135,10):(0,1), (1135,11):(2,2), (1142,10):(0,1),
         }
         for key, value in expected.items():
@@ -751,7 +937,7 @@ class SixStarBalanceTests(TestCase):
             (1024,10,1,1,4.25),(1024,11,0,4,2),(1024,11,0,5,.5),(1024,11,0,6,3.75),
             (1026,10,3,1,.5),(1026,10,4,1,.6),(1026,11,0,4,6.75),(1026,11,0,5,3.5),
             (1130,10,0,4,2.5),(1130,10,0,5,.12),(1130,11,0,4,1.75),
-            (1131,10,0,4,4),(1131,10,0,5,1.25),(1131,10,0,6,.66),
+            (1131,10,0,4,4),(1131,10,0,5,1.75),(1131,10,0,6,.66),
             (1132,10,0,4,.8),(1133,10,0,4,2.75),(1133,11,0,5,6.66),
             (1138,10,0,1,2.5),(1138,11,4,1,15),(1138,11,1,1,1.2),(1138,11,2,1,3.5),
             (1142,10,0,4,1.6),(1202,10,0,4,0),
@@ -845,9 +1031,9 @@ class SixStarBalanceTests(TestCase):
             with patch.object(b,'_injured',wraps=b._injured) as injured:
                 for victim in (enemies[0],enemies[0],enemies[1]):
                     b._native_damage(target,victim,1,1)
-                # Fixed true damage: full panel (1250) under the global scale, then toughness.
+                # Fixed true damage: full panel (1750) under the global scale, then toughness.
                 bonus = [call.args[:2] for call in injured.call_args_list if call.args[2] == 3]
-                self.assertEqual(bonus, [(enemies[0], 660), (enemies[0], 660), (enemies[1], 660)])
+                self.assertEqual(bonus, [(enemies[0], 924), (enemies[0], 924), (enemies[1], 924)])
         self.assertEqual(aura['left'],2)
         with patch.object(b, '_fixed_true_damage', wraps=b._fixed_true_damage) as bonus:
             for remaining in (1, 0):
@@ -858,8 +1044,12 @@ class SixStarBalanceTests(TestCase):
             self.assertEqual(bonus.call_count, 2)
         self.assertAlmostEqual(b._buff_value(enemies[0],'weak'),.66/.34)
         self.assertTrue(self.cast(b,owner,'leader_skill'))
-        self.assertTrue(b.state(enemies[0])['six_nami_slow'])
-        self.assertFalse(b.state(enemies[2]).get('six_nami_slow'))
+        for ally in b.a:
+            bless = b.state(ally)['six_nami_bless']
+            self.assertEqual((bless['left'], bless['ratio']), (3, 1.75))
+        self.assertEqual((first['hp'], target['hp'], cross['hp']), (72000, 76000, 72000))
+        self.assertFalse(any(b._buff(u, 'stun') for u in enemies))
+        self.assertEqual([u['pos'] for u in enemies], [1400, 1320, 1470])
 
     def test_morgana_links_amplify_direct_damage_only_and_expire(self):
         b, owner, enemies = self.arena(1133, [(0,1400,100000),(0,1250,100000),(1,1350,100000)])

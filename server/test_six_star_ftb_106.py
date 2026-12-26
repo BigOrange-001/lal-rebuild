@@ -28,7 +28,7 @@ class FighterTankBatchBTests(TestCase):
             1074: ((0, 3, (1.8, .25, .05)), (2, 4, (3.2, .10)), (.25,)),
             1077: ((0, 2, (1.5, 1.2, .25, 3000)), (1, 3, (3.0, 1.2, .30)), (.22, .80, .35)),
             1085: ((0, 2, (1.6, .08, .60)), (1, 4, (.65, .40, .08)), (.07, .60)),
-            1106: ((0, 2, (1.8, .30)), (1, 3, (3.2, .30, 3000)), (.10, .25, .08)),
+            1106: ((0, 2, (2, .30)), (1, 3, (3.5, .30, 3000)), (.10, .25, .08)),
         }
         for number, (normal, captain, passive) in expected.items():
             for slot, values in zip((10, 11, 13), (normal, captain, (0, 0, passive))):
@@ -176,6 +176,29 @@ class FighterTankBatchBTests(TestCase):
         battle._basic_attack(owner, foe)
         self.assertLess(foes[1]['hp'], nearby_before)
         self.assertEqual(foes[2]['hp'], other_before)
+
+    def test_gragas_collision_stuns_only_a_moved_primary(self):
+        for front, rear, stun in ((1500, 1250, True), (1500, 1100, False), (100, None, True)):
+            with self.subTest(front=front, rear=rear):
+                enemies = [(0, front, 100000)] + ([(0, rear, 100000)] if rear else [])
+                battle, owner, foes = self.arena(1106, enemies)
+                owner['pos'] = front + 200
+                self.assertTrue(self.fixture.cast(battle, owner))
+                self.assertEqual(bool(battle._buff(foes[0], 'stun')), stun)
+                if rear:
+                    self.assertIsNone(battle._buff(foes[1], 'stun'))
+        battle, owner, foes = self.arena(1106)
+        with patch.object(battle, '_check_move', return_value=0):
+            self.assertTrue(self.fixture.cast(battle, owner))
+        self.assertIsNone(battle._buff(foes[0], 'stun'))
+
+    def test_gragas_cask_refunds_once_for_multiple_hits(self):
+        for results, expected in (((True, False, False), 2), ((True, True, True), 1)):
+            battle, owner, foes = self.arena(1106)
+            owner['_skill_cd'] = 2
+            with patch.object(battle, 'six_ftb_magic_hit', side_effect=results):
+                self.assertTrue(self.fixture.cast(battle, owner, 'leader_skill'))
+            self.assertEqual(owner['_skill_cd'], expected)
 
     def test_gragas_blasts_enemy_backline_forward_and_brew_is_one_hit(self):
         enemies = [(0, 1500, 100000), (0, 1300, 100000), (0, 950, 100000),

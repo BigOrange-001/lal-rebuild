@@ -1166,10 +1166,10 @@ package com.meng52.game.module.skill
             }
             else if(kind == "buff")
             {
-               if(Buff.LIST_DEBUFF.indexOf(step[8]) >= 0 && !avatar.hostileEffectLands(unit)) continue;
+               if(Buff.LIST_DEBUFF.indexOf(step[8]) >= 0 && !avatar.hostileEffectLands(unit,null,String(step[8]))) continue;
                value = Number(step[7]);
                if(step[8] == "shield") value += int(avatar.getDamage()*Number(step[5])+avatar.getHpMax()*Number(step[6])+eventValue);
-               unit.addBuff(step[8] == "timed_bless" ? "bless" : String(step[8]),int(step[9]),step[8] == "timed_bless" ? 1 : value,0,-1,step[8] == "shield" && Avatar.ratioDamage104() ? avatar : null);
+               unit.addBuff(step[8] == "timed_bless" ? "bless" : String(step[8]),int(step[9]),step[8] == "timed_bless" ? 1 : value,0,-1,(Avatar.vowControlKind(String(step[8])) || step[8] == "shield" && Avatar.ratioDamage104()) ? avatar : null);
             }
             else if(kind == "push") unit.addBuff("push",1,Number(step[10]));
             else if(kind == "move")
@@ -2351,7 +2351,7 @@ package com.meng52.game.module.skill
                   if(captainRow && captainRow.sixStarLaneStun105 && _loc14_==2)
                   {
                      for each(var stunned105:Avatar in _loc26_.getAliveList(avatar.otherTeam))
-                        if(stunned105.line==avatar.line && avatar.hostileEffectLands(stunned105)) stunned105.addBuff("stun",int(_loc20_[3]));
+                        if(stunned105.line==avatar.line && avatar.hostileEffectLands(stunned105,null,"stun")) stunned105.addBuff("stun",int(_loc20_[3]),0,0,-1,avatar);
                      break;
                   }
                   _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
@@ -2611,7 +2611,8 @@ package com.meng52.game.module.skill
                   if(_loc3_.length > 0 && captainRow && captainRow.sixStarExactHeal105 && _loc20_.length==4)
                   {
                      var exactHeal105:int=int(avatar.getDamage()*Number(_loc20_[1])+avatar.getHpMax()*Number(_loc20_[2]));
-                     for(var patientIndex105:int=0;patientIndex105<Math.min(2,_loc3_.length);++patientIndex105)
+                     var patientCount107:int=getActionAoeIndex(_loc14_,_loc7_,_loc3_)+1;
+                     for(var patientIndex105:int=0;patientIndex105<patientCount107;++patientIndex105)
                         _loc3_[patientIndex105].injured(exactHeal105,1,DisplayTools.getAttrs(String(_loc20_[3])),4,avatar,false,avatar);
                   }
                   else if(_loc3_.length > 0)

@@ -136,7 +136,7 @@ def apply_hero_calibration_104(document):
             p=private_skill(cfg,h,13);p['skill'][0][2]=.7
             set_text(p,'受到治疗时，对本路全体敌人造成真实伤害，数值为有效治疗量的{rank:0:1}与溢出治疗量的70%。敌人可以闪避这次伤害。')
         elif family=='A_1212':
-            replace_sequence(cfg,h,13,sequence('粽香回甘','治疗友军后，为本路友军提供{rank:0:5}攻击力护盾，持续2回合，并净化1回合。',[
+            replace_sequence(cfg,h,13,sequence('粽香回甘','自身有效治疗其他友军，或自己的粽子有效治疗其他友方英雄时，为本路友军提供{rank:0:5}攻击力护盾2回合并净化。每回合合计最多触发1次。',[
                 effect('buff','ally_radius',1.2,radius=9999,buff='shield',duration=2),
                 effect('buff','ally_radius',radius=9999,buff='purify',duration=1)],event='heal_done',minAmount=1,relation='ally'))
         elif family=='A_1217':
@@ -167,7 +167,7 @@ def apply_hero_calibration_104(document):
             # Two incoming attacks build rage; existing boomerang weakness
             # keeps Gnar alive until his defensive crowd-control payoff.
             h['pl'] += [None]*max(0,14-len(h['pl']))
-            replace_sequence(cfg,h,13,sequence('狂怒迸发','每受到2次敌人攻击，对本路敌人造成{rank:0:5}攻击力物理伤害并眩晕1回合；自身获得50%双抗2回合。',[
+            replace_sequence(cfg,h,13,sequence('狂怒迸发','就绪后每受到2次敌方伤害（含护盾承伤），对本路敌人造成{rank:0:5}攻击力物理伤害并眩晕1回合，自身获得50%双抗2回合。',[
                 effect('damage','lane_all',1.8,radius=9999,damageType='physical'),
                 effect('buff','lane_all',radius=9999,buff='stun',duration=1),
                 effect('buff',buff='steel',amount=.5,duration=2)],event='damage_taken',everyEvents=2,relation='enemy',minAmount=1,cooldown=2))

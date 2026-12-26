@@ -418,6 +418,8 @@ class ReferenceBattle:
         if is_shield and ratio_enabled(self._combat_rules):
             value = to_int(value * self._precision_recovery(shield_source or unit))
         value = amplify_shield(shield_source,"shield" if is_shield else kind,value)
+        if is_shield and '_vow_recovery' in unit:
+            value = to_int(value * unit['_vow_recovery'])
         if is_shield and shield_source is not None:
             from champion_kaisa_battle import shield_factor
             factor = shield_factor(self, shield_source)
@@ -846,17 +848,23 @@ class ReferenceBattle:
             return multiplier * attacker.get("critDamageMultiplier104", 1) * aura
         return 1
 
-    def _hostile_effect_lands(self, source, target):
+    def _hostile_effect_lands(self, source, target, status_kind=None):
         if source['hp'] <= 0 or target['hp'] <= 0:
             return False
+        # A protected control rolls on the knight when the status is delivered.
+        # Do not spend the original target's dodge or roll twice.
+        if status_kind and getattr(self, '_vow_knights', None):
+            from corporate_mundo_battle import CC_KINDS
+            if status_kind in CC_KINDS and self.garen_interceptor(target, source) is not None:
+                return True
         return (self._team_number(source) == self._team_number(target) or not self._attack
                 or bool(self._roll_attack(source, target, no_crit=True)))
 
-    def _status_action_lands(self, source, target, coefficient, damage_type):
+    def _status_action_lands(self, source, target, coefficient, damage_type, status_kind=None):
         if coefficient and damage_type:
             self._native_damage(source, target, coefficient, damage_type)
             return True
-        return self._hostile_effect_lands(source, target)
+        return self._hostile_effect_lands(source, target, status_kind)
 
     def _crit_damage_rate(self, unit):
         return 1
@@ -905,6 +913,11 @@ class ReferenceBattle:
                  fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
         before=int(target.get('hp',0));shield_before=self._buff_value(target,'shield');had_shield=shield_before>0
         revived_before = target.get('_equip_revived',False)
+        gnar_shield = had_shield and target.get('aid') == 'A_1123_6' and source is not None
+        if gnar_shield:
+            if receipt is None:
+                receipt = {}
+            receipt['shield_absorbed'] = 0
         result = self._injured_base(target, amount, damage_type, source, dot_kind, receipt=receipt,
                                     fixed_recovery=fixed_recovery, derived=derived, is_crit=is_crit,
                                     ignore_toughness=ignore_toughness)
@@ -922,6 +935,10 @@ class ReferenceBattle:
             if actual:
                 self._emit_mod_event(target,'damage_taken',source,target,actual)
                 self._emit_mod_event(source,'damage_dealt',source,target,actual)
+            elif gnar_shield and receipt['shield_absorbed'] > 0 and not self._buff(target, 'camille_wild'):
+                # Count a shield-only hit once for Gnar, without reporting HP damage to other effects.
+                from battle_mod_events import emit
+                emit(self, target, 'damage_taken', source, target, receipt['shield_absorbed'])
             if damage_type in (1,2,3) and source is not None:
                 self._emit_mod_event(source,'hit',source,target,actual)
             if shield_broke:
@@ -951,6 +968,8 @@ class ReferenceBattle:
             if not fixed_recovery and getattr(self, "_equip_origin", None) != "relic_lifesteal":
                 amount = to_int(amount * self._precision_recovery(healer))
             amount = amplify_healing(healer,amount)
+            if '_vow_recovery' in target:
+                amount = to_int(amount * target['_vow_recovery'])
             amount = _to_int(amount * (1 + self._book_bonus(healer, 'healing')))
             if self._has_manual_dot_kind(target, "burn"):
                 amount = _to_int(amount * .6)
@@ -970,6 +989,15 @@ class ReferenceBattle:
             if was_alive and amount > 0:
                 self._emit_mod_event(target, 'healed', healer, target, healed, overheal)
                 self._emit_mod_event(healer, 'heal_done', healer, target, healed, overheal)
+                if (healed and healer.get('aid') == 'A_2904100_5' and self._get_type(target) == 1
+                        and not target.get('summon_owner_token') and healer.get('summon_owner_token') is not None):
+                    allies = self.a if self._team_number(healer) == 1 else self.b
+                    owner = next((u for u in allies if u.get('_owner_token') == healer['summon_owner_token']
+                                  and u.get('aid') == 'A_1212_6'), None)
+                    if owner is not None and not self._buff(owner, 'camille_wild'):
+                        # Share the owner's passive gate, not a second heal or relic event.
+                        from battle_mod_events import emit
+                        emit(self, owner, 'heal_done', owner, target, healed, overheal)
                 self._on_healing_received(target, amount, overheal)
             return -healed
         if int(damage_type) in (0, 5) or amount <= 0:
@@ -990,7 +1018,8 @@ class ReferenceBattle:
             amount = to_int(amount / opposed_power(tough - critical))
         if dot_kind:
             amount = _to_int(amount * (1 + self._talent(target, 16)))
-        if not derived_relic:
+        shared = receipt is not None and 'vow_share' in receipt
+        if not derived_relic and not shared:
             if self._has_manual_dot_kind(target,'poison'):
                 amount = _to_int(amount * 1.2)
             from champion_rakan_battle import incoming_damage as rakan_incoming_damage
@@ -998,7 +1027,12 @@ class ReferenceBattle:
             from champion_kaisa_battle import incoming_damage
             amount = incoming_damage(self, target, amount, damage_type, source, derived=derived)
             amount = self._damage_modifiers_104(target, amount, damage_type, source)
-        amount = modify_damage(self,source,target,amount,damage_type,dot_kind,is_crit,derived)
+        if shared:
+            amount = receipt['vow_share']
+        else:
+            amount = modify_damage(self,source,target,amount,damage_type,dot_kind,is_crit,derived)
+        if getattr(self, '_vow_knights', None):
+            amount = self.garen_damage(target, amount, source, transferred=shared)
         if receipt is not None:receipt['settled']=amount
         absorbed = 0
         shields = [(k,v) for k,v in target.get('_buffs',{}).items() if v.type == 'shield']
@@ -1193,6 +1227,11 @@ class ReferenceBattle:
             return alive[:int(priority)]
         if policy == 'ally_self':
             return [attacker] if any(u is attacker for u in alive) else []
+        if policy == 'ally_lane_lowest_hp_ratio_any' and attacker.get('aid') == 'A_2904100_5':
+            # A dumpling heals up to two nearby patients, not just the nearest unit (itself).
+            patients = self._find_aim_list(attacker, alive, self._get_cast_range(attacker, skill), pl[5] == 0)
+            patients.sort(key=lambda u: (u['hp']/max(1, u['hp_max']), u['hp'], u['pos'], u['aid']))
+            return patients[:self._policy_max_targets(skill, index, 2)]
         if policy == 'ally_lane_lowest_hp_ratio_n' and self._six_star_setting(skill,'ExactHeal'):
             lane = sorted((u for u in alive if u['line']==attacker['line']),
                           key=lambda u:u['hp']/max(1,u['hp_max']))
@@ -2030,8 +2069,8 @@ class ReferenceBattle:
         else:
             targets = self._skill_targets(attacker, enemies, pl)
         for target in targets:
-            if self._status_action_lands(attacker, target, action[1], action[2]):
-                self._add_buff(target, "stun", int(action[3]), 0)
+            if self._status_action_lands(attacker, target, action[1], action[2], "stun"):
+                self._add_buff(target, "stun", int(action[3]), 0, source=attacker)
         if targets:
             context["targets"][index] = targets[0]
 
@@ -2043,8 +2082,8 @@ class ReferenceBattle:
             rounds = int(action[3])
             if self._condition_matches(str(action[4]), target, context, skill, index):
                 rounds += int(action[5])
-            if self._status_action_lands(attacker, target, action[1], action[2]):
-                self._add_buff(target, "stun", rounds, 0)
+            if self._status_action_lands(attacker, target, action[1], action[2], "stun"):
+                self._add_buff(target, "stun", rounds, 0, source=attacker)
         context["kills"][index] = self._kill_record(
             [u for u in enemies if int(u.get("hp", 0)) > 0])
 
@@ -2058,8 +2097,8 @@ class ReferenceBattle:
         else:
             targets = self._six_locked_targets(context,self._skill_targets(attacker,enemies,pl))
         for target in targets:
-            if self._status_action_lands(attacker, target, action[1], action[2]):
-                self._add_buff(target, "silence", int(action[3]), 0)
+            if self._status_action_lands(attacker, target, action[1], action[2], "silence"):
+                self._add_buff(target, "silence", int(action[3]), 0, source=attacker)
         if targets:
             context["targets"][index] = targets[0]
 

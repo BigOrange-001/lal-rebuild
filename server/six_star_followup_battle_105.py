@@ -11,7 +11,7 @@ def percent_debuff(ratio):
 
 FOLLOWUP_ACTIONS = frozenset((
     'six_irelia_c', 'six_lee_c', 'six_fiora_n', 'six_fiora_c',
-    'six_nami_n', 'six_morgana_n', 'six_morgana_c',
+    'six_nami_n', 'six_nami_c', 'six_sona_c', 'six_morgana_n', 'six_morgana_c',
 ))
 
 
@@ -33,13 +33,19 @@ class SixStarFollowupBattle:
 
     def six_followup_execute(self, owner, kind, skill):
         action = skill['skills'][0]
-        if kind == 'six_nami_n':
-            target = max(self.six_followup_allies(owner,True),key=self._get_damage,default=None)
-            if target is None:
-                return False
-            self.state(target)['six_nami_bless'] = dict(source=owner, left=3, ratio=action[5],
-                                                       weak=action[6], debuff=False)
-            self._injured(target,int(self._get_damage(owner)*action[4]),4,source=owner)
+        if kind in ('six_nami_n', 'six_nami_c'):
+            if kind == 'six_nami_n':
+                target = max(self.six_followup_allies(owner, True), key=self._get_damage, default=None)
+                if target is None:
+                    return False
+                targets = [target]
+            else:
+                targets = [u for u in self.ranged_roster(owner) if u['hp'] > 0]
+            heal = int(self._get_damage(owner)*action[4])
+            for ally in targets:
+                self.state(ally)['six_nami_bless'] = dict(source=owner, left=3, ratio=action[5],
+                                                          weak=action[6], debuff=False)
+                self._injured(ally, heal, 4, source=owner)
             return True
 
         foes = self.six_star_lane(owner,abs(skill['pl'][2]),front=kind!='six_lee_c')
@@ -49,6 +55,16 @@ class SixStarFollowupBattle:
         hit = self.six_followup_hit
         state = self.state(owner)
         attack = self._context(owner)
+        if kind == 'six_sona_c':
+            for foe in foes:
+                self.ranged_status(owner, foe, 'weak', 3, action[5])
+            for foe in foes:
+                self.ranged_status(owner, foe, 'stun', 1)
+            for foe in foes:
+                hit(owner, foe, action[4], 2)
+            for ally in self.six_followup_allies(owner):
+                self._add_buff(ally, 'critup', 2, action[6], source=owner)
+            return True
         if kind == 'six_irelia_c':
             origin=target['pos']
             group=[u for u in foes if abs(u['pos']-origin)<=700]
@@ -197,11 +213,15 @@ class SixStarFollowupBattle:
     def six_followup_direct_hit(self, owner, target, ctx, taken):
         if not ctx or taken<=0 or ctx.get('six_derived') or ctx['kind'] not in ('active','basic') or ctx.get('six_slot')=='skillB':
             return
-        if self.six_star_row(ctx.get('skill')).get('sixStarNamiWave105') and self.hero(target) and target['hp']>0:
-            # Hero-specific slow: outside purify's generic debuff list.
-            if not self._status_immune(target):
-                state=self.state(target)
-                state['six_nami_slow']=dict(until=state['serial']+2,debuff=True)
+        # Carry one Pix charge on the entire cast, including later targets and hits.
+        if ctx['kind'] == 'active' and self._team_number(owner) != self._team_number(target):
+            marked = ctx.get('pix_targets')
+            if marked is None and self.state(owner).pop('pix_silence', None):
+                marked = ctx['pix_targets'] = set()
+            if marked is not None and id(target) not in marked:
+                marked.add(id(target))
+                if target['hp'] > 0:
+                    self.control(owner, target, 'silence', 1)
         aura=ctx.get('six_nami_ticket')
         if aura is None:
             aura=self.state(owner).get('six_nami_bless')
@@ -219,7 +239,7 @@ class SixStarFollowupBattle:
             ctx.pop('six_derived',None)
 
     def six_followup_speed(self, unit):
-        effect=.5 if self.state(unit).get('six_nami_slow') else 1
+        effect=1
         for ally in self.six_followup_allies(unit,True):
             passive=self.six_followup_passive(ally,'nami')
             if passive:

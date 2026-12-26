@@ -121,6 +121,9 @@ def _scale_skill(source, factor, *, passive=False):
         if action[0] in ('heal_ap', 'heal_max_hp'):
             extras.append((1,))
         for path in set(damage + defense + extras):
+            # Wild Growth adds a fixed 30% layer. Only its healing and impact scale with the bond.
+            if action[:2] == ['manual_ability', 'six_ranged_lulu_c'] and path == (4,):
+                continue
             before = _get(action,path)
             changes.setdefault(_pct(before),set()).add(_pct(before*factor))
             _set(action, path, before * factor)

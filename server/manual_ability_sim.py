@@ -44,6 +44,8 @@ import winter_skin_battle_106 as winter
 
 class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattle, SixStarFtcBattle, DemonTryndBattleMixin, SixStarBattleMixin,
                           YasuoBattleMixin, KaisaBattleMixin, ReferenceBattle):
+    _vow_knights = ()
+
     def __init__(self, *args, trace_abilities=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.ability_contexts=[]
@@ -57,7 +59,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             for unit in roster:
                 # Combat-only Kai'Sa counters never survive a fresh battle.
                 for key in tuple(unit):
-                    if key.startswith(('_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_', '_mundo_', '_voli_', '_rakan_')):unit.pop(key,None)
+                    if key.startswith(('_vow_', '_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_', '_mundo_', '_voli_', '_rakan_')):unit.pop(key,None)
                 for key in tuple(unit.get('_buffs',{})):
                     if key.startswith(('yasuoShield104_', rakan.SHIELD_PREFIX)):unit['_buffs'].pop(key,None)
                 unit['_team']=roster
@@ -74,6 +76,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 unit['_dec_entry'] = self._summon_panel_snapshot(unit)
                 unit['_dec_entry'].update({k: deepcopy(unit[k]) for k in
                     december.BUILD_FIELDS if k in unit})
+        self._vow_knights = [u for u in self.a + self.b if self.rework_kind(u) == 1201]
         self.six_ftb_battle_start()
         self.ranged_opening()
         for unit in self.a + self.b:
@@ -240,6 +243,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def control(self, owner, target, kind, duration, value=0):
         if not target or target.get('hp',0)<=0:return
+        if kind in mundo.CC_KINDS:
+            target = self.garen_control_target(target, owner, kind)
+            if target is None:return
         if mundo.intercept_control(self, target, kind):return
         if voli.intercept_control(self, target, kind):return
         if self.six_batch_kayle_immune(target, kind):return
@@ -248,7 +254,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             if self._buff(target,'purify'):
                 self._remove_buff(target,'purify',consume=True);return
             self.state(target)['root']=dict(until=self.state(target)['serial']+duration,debuff=True)
-        self._add_buff(target,kind,duration,value)
+        self._add_buff(target,kind,duration,value,vow_checked=True)
 
     def dash(self, owner, target, enemy_side=False):
         if not target or target.get('hp',0)<=0 or self.state(owner).get('root'):return False
@@ -877,7 +883,11 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                         self.hit(owner,target,float(policy[1]),3)
         finally:state.update(cat_busy=False,cat_pending=0)
 
-    def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1):
+    def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1, *, vow_checked=False):
+        if not vow_checked and kind in mundo.CC_KINDS and self._vow_knights:
+            caster = source or (self._context() or {}).get('owner')
+            unit = self.garen_control_target(unit, caster, kind)
+            if unit is None:return
         if self.state(unit).get('fta_trynd_undying') and kind=='stun': return
         if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
         if mundo.intercept_control(self, unit, kind):return
@@ -1039,8 +1049,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             amount *= 1.3
         # Relic white damage bypasses native modifiers, but its settled damage
         # still reaches the regular bookkeeping and post-hit reactions below.
-        guards = []
-        if not relic_hit:
+        if not relic_hit and not (receipt and 'vow_share' in receipt):
             if (source and self._team_number(source)!=self._team_number(target) and damage_type in (1,2,3,6,7,8)
                     and self._buff(target,'curse') and (ctx or {}).get('baron_captain')):
                 amount *= 2
@@ -1059,7 +1068,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             amount = self.six_ftc_incoming(target, amount, damage_type)
             amount = self.ranged_incoming(target, amount, damage_type, source, dot_kind)
             amount = voli.incoming_damage(self, target, amount, damage_type, dot_kind)
-            amount = self.rework_incoming(target, amount, damage_type, source, dot_kind, guards)
+            amount = self.rework_incoming(target, amount, damage_type, source, dot_kind)
         before=target.get('hp',0);shield_before=self._buff_value(target,'shield')
         source_can_trigger = source is not None and not self._buff(source, 'camille_wild')
         sustain = source_can_trigger and damage_type in (1, 2, 3, 6, 7, 8) and self.six_reaction_passive(source, 'mf')
@@ -1105,10 +1114,6 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if before>0 and target.get('hp',0)<=0 and source_can_trigger and self._team_number(source)!=self._team_number(target):
             self.queue_cat_skin_kill(source)
             if source['aid']=='A_1217_6' or self.hero(target):self.queue_santa_kill(source)
-        for guard in guards:
-            if guard['hp'] > 0:
-                health, attack = guard['skillB']['skills'][0][4:]
-                self.ranged_shield(guard, target, health*guard['hp_max'] + attack*self._get_damage(guard))
         if lost:
             rakan.after_damage(self, target, before)
         return dealt
@@ -1199,7 +1204,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def _basic_attack(self, attacker, target, *, focus=False, lucian_second=False):
         if (attacker['aid'] == baobao.BOMB or attacker.get('_iron_mushroom') or self.state(attacker).get('empyrean_channel') or
-                self.state(attacker).get('fiddle_drain') or self.state(attacker).get('ranged_disarm')):
+                self.state(attacker).get('fiddle_drain') or self.state(attacker).get('janna_channel') or self.state(attacker).get('ranged_disarm')):
             return
         if self._buff(attacker, 'camille_wild'):
             with self.context(attacker, 'basic'):
@@ -1305,7 +1310,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return result
 
     def _check_move(self, unit, forward, distance=0, forced=False):
-        if not forced and self.state(unit).get('empyrean_channel'):
+        if not forced and (self.state(unit).get('empyrean_channel') or self.state(unit).get('janna_channel')):
             return False
         if unit.get("aid") == "A_1218_6" and not forced:return False
         if unit.get("_six_star_turret") or forced and self.state(unit).get("channel"):return False
@@ -1329,7 +1334,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return result
 
     def _reline(self, unit, line, pos=None, offset=None, forced=False, *, through_front=False):
-        if not forced and self.state(unit).get('empyrean_channel'):
+        if not forced and (self.state(unit).get('empyrean_channel') or self.state(unit).get('janna_channel')):
             return False
         if unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
             return False

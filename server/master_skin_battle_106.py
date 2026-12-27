@@ -15,8 +15,11 @@ class MasterSkinKits:
         if holder is None or not owner.get('skillB'):
             return
         values = self.master_skin_values(owner['skillB'])
-        self.promoted_hero_hit(owner, target, values.get('hit', 0)*factor)
-        self.ranged_heal(owner, holder, self._get_damage(owner)*values.get('heal', 0)*factor)
+        if owner.get('battle_form') != 'spec2':
+            power = 4.5 if owner.get('battle_form') == 'spec1' and factor == 1 else values.get('hit',0)*factor
+            self.promoted_hero_hit(owner,target,power)
+        elif holder is not owner: factor = 1
+        self.ranged_heal(owner,holder,self._get_damage(owner)*values.get('heal',0)*factor)
         state['master_goal_until'] = state['serial']+2
 
     def master_skin_cast(self, owner, skill, family, slot):
@@ -45,11 +48,13 @@ class MasterSkinKits:
                         self._add_buff(ally,'purify',1)
         elif family == 1213:
             if slot == 0:
-                self._add_buff(owner,'shield',1,self._get_damage(owner)*values['shield'],source=owner)
+                if owner.get('battle_form')!='spec1': self._add_buff(owner,'shield',1,self._get_damage(owner)*values['shield'],source=owner)
                 self.ranged_hit(owner,primary,values['hit'])
                 holder = state.get('master_football_host')
                 if holder is None or holder['hp'] <= 0 or holder['line'] != owner['line']:
-                    state['master_football_host'] = self.ranged_high(self.ranged_allies(owner,exclude=True)) or owner
+                    friends = self.ranged_allies(owner,exclude=True)
+                    state['master_football_host'] = (self.ranged_low([u for u in friends if self.hero(u)])
+                        if owner.get('battle_form')=='spec2' else self.ranged_high(friends)) or owner
                 elif holder is owner:
                     self.master_ball_return(owner,primary,.5)
             else:
@@ -85,12 +90,12 @@ class MasterSkinKits:
                         self.ranged_status(owner,enemy,'stun',1)
                         if self._buff(enemy,'stun'):
                             self.mark(owner,enemy,'master_airborne',1)
-                if passive:
+                if passive and owner.get('battle_form')!='spec1':
                     self.ranged_shield(owner,owner,self._get_damage(owner)*passive['shield'])
                     state['master_wind_shield'] = self._buff(owner,'shield')
             else:
                 self.ranged_hit(owner,primary,values['hit'],1)
-                state['master_wind'] = state.get('master_wind',0)+1
+                state['master_wind'] = 2 if owner.get('battle_form')=='spec1' else state.get('master_wind',0)+1
         return True
 
     def master_skin_event(self, owner, event, target):
@@ -135,7 +140,7 @@ class MasterSkinKits:
             self._remove_buff(target,'shield')
             if passive_effect(target) == 'skin2_1219_2':
                 state['master_wind'] = min(2,state.get('master_wind',0)+1)
-                self.promoted_hero_hit(target,source,1.50,1)
+                self.promoted_hero_hit(target,source,6.50 if target.get('battle_form')=='spec2' else 1.50,1)
             return 0
         for ally in self.ranged_allies(target,exclude=True):
             ally_state = self.state(ally)

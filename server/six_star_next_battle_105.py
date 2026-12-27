@@ -240,12 +240,13 @@ class SixStarNextBattle:
         if state.get('next_dragon'):
             return
         state['next_rage'] = state.get('next_rage', 0)+5
-        if state['next_rage'] >= 100:
+        if state['next_rage'] >= (150 if owner.get('battle_form')=='spec2' else 100):
             state['next_dragon'] = True
             self._remove_all_debuff(owner)
-            owner['hp_max'] *= 2
+            owner['hp_max'] = int(owner['hp_max']*(1.45 if owner.get('battle_form')=='spec1' else 2))
             owner['hp'] = owner['hp_max']
             for key, factor in (('ap', 1.6), ('de_ph', 1.5), ('de_ma', 1.5)):
+                if key != 'ap' and owner.get('battle_form')=='spec1': continue
                 owner[key] = int(owner[key]*factor)
 
     def six_next_spawn_mirror(self, owner, dodger, passive):

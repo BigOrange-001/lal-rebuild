@@ -1895,6 +1895,8 @@ class ReferenceBattle:
             elif self._six_star_setting(skill,'IreliaDash'):
                 side=self._team_number(attacker)
                 chosen=min(legal,key=lambda u: -u['pos'] if side==1 else u['pos'])
+                if attacker.get('battle_form') == 'spec1':
+                    chosen=min((u for u in legal if self.hero(u)),key=lambda u:u['hp']/u['hp_max'],default=chosen)
             else:
                 chosen=min(legal,key=lambda u:abs(u['pos']-attacker['pos']))
             context['six_followup_target']=chosen
@@ -1904,7 +1906,7 @@ class ReferenceBattle:
                           and 0<=(u['pos']-attacker['pos'])*direction<=actions[0][3]]
             if not candidates:
                 return False
-            context['six_axe_targets'] = sorted(candidates,key=lambda u:abs(u['pos']-attacker['pos']))[:3]
+            context['six_axe_targets'] = sorted(candidates,key=lambda u:abs(u['pos']-attacker['pos']))[:1 if attacker.get('battle_form')=='spec1' else 3]
             context['six_axe_missing'] = attacker['hp_max']-attacker['hp']
         if self._six_star_setting(skill, 'Advance'):
             edge = 0 if self._team_number(attacker)==1 else self._LINE_POS
@@ -2513,6 +2515,12 @@ class ReferenceBattle:
             return
         amount = _to_int(int(attacker.get("hp_max", 0)) * ratio)
         self._add_buff(attacker, "shield", rounds, amount, source=attacker if ratio_enabled(self._combat_rules) else None)
+        if skill_effect(skill) == 'jax_counter' and attacker.get('battle_form') in ('spec1','spec2'):
+            shield = self._buff(attacker,'shield')
+            victim = context["targets"].get(source_index)
+            if attacker['battle_form']=='spec2' and shield and victim:
+                attacker['_jax_followup_b'] = (shield, victim, coefficient, damage_type)
+            return
         victim = context["targets"].get(source_index)
         if victim is None or int(victim.get("hp", 0)) <= 0:
             return
@@ -3148,6 +3156,9 @@ class ReferenceBattle:
             return
         kind = str(action[1])
         ap_tick = float(action[2]) * self._get_damage(attacker) if isinstance(action[2], (int, float)) else 0
+        if (len(action)>6 and action[6]=='A1054-N-burn' and attacker.get('battle_form')=='spec2'
+                and self.state(attacker).get('next_dragon')):
+            ap_tick = 4.5*self._get_damage(attacker)
         fraction = float(action[3]) if isinstance(action[3], (int, float)) else 0.0
         rounds = _to_int(action[4])
         if len(action) >= 8:

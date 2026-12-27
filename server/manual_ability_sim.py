@@ -71,6 +71,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 mundo.init_unit(self, unit)
                 voli.init_unit(self, unit)
                 if self.yasuo_passive(unit):unit['_yasuo_crit_bonus']=self._get_crit(unit)
+                if passive_effect(unit)=='six_next_shyvana_p' and unit.get('battle_form')=='spec1':
+                    self.state(unit)['next_rage']=60
         # Capture entry stats before opening effects, even if Death's Children
         # is equipped later. The client takes the same snapshot in goFight.
         from copy import deepcopy
@@ -1022,6 +1024,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 self.six_batch_vayne_event(owner, event, target)
             if event == 'crit' and self.six_batch_passive(owner, 'yasuo'):
                 self._tick_slot_cd(owner, '_skill_cd_b')
+            if owner.get('battle_form')=='spec2': self._tick_slot_cd(owner, '_skill_cd_b')
             if event == 'kill':self.six_star_extend_yi(owner)
             self.six_next_event(owner,event,target)
             self.six_star_event(owner,event,target,amount,overheal)
@@ -1104,7 +1107,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         state = self.state(target)
         if (not dot_kind and ctx and ctx['kind'] in ('active','passive') and passive_effect(source) == 'evelynn_poison'
                 and source.get('skillB') and damage_type in (1,2,3) and self._has_manual_dot_kind(target,'poison')):
-            amount *= 1.3
+            amount *= 1.6 if source.get('battle_form') == 'spec1' else 1.3
         # Relic white damage bypasses native modifiers, but its settled damage
         # still reaches the regular bookkeeping and post-hit reactions below.
         if not relic_hit and not (receipt and 'vow_share' in receipt):
@@ -1247,7 +1250,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self.six_star_extra_damage(attacker,target,ctx,raw,share,crit,sign_a,sign_b)
         self._ability_last_hit=True
         if crit>1:
-            if passive_effect(attacker) == 'six_kennen_p' and ctx and ctx.get('six_slot') == 'skillB':
+            if passive_effect(attacker) == 'six_kennen_p' and attacker.get('battle_form') != 'spec1' and ctx and ctx.get('six_slot') == 'skillB':
                 stunned = self._buff(target, 'stun')
                 if stunned:
                     stunned.round += 1
@@ -1516,7 +1519,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if result and slot=='skill':
             attacker['_ability_normal_cast']=True
             state=self.state(attacker)
-            if attacker['hp']>0 and state.get('next_dragon') and not state.get('next_dragon_recast'):
+            if attacker['hp']>0 and state.get('next_dragon') and attacker.get('battle_form') != 'spec1' and not state.get('next_dragon_recast'):
                 state['next_dragon_recast']=True
                 try:self._apply_native_skill(attacker,self.opponents(attacker),'skill')
                 finally:state.pop('next_dragon_recast',None)
@@ -1649,6 +1652,17 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
         attacker['_team']=sides[side]
         self._resolve_pending_strike(attacker)
+        pending = attacker.pop('_jax_followup_b', None)
+        if pending and attacker['hp'] > 0 and pending[0] is self._buff(attacker, 'shield'):
+            shield, victim, damage, kind = pending
+            if (shield.value > 0 and victim['hp'] > 0 and victim['line'] == attacker['line']
+                    and abs(victim['pos']-attacker['pos']) <= 600):
+                with self.context(attacker,'response'):
+                    for enemy in self.ranged_foes(attacker,victim,300):
+                        self._add_buff(enemy,'stun',1)
+                        self._native_damage(attacker,enemy,damage,kind)
+                if attacker['hp']>0:
+                    self._injured(attacker,int(.3*attacker['hp_max']),4,source=attacker)
         if attacker['hp']<=0:return True
         enemies=self.opponents(attacker)
         if not enemies:return False

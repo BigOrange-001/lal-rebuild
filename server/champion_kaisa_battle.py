@@ -183,7 +183,7 @@ def detonate_beacon(battle, owner, target, p_action=None):
     foes = battle.b if team_num == 1 else battle.a
     heal_amt = to_int(owner['hp_max'] * heal_hp + battle._get_damage(owner) * heal_ap)
     for ally in list(roster):
-        if ally.get('hp', 0) > 0 and ally.get('line') == target.get('line'):
+        if owner.get('battle_form')!='spec2' and ally.get('hp', 0) > 0 and ally.get('line') == target.get('line'):
             battle._injured(ally, heal_amt, 4, source=owner)
     if target.get('hp', 0) > 0:
         already_cc = battle._buff(target, 'stun') is not None or battle._buff(target, 'camille_wild') is not None
@@ -346,7 +346,7 @@ def execute(battle, owner, ability, action):
         battle._add_buff(owner, 'shield', int(duration), sh_val, source=owner)
 
         lane_foes = [u for u in foes if u.get('line') == owner.get('line') and u.get('hp', 0) > 0]
-        if lane_foes:
+        if lane_foes and owner.get('battle_form')!='spec1':
             front = max(lane_foes, key=lambda u: u['pos'] * toward_owner)
             if not battle._rooted(owner):
                 dest = max(0, min(battle._LINE_POS, front['pos'] + toward_owner * int(stand_dist)))
@@ -361,7 +361,7 @@ def execute(battle, owner, ability, action):
             for victim in victims:
                 if owner.get('hp', 0) > 0 and victim.get('hp', 0) > 0:
                     hit = _hit(battle, owner, victim, float(phys_atk), 1)
-                    if victim.get('hp', 0) > 0 and push_dist > 0 and not battle._buff(victim, 'purify'):
+                    if owner.get('battle_form')!='spec2' and victim.get('hp', 0) > 0 and push_dist > 0 and not battle._buff(victim, 'purify'):
                         battle._check_move(victim, False, int(push_dist), forced=True)
                     if hit:
                         detonate_beacon(battle, owner, victim)

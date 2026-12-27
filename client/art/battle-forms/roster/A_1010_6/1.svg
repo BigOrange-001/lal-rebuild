@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="-10 -10 120 120">
+  <title>卡特琳娜 · 飞刃点杀 · 紫匕首</title>
+  <defs>
+    <linearGradient id="gem" x1=".35" y1=".08" x2=".65" y2=".94"><stop stop-color="#ffb1f7"/><stop offset=".34" stop-color="#ab4dff"/><stop offset=".65" stop-color="#5a0cd3"/><stop offset=".91" stop-color="#ab4dff"/><stop offset="1" stop-color="#ffb1f7"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1=".7" x2=".72" y2=".1"><stop stop-color="#ab4dff"/><stop offset=".3" stop-color="#ffb1f7"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <linearGradient id="gold" x1=".3" y1="0" x2=".7" y2="1"><stop stop-color="#ffffc1"/><stop offset=".4" stop-color="#ffcc41"/><stop offset=".8" stop-color="#dc630d"/><stop offset="1" stop-color="#fff29e"/></linearGradient>
+    <radialGradient id="sky"><stop stop-color="#ffb1f7"/><stop offset=".3" stop-color="#ab4dff"/><stop offset=".62" stop-color="#421379"/><stop offset="1" stop-color="#100b25"/></radialGradient>
+    <clipPath id="badge"><rect width="100" height="100" rx="6"/></clipPath>
+  </defs>
+  <g clip-path="url(#badge)" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="100" height="100" fill="url(#sky)"/>
+    <g opacity=".58" transform="rotate(126 50 50)"><path d="M-20 94L35 47 -22 71 52 28 110 -15 66 38 129 5 61 59 113 30 25 108 36 66Z" fill="#ab4dff" stroke="none" stroke-width="3"/><path d="M-5 60L38 38 14 55ZM70 41L116 3 92 31ZM13 100L42 68 31 91ZM71 62L119 37 110 49Z" fill="#fffef0" stroke="none" stroke-width="0"/><path d="M13 75A45 45 0 0 1 74 12M82 15A45 45 0 0 1 43 93" fill="none" stroke="#ffb1f7" stroke-width="1"/></g>
+    <g transform="translate(50 50) rotate(0) scale(0.97) translate(-50 -50)"><g transform="translate(50 50) rotate(39) scale(1.1) translate(-50 -50)"><path d="M50 8L64 47 50 60 36 47Z" fill="url(#gem)" stroke="#140e29" stroke-width="3"/><path d="M50 12L50 56 38 47Z" fill="url(#edge)" stroke="none" stroke-width="3"/><path d="M27 42L50 59 73 42 68 60 56 65 55 82 50 90 45 82 44 65 32 60Z" fill="url(#gold)" stroke="#140e29" stroke-width="3"/><g transform="translate(50 62) rotate(0) scale(0.5625) translate(-50 -50)"><path d="M50 32L64 50 50 68 36 50Z" fill="url(#gold)" stroke="#140e29" stroke-width="3"/><path d="M50 34L50 50 38 50Z" fill="#fffef0" stroke="none" stroke-width="0"/><path d="M50 50L62 50 50 66" fill="#5a0cd3" stroke="none" stroke-width="3"/></g></g></g>
+    <g transform="translate(10 21) rotate(0) scale(0.42857142857142855) translate(-50 -50)"><path d="M50 36L53 47 62 50 53 53 50 64 47 53 38 50 47 47Z" fill="#fffef0" stroke="none" stroke-width="0"/></g><g transform="translate(80 88) rotate(0) scale(0.5714285714285714) translate(-50 -50)"><path d="M50 36L53 47 62 50 53 53 50 64 47 53 38 50 47 47Z" fill="#fffef0" stroke="none" stroke-width="0"/></g><g transform="translate(89 12) rotate(0) scale(0.35714285714285715) translate(-50 -50)"><path d="M50 36L53 47 62 50 53 53 50 64 47 53 38 50 47 47Z" fill="#fffef0" stroke="none" stroke-width="0"/></g>
+    <rect x="1" y="1" width="98" height="98" rx="5" stroke="#5a0cd3" stroke-width="2" fill="none"/>
+  </g>
+</svg>

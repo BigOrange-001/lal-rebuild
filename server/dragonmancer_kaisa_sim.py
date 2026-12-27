@@ -36,8 +36,8 @@ class KaisaBattleMixin:
         if kind=="dragon_kaisa_c":return self.kaisa_hunt(owner)
         lane=owner["line"]
         if not self.kaisa_lane(owner,lane):return False
-        count=3+2*owner.get("_kaisa_casts",0)
-        owner["_kaisa_casts"]=owner.get("_kaisa_casts",0)+1
+        count=6 if owner.get("battle_form")=="spec1" else 3+2*owner.get("_kaisa_casts",0)
+        if owner.get("battle_form")!="spec1": owner["_kaisa_casts"]=owner.get("_kaisa_casts",0)+1
         coefficient=float(skill["skills"][0][4])
         visited=set()
         self._event("kaisa_volley",owner,missiles=count,lane=lane)
@@ -73,6 +73,7 @@ class KaisaBattleMixin:
                          leader_skill=None,_skill_cd=0,range=owner.get("range",600),
                          speed=owner.get("speed",250))
             clone["skill"]=copy.deepcopy(owner.get("skill"))
+            clone["battle_form"]=owner.get("battle_form")
             clone["skillB"]=copy.deepcopy(owner.get("skillB"))
             self.state(clone)
             for recipient in self.a+self.b:
@@ -106,7 +107,7 @@ class KaisaBattleMixin:
         root=owner.get("_kaisa_root",owner)
         key=self.state(root)["index"]
         marks=target.setdefault("_kaisa_plasma",{})
-        marks[key]=marks.get(key,0)+1
+        marks[key]=marks.get(key,0)+(3 if root.get("battle_form")=="spec2" and ctx["kind"]=="basic" else 1)
         self._event("kaisa_plasma",owner,target,stacks=marks[key])
         if marks[key]<5:return
         marks[key]-=5
@@ -115,7 +116,7 @@ class KaisaBattleMixin:
             self._add_buff(target,"curse",1,source=owner)
             # Fixed true damage: full panel, no armor; global scale, toughness,
             # damage reduction, shields and revival apply.
-            raw=_to_int(target["hp_max"]*.2)
+            raw=_to_int(target["hp_max"]*(.30 if root.get("battle_form")=="spec2" else .20))
             with self.context(owner,"passive"):
                 self._event("kaisa_plasma_burst",owner,target,raw=raw)
                 self._fixed_true_damage(owner,target,raw)

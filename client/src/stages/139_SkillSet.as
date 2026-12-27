@@ -1615,7 +1615,7 @@ package com.meng52.game.module.skill
                         var dotTarget:Avatar = _loc3_[dotIndex];
                         if(avatar.hostileEffectLands(dotTarget))
                         {
-                           dotTarget.addManualSkillDot(String(avatar.id) + ":" + manualDotRefreshKey,String(_loc20_[1]),Number(_loc20_[2]) * avatar.getDamage(),Number(_loc20_[3]),int(_loc20_[4]),avatar,manualDotDamageType,_loc20_.length >= 9 && Boolean(_loc20_[7]));
+                           dotTarget.addManualSkillDot(String(avatar.id) + ":" + manualDotRefreshKey,String(_loc20_[1]),(manualDotRefreshKey=="A1054-N-burn" && avatar.formDragonBurnB() ? 4.5 : Number(_loc20_[2])) * avatar.getDamage(),Number(_loc20_[3]),int(_loc20_[4]),avatar,manualDotDamageType,_loc20_.length >= 9 && Boolean(_loc20_[7]));
                            if(!dotContact) dotContact = dotTarget;
                         }
                         dotIndex++;
@@ -2224,7 +2224,7 @@ package com.meng52.game.module.skill
                      if(appliedShield && appliedShield !== priorShield && appliedShield.value > 0)
                      {
                         queueDirectActionEffect(String(_loc20_[_loc20_.length - 1]),avatar);
-                        pendingShieldFollowupTarget = _loc1_;
+                        pendingShieldFollowupTarget = Avatar.skillEffect106(this) == "jax_counter" && avatar.formB(1) ? null : _loc1_;
                         pendingShieldFollowupBuff = appliedShield;
                         pendingShieldFollowupDamage = Number(_loc20_[3]);
                         pendingShieldFollowupEffect = String(_loc20_[_loc20_.length - 1]);
@@ -3757,11 +3757,16 @@ package com.meng52.game.module.skill
          }
          _loc1_ = new Vector.<Avatar>();
          _loc1_.push(pendingShieldFollowupTarget);
+         var formJaxB:Boolean=Avatar.skillEffect106(this) == "jax_counter" && avatar.formB(2);
          if(Avatar.skillEffect106(this) == "jax_counter")
             for each(var closeEnemy:Avatar in GameMap.currentMap.getAliveList(avatar.otherTeam))
                if(closeEnemy.line == pendingShieldFollowupTarget.line && Math.abs(closeEnemy.pos-pendingShieldFollowupTarget.pos) <= 300)
+                  {
                   closeEnemy.addBuff("stun",1);
-         avatar.attackAimList(_loc1_,pendingShieldFollowupDamageType,pendingShieldFollowupDamage,0,pendingShieldFollowupEffect,false,null,GameMapConfig.LINE_POS + 1);
+                  if(formJaxB && closeEnemy!==pendingShieldFollowupTarget) _loc1_.push(closeEnemy);
+               }
+         avatar.attackAimList(_loc1_,pendingShieldFollowupDamageType,pendingShieldFollowupDamage,formJaxB ? _loc1_.length-1 : 0,pendingShieldFollowupEffect,false,null,GameMapConfig.LINE_POS + 1);
+         if(formJaxB && avatar.hp>0) avatar.injured(int(.3*avatar.getHpMax()),1,DisplayTools.getAttrs("FX60_HEAL"),4,avatar,false,avatar);
          if(pendingShieldFollowupTarget.hp > 0 && pendingShieldFollowupWeakPct > 0 && pendingShieldFollowupWeakTurns > 0)
          {
             pendingShieldFollowupTarget.addBuff("weak",pendingShieldFollowupWeakTurns,getPercentDebuffValue(pendingShieldFollowupWeakPct));

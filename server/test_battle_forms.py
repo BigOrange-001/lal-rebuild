@@ -165,6 +165,31 @@ class BattleFormsTest(unittest.TestCase):
                 mark(b, owner, b.b[1])
             basic.assert_called_once_with(b.a[2], b.b[1], focus=True)
 
+    def test_hunt_book_burn_only_counts_the_archers_hit(self):
+        from empyrean_varus_battle import basic
+
+        b, owner = self.battle('hunt')
+        victim = b.b[0]
+        for _ in range(2):
+            mark(b, owner, victim)
+
+        def hit(source, target, *args, **kwargs):
+            target['hp'] -= 100
+            b._ability_last_hit = True
+
+        def assist(source, target, focus):
+            self.assertTrue(focus)
+            self.assertIs(source, b.a[2])
+            target['hp'] -= 500
+
+        with patch.object(b, '_native_damage', side_effect=hit), patch.object(
+                b, '_basic_attack', side_effect=assist), patch.object(
+                b, '_book_bonus', side_effect=lambda unit, key: .25 if key == 'attack_burn' else 0), patch.object(
+                b, '_add_book_burn') as burn:
+            basic(b, owner, victim)
+        self.assertEqual(victim['hp_max'] - victim['hp'], 600)
+        burn.assert_called_once_with(victim, 25, 3, owner)
+
     def test_instant_respects_both_bonds(self):
         b, owner = self.battle('instant')
         owner.update(bonds_104=['varus_darkin_107'], equipment_bonds_104=['E_4024_6'])

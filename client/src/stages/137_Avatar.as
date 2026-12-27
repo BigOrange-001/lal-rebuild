@@ -24424,9 +24424,11 @@ package com.meng52.game.module.avatar
                   var scale:Number=victim===target ? 1 : .5;
                   if(ftHit106(victim,scale,2,"",before*.2*scale))
                   {
+                     // Capture this arrow before the third mark can trigger allied focus.
+                     var dealt:int = Math.max(0,before-victim.hp);
                      empyreanMark(victim);
-                     applyBookAttackEffects(victim,Math.max(0,before-victim.hp));
-                     total+=Math.max(0,before-victim.hp);
+                     applyBookAttackEffects(victim,dealt);
+                     total+=dealt;
                   }
                });
             }

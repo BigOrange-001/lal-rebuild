@@ -100,8 +100,10 @@ def basic(battle, owner, target, focus=False):
             before = victim['hp']
             battle._native_damage(owner, victim, scale, 2, no_crit_raw=before * .2 * scale)
             if battle._ability_last_hit:
+                # The third mark can immediately trigger a separate ally attack.
+                dealt = max(0, before - victim['hp'])
                 mark(battle, owner, victim)
-                battle._book_attack_effects(owner, victim, max(0, before - victim['hp']))
+                battle._book_attack_effects(owner, victim, dealt)
 
 
 def link(battle, owner, origin, target, initial):

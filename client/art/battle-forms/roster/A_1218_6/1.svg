@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 120 120" width="110" height="110">
+<title>幽魂费德提克 · 索命独奏</title>
+<defs>
+ <clipPath id="tile"><rect width="100" height="100" rx="5"/></clipPath>
+ <radialGradient id="sky" cx="46%" cy="52%" r="64%"><stop stop-color="#ca61ff"/><stop offset=".45" stop-color="#6630bd"/><stop offset="1" stop-color="#170951"/></radialGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#ffe6ff"/><stop offset=".3" stop-color="#ca61ff"/><stop offset=".42" stop-color="#ffe6ff"/><stop offset=".43" stop-color="#ca61ff"/><stop offset=".65" stop-color="#6630bd"/><stop offset=".93" stop-color="#ca61ff"/><stop offset="1" stop-color="#ffe6ff"/></linearGradient>
+</defs>
+<g clip-path="url(#tile)">
+<rect width="100" height="100" fill="url(#sky)"/>
+<g transform="rotate(206 50 50)">
+ <path fill="#ca61ff" opacity=".62" d="M-24 82L40 44L-16 93M20 115L56 66L31 122M108 23L62 44L123 1M34 40L18 -23L6 -3M76 60L109 77L126 94Z"/>
+ <circle cx="50" cy="50" r="42" stroke="#ffe6ff" stroke-width="1.2" fill="none" opacity=".62"/>
+</g>
+<g transform="translate(32,49) rotate(-31) scale(-0.7 0.7) translate(-50 -50)"><path d="M57 3A16 16 0 1 1 43 31L33 64Q29 88 61 76L72 52L58 47L89 23L87 62L78 58Q69 104 32 89Q8 76 25 48L37 22Q32 4 57 3Z M52 12A6 6 0 1 0 53 12Z" fill-rule="evenodd" fill="url(#metal)" stroke="#170951" stroke-width="5.4" stroke-linejoin="round"/><path d="M57 3A16 16 0 1 1 43 31L33 64Q29 88 61 76L72 52L58 47L89 23L87 62L78 58Q69 104 32 89Q8 76 25 48L37 22Q32 4 57 3Z M52 12A6 6 0 1 0 53 12Z" fill-rule="evenodd" fill="none" stroke="#ffe6ff" stroke-width="1.4" stroke-linejoin="round"/></g>
+<g transform="translate(68,49) rotate(31) scale(0.7 0.7) translate(-50 -50)"><path d="M57 3A16 16 0 1 1 43 31L33 64Q29 88 61 76L72 52L58 47L89 23L87 62L78 58Q69 104 32 89Q8 76 25 48L37 22Q32 4 57 3Z M52 12A6 6 0 1 0 53 12Z" fill-rule="evenodd" fill="url(#metal)" stroke="#170951" stroke-width="5.4" stroke-linejoin="round"/><path d="M57 3A16 16 0 1 1 43 31L33 64Q29 88 61 76L72 52L58 47L89 23L87 62L78 58Q69 104 32 89Q8 76 25 48L37 22Q32 4 57 3Z M52 12A6 6 0 1 0 53 12Z" fill-rule="evenodd" fill="none" stroke="#ffe6ff" stroke-width="1.4" stroke-linejoin="round"/></g>
+<path fill="#fff" d="M14 7L16 15L25 17L16 19L14 27L12 19L4 17L12 15Z M86 69L88 81L97 84L88 85L86 96L84 86L71 84L84 81Z M77 5L79 11L85 12L79 14L77 20L76 14L72 12L76 11Z"/>
+<rect x="1" y="1" width="98" height="98" rx="5" stroke="#170951" stroke-width="2" fill="none"/>
+</g></svg>

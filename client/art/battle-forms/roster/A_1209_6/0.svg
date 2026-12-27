@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 120 120" width="110" height="110">
+<title>兔宝宝提莫 · 狡兔</title>
+<defs>
+ <clipPath id="tile"><rect width="100" height="100" rx="5"/></clipPath>
+ <radialGradient id="sky" cx="46%" cy="52%" r="64%"><stop stop-color="#ff5eab"/><stop offset=".45" stop-color="#991378"/><stop offset="1" stop-color="#321545"/></radialGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#fff4ff"/><stop offset=".3" stop-color="#ff5eab"/><stop offset=".42" stop-color="#fff4ff"/><stop offset=".43" stop-color="#ff5eab"/><stop offset=".65" stop-color="#991378"/><stop offset=".93" stop-color="#ff5eab"/><stop offset="1" stop-color="#fff4ff"/></linearGradient>
+</defs>
+<g clip-path="url(#tile)">
+<rect width="100" height="100" fill="url(#sky)"/>
+<g transform="rotate(91 50 50)">
+ <path fill="#ff5eab" opacity=".62" d="M-24 82L40 44L-16 93M20 115L56 66L31 122M108 23L62 44L123 1M34 40L18 -23L6 -3M76 60L109 77L126 94Z"/>
+ <circle cx="50" cy="50" r="42" stroke="#fff4ff" stroke-width="1.2" fill="none" opacity=".62"/>
+</g>
+<g transform="translate(50,51) rotate(9) scale(0.95 0.95) translate(-50 -50)"><path d="M35 61Q3 24 24 4Q45 3 46 53L54 53Q60 2 82 6Q95 26 66 58Q91 91 50 94Q7 92 35 61Z M27 17L39 45L35 19Z M77 19L64 45L67 22Z M40 71L50 79L60 71Z" fill-rule="evenodd" fill="url(#metal)" stroke="#321545" stroke-width="5.4" stroke-linejoin="round"/><path d="M35 61Q3 24 24 4Q45 3 46 53L54 53Q60 2 82 6Q95 26 66 58Q91 91 50 94Q7 92 35 61Z M27 17L39 45L35 19Z M77 19L64 45L67 22Z M40 71L50 79L60 71Z" fill-rule="evenodd" fill="none" stroke="#fff4ff" stroke-width="1.4" stroke-linejoin="round"/></g>
+<path fill="#fff" d="M14 7L16 15L25 17L16 19L14 27L12 19L4 17L12 15Z M86 69L88 81L97 84L88 85L86 96L84 86L71 84L84 81Z M77 5L79 11L85 12L79 14L77 20L76 14L72 12L76 11Z"/>
+<rect x="1" y="1" width="98" height="98" rx="5" stroke="#321545" stroke-width="2" fill="none"/>
+</g></svg>

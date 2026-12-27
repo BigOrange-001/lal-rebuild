@@ -43,7 +43,7 @@ def output_rate(cfg,aid,keys):
 def apply_equipment_stats(stats, rows):
     for row in rows:
         for key, rate in row.get('stats', {}).items():
-            stats[key] = int(round(float(stats[key]) * (1 + rate), 5))
+            stats[key] = int(round(float(stats.get(key, 0)) * (1 + rate), 5))
 
 
 
@@ -144,8 +144,6 @@ def apply_equipment_bonds_104(document):
             definitions[aid].append(dict(copy.deepcopy(design),kind='exclusive',rate=0))
     from skill_bond_balance_106 import equipment_bonus
     for aid,rows in definitions.items():
-        for effect in rows:
-            equipment_bonus(effect)
         base=cfg['avatar'][aid]['pl']
         sources={base[i] for i in (10,11,13) if len(base)>i and base[i]}
         normal_sources={base[10]}
@@ -154,6 +152,14 @@ def apply_equipment_bonds_104(document):
             sources.update(bindings.values())
             if bindings.get('skill'):normal_sources.add(bindings['skill'])
             if bindings.get('leader_skill'):captain_sources.add(bindings['leader_skill'])
+        # The client lists every rework in the equipment tooltip. A retired
+        # party skill must not appear as a second benefit on a live item.
+        live_names = {cfg['skill'][sid]['name'] for sid in sources}
+        for effect in rows:
+            if effect.get('reworks'):
+                effect['reworks'] = {name: part for name, part in effect['reworks'].items()
+                                     if name in live_names}
+            equipment_bonus(effect)
         variants[aid]={sid:{} for sid in sources}
         for count in range(1,len(rows)+1):
             for selected in itertools.combinations(rows,count):

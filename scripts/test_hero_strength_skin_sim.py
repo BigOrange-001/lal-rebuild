@@ -25,7 +25,7 @@ class SkinStrengthTests(unittest.TestCase):
             b._injured(enemy, 1000, 1, source=ally)
         self.assertEqual(enemy['hp'], 8850)
         b._remove_all_debuff(enemy)
-        self.assertFalse(b._skin_live_mark(enemy, '_skin_exposed'))
+        self.assertTrue(b._skin_live_mark(enemy, '_skin_exposed'))  # Independent mark.
 
     def test_sona_aura_amplifies_effective_healing_and_records_reduced_damage(self):
         cfg = {'avatar': {'A_1228_6': {'skin_revision_v2_104': 1228}}, 'system_simple': {}, 'skill': {}}
@@ -33,6 +33,7 @@ class SkinStrengthTests(unittest.TestCase):
                             [unit('A_1002_6', 2, 1600)], config=cfg)
         sona, ally = b.a
         enemy = b.b[0]
+        sona['skillB'] = {'skills': [['manual_ability', 'skin2_1228_2']]}
         ally['hp'] = 4000
         b._skin_heal(sona, ally, 1)
         self.assertEqual(ally['hp'], 5250)
@@ -48,7 +49,9 @@ class SkinStrengthTests(unittest.TestCase):
     def baron(self):
         cfg = {'avatar': {'A_1203_6': {'skin_revision_v2_104': 1203}},
                'system_simple': {}, 'skill': {'baron': {'skin_v2_keys': ['hit', 'heal']}}}
-        b = SkinStudyBattle([unit('A_1203_6', 1, 1800)],
+        baron = unit('A_1203_6', 1, 1800)
+        baron['skillB'] = {'skills': [['manual_ability', 'skin2_1203_2']]}
+        b = SkinStudyBattle([baron],
                             [unit('A_1001_6', 2, 1600)], config=cfg)
         skill = {'skid': 'baron', 'skills': [['manual_ability', 'skin2_1203_0', 1, 'FX', .1, 1.0]]}
         return b, skill
@@ -64,7 +67,7 @@ class SkinStrengthTests(unittest.TestCase):
         self.assertEqual(owner['ap'], 1400)
         self.assertEqual(owner['hp_max'], 15000)
         b._remove_all_debuff(target)
-        self.assertNotIn('_skin_contract', target)
+        self.assertIn('_skin_contract', target)  # Independent mark.
 
     def test_baron_repeat_curse_heals_and_expired_contract_does_not_grow(self):
         b, skill = self.baron()

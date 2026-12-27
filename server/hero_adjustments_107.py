@@ -4,6 +4,7 @@ import json
 import re
 from pathlib import Path
 
+from bond_attributes_107 import rates, equipment_stats
 from equipment_rebinding_105 import validate_bindings
 
 
@@ -181,33 +182,30 @@ def apply_hero_adjustments(document):
 
 def apply_affinities(cfg):
     simple = cfg['system_simple']
-    tank16 = {'hp':.16,'de_ph':.16,'de_ma':.16}
-    tank15 = {stat:.15 for stat in tank16}
+    # Personal strengths, with the same defense pair and secondary rates as the base roster.
     definitions = [
-        ('mundo_corporate_107','商界巨鳄',{1808:tank16,1225:tank16}),
-        ('mundo_zaun_107','祖安狂人',{1808:{'hp':.2,'ap':.15},1112:tank16,1099:{'ap':.28}}),
-        ('volibear_thunder_107','雷霆神威',{1809:tank15,1226:{'ap':.24}}),
-        ('volibear_freljord_107','凛冬古神',{1809:{'de_ph':.22,'de_ma':.22,'ap':.15},1049:tank16,1081:{'ap':.28}}),
-        ('rakan_champion_107','冠军荣耀',{1810:{'hp':.18,'ap':.18},1805:{'hp':.15,'ap':.15},1806:{'hp':.15,'ap':.15}}),
-        ('rakan_stage_107','璀璨登场',{1810:tank15,1207:{'ap':.24},1228:{'hp':.16,'ap':.16}}),
+        ('mundo_corporate_107','商界巨鳄',{1808:'hp',1225:'hp defense'}),
+        ('mundo_zaun_107','祖安狂人',{1808:'hp defense',1112:'hp',1099:'crit hit'}),
+        ('volibear_thunder_107','雷霆神威',{1809:'defense',1226:'ap'}),
+        ('volibear_freljord_107','凛冬古神',{1809:'hp defense',1049:'hp defense',1081:'ap'}),
+        ('rakan_champion_107','冠军荣耀',{1810:'flee tough',1805:'ap hp',1806:'ap hp'}),
+        ('rakan_stage_107','璀璨登场',{1810:'hp defense',1207:'ap',1228:'hit crit flee tough'}),
     ]
     for bid, name, members in definitions:
-        benefits = {f'A_{n}':{'stats':dict(stats)} for n,stats in members.items()}
+        benefits = {f'A_{n}': {'stats': rates(len(members), *pick.split())} for n, pick in members.items()}
         simple['bonds_104'].append(dict(id=bid,name=name,relation='skin',families=list(benefits),
             benefits=benefits,minimum_quality=dict.fromkeys(benefits,6),runtime_only=True))
     bindings = {
-        1808:[('E_1031_6','hp'),('E_3006_6','de_ph')],
-        1809:[('E_1033_6','ap'),('E_4016_6','de_ma')],
-        1810:[('E_4007_6','hp'),('E_5008_6','ap')],
-        1811:[('E_1003_6','ap'),('E_3008_6','hp')],
+        1808:[('E_1031_6','hp'),('E_3006_6','defense')],
+        1809:[('E_1033_6','ap'),('E_4016_6','defense')],
+        1810:[('E_4007_6','hp'),('E_5008_6','flee')],
+        1811:[('E_1003_6','ap'),('E_3008_6','crit')],
     }
-    labels = {'hp':'生命上限','ap':'攻击力','de_ph':'物防','de_ma':'法防'}
     for family, entries in bindings.items():
         rows = []
         for eid,stat in entries:
             name=cfg['equip'][eid]['name']
-            rows.append(dict(equipment=eid,kind='stats',name=name,stats={stat:.2},
-                             info=f'本人穿戴{name}时，{labels[stat]}提高20%。'))
+            rows.append(dict(equipment=eid, name=name, **equipment_stats(name, stat)))
         simple['equipment_bonds_104'][f'A_{family}_6'] = rows
     cfg['equipment_bonds_104']['heroes'] = len(simple['equipment_bonds_104'])
     cfg['equipment_bonds_104']['stats'] += 8

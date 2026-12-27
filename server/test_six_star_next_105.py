@@ -36,9 +36,8 @@ class NextSixStarTests(TestCase):
             battle._injured(owner,100,1,source=foes[0])
         self.assertEqual(owner['_skill_cd'],3)
 
-    def test_graves_bounty_hunters_scales_existing_skills(self):
-        from battle_engine import _native_skill_snapshot
-        from bonds_104 import active_bonds, skill_ids
+    def test_graves_bounty_hunters_scales_hit_and_crit(self):
+        from bonds_104 import active_bonds, apply_stats, skill_ids
 
         cfg = self.fixture.cfg
         for quality in (5, 6):
@@ -46,21 +45,12 @@ class NextSixStarTests(TestCase):
             aid = roster[0]
             bonds = active_bonds(cfg, aid, roster)
             self.assertEqual([bond['id'] for bond in bonds], ['b106'])
-            variants = skill_ids(cfg, aid, bonds)
-            for field, slot in (('skill', 10), ('leader_skill', 11)):
-                with self.subTest(quality=quality, slot=slot):
-                    base_id = cfg['avatar'][aid]['pl'][slot]
-                    boosted_id = variants[field]
-                    base = _native_skill_snapshot(cfg, base_id, 10)
-                    boosted = _native_skill_snapshot(cfg, boosted_id, 10)
-                    self.assertEqual(cfg['skill'][boosted_id]['name'], cfg['skill'][base_id]['name'])
-                    self.assertEqual(boosted['pl'], base['pl'])
-                    self.assertEqual([a[0] for a in boosted['skills']], [a[0] for a in base['skills']])
-                    action, coefficient = (0, 5) if slot == 10 else (2, 1)
-                    self.assertAlmostEqual(boosted['skills'][action][coefficient],
-                                           base['skills'][action][coefficient] * 1.704)
+            self.assertEqual(skill_ids(cfg, aid, bonds), {})
+            stats = dict(hit=10000, crit=5000, tough=3000)
+            apply_stats(stats, aid, bonds)
+            self.assertEqual(stats, dict(hit=17000, crit=8500, tough=3000))
 
-    def test_graves_bounty_hunters_boosts_passive_in_battle_snapshot(self):
+    def test_graves_bounty_hunters_keeps_passive_in_battle_snapshot(self):
         from gameplay_roster import GameplayRosterEquipment
 
         cfg = self.fixture.cfg
@@ -75,7 +65,7 @@ class NextSixStarTests(TestCase):
         bonded = equipment.battle_attributes(profile, ids[0])['skillB']
         profile['team'] = [ids[:-1]]
         unbonded = equipment.battle_attributes(profile, ids[0])['skillB']
-        self.assertNotEqual(bonded['skid'], unbonded['skid'])
+        self.assertEqual(bonded, unbonded)
         self.assertEqual(cfg['skill'][bonded['skid']]['name'], '新命运')
         self.assertEqual(bonded['pl'], unbonded['pl'])
         self.assertEqual(bonded['skills'][0][:4], unbonded['skills'][0][:4])
@@ -87,7 +77,7 @@ class NextSixStarTests(TestCase):
             foes[0]['pos'] = owner['pos'] - distance
             with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
                 battle._basic_attack(owner, foes[0])
-                self.assertAlmostEqual(next(call.args[2] for call in hit.call_args_list if call.args[1] is foes[0]), coefficient * 1.704)
+                self.assertAlmostEqual(next(call.args[2] for call in hit.call_args_list if call.args[1] is foes[0]), coefficient)
 
     def test_shyvana_transforms_once_and_shields_from_cross_lane_burn(self):
         battle, owner, foes = self.arena(1054)
@@ -334,9 +324,9 @@ class NextSixStarTests(TestCase):
         self.assertIsNotNone(battle._buff(foes[-1],'stun'))
 
         row = self.fixture.snapshot(1211)['skills'][0]
-        self.assertAlmostEqual(row[4],3)
-        self.assertAlmostEqual(row[5],1)
-        self.assertAlmostEqual(self.fixture.snapshot(1211,13)['skills'][0][4],4)
+        self.assertEqual(row[1], 'skin_rework_1211_0')
+        self.assertAlmostEqual(row[4],1.9)
+        self.assertAlmostEqual(self.fixture.snapshot(1211,13)['skills'][0][4],2.15)
 
     def test_erlang_xinzhao_skill_balance(self):
         normal = self.fixture.cfg['skill']['S_201226_6']

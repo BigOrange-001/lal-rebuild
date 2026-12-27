@@ -213,8 +213,9 @@ class ChampionKaisaTests(unittest.TestCase):
         battle._add_buff(camille, 'poison', 2, 100)
         self.assertTrue(battle._apply_native_skill(camille, battle.b))
         self.assertEqual(camille['line'], 1)
-        # Escort cleanses Camille's poison with 1 purify layer, shields Camille, and heals her on beacon detonate!
-        self.assertIsNone(battle._buff(camille, 'poison'))
+        # Purify mitigates the next DOT tick without removing the poison.
+        self.assertIsNotNone(battle._buff(camille, 'poison'))
+        self.assertGreater(battle._purify_layers(camille), 0)
         self.assertGreater(battle._buff_value(camille, 'shield'), 0)
         self.assertGreater(camille['hp'], 60000)
         # Rear ally in vacated lane 0 gets shield and 3-turn steel (extended by champion_twins_106 bond!).
@@ -237,7 +238,7 @@ class ChampionKaisaTests(unittest.TestCase):
         self.assertEqual(kaisa['_champ_kaisa']['escort_count'], 3)
         self.assertEqual(battle._buff_value(mover, 'shield'), 0)
 
-    def test_champion_twins_bond_grants_camille_15_percent_stats(self):
+    def test_champion_twins_bond_gives_camille_more_health_for_her_shield(self):
         ids = [f'{KAISA}|1', f'{CAMILLE}|2']
         profile = {
             'avatars': {
@@ -256,8 +257,8 @@ class ChampionKaisaTests(unittest.TestCase):
         roster = GameplayRosterEquipment(None, self.doc)
         bonded_camille = roster.battle_attributes(profile, ids[1])
         solo_camille = roster.battle_attributes(solo_profile, ids[1])
-        self.assertEqual(bonded_camille['ap'], int(round(solo_camille['ap'] * 1.15, 5)))
-        self.assertEqual(bonded_camille['hp_max'], int(round(solo_camille['hp_max'] * 1.15, 5)))
+        self.assertEqual(bonded_camille['ap'], solo_camille['ap'])
+        self.assertEqual(bonded_camille['hp_max'], int(round(solo_camille['hp_max'] * 1.28, 5)))
 
     def test_apex_solo_lane_guard_gather_no_crit_hp_and_guard_damage_share(self):
         kaisa = self.unit(KAISA, 1, 0, .80, leader=True)

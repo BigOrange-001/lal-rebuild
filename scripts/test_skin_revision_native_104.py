@@ -24,6 +24,7 @@ def balanced(s,start):
  raise ValueError('unbalanced')
 
 def translate():
+ from test_avatar_passive import skill_effect_methods
  source=(ROOT/'client/src/skin_revision_v2.aspart').read_text('utf8');out=[]
  pattern=re.compile(r'(?:private|public) function (\w+)\((.*?)\)\s*:\s*[\w.<>]+\s*\{',re.S)
  for m in pattern.finditer(source):
@@ -38,7 +39,7 @@ def translate():
    body=body[:a]+'for ('+left+' of '+right+')'+body[b+1:]
   body=re.sub(r'function\((.*?)\):Number',lambda m:'function('+re.sub(r':\w+','',m[1])+')',body)
   out.append('methods.'+m[1]+'=function('+params+'){with(this){'+body+'}};')
- return '\n'.join(out)
+ return skill_effect_methods() + '\n'.join(out)
 
 _runtime_data=None
 def runtime_data():
@@ -46,7 +47,6 @@ def runtime_data():
  if _runtime_data is None:
   from gateway import Backend
   from native_skill_snapshot import _native_skill_snapshot
-  from skin_reworks import KITS
   b=Backend(':memory:',ROOT/'config/reconstruction/full-config.json')
   try:
    cfg=b.config['cfg']
@@ -55,8 +55,12 @@ def runtime_data():
     family=h.get('skin_revision_v2_104')
     if not family or not (aid.endswith('_6') or aid=='A_1140_5'):continue
     # This fixture translates the retained legacy implementation.
-    ids=[f'S_985{family}{slot}_6' if aid.endswith('_6') and family in KITS else h['pl'][slot]
-         for slot in (10,11,13)]
+    ids=[]
+    for i,slot in enumerate((10,11,13)):
+     key=f'skin2_{family}_{i}'
+     options=[h['pl'][slot],f'S_985{family}{slot}_6',f'S_985{family}{slot}_5']
+     ids.append(next((sid for sid in options if sid in cfg['skill'] and
+                      cfg['skill'][sid]['skill'][0][:2]==['manual_ability',key]),h['pl'][slot]))
     avatars[aid]=dict(family=family,skills=[_native_skill_snapshot(cfg,sid,rank)
                                            for sid,rank in zip(ids,(10,1,1))])
    from equipment_bonds_104 import equipped_bonds,skill_id

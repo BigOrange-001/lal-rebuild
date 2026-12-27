@@ -52,7 +52,7 @@ class NativeDemonbladeTests(unittest.TestCase):
         self.assertIn((ROOT/'client/src/demonblade_tryndamere_fx.aspart').read_text('utf-8'),block)
         for hook in ('return demonCanCast105(kind);','return demonExecute105(kind,sourceSkill);',
                      'demonEvent105(event,source,target);','demonStart105();','demonTurn105();',
-                     'chance=Math.min(100,chance+param1.demonCritBonus105());','if(demonImmune105(param1)) return;',
+                     'chance=Math.min(100,chance+param1.demonCritBonus105()+specialCrit);','if(demonImmune105(param1)) return;',
                      '_loc6_ = demonAttack105(_loc6_);','demonLethal105();\n         skin2Lethal();',
                      'demonHurtTaken105();','param3 *= demonBasicRatio105(demonPassive105());',
                      'param7.demonRecordDamage105(this,modActualDamage+statisticsShield104,param2>1);',

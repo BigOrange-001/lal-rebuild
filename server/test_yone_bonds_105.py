@@ -77,14 +77,14 @@ class YoneBondTests(unittest.TestCase):
                 self.assertFalse(kinds & forbidden, (aids, kinds & forbidden))
 
     def test_bond_stats(self):
-        stats = {"ap": 1000, "hp": 10000, "de_ph": 100, "de_ma": 100, "crit": 0}
+        stats = {"ap": 1000, "hp": 10000, "de_ph": 100, "de_ma": 100, "crit": 10000}
         apply_stats(stats, AID, active_bonds(self.cfg, AID, ["A_1811_6", "A_1119_6"]))
         self.assertEqual(stats["ap"], 1100)
-        self.assertEqual(stats["crit"], 2000)
-        stats = {"ap": 1000, "hp": 10000, "de_ph": 100, "de_ma": 100, "crit": 0}
+        self.assertEqual(stats["crit"], 12000)
+        stats = {"ap": 1000, "hp": 10000, "de_ph": 100, "de_ma": 100, "crit": 10000}
         apply_stats(stats, AID, active_bonds(self.cfg, AID, ["A_1811_6", "A_1802_6"]))
         self.assertEqual(stats["ap"], 1120)
-        self.assertEqual(stats["crit"], 3000)
+        self.assertEqual(stats["crit"], 13000)
 
     def test_wind_scales_and_true_damage(self):
         base = self.cfg["skill"][NORMAL]
@@ -134,15 +134,16 @@ class YoneBondTests(unittest.TestCase):
         self.assertTrue(battle._use_skill_slot(owner, enemies, "leader_skill", "_skill_cd_leader"))
         self.assertGreater(100000 - enemies[0]["hp"], 0)
 
-    def test_yasuo_existing_bond_variant_is_extended(self):
+    def test_yasuo_wind_and_judgment_stack_on_existing_panel_bond(self):
         yasuo = "A_1119_6"
         old_team = [yasuo, "A_1012_6", "A_1056_6"]
         prior = skill_ids(self.cfg, yasuo, active_bonds(self.cfg, yasuo, old_team))
         combined = skill_ids(self.cfg, yasuo, active_bonds(self.cfg, yasuo, [AID, *old_team]))
-        baseline = self.cfg["skill"][prior["skill"]]
+        self.assertEqual(prior, {})
+        baseline = self.cfg["skill"][self.cfg["avatar"][yasuo]["pl"][10]]
         variant = self.cfg["skill"][combined["skill"]]
         self.assertEqual(len(baseline["skill"]), len(variant["skill"]))
-        self.assertAlmostEqual(variant["bond_power_rate_104"], baseline["bond_power_rate_104"] * 1.1 * 1.12)
+        self.assertAlmostEqual(variant["bond_power_rate_104"], 1.1 * 1.12)
 
     def test_manual_skills_scale_damage_but_leave_utility_unchanged(self):
         for aid, partners, slot, field, ratio, damage_fields, utility_fields in (

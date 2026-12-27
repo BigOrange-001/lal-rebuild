@@ -5,7 +5,7 @@
 - 阴阳摄魂（永恩 + 阿狸）：永恩第一段斩击转真实伤害；双方攻击/技能伤害提升
 - 三刃断罪（永恩 + 亚索 + 剑姬）：三人攻击 +12%、技能伤害 +12%；永恩队长斩击转真实伤害
 
-数值都落在 `benefits.stats` / `flat_by_quality` / `skill_rate` 和技能行的系数上，
+数值都落在 `benefits.stats` / `skill_rate` 和技能行的系数上，
 不新增动作、不挂 buff、不做破防/合击/重放/吸血等机制。
 """
 from __future__ import annotations

@@ -111,8 +111,8 @@
 
       private function s2Family() : int
       {
-         var row:Object = GlobalData.$mConfig_avatar[avatarData.id];
-         return row ? int(row.skin_revision_v2_104 || 0) : 0;
+         var key:String = passiveEffect106();
+         return key.indexOf("skin2_") == 0 ? int(key.split("_")[1]) : 0;
       }
       private function s2Value(skill:*, key:String) : Number
       {
@@ -442,12 +442,9 @@
                      abilitySummon(String(row.skin_v2_summon_id),1,s2Value(skill,"petPanel"),9999,"skin2bear");skin2.pets=abilityState.summons_skin2bear;
                      unit=s2Pet();if(unit) {unit.skin2.bearOwner=this;unit.skin2.initialHp=unit.hpMax;unit.skin2.initialAttack=unit.getDamage();}
                   }
-                  if(avatarData.id=="A_1221_6")
-                  {
-                     addBuff("shield",3,hpMax*.35,0,-1,this);
-                     decemberFx106("d:eguard",this);
-                     if(unit && unit.hp>0) {unit.addBuff("shield",3,unit.hpMax*.35,0,-1,this);unit.decemberFx106("d:eguard",unit);}
-                  }
+                  addBuff("shield",3,hpMax*.35,0,-1,this);
+                  decemberFx106("d:eguard",this);
+                  if(unit && unit.hp>0) {unit.addBuff("shield",3,unit.hpMax*.35,0,-1,this);unit.decemberFx106("d:eguard",unit);}
                   s2BearStrike(skill);break;
                case 1228:
                   for each(unit in targets) {abilityControl(unit,"stun",1);s2Hit(unit,s2Value(skill,"hit"));}
@@ -569,7 +566,7 @@
             }
             finally {--skin2Depth;}
          }
-         if(event=="heal_done" && avatarData.id!="A_1207_6" && family==1207 && target && overheal>0 && skin2Depth==0)
+         if(event=="heal_done" && family==1207 && target && overheal>0 && skin2Depth==0)
          {target.addBuff("shield",2,overheal*s2Value(skillB,"overflow"),0,-1,this);}
          if(event=="death")
          {

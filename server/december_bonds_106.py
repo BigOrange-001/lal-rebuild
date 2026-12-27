@@ -1,9 +1,8 @@
 """Bind the December manual actions to the resolved party and equipment skill rows."""
-from bonds_104 import extend_action_metadata
 from native_skill_snapshot import _native_skill_snapshot
 
 
-# Action operands start at index 4. Only the listed output scales with a party bond.
+# Action operands start at index 4. The equipment component selects the matching operand.
 # Other operands express a secondary hit fraction, final-shot bonus, or recovery rate.
 OUTPUTS = {
     'dec_zed_n': (.8, .5),
@@ -66,9 +65,8 @@ def update_affinity(effect, kind, row, operand, label, rate):
     return label+'提高'+pct(rate)+'。'
 
 
-def bind_row(cfg, row, kind, party_rate, effects):
+def bind_row(cfg, row, kind, effects):
     values = list(OUTPUTS[kind])
-    values[0] *= party_rate
     notes = []
     for effect in effects:
         spec = AFFINITIES.get(kind, {}).get(effect['equipment'])
@@ -79,7 +77,7 @@ def bind_row(cfg, row, kind, party_rate, effects):
             notes.append(update_affinity(effect, kind, row, operand, label, rate))
     action = row['skill'][0]
     action[4:] = values
-    # Coefficients already contain the party/gear gain, including on shadow hits.
+    # Coefficients already contain the gear gain, including on shadow hits.
     if kind in ('dec_zed_n', 'dec_morde_n'):
         row['skillUp'][0][2] = values[0]/9
         old = '80%至160%' if kind=='dec_zed_n' else '100%至200%'
@@ -113,80 +111,39 @@ def bind_row(cfg, row, kind, party_rate, effects):
         row['equipment_notes_104'] = [s for s in row['info'].splitlines() if s.startswith('【装备')]
 
 
-def bind_santa_gift(cfg):
-    simple = cfg['system_simple']
-    aid = 'A_1217_6'
-    base = cfg['skill'][cfg['avatar'][aid]['pl'][10]]
-    echo = list(base['skill'][0])
-    echo[1] = 'santa_echo'
-    gifts = {binding['skill'] for key, binding in simple['bond_skill_variants_104'][aid].items()
-             if 'b107' in key.split('|')}
-    equipment = simple['equipment_skill_variants_104'][aid]
-    for sid in list(gifts):
-        gifts.update(equipment.get(sid, {}).values())
-    for sid in gifts:
-        row = cfg['skill'][sid]
-        index = len(row['skill'])
-        row['skill'].append(echo.copy())
-        row['skillUp'].extend([index, position, step] for action, position, step in base['skillUp'] if action == 0)
-        if 'equipment_base_action_count_104' in row:
-            row['equipment_base_action_count_104'] += 1
-        extend_action_metadata(row)
-        factor = row['hero_output_rate_104']
-        row.setdefault('rankDisplayFactors104', {})[f'{index}:4'] = factor
-        high = _native_skill_snapshot(cfg, sid, 10)['skills']
-        def gift_copy(damage, weaken, bolt):
-            return (f'将礼盒送给全场攻击最高的敌方英雄，驱散增益，造成{damage}攻击力的魔法伤害，'
-                    f'并降低其{weaken}攻击力，持续2回合。\n'
-                    f'礼盒结算后，每累计参与击败1个敌方单位，向本路随机敌人追加1发魔弹。'
-                    f'每发造成{bolt}攻击力的魔法伤害，并获得1层攻击增益。')
-        def span(i, pos, scale=1.):
-            return pct(row['skill'][i][pos]*scale)+'至'+pct(high[i][pos]*scale)
-        notes = ''.join('\n'+line for line in row['info'].splitlines() if line.startswith('装备'))
-        # Keep the equipment note focused on the gift explosion, which is the enhanced action.
-        if notes:
-            equip = next(e for e in simple['equipment_bonds_104'][aid] if e['equipment']=='E_4012_6')
-            boost = equip['reworks'][row['name']]['strength']
-            notes = '\n【装备】礼盒爆破伤害提高'+pct(boost)+'。'
-            row['equipment_notes_104'] = [notes.strip()]
-        row['info'] = gift_copy(span(1,1),span(1,3),span(index,4,factor))+notes
-        row['rankInfoTemplate'] = gift_copy('{rank:1:1}','{rank:1:3}',f'{{rank:{index}:4}}')+notes
-
-
-PARTY_OUTPUT_LABELS = {
-    ('b055', 'A_1132'): '飞镖伤害、每层印记的引爆伤害',
-    ('b079', 'A_1207'): '主打歌伤害、幻象继承比例',
-    ('b088', 'A_1223'): '三箭伤害、分身继承比例',
-}
-
-
 def apply_december_bonds(cfg):
-    bind_santa_gift(cfg)
     simple = cfg['system_simple']
     skills = cfg['skill']
-    bonds = {b['id']: b for b in simple['bonds_104']}
-    for (bond_id, family), label in PARTY_OUTPUT_LABELS.items():
-        bonds[bond_id]['benefits'][family]['six_star_skill_parts_106'] = label
     for family in (1132,1137,1207,1223,1218,1228):
         prefix = f'A_{family}'
         aid = prefix+'_6'
         equipment = {e['equipment']:e for e in simple['equipment_bonds_104'][aid]}
         base = cfg['avatar'][aid]['pl']
-        sources = {base[i]: 1. for i in (10,11)}
-        for key, binding in simple['bond_skill_variants_104'][aid].items():
-            factor = 1.
-            for bond in key.split('|'):
-                factor *= 1 + bonds[bond]['benefits'][prefix].get('skill_rate',0)
-            sources.update((sid,factor) for sid in binding.values())
-        for source, factor in sources.items():
+        sources = {base[10], base[11]}
+        for binding in simple['bond_skill_variants_104'][aid].values():
+            sources.update(binding.values())
+        for source in sorted(sources):
             action = skills[source]['skill'][0]
             if action[0]!='manual_ability' or action[1] not in OUTPUTS:
                 continue
             kind = action[1]
-            bind_row(cfg,skills[source],kind,factor,[])
+            bind_row(cfg,skills[source],kind,[])
             for key, sid in simple['equipment_skill_variants_104'][aid].get(source,{}).items():
                 selected = [equipment[e] for e in key.split('|')]
-                bind_row(cfg,skills[sid],kind,factor,selected)
+                bind_row(cfg,skills[sid],kind,selected)
+
+    # Previews without a resolved hero use the party entry itself. Keep that
+    # fallback in sync with the one remaining full skill swap.
+    for bond in simple['bonds_104']:
+        if bond.get('focus') != 'A_1137':
+            continue
+        bindings = simple['bond_skill_variants_104']['A_1137_6'][bond['id']]
+        for slot, field in (('normal', 'skill'), ('captain', 'leader_skill')):
+            row = skills[bindings[field]]
+            bond['mechanism'][slot] = dict(
+                replace=True, name=row['name'], info=row['info'], pl=row['pl'],
+                actions=row['skill'], upgrades=row.get('skillUp'),
+                policies=row.get('actionTargetPolicies', []), caps=row.get('actionTargetMaxTargets', []))
 
     # The six-star polar passive overwrites its per-stack coefficient after gear scaling.
     aid = 'A_1202_6'

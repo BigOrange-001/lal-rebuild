@@ -34,14 +34,14 @@ class DecemberBondTests(unittest.TestCase):
 
     def test_party_and_equipment_combine_on_correct_components(self):
         cases = [
-            (1132, 'skill', 'b055', ('E_1019_6','E_3008_6'), (.8*1.896*(1+1.6*2/15),.74)),
-            (1132, 'leader_skill', 'b055', (), (1.896,)),
+            (1132, 'skill', 'b055', ('E_1019_6','E_3008_6'), (.8*(1+1.6*2/15),.74)),
+            (1132, 'leader_skill', 'b055', (), (1.,)),
             (1137, 'skill', 'b055', ('E_4016_6',), (1+1.6*.12/.65,)),
             (1137, 'leader_skill', 'b055', ('E_3009_6',), (5*1.192,)),
-            (1207, 'skill', 'b079', ('E_5008_6',), (1.512*1.192,)),
-            (1207, 'leader_skill', 'b079', ('E_4014_6',), (.35*1.512*1.192,)),
-            (1223, 'skill', 'b088', ('E_1001_5',), (.55*1.512,1.576)),
-            (1223, 'leader_skill', 'b088', ('E_5006_6',), ((1.1*1.512*1.192),)),
+            (1207, 'skill', 'b079', ('E_5008_6',), (1.192,)),
+            (1207, 'leader_skill', 'b079', ('E_4014_6',), (.35*1.192,)),
+            (1223, 'skill', 'b088', ('E_1001_5',), (.55,1.576)),
+            (1223, 'leader_skill', 'b088', ('E_5006_6',), ((1.1*1.192),)),
             (1228, 'skill', 'b087', ('E_4007_6',), (.9*(1+1.6*.2057142857),)),
             (1228, 'leader_skill', 'b087', ('E_3005_6',), (5.2*1.192,)),
             (1218, 'skill', None, ('E_1030_6','E_4010_6'), (1.25*(1+1.6*.134),.5*(1+1.6*.7657142857))),
@@ -52,7 +52,7 @@ class DecemberBondTests(unittest.TestCase):
                 self.assertEqual(len(actual),len(expected))
                 for value, target in zip(actual,expected):
                     self.assertAlmostEqual(value,target)
-        self.assertAlmostEqual(self.resolved(1132,'skill','b055',('E_1019_6',),10)['skills'][0][4],1.6*1.896*(1+1.6*2/15))
+        self.assertAlmostEqual(self.resolved(1132,'skill','b055',('E_1019_6',),10)['skills'][0][4],1.6*(1+1.6*2/15))
         self.assertNotEqual(self.resolved(1137,'skill',None,('E_4016_6',))['skills'][0][0], 'manual_ability')
         bare = self.resolved(1311,'leader_skill')['skills'][0]
         equipped = self.resolved(1311,'leader_skill',items=('E_1032_6',))['skills'][0]
@@ -69,7 +69,7 @@ class DecemberBondTests(unittest.TestCase):
             self.assertTrue(battle._apply_native_skill(owner,[target]))
         hits = [c.args[2] for c in hit.call_args_list if c.args[3]==3]
         self.assertEqual(len(hits),3)
-        for actual, expected in zip(hits,(.75*1.512,.75*1.512,.75*1.512*1.576)):
+        for actual, expected in zip(hits,(.55,.55,.55*1.576)):
             self.assertAlmostEqual(actual,battle._true_skill_coefficient(expected))
 
         battle = self.battle(1218)
@@ -78,7 +78,7 @@ class DecemberBondTests(unittest.TestCase):
         self.assertTrue(battle._apply_native_skill(owner,[target]))
         owner['skill'] = self.resolved(1218,'skill')
         def damage(source, victim, amount, kind):
-            self.assertAlmostEqual(amount,1.75*(1+1.6*.134))
+            self.assertAlmostEqual(amount,1.25*(1+1.6*.134))
             victim['hp'] -= 1000
         with patch.object(battle,'_native_damage',side_effect=damage), patch.object(battle,'_injured') as heal:
             battle._emit_mod_event(owner,'turn_end',None,owner)
@@ -93,35 +93,36 @@ class DecemberBondTests(unittest.TestCase):
         starting_ap = battle._summon_panel_snapshot(owner)['ap']
         self.assertTrue(battle._apply_native_skill(owner,battle.b,'leader_skill'))
         clone = battle.a[-1]
-        self.assertEqual(clone['ap'],int(starting_ap*(1.1*1.512*1.192)))
+        self.assertEqual(clone['ap'],int(starting_ap*(1.1*1.192)))
         self.assertEqual(clone['skill'],owner['skill'])
         self.assertIsNone(clone['leader_skill'])
         self.assertEqual(battle._buff(clone,'summon').round,4)
 
-    def test_gift_keeps_cross_lane_target_and_freezes_extra_shot_count(self):
+    def test_winter_bond_keeps_normal_gift_and_freezes_extra_shot_count(self):
         battle = self.battle(1217)
         owner, target = battle.a[0], battle.b[0]
         owner['skill'] = self.resolved(1217,'skill','b107',('E_4012_6',),10)
-        self.assertEqual([a[0] for a in owner['skill']['skills']], ['dispel_good','weak_percent','manual_ability'])
-        self.assertAlmostEqual(owner['skill']['skills'][2][4],2.625)
+        self.assertEqual(owner['skill'], self.resolved(1217,'skill',None,('E_4012_6',),10))
+        self.assertEqual(owner['skill']['skills'][0][:2], ['manual_ability', 'santa_n'])
+        self.assertGreater(owner['skill']['skills'][0][4], self.resolved(1217,'skill',rank=10)['skills'][0][4])
         target['hp'] = target['hp_max'] = 10**7
+        owner['pos'], target['pos'] = 1800, 1600
         state = battle.state(owner)
+        state['santa_kills'] = 0
         def shot(*args):
             state['santa_kills'] += 1
             return True
         with patch.object(battle,'hit',side_effect=shot) as hits:
             self.assertTrue(battle._apply_native_skill(owner,[target]))
-            self.assertEqual(hits.call_count,0)
+            self.assertEqual(hits.call_count,1)
             state['santa_kills'] = 2
             self.assertTrue(battle._apply_native_skill(owner,[target]))
-            self.assertEqual(hits.call_count,2)
-            self.assertEqual(state['santa_stacks'],2)
+            self.assertEqual(hits.call_count,4)
+            self.assertEqual(state['santa_stacks'],4)
             target['line'] = 1
-            before = target['hp']
-            with patch.object(battle,'_roll_attack',return_value=1):
-                self.assertTrue(battle._apply_native_skill(owner,[target]))
-            self.assertLess(target['hp'],before)
-            self.assertEqual(hits.call_count,2)
+            # The self stack still applies without a target in this lane.
+            self.assertTrue(battle._apply_native_skill(owner,[target]))
+            self.assertEqual(hits.call_count,4)
 
     def test_exclusive_effects_keep_their_rank_text_for_every_variant(self):
         counts = {}

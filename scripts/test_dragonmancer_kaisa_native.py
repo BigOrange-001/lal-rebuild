@@ -10,6 +10,7 @@ def strip_as_comments(source):
  tokens=re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*[\s\S]*?\*/')
  return tokens.sub(lambda m:'' if m[0].startswith(('//','/*')) else m[0],source)
 def translate():
+ from test_avatar_passive import skill_effect_methods
  source=strip_as_comments((ROOT/'client/src/dragonmancer_kaisa.aspart').read_text('utf-8'))
  methods=[]
  pattern=re.compile(r'(?:private|public)(?: static)? function (\w+)\((.*?)\)\s*:\s*[\w.<>]+\s*\{',re.S)
@@ -24,7 +25,7 @@ def translate():
    left,right=body[a+9:b].split(' in ',1)
    body=body[:a]+'for ('+left+' of '+right+')'+body[b+1:]
   methods.append('methods.'+m[1]+'=function('+args+'){with(this){'+body+'}};')
- return '\n'.join(methods)
+ return skill_effect_methods() + '\n'.join(methods)
 class NativeKaisaTests(unittest.TestCase):
  def test_actual_native_methods(self):
   from gateway import load_game_config

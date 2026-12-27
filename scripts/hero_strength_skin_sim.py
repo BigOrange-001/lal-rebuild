@@ -5,6 +5,7 @@ The study preflight continues to reject these until client parity is verified.
 """
 from hero_strength_instrumentation import MeasuredBattle
 from battle_engine import _to_int
+from skill_effects import passive_effect, skill_effect
 
 
 PORTED_FAMILIES = frozenset({1203, 1204, 1227, 1228})
@@ -19,7 +20,8 @@ class SkinStudyBattle(MeasuredBattle):
                 unit['_skin_initial_ap'] = unit['ap']
 
     def _skin_family(self, unit):
-        return self._config.get('avatar', {}).get(unit.get('aid'), {}).get('skin_revision_v2_104', 0)
+        key = passive_effect(unit)
+        return int(key.split('_')[1]) if key.startswith('skin2_') else 0
 
     def _skin_lane(self, owner, friendly=False, order='front'):
         side = self._team_number(owner)
@@ -53,7 +55,7 @@ class SkinStudyBattle(MeasuredBattle):
         elif target and target.get('hp', 0) > 0:
             target[key] = dict(owner=owner, expires=self.state(owner)['serial']+duration)
 
-    def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0):
+    def _emit_mod_event(self, owner, event, source=None, target=None, amount=0, overheal=0, **options):
         if event == 'death' and owner:
             mark = self._skin_live_mark(owner, '_skin_exposed')
             if mark:
@@ -62,13 +64,13 @@ class SkinStudyBattle(MeasuredBattle):
                 allies = self._skin_lane(actor, True, 'ratio')
                 if allies:
                     self._skin_heal(actor, allies[0], self._skin_value(actor.get('skillB') or {}, 'heal'))
-        return super()._emit_mod_event(owner, event, source, target, amount, overheal)
+        return super()._emit_mod_event(owner, event, source, target, amount, overheal, **options)
 
     def _injured_base(self, target, amount, damage_type=0, source=None, dot_kind=None,
-                      receipt=None, fixed_recovery=False, derived=False):
+                      receipt=None, fixed_recovery=False, derived=False, **options):
         friendly = self.a if self._team_number(target) == 1 else self.b
         auras = [u for u in friendly if u.get('hp', 0) > 0 and u['line'] == target['line']
-                 and self._skin_family(u) == 1228 and ((u.get('skill') or {}).get('skills') or [[]])[0][1:2] != ['dec_dj_n']]
+                 and self._skin_family(u) == 1228]
         if damage_type == 4 and auras and target['hp'] / max(1, target['hp_max']) < .6:
             amount = int(amount * 1.25)
         elif source and self._team_number(source) != self._team_number(target) and damage_type in (1, 2, 3):
@@ -88,7 +90,7 @@ class SkinStudyBattle(MeasuredBattle):
                         amount = int(amount * .85)
                         break
         return super()._injured_base(target, amount, damage_type, source, dot_kind,
-                                     receipt=receipt, fixed_recovery=fixed_recovery, derived=derived)
+                                     receipt=receipt, fixed_recovery=fixed_recovery, derived=derived, **options)
 
     def _skin_value(self, skill, key):
         row = self._config.get('skill', {}).get(skill.get('skid'), {})
@@ -171,6 +173,9 @@ class SkinStudyBattle(MeasuredBattle):
                 raise ValueError(f'Invalid skin slot: {kind}')
             return True
         if kind.startswith('skin2_1203_'):
+            row = self.six_star_row(skill)
+            if row.get('sixStarNextBaronLane105') or row.get('sixStarNextBaronDrain105'):
+                return super().execute(owner, kind, scale, skill)
             slot = int(kind.rsplit('_', 1)[1])
             if slot == 2:
                 return False
@@ -222,7 +227,7 @@ class SkinStudyBattle(MeasuredBattle):
                 self._skin_heal(owner, ally, self._skin_value(skill, 'heal'))
             snake = next((unit for unit in (self.a if team == 1 else self.b)
                           if unit.get('hp', 0) > 0 and unit.get('summon_owner_token') == owner.get('_owner_token')
-                          and (owner.get('aid') != 'A_1227_6' or unit.get('_effect_summon_family') == str((owner.get('skill') or {}).get('skid')) + ':0')), None)
+                          and (skill_effect(owner.get('skill')) != 'snake_summon' or unit.get('_effect_summon_family') == str((owner.get('skill') or {}).get('skid')) + ':0')), None)
             if snake:
                 for target in targets:
                     if self._buff(target, 'curse'):

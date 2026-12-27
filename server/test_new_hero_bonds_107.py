@@ -66,14 +66,14 @@ class NewHeroBondsTests(unittest.TestCase):
         self.assertEqual(pl[9], 700)
         self.assertTrue(batman['ranged_skill'])
 
-    def test_all_ten_bonds_registered_and_each_new_hero_has_two_bonds(self):
+    def test_ten_bonds_and_champion_pair_cover_each_new_hero_twice(self):
         bonds = self.cfg['system_simple']['bonds_104']
         by_id = {b['id']: b for b in bonds}
         for bid in NEW_BOND_IDS:
             self.assertIn(bid, by_id)
         for aid in ('A_1144_6', 'A_1225_6', 'A_1807_6', 'A_1806_6', 'A_1805_6', 'A_1804_6'):
             fam = aid[:-2]
-            count = sum(fam in b['families'] for b in bonds)
+            count = sum(fam in by_id[bid]['families'] for bid in (*NEW_BOND_IDS, 'champion_twins_106'))
             self.assertEqual(count, 2, aid)
 
         p, ids = self._profile(['A_1144_6', 'A_1136_6', 'A_1223_6', 'A_1139_6'])
@@ -258,14 +258,12 @@ class NewHeroBondsTests(unittest.TestCase):
                 wanted = {**stats, stat: expected}
                 apply_stats(stats, aid, bonds)
                 self.assertEqual(stats, wanted)
-        # Caitlyn keeps her independent pursuit skill while Night Watch is active.
-        pursuit = skill_ids(self.cfg, 'A_1211_6', [by_id['b088']])
-        self.assertIn('skill', pursuit)
-        combined = skill_ids(self.cfg, 'A_1211_6', [by_id['b088'], by_id['b096']])
-        # Combinations can be assigned different generated skill IDs.
-        for field in ('skill', 'skillUp', 'info', 'pl'):
-            self.assertEqual(self.cfg['skill'][combined['skill']].get(field),
-                             self.cfg['skill'][pursuit['skill']].get(field))
+        # Pursuit and Night Watch stack on the panel without replacing either skill.
+        combined = [by_id['b088'], by_id['b096']]
+        self.assertFalse(skill_ids(self.cfg, 'A_1211_6', combined))
+        panel = dict(ap=100, hit=10000)
+        apply_stats(panel, 'A_1211_6', combined)
+        self.assertEqual(panel, dict(ap=140, hit=17000))
 
     def test_defense_pair_costs_one_stat_slot(self):
         for bond in self.cfg['system_simple']['bonds_104']:
@@ -287,8 +285,8 @@ class NewHeroBondsTests(unittest.TestCase):
 
         cases = [
             (['A_1144_6', 'A_1223_6', 'A_1139_6'],
-             {'A_1144_6': {'ap': 1.2, 'hp_max': 1.2},
-              'A_1223_6': {'ap': 1.2, 'hp_max': 1.2},
+             {'A_1144_6': {'ap': 1.4},
+              'A_1223_6': {'hit': 1.7},
               'A_1139_6': {'hp_max': 1.2, 'de_ph': 1.2, 'de_ma': 1.2}},
              ('senna_sentinels_107',)),
             (['A_1225_6', 'A_1128_6', 'A_1129_6'],
@@ -296,15 +294,15 @@ class NewHeroBondsTests(unittest.TestCase):
              ('batman_gotham_107',)),
             (['A_1225_6', 'A_1309_6', 'A_1311_6'],
              {'A_1225_6': {'hp_max': 1.2, 'de_ph': 1.2, 'de_ma': 1.2},
-              'A_1309_6': {'ap': 1.2, 'hp_max': 1.2},
-              'A_1311_6': {'ap': 1.2, 'hp_max': 1.2}},
+              'A_1309_6': {'hit': 1.7},
+              'A_1311_6': {'ap': 1.4}},
              ('batman_heroes_107',)),
             (['A_1807_6', 'A_1113_6', 'A_1133_6'],
              {'A_1133_6': {'ap': 1.2, 'hp_max': 1.2}},
              ('varus_darkin_107',)),
             (['A_1807_6', 'A_1140_6'],
              {'A_1807_6': {'ap': 1.14, 'hp_max': 1.14},
-              'A_1140_6': {'ap': 1.14, 'hp_max': 1.14}},
+              'A_1140_6': {'ap': 1.28}},
              ('varus_prism_107',)),
             (['A_1805_6', 'A_1215_6'],
              {'A_1215_6': {'ap': 1.14, 'hp_max': 1.14}},
@@ -312,7 +310,7 @@ class NewHeroBondsTests(unittest.TestCase):
             (['A_1806_6', 'A_1024_6', 'A_1127_6'],
              {'A_1806_6': {'ap': 1.2, 'hp_max': 1.2},
               'A_1024_6': {'ap': 1.2, 'hp_max': 1.2},
-              'A_1127_6': {'ap': 1.2, 'hp_max': 1.2}},
+              'A_1127_6': {'flee': 1.7}},
              ('kaisa_ig_107',)),
             (['A_1804_6', 'A_1045_6'],
              {'A_1804_6': {'hp_max': 1.14, 'de_ph': 1.14, 'de_ma': 1.14},
@@ -375,7 +373,7 @@ class NewHeroBondsTests(unittest.TestCase):
             b._config['combat_rules'] = {}
             with patch.object(b, 'hit') as hit_mock:
                 self.assertTrue(senna_cast(b, s, 'senna_beam', s['skill']['skills'][0]))
-            self.assertAlmostEqual(hit_mock.call_args.args[2], 1.35 * (1.15 if equipped else 1.0))
+            self.assertAlmostEqual(hit_mock.call_args.args[2], 2 * (1.15 if equipped else 1.0))
             self.assertEqual(s['hp'] - 50000, int(1000 * .9 * (1.15 if equipped else 1.0)))
 
         # 3. Empyrean Varus E_4024_6: 15% vs 12% missing-HP mark detonation.
@@ -424,12 +422,12 @@ class NewHeroBondsTests(unittest.TestCase):
         roster = GameplayRosterEquipment(None, self.doc)
 
         cases = [
-            ('A_1144_6', ['E_1020_6', 'E_5002_6'], {'hp_max': 1.2}),
-            ('A_1225_6', ['E_4021_6', 'E_3007_6'], {'hp_max': 1.2}),
-            ('A_1807_6', ['E_4024_6', 'E_1032_6'], {'ap': 1.2}),
-            ('A_1805_6', ['E_3003_6', 'E_1061_6'], {'ap': 1.2}),
+            ('A_1144_6', ['E_1020_6', 'E_5002_6'], {'ap': 1.28}),
+            ('A_1225_6', ['E_4021_6', 'E_3007_6'], {'hp_max': 1.28}),
+            ('A_1807_6', ['E_4024_6', 'E_1032_6'], {'ap': 1.28}),
+            ('A_1805_6', ['E_3003_6', 'E_1061_6'], {'ap': 1.28}),
             ('A_1806_6', ['E_5006_6', 'E_3004_6'], {'hp_max': 1.14, 'ap': 1.14}),
-            ('A_1804_6', ['E_4002_6', 'E_5016_6'], {'hp_max': 1.2, 'ap': 1.2}),
+            ('A_1804_6', ['E_4002_6', 'E_5016_6'], {'hp_max': 1.28, 'ap': 1.28}),
         ]
 
         for aid, eids, expected_rates in cases:

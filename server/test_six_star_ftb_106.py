@@ -121,6 +121,8 @@ class FighterTankBatchBTests(TestCase):
         battle._injured(owner, 100, 2, source=foe)
         self.assertEqual(owner['_skill_cd'], 2)
         battle._remove_all_debuff(foe)
+        self.assertEqual(battle.six_ftb_incoming(foe, 1000, 2), 1250)
+        battle.state(foe)['serial'] += 3
         self.assertEqual(battle.six_ftb_incoming(foe, 1000, 2), 1000)
 
     def test_malphite_any_shield_and_stat_theft(self):

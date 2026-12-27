@@ -170,10 +170,10 @@ class DragonmancerKaisaTests(unittest.TestCase):
   original=b._apply_native_skill
   def guarded(actor,opponents,slot):
    if slot=='skill':
-    self.assertIsNone(b._buff(o,'curse'));self.assertIsNone(b._buff(clone,'burn'))
+    self.assertIsNone(b._buff(o,'curse'));self.assertIsNotNone(b._buff(clone,'burn'))
     self.assertEqual((b._buff(o,'shield').value,b._buff(o,'shield').round),(60000,3))
-    # Each purify layer was spent cancelling the held debuff.
-    self.assertEqual(b._buff(clone,'shield').value,2400);self.assertIsNone(b._buff(clone,'purify'))
+    # A DoT keeps ticking. Purify is consumed only at the damage tick.
+    self.assertEqual(b._buff(clone,'shield').value,2400);self.assertIsNotNone(b._buff(clone,'purify'))
    return original(actor,opponents,slot)
   b._apply_native_skill=guarded
   b._add_buff(enemies[0],'stun',1)

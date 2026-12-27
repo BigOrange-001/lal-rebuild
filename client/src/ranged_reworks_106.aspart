@@ -1215,7 +1215,7 @@
       {
          var context:Object = currentAbilityAttack();
          var source:Avatar = context ? context.owner as Avatar : null;
-         if(source && source.skillB && source.orangeNumber106() == 1020)
+         if(source && source.passiveEffect106() == "leona_sunlight")
             rangedState106(this,"masterSunlight_"+source.abilityIndex,3,{owner:source});
          for each(var owner:Avatar in rangedFoes106())
             if(owner.rangedKind106() == "anivia" && !owner.camilleWild)

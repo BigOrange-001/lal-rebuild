@@ -1,22 +1,20 @@
 """Offline counterpart of the maintained Yasuo client methods; no rendering."""
 from battle_engine import _Buff, _to_int
+from skill_effects import skill_effect
 from rune_wars_volibear_battle import blocks_shield
 from new_skin_bonds_104 import mechanic_value
 
 
 class YasuoBattleMixin:
-    def yasuo_is(self, unit):
-        return bool(unit and self._config.get('avatar', {}).get(unit.get('aid'), {}).get('nightbringerYasuo104'))
-
     def yasuo_passive(self, unit):
-        return self.yasuo_is(unit) and any(a[:2] == ['manual_ability', 'night_yasuo_p']
+        return unit and any(a[:2] == ['manual_ability', 'night_yasuo_p']
                                           for a in (unit.get('skillB') or {}).get('skills', []))
 
     def yasuo_night(self, unit):
         return bool(unit and unit.get('_yasuo_night_rounds', -1) >= 0)
 
     def yasuo_cast_silenced(self, unit):
-        return self.yasuo_is(unit) and unit.get('hp',0)>0 and not self._buff(unit,'stun') and mechanic_value(self._config, unit, 'yasuo_c_silenced')>0
+        return skill_effect(unit.get('leader_skill')) == 'night_yasuo_c' and unit.get('hp',0)>0 and not self._buff(unit,'stun') and mechanic_value(self._config, unit, 'yasuo_c_silenced')>0
 
     def yasuo_immune(self, unit, kind):
         return self.yasuo_night(unit) and kind in ('stun', 'silence', 'curse', 'poison', 'burn')
@@ -54,7 +52,7 @@ class YasuoBattleMixin:
 
     def execute_yasuo(self, owner, kind, skill):
         targets = self.yasuo_lane(owner)
-        if not self.yasuo_is(owner) or not targets or kind == 'night_yasuo_p':
+        if not targets or kind == 'night_yasuo_p':
             return False
         target = targets[0]
         if kind == 'night_yasuo_c':

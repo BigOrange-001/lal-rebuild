@@ -5,14 +5,9 @@
       private var yasuoShieldSerial104:int = 0;
       private var yasuoCritBurst104:Boolean = false;
 
-      private function yasuoIs104() : Boolean
-      {
-         var row:Object=GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[avatarData.id] : null;
-         return row && row.nightbringerYasuo104===true;
-      }
       private function yasuoPassive104() : Boolean
       {
-         if(!yasuoIs104() || !skillB) return false;
+         if(!skillB) return false;
          for each(var action:Array in skillB.skills)
             if(action[0]=="manual_ability" && action[1]=="night_yasuo_p") return true;
          return false;
@@ -30,7 +25,7 @@
       }
       private function yasuoCastSilenced104() : Boolean
       {
-         return yasuoIs104() && hp>0 && !buffs.stun && skinBondNumber104("yasuo_c_silenced")>0;
+         return skillEffect106(skill1)=="night_yasuo_c" && hp>0 && !buffs.stun && skinBondNumber104("yasuo_c_silenced")>0;
       }
       private function yasuoImmune104(kind:String) : Boolean
       {
@@ -47,7 +42,7 @@
       }
       private function yasuoCanCast104(kind:String) : Boolean
       {
-         return yasuoIs104() && hp>0 && kind!="night_yasuo_p" && yasuoLane104().length>0;
+         return hp>0 && kind!="night_yasuo_p" && yasuoLane104().length>0;
       }
       private function yasuoExecute104(kind:String, sourceSkill:*) : Boolean
       {

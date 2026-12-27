@@ -1736,7 +1736,7 @@
             case "kass":
             case "kshadow":
                if(name=="E_008") {heroFx106("c:kbolt",target);return true;}
-               if(name=="FX_S9110_SNARE" && avatarData.id=="A_1134_6") {decemberFx106("b:kass_orb",target);return true;}
+               if(name=="FX_S9110_SNARE" && skillEffect106(skill1)=="kassadin_clone") {decemberFx106("b:kass_orb",target);return true;}
                if(name=="FX_S9110_SNARE") {heroFx106("c:kbolt",target);heroFx106("c:khole",target);return true;}
                if(name=="FX_S9140_PURIFY") {heroFx106("c:kking",this,{follow:true});return true;}
                break;

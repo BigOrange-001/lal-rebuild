@@ -228,7 +228,7 @@
          if(!GameMap.currentMap) return;
          for each(var owner:Avatar in GameMap.currentMap.getAliveList(team))
          {
-            if(owner.avatarData.id!="A_1033_6" || owner.line!=line || owner.hp<=0 || !owner.skillB ||
+            if(owner.passiveEffect106()!="evelynn_poison" || owner.line!=line || owner.hp<=0 ||
                owner.abilityState.poisonRound===GameMap.currentMap.roundNum || owner.skillB.skills.length<5 ||
                owner.skillB.skills[4][0]!="poison") continue;
             owner.abilityState.poisonRound=GameMap.currentMap.roundNum;

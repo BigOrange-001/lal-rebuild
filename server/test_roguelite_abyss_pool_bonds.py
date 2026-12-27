@@ -28,20 +28,20 @@ class PoolBondTests(unittest.TestCase):
         self.assertEqual([u['aid'] for u in units], selected)
         self.assertIn('b001', units[0]['bonds_104'])
         for stat in ('hp', 'de_ph', 'de_ma'):
-            self.assertEqual(units[0][stat], int(round(plain[0][stat] * (1 + 2 / 15), 5)))
+            self.assertEqual(units[0][stat], int(round(plain[0][stat] * (1.2), 5)))
         self.assertEqual(units[0]['hp_max'], units[0]['hp'])
         self.assertEqual(units[0]['ap'], plain[0]['ap'])
         self.assertEqual(units[1:], plain[1:])
 
-    def test_benched_member_activates_mechanic_and_skill_variants(self):
+    def test_benched_member_boosts_panels_without_swapping_skills(self):
         selected = ['A_1009_5', 'A_1007_5', 'A_1002_5']
         pool = self.pool(selected + ['A_1001_5'])
         units = standard_team(self.cfg, pool, self.formation(selected))
         for unit in units[:2]:
             self.assertEqual(unit['bonds_104'], ['b001'])
             variant = self.cfg['system_simple']['bond_skill_variants_104'][unit['aid']]['b001']
-            self.assertEqual(unit['skill'], _native_skill_snapshot(self.cfg, variant['skill'], 5))
-            self.assertNotEqual(unit['skill'], _native_skill_snapshot(
+            self.assertFalse(variant)
+            self.assertEqual(unit['skill'], _native_skill_snapshot(
                 self.cfg, self.cfg['avatar'][unit['aid']]['pl'][10], 5))
         self.assertIsNone(units[1]['leader_skill'])
         self.assertIsNone(units[2]['leader_skill'])
@@ -59,17 +59,14 @@ class PoolBondTests(unittest.TestCase):
                 self.assertNotIn('b001', standard_team(self.cfg, pool, formation)[0]['bonds_104'])
 
     def test_collected_bond_also_applies_secondary_stats(self):
-        bond, family = next((b, f) for b in self.cfg['system_simple']['bonds_104']
-                            for f, benefit in b['benefits'].items()
-                            if benefit.get('flat_by_quality', {}).get('5'))
-        fillers = [f for f in ('A_1002', 'A_1003', 'A_1004', 'A_1095', 'A_1018')
-                   if f not in bond['families']][:2]
-        selected = [family + '_5'] + [f + '_5' for f in fillers]
-        pool = self.pool([f + '_5' for f in bond['families']] + selected)
-        unit = standard_team(self.cfg, pool, self.formation(selected))[0]
-        self.assertIn(bond['id'], unit['bonds_104'])
-        for stat, amount in bond['benefits'][family]['flat_by_quality']['5'].items():
-            self.assertGreaterEqual(unit['new_4attrs'][stat], amount)
+        selected = ['A_1119_5', 'A_1003_5', 'A_1004_5']
+        formation = self.formation(selected)
+        plain = standard_team(self.cfg, self.pool(selected), formation)[0]
+        self.assertEqual(plain['new_4attrs'], dict(hit=0, crit=0, tough=0, flee=0))
+        pool = self.pool(selected + ['A_1012_5', 'A_1056_5'])
+        unit = standard_team(self.cfg, pool, formation)[0]
+        self.assertEqual(unit['bonds_104'], ['b012'])
+        self.assertEqual(unit['new_4attrs'], dict(hit=5000, crit=5000, tough=0, flee=0))
 
     def test_enemy_reserves_do_not_activate_player_pool_rule(self):
         selected = ['A_1001_5', 'A_1002_5', 'A_1003_5']

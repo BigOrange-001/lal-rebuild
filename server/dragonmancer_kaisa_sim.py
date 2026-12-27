@@ -2,19 +2,17 @@
 from __future__ import annotations
 import copy
 from battle_engine import _to_int
+from skill_effects import skill_effect
 from new_skin_bonds_104 import mechanic_value
 
 class KaisaBattleMixin:
-    def kaisa_is(self,unit):
-        return bool(unit and self._config.get("avatar",{}).get(unit.get("aid"),{}).get("dragonmancerKaisa104"))
-
     def kaisa_lane(self,owner,lane):
         team=3-self._team_number(owner)
         units=[u for u in (self.a if team==1 else self.b) if u.get("hp",0)>0 and u.get("line")==lane]
         return sorted(units,key=lambda u:((u["pos"] if team==1 else -u["pos"]),self.state(u)["index"]))
 
     def kaisa_target(self,owner):
-        if not self.kaisa_is(owner) or owner.get("_kaisa_clone") or not owner.get("leader") or not owner.get("skill") or owner.get("hp",0)<=0:return None
+        if skill_effect(owner.get("leader_skill")) != "dragon_kaisa_c" or owner.get("_kaisa_clone") or not owner.get("leader") or not owner.get("skill") or owner.get("hp",0)<=0:return None
         open_lanes=self.kaisa_open_lanes()
         single=open_lanes=={owner.get('line')}
         return next((u for u in self.opponents(owner) if u.get('line') in open_lanes and (u.get("line")!=owner.get("line") or single)
@@ -100,7 +98,7 @@ class KaisaBattleMixin:
             if owner is not target:self.kaisa_try_hunt(owner)
 
     def kaisa_event(self,owner,event,source,target):
-        if event!="hit" or source is not owner or not self.kaisa_is(owner) or not target:return
+        if event!="hit" or source is not owner or not target:return
         if not any(a[:2]==['manual_ability','dragon_kaisa_p'] for a in (owner.get('skillB') or {}).get('skills',[])):return
         ctx=self._context(owner)
         if not ctx or ctx["kind"] not in ("basic","active") or owner.get("_kaisa_plasma_busy"):return

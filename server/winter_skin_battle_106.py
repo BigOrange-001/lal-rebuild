@@ -28,13 +28,24 @@ def aura(battle, unit, key):
     if getattr(battle, '_reading_dj_stats', False):
         return 0
     return sum(int(melodies(battle, dj).get(key, 0) / 2) for dj in unit.get('_team', ())
-               if dj is not unit and dj.get('aid') == 'A_1228_6' and dj.get('skillB')
+               if dj is not unit and has_passive(dj, 'dec_dj_p')
                and dj['line'] == unit['line'] and dj['hp'] > 0)
 
 
 def interrupt(battle, unit):
     if battle.state(unit).pop('fiddle_drain', False):
         unit['_skill_cd'] = 1
+
+
+def tibbers_hit(battle, pet, target):
+    owner = battle.state(pet).pop('tibbers_command')
+    if owner['hp'] <= 0 or not has_skill(owner, 'skill', 'skin2_1221_0'):
+        return
+    spec = battle.six_star_row(owner['skill']).get('annie_companion_105', {})
+    values = dict(zip(spec.get('keys', ()), spec.get('values', ())))
+    if values.get('command') and target['hp'] > 0:
+        with battle.context(owner, 'passive'):
+            battle._native_damage(owner, target, values['command'], 2)
 
 
 def cast(battle, owner, kind, skill):
@@ -78,6 +89,17 @@ def cast(battle, owner, kind, skill):
                 battle._native_damage(owner, unit, battle._true_skill_coefficient(coefficient(skill,4,5.2)), 3)
                 if unit['hp'] > 0:
                     battle._add_buff(unit, 'stun', 2, source=owner)
+    elif kind == 'skin2_1221_0':
+        lane = battle.six_star_lane(owner, front=True)
+        if not lane:
+            return False
+        values = battle.master_skin_values(skill)
+        for target, key in zip(lane, ('hit', 'splash')):
+            battle._native_damage(owner, target, values[key], 2)
+        pet = state.get('tibbers')
+        if pet and pet['hp'] > 0:
+            battle.state(pet)['tibbers_command'] = owner
+            pet['_ability_focus'] = lane[0]
     elif kind == 'skin2_1221_1':
         lane = [u for u in foes if u['line'] == owner['line']]
         if not lane:
@@ -104,7 +126,7 @@ def cast(battle, owner, kind, skill):
 
 def event(battle, owner, name, target, overflow):
     state = battle.state(owner)
-    if owner['aid'] == 'A_1218_6' or state.get('fiddle_drain') or state.get('fiddle_ghost'):
+    if has_passive(owner, 'dec_fiddle_p') or state.get('fiddle_drain') or state.get('fiddle_ghost'):
         if name == 'death':
             interrupt(battle, owner)
             state.pop('fiddle_ghost', None)
@@ -140,7 +162,7 @@ def event(battle, owner, name, target, overflow):
                         battle._injured(unit, overflow//2, 4, source=owner, fixed_recovery=True)
             finally:
                 del state['fiddle_sharing']
-    elif name == 'basic_attack' and owner['aid'] == 'A_1228_6' and owner.get('skillB') and target and not getattr(battle, '_dj_focus', False):
+    elif name == 'basic_attack' and has_passive(owner, 'dec_dj_p') and target and not getattr(battle, '_dj_focus', False):
         lane_focus(battle, owner, target)
 
 

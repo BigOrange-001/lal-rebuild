@@ -56,10 +56,12 @@ class Balance104Tests(StatPower103Tests):
                             ('applyActionTargetPolicy','param1,param2,param3=null')]:
             definitions[name]=[params,CurseClientCombatTests.translate(method_body(source,name))]
         cfg=self.document['cfg']
-        bond=next(b for b in cfg['system_simple']['bonds_104'] if b.get('focus')=='A_1030' and len(b['families'])==4)
-        sid=cfg['system_simple']['bond_skill_variants_104']['A_1030_6'][bond['id']]['skill']
+        # The old Miss Fortune swap is gone. Lucian still targets a distinct enemy behind the first.
+        sid='S_621136_5'
+        self.assertEqual(cfg['skill'][sid]['actionTargetPolicies'][1], 'enemy_lane_behind_primary_nearest')
         script=r"""
 const input=JSON.parse(require('fs').readFileSync(0,'utf8')),int=Math.trunc;
+const GlobalData={$mConfig_skill:{[input.skill.id]:input.skill}};
 const Tools={clone:v=>JSON.parse(JSON.stringify(v)),sortVector:(v,f)=>v.slice().sort(f)},Avatar={skillAreaRadius:v=>v};
 function actor(id,team,line,pos){return {id,team,line,pos,hp:100,hpMax:100,getType:()=>1,getEffectiveActionType:()=>1};}
 const caster=actor('caster',1,0,500);caster.otherTeam=2;caster.getSortOnFun=()=>()=>0;caster.isRangedSkillCaster=()=>true;

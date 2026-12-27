@@ -25,7 +25,7 @@ class HeroAdjustmentTests(TestCase):
         base, captain = self.cfg['avatar'][aid]['pl'][10:12]
         self.assertEqual(resolved.get('skill', base), base)
         self.assertEqual(resolved.get('leader_skill', captain), captain)
-        self.assertEqual(bond['benefits']['A_1023'], {'stats': {'ap': .24}})
+        self.assertEqual(bond['benefits']['A_1023'], {'stats': {'ap': .52}})
         gear = simple['equipment_bonds_104'][aid]
         equipped = skill_id(self.cfg, aid, captain, gear)
         self.assertNotEqual(equipped, captain)
@@ -39,16 +39,13 @@ class HeroAdjustmentTests(TestCase):
         self.assertGreater(ratios[1], ratios[0])
         self.assertEqual(ratios[1], ratios[2])
 
-    def test_berserker_and_wind_bonds_append_to_the_original_skill(self):
-        for number, bid in ((1028,'b026'),(1119,'b012')):
+    def test_berserker_and_wind_bonds_only_increase_secondary_stats(self):
+        simple = self.cfg['system_simple']
+        for number, bid, stats in ((1028,'b026',dict(crit=.7)),(1119,'b012',dict(crit=.5,hit=.5))):
             aid = f'A_{number}_6'
-            simple = self.cfg['system_simple']
-            variant = simple['bond_skill_variants_104'][aid][bid]['skill']
-            original = self.cfg['skill'][self.cfg['avatar'][aid]['pl'][10]]
-            equipped = self.cfg['skill'][variant]
-            self.assertEqual(equipped['name'], original['name'])
-            self.assertEqual(equipped['skill'][:len(original['skill'])], original['skill'])
-            self.assertGreater(len(equipped['skill']),len(original['skill']))
+            bond = next(row for row in simple['bonds_104'] if row['id'] == bid)
+            self.assertEqual(bond['benefits'][aid[:-2]], dict(stats=stats))
+            self.assertFalse(skill_ids(self.cfg, aid, [bond]))
 
     def test_ranged_heroes_cannot_cast_beyond_their_authored_reach(self):
         for hero, slot, reach in ((1022,'skill',1200),(1053,'leader_skill',750),(1811,'skill',1500)):
@@ -100,15 +97,19 @@ class HeroAdjustmentTests(TestCase):
         for n, panel in ((1053,(22500,2150,1480,1420)),(1086,(21500,1880,1420,1450)),
                          (1811,(17500,2329,1120,1060))):
             self.assertEqual(tuple(self.cfg['avatar'][f'A_{n}_6']['pl'][:8:2]),panel)
-        for n in (1808,1809,1810,1811):
+        expected = {1808: dict(hp=1280, de_ph=1280, de_ma=1280),
+                    1809: dict(ap=1280, de_ph=1280, de_ma=1280),
+                    1810: dict(hp=1280, flee=1500), 1811: dict(ap=1280, crit=1500)}
+        for n in expected:
             rows = self.cfg['system_simple']['equipment_bonds_104'][f'A_{n}_6']
             self.assertEqual(len(rows),2)
             self.assertTrue(all(row['kind']=='stats' for row in rows))
             self.assertNotEqual(rows[0]['equipment'][2], rows[1]['equipment'][2])
-            panel = dict.fromkeys(('hp','ap','de_ph','de_ma'),1000)
+            plain = dict.fromkeys(('hp','ap','de_ph','de_ma','hit','crit','tough','flee'),1000)
+            panel = plain.copy()
             equipment = [row['equipment'] for row in rows]
             apply_equipment_stats(panel, equipped_bonds(self.cfg, f'A_{n}_6', equipment))
-            self.assertEqual(sorted(panel.values()),[1000,1000,1200,1200])
+            self.assertEqual(panel, {**plain, **expected[n]})
 
     def test_new_skin_bonds_activate_with_their_actual_lineup(self):
         expected = {

@@ -44,7 +44,9 @@ class NightbringerYasuoTests(unittest.TestCase):
     def test_configuration_panel_ranks_and_acquisition(self):
         c = self.cfg
         h = c['avatar'][AID]
-        self.assertEqual(h['pl'][:8], c['avatar']['A_1206_6']['pl'][:8])
+        self.assertIn(AID, c['panel_balance_106'])
+        for i in (0, 2, 4, 6):
+            self.assertAlmostEqual(h['pl'][i+1], h['pl'][i] / 24.5)
         self.assertEqual((h['tl'][0], h['stat_profile'], h['hero_category_104']), (1,1,'skin'))
         self.assertTrue(h['voiceDisabled104'])
         self.assertEqual(h['pl'][9],550)

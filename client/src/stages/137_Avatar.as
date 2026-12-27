@@ -2485,7 +2485,7 @@ package com.meng52.game.module.avatar
                   var previousShield:Buff = ally.buffs["shield"] as Buff;
                   rangedShield106(ally,hpMax*action[4]);
                   if(ally.buffs["shield"] && ally.buffs["shield"] !== previousShield)
-                     rangedState106(ally,"rangedEye_"+abilityIndex,2,{shield:ally.buffs["shield"],boost:usingGuardForm(1)?0:usingGuardForm(2)?.6:.3});
+                     rangedState106(ally,"rangedEye_"+abilityIndex,2,{shield:ally.buffs["shield"],boost:usingGuardForm(1)?0:usingGuardForm(2)?0.6:.3});
                }
                flag = front && Math.abs(front.pos-pos) <= 400;
                if(rangedHit106(front,0,2,effect,0,hpMax*action[5]))
@@ -2973,7 +2973,7 @@ package com.meng52.game.module.avatar
                {
                   owner.heroFx106("c:ywhirl",this,{from:ally});
                   owner.rangedPush106(this,owner.usingGuardForm(1)?650:320);
-                  owner.rangedStatus106(this,"weak",2,owner.usingGuardForm(1)?.6:.30);
+                  owner.rangedStatus106(this,"weak",2,owner.usingGuardForm(1)?0.6:.30);
                }
                break;
             }
@@ -25262,7 +25262,7 @@ package com.meng52.game.module.avatar
                sixNextRaw105(target,(usingGuardForm(1)?2.5:1.75)*getDamage(),2,"");
             }} finally {endAbilityAttack(ctx);}
             if(usingGuardForm(1)) return true;
-            var heal:Number=(usingGuardForm(2)?.9:.66)*Math.max(0,before-Math.max(0,target.hp));
+            var heal:Number=(usingGuardForm(2)?0.9:.66)*Math.max(0,before-Math.max(0,target.hp));
             for each(var ally:Avatar in s2Lane(true)) if(heal>0)
             {
                rangedHeal106(ally,heal,true);

@@ -114,7 +114,10 @@ def _equipment_forms(cfg, hero, form):
                     continue
                 bonus += effect.get('power_budget', .12)
                 if not effect.get('passive_extra_105'):
-                    row.setdefault('equipment_notes_104', []).append('装备·'+effect['name']+'：'+effect['info'])
+                    description = effect['info']
+                    if row['name'] not in effect.get('reworks', {}):
+                        description = effect['name']+'：'+description
+                    row.setdefault('equipment_notes_104', []).append('装备·'+description)
             extend_action_metadata(row)
             row.update(id=sid, equipment_bonds_104=equipment, equipment_output_rate_104=1,
                        equipment_source_skill_104=cfg['skill'][sid].get('equipment_source_skill_104', source),

@@ -49,6 +49,19 @@ class ChampionClient(unittest.TestCase):
             self.assertIn(name+'(local', CORE)
         self.assertIn('unit.summitRoundStart()', (SRC / 'stages/175_GameMap.as').read_text('utf8'))
 
+    def test_native_hit_does_not_play_a_second_effect(self):
+        run_node(r'''
+const assert = require("node:assert/strict"), calls = [];
+for (const id of "WMFTABCED")
+    globalThis["heroFxClaim" + id + "106"] = () => {calls.push(id); return false};
+function heroFxFallbackB106() {calls.push("fallback"); return false}
+function claim(event,kind,target,extra) {BODY}
+assert.equal(claim("native", "FX_SUMMIT"), true);
+assert.equal(calls.includes("fallback"), false);
+assert.equal(claim("native", "unclaimed"), false);
+assert.equal(calls.at(-1), "fallback");
+'''.replace('BODY', method(CORE, 'heroFxClaim106')))
+
     def test_paint_timeline_budget(self):
         run_node(timeline() + '\nconst cues=' + json.dumps(CUES) + r''';
 const assert=require("node:assert/strict");

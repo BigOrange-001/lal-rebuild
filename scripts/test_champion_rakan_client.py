@@ -48,7 +48,7 @@ function unit(team, line, pos, props = {}) {
   const u = Object.assign({
     team, otherTeam: 3 - team, line, pos, hp: 20000, hpMax: 20000, ap: 2000, range: 350,
     offset: 0, abilityIndex: map.roster[team].length, skin2: {}, abilityState: {}, buffs: {}, skillB: null,
-    camilleWild: false, isManualSummonUnit: false, abyssDots104: null,
+    camilleWild: false, isManualSummonUnit: false, abyssDots104: null, battleForm: null,
     getDamage() { return this.ap; }, getDePh() { return 1000; }, getDeMa() { return 1000; },
     getRange() { return this.range; }, getType() { return 1; }, ftCastInterrupted106() { return false; },
     heroSkillOutputRate104() { return 1; }, abilityFeedback() {},
@@ -90,6 +90,11 @@ const front = unit(2, 0, 1200, {ap: 10000});
 const ranged = unit(2, 0, 400, {range: 550});
 const core = unit(2, 1, 1150, {hp: 200000, hpMax: 200000, unstoppable: true});
 const rear = unit(2, 1, 130, {range: 500});
+owner.battleForm = {id: 'spec2'};
+assert.equal(owner.rakanCastTarget('entrance'), local);
+owner.battleForm = {id: 'spec1'};
+assert.equal(owner.rakanCastTarget('entrance'), front);
+owner.battleForm = null;
 owner.rakanGrantFeather();
 owner.rakanGrantFeather();
 assert.deepEqual(layers(owner).map(s => s.value), [5200, 5200]);
@@ -168,6 +173,7 @@ class ChampionRakanClientTests(unittest.TestCase):
         cfg = load_game_config(ROOT / 'config/reconstruction/full-config.json')['cfg']
         source = (ROOT / 'client/src/stages/137_Avatar.as').read_text('utf-8')
         arguments = {
+            'specializationIndex': '', 'hasSpecialization': 'index',
             'rakanAction': 'skill,ability', 'rakanCharmed': '', 'rakanFreeToAct': '', 'rakanDodgePoints': '',
             'rakanIncoming': 'amount,kind,dotKind', 'rakanAmount': 'health,attack', 'rakanGrantFeather': '',
             'rakanHero': 'unit', 'rakanAllies': '', 'rakanLowerHp': 'unit,current', 'rakanRetreat': 'ally,soundKey=null',

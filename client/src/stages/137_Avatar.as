@@ -9271,7 +9271,6 @@ package com.meng52.game.module.avatar
       private function heroFxClaim106(event:String, kind:String, target:Avatar = null, extra:Object = null) : Boolean
       {
          if(!kind) return false;
-         if(event=="native" && kind=="FX_SUMMIT") return true;
          if(heroFxClaimW106(event,kind,target,extra)) return true;
          if(heroFxClaimM106(event,kind,target,extra)) return true;
          if(heroFxClaimF106(event,kind,target,extra)) return true;
@@ -9281,6 +9280,7 @@ package com.meng52.game.module.avatar
          if(heroFxClaimC106(event,kind,target,extra)) return true;
          if(heroFxClaimE106(event,kind,target,extra)) return true;
          if(heroFxClaimD106(event,kind,target,extra)) return true;
+         if(event=="native" && kind=="FX_SUMMIT") return true;
          // Shared looks (generic heal / shield / cleanse...) answer only what no hero claimed.
          return heroFxFallbackB106(event,kind,target,extra);
       }
@@ -9416,7 +9416,8 @@ package com.meng52.game.module.avatar
       }
       private static function heroFxAnimate106(art:DisplayObject, row:Object, index:int, seed:int) : Boolean
       {
-         return heroFxAnimateT106(art,row,index) || heroFxAnimateW106(art,row,index,fxTime104,seed) || heroFxAnimateA106(art,row,index,fxTime104,seed) || heroFxAnimateB106(art,row,index,fxTime104,seed) || heroFxAnimateC106(art,row,index,fxTime104,seed) || heroFxAnimateD106(art,row,index,fxTime104,seed) || heroFxAnimateE106(art,row,index,fxTime104,seed);
+         if(heroFxAnimateT106(art,row,index)) return true;
+         return heroFxAnimateW106(art,row,index,fxTime104,seed) || heroFxAnimateA106(art,row,index,fxTime104,seed) || heroFxAnimateB106(art,row,index,fxTime104,seed) || heroFxAnimateC106(art,row,index,fxTime104,seed) || heroFxAnimateD106(art,row,index,fxTime104,seed) || heroFxAnimateE106(art,row,index,fxTime104,seed);
       }
       public static function heroFxClear106(clearAudio:Boolean = true) : void
       {

@@ -128,7 +128,7 @@ class MasterPromotedKits(MasterSkinKits):
             state['master_yi_half'] = not state.get('master_yi_half')
             if not state['master_yi_half'] and target['hp'] > 0:
                 with self.context(owner, 'basic'):
-                    if self.ranged_hit(owner, target, .65, 1):
+                    if self.ranged_hit(owner, target, 5.5 if owner.get('battle_form')=='spec2' else .65, 1):
                         self.ranged_cd(owner, '_skill_cd', 1)
         elif passive == 'sona_chord' and state.pop('master_staccato', False) and landed:
             if self.promoted_hero_hit(owner, target, 1.20):

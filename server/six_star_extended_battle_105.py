@@ -124,13 +124,17 @@ class SixStarExtendedBattle:
         if not targets:
             return False
         if kind == 'six_batch_jinx_n':
+            if owner.get('battle_form')=='spec1':
+                for _ in range(3):
+                    if targets[0]['hp']>0: self.six_followup_hit(owner,targets[0],action[4],1)
+                return True
             repeats = 1+len(self.six_batch_jinx_stacks(owner))
             for _ in range(repeats):
                 targets = self.six_star_lane(owner, front=True)
                 if not targets or owner['hp'] <= 0:
                     break
                 primary = targets[0]
-                neighbors = self.six_batch_near(owner, primary, 350)
+                neighbors = self.six_batch_near(owner, primary, 500 if owner.get('battle_form')=='spec2' else 350)
                 self.six_followup_hit(owner, primary, action[4], 1)
                 for foe in neighbors:
                     self.six_followup_hit(owner, foe, action[5], 1)
@@ -290,7 +294,7 @@ class SixStarExtendedBattle:
             self._add_buff(owner, 'fleeup', 2, action[6])
             self._add_buff(owner, 'bless', -1)
         self._context(owner)['batch_vayne_ring_hit'] = True
-        for _ in range(3 if captain else 2):
+        for _ in range(3 if captain else {"spec1":1,"spec2":5}.get(owner.get("battle_form"),2)):
             landed = self.six_followup_hit(owner, target, action[4], 1)
         self._context(owner).pop('batch_vayne_ring_hit', None)
         if captain and landed and target['hp'] > 0 and not self.state(target).get('channel'):
@@ -321,9 +325,10 @@ class SixStarExtendedBattle:
         mark = self.state(target).setdefault(key, dict(count=0))
         if mark.get('serial') != serial:
             mark.update(serial=serial, triggers=0)
-        mark['count'] = min(3, mark['count']+1)
-        if mark['count'] == 3 and mark['triggers'] < 2:
-            mark.update(count=0, triggers=mark['triggers']+1)
+        twice = owner.get('battle_form')=='spec1' and ctx.get('six_slot')=='skill'
+        mark['count'] = min(4 if twice else 3, mark['count']+(2 if twice else 1))
+        if mark['count'] >= 3 and mark['triggers'] < 2:
+            mark.update(count=mark['count']-3, triggers=mark['triggers']+1)
             with self.context(owner, 'passive'):
                 self.six_followup_hit(owner, target, passive[0][4], 3)
-                self._injured(owner, self._get_damage(owner)*passive[0][5], 4, source=owner)
+                if owner.get('battle_form')!='spec1': self._injured(owner, self._get_damage(owner)*passive[0][5], 4, source=owner)

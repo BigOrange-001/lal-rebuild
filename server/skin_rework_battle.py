@@ -96,14 +96,15 @@ class SkinReworkBattle:
 
     def rework_caitlyn(self, owner, slot, v, foes, row):
         if slot == 0:
-            self.rework_retreat(owner, 850, 550)
+            if owner.get('battle_form')!='spec2': self.rework_retreat(owner, 850, 550)
             target = self.ranged_high(foes)
             if self.rework_hit(owner, target, v[0], 1):
-                self.ranged_status(owner, target, 'root', 1)
+                if owner.get('battle_form')!='spec2': self.ranged_status(owner, target, 'root', 1)
                 self.rework_mark(owner, target)
+                if owner.get('battle_form')=='spec2': self._check_move(target,True,500,forced=True)
                 if row.get('skinReworkBond'):
                     self.rework_dispel(target, 1)
-            if target['hp'] > 0:
+            if owner.get('battle_form')!='spec1' and target['hp'] > 0:
                 self._focus_fire(sorted(self.rework_allies(owner), key=lambda u: u['aid']), target)
             self.rework_caitlyn_count(owner, target)
             return
@@ -159,8 +160,9 @@ class SkinReworkBattle:
             self.rework_hit(owner, target, v[0], 1)
             if target['hp'] > 0:
                 self.dash(owner, target)
-                if self.rework_hit(owner, target, v[1]*(1+.40*(1-target['hp']/target['hp_max'])), 1):
-                    self.ranged_push(target, 300)
+                scale = 1 if owner.get('battle_form')=='spec1' else 1+.4*(1-target['hp']/target['hp_max'])
+                if self.rework_hit(owner,target,v[1]*scale,1) and owner.get('battle_form')!='spec2':
+                    self.ranged_push(target,700 if owner.get('battle_form')=='spec1' else 300)
             return
         self.dash(owner, target)
         if self._skill_motion_interrupted(owner):
@@ -200,6 +202,9 @@ class SkinReworkBattle:
                 self.rework_hit(owner, target, v[0], 1)
             return
         self.ranged_shield(owner, owner, owner['hp_max']*v[2]+self._get_damage(owner)*v[3])
+        if owner.get('battle_form')=='spec2':
+            ally = self.ranged_high([u for u in self.rework_allies(owner) if u is not owner and self.hero(u)])
+            if ally: self.ranged_shield(owner,ally,owner['hp_max']*v[2]+self._get_damage(owner)*v[3])
         self.dash(owner, foes[0])
         if self._skill_motion_interrupted(owner):
             return
@@ -209,7 +214,7 @@ class SkinReworkBattle:
             for target in targets:
                 if self.rework_hit(owner, target, v[0 if strike < 2 else 1], 1):
                     if strike == 2:
-                        self.ranged_status(owner, target, 'stun', 1)
+                        if owner.get('battle_form')!='spec1': self.ranged_status(owner, target, 'stun', 1)
                     else:
                         key = id(target)
                         stacks[key] = stacks.get(key, 0) + 1
@@ -219,6 +224,8 @@ class SkinReworkBattle:
             self.ranged_shield(owner, owner, 1.2*self._get_damage(owner))
 
     def rework_isolated(self, owner, target):
+        if owner.get('battle_form')=='spec1':
+            return bool(target and self.hero(target) and target['hp'] < .55*target['hp_max'])
         return target is not None and self.hero(target) and (target['hp'] < .35*target['hp_max'] or not any(
             u is not target and self.hero(u) and u['line'] == target['line']
             and abs(u['pos']-target['pos']) <= 400 for u in self.opponents(owner)))
@@ -275,6 +282,10 @@ class SkinReworkBattle:
         if not front:
             return
         self.dash(owner, front)
+        if owner.get('battle_form')=='spec2':
+            for unit in self.ranged_foes(owner,radius=450,maximum=3,forward=True):
+                self.rework_hit(owner,unit,v[0],1)
+            return
         targets = self.ranged_foes(owner, radius=450)
         target = next((u for u in targets if self.rework_isolated(owner, u)), targets[0] if targets else None)
         if target is None:
@@ -565,8 +576,8 @@ class SkinReworkBattle:
                     state['teemo_darts'] = min(3, state.get('teemo_darts', 0)+1)
 
     def rework_crit_damage(self, owner):
-        return 1.18 if any(self.rework_kind(u) == 1210 and self._buff_value(u,'shield') > 0
-                           for u in self.rework_allies(owner)) else 1
+        return max((1.45 if u.get('battle_form')=='spec2' else 1.18 for u in self.rework_allies(owner)
+                    if self.rework_kind(u)==1210 and self._buff_value(u,'shield')>0),default=1)
 
     def rework_incoming(self, target, amount, kind, source, dot_kind):
         if source is not None and self.rework_kind(source) == 1211 and kind in (1,2,3,6,7,8) and abs(source['pos']-target['pos']) > 1000:
@@ -576,7 +587,7 @@ class SkinReworkBattle:
         state = self.rework_state(target)
         if state.get('anivia_egg'):
             amount *= .50
-        if self.rework_kind(target) == 1210 and self._buff_value(target,'shield') > 0:
+        if self.rework_kind(target) == 1210 and target.get('battle_form')!='spec2' and self._buff_value(target,'shield') > 0:
             amount *= .80
         return amount
 

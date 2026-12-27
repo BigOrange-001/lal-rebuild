@@ -7217,8 +7217,8 @@ package com.meng52.game.module.avatar
       {
          var castLane:int=line;
          if(!sourceSkill || !sourceSkill.skills || !kaisaLane104(castLane).length) return false;
-         var count:Number=3+2*kaisaCast104;
-         ++kaisaCast104;
+         var count:Number=formB(1) ? 6 : 3+2*kaisaCast104;
+         if(!formB(1)) ++kaisaCast104;
          var coefficient:Number=Number(sourceSkill.skills[0][4]);
          var globalRate:Number=Number(GlobalData.$mConfig_simple.hero_skill_output_rate_104);
          if(!isFinite(globalRate) || globalRate<=0) globalRate=1;
@@ -7277,6 +7277,7 @@ package com.meng52.game.module.avatar
             clone.goFight(team,oldLine,0,false);
             if(!clone.inheritSummonPanel(this,1)) return false;
             clone.kaisaRoot104=kaisaRoot104 || this;
+         clone.battleForm=battleForm;
             clone.kaisaCast104=0;
             clone.skill0=new SkillSet(skill0.skillSetData.id,clone,skill0.lv);
             clone.skillB=skillB ? new SkillSet(skillB.skillSetData.id,clone,skillB.lv) : null;
@@ -7329,7 +7330,7 @@ package com.meng52.game.module.avatar
          if(!context || context.owner!==this || (context.kind!="basic" && context.kind!="active")) return;
          var root:Avatar=kaisaRoot104 || this;
          var key:String=String(root.abilityIndex);
-         target.kaisaMarks104[key]=int(target.kaisaMarks104[key])+1;
+         target.kaisaMarks104[key]=int(target.kaisaMarks104[key])+(root.formB(2) && context.kind=="basic" ? 3 : 1);
          if(int(target.kaisaMarks104[key])<5)
          {
             target.kaisaQueuePlasma104(key,int(target.kaisaMarks104[key]));
@@ -7342,7 +7343,7 @@ package com.meng52.game.module.avatar
          try
          {
             target.addBuff("curse",1,0,0,-1,this);
-            var raw:int=Tools.toInt(target.getHpMax()*.2);
+            var raw:int=Tools.toInt(target.getHpMax()*(root.formB(2) ? .30 : .20));
             // Fixed maximum-health true damage bypasses the AP/armor/RPS
             // calculation and its historical true-AP coefficient.
             target.injured(raw,1,null,3,this,false,this);
@@ -7503,14 +7504,15 @@ package com.meng52.game.module.avatar
             if(hp<=0) break;
             target=contact.unit;
             if(target.hp<=0 || target.line!=castLane || target.team!=otherTeam) continue;
+            if(formB(1) && !contact.front) continue;
             timeline+=Math.abs(int(contact.pos)-previous)/speed;
             GameMap.actionDelay=timeline;
             points.push({pos:int(contact.pos),at:timeline});
-            var hit:Boolean=yasuoHit104(target,coefficient*(contact.front ? 1 : .6),sourceSkill,"night_contact",true);
-            if(hit && contact.front && target.hp>0 && hp>0) abilityControl(target,"stun",1);
+            var hit:Boolean=yasuoHit104(target,coefficient*(contact.front || formB(2) ? 1 : .6),sourceSkill,"night_contact",true);
+            if(!formB(2) && hit && contact.front && target.hp>0 && hp>0) abilityControl(target,"stun",1);
             if(hit && !contact.front && target.hp>0 && hp>0 && weakPercent>0 && weakPercent<1)
                abilityControl(target,"weak",1,weakPercent/(1-weakPercent));
-            if(target.hp>0 && hp>0)
+            if(!formB(1) && target.hp>0 && hp>0)
                knockEnd=Math.max(knockEnd,GameMap.actionDelay+target.checkMove(false,300,this,-1,true));
             // A revival/counter presentation may pause the battle clock. Record
             // the pause in the flight path rather than desynchronizing impacts.
@@ -7556,7 +7558,7 @@ package com.meng52.game.module.avatar
          // Each entry is an ordinary shield Buff with its own native timer.
          // It never replaces or refreshes another entry, including allied shields.
          if(buffs.evil) {removeBuff("evil",true);return;}
-         var amountShield:int=Tools.toInt((getHpMax()*.05+getDamage()*.25)*getRecoveryTalentMultiplier()*precisionRecovery105(this));
+         var amountShield:int=Tools.toInt((getHpMax()*.05+getDamage()*.25)*(formB(2) ? 2 : 1)*getRecoveryTalentMultiplier()*precisionRecovery105(this));
          if(amountShield<=0) return;
          var shield:Buff=new Buff("shield",2,amountShield);
          shield.source=this;
@@ -7587,7 +7589,7 @@ package com.meng52.game.module.avatar
       }
       private function yasuoCritical104(target:Avatar, settledDamage:Number) : void
       {
-         if(!yasuoPassive104() || yasuoCritBurst104 || hp<=0 || !target || target.hp<=0 || target.team==team) return;
+         if(formB(2) || !yasuoPassive104() || yasuoCritBurst104 || hp<=0 || !target || target.hp<=0 || target.team==team) return;
          var amount:int=Tools.toInt(settledDamage*skinBondNumber104("yasuo_crit_true",.35));
          if(amount<=0) return;
          yasuoCritBurst104=true;
@@ -24286,7 +24288,7 @@ package com.meng52.game.module.avatar
          var healAp:Number=equipBondNumber104("kaisa_beacon_heal_ap",Number(pAction[20]));
          var healAmt:int=Tools.toInt(hpMax*healHp+getDamage()*healAp);
          for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
-            if(ally && ally.hp>0 && ally.line==target.line)
+            if(!formB(2) && ally && ally.hp>0 && ally.line==target.line)
             {
                fxPulse104("champ_kaisa_mend",ally);
                ally.injured(healAmt,1,null,4,this,false,this);
@@ -24830,13 +24832,13 @@ package com.meng52.game.module.avatar
                laneFoes.push(foe);
                if(!front || towardOwner*foe.pos>towardOwner*front.pos) front=foe;
             }
-            if(front)
+            if(front && !formB(1))
             {
                if(!abilityState.root && !buffs["root"])
                   reline(line,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+towardOwner*int(action[6]))));
                if(ftCastInterrupted106()) return true;
                victims=[front].concat(abilityCandidates(otherTeam,line,front.pos,Number(action[7]),Math.max(0,int(action[8])-1),false,"nearest",[front]));
-               var pushDist:int=int(action[10]);
+               var pushDist:int=formB(2) ? 0 : int(action[10]);
                for each(victim in victims)
                {
                   if(hp>0 && victim.hp>0)
@@ -25845,16 +25847,20 @@ package com.meng52.game.module.avatar
          var target:Avatar;
          if(slot == 0)
          {
-            skinReworkRetreat(850,550);
+            if(!formB(2)) skinReworkRetreat(850,550);
             target = rangedPick106(foes,"attack");
             if(skinReworkHit(target,v[4],1,String(v[3])))
             {
-               rangedStatus106(target,"root",1);
+               if(!formB(2)) rangedStatus106(target,"root",1);
                skinReworkMark(target);
+               if(formB(2)) target.checkMove(true,500,this,-1,true);
                if(skill.getNativeSetting("skinReworkBond",false)) target.dispelGoodBuffsForSkill(1);
             }
-            target.skinReworkFocus();
-            for each(var ally:Avatar in skinReworkAllies()) ally.respondFocus106(target);
+            if(!formB(1) && target.hp>0)
+            {
+               target.skinReworkFocus();
+               for each(var ally:Avatar in skinReworkAllies()) ally.respondFocus106(target);
+            }
             skinReworkCaitlynCount(target);
             return;
          }
@@ -25913,7 +25919,7 @@ package com.meng52.game.module.avatar
             if(target.hp > 0)
             {
                abilityDash(target);
-               if(skinReworkHit(target,v[5]*(1+.40*(1-target.hp/target.hpMax)),1)) rangedPush106(target,300);
+               if(skinReworkHit(target,v[5]*(formB(1) ? 1 : 1+.40*(1-target.hp/target.hpMax)),1) && !formB(2)) rangedPush106(target,formB(1) ? 700 : 300);
             }
             return;
          }
@@ -25962,6 +25968,13 @@ package com.meng52.game.module.avatar
             return;
          }
          rangedShield106(this,hpMax*v[6]+getDamage()*v[7]);
+         if(formB(2))
+         {
+            var escortB:Avatar;
+            for each(var memberB:Avatar in skinReworkAllies())
+               if(memberB!==this && skinReworkHero(memberB) && (!escortB || memberB.getDamage()>escortB.getDamage())) escortB=memberB;
+            if(escortB) rangedShield106(escortB,hpMax*v[6]+getDamage()*v[7]);
+         }
          abilityDash(foes[0]);
          if(ftCastInterrupted106()) return;
          var targets:Array = abilityState.skinRivenUlt ? foes : skinReworkFront(450);
@@ -25974,7 +25987,7 @@ package com.meng52.game.module.avatar
                for each(target in targets)
                   if(skinReworkHit(target,v[swing < 2 ? 4 : 5],1))
                   {
-                     if(swing == 2) rangedStatus106(target,"stun",1);
+                     if(swing == 2) {if(!formB(1)) rangedStatus106(target,"stun",1);}
                      else
                      {
                         stacks[target] = int(stacks[target])+1;
@@ -25994,6 +26007,7 @@ package com.meng52.game.module.avatar
       private function skinReworkIsolated(target:Avatar) : Boolean
       {
          if(!skinReworkHero(target)) return false;
+         if(formB(1)) return target.hp < .55*target.hpMax;
          if(target.hp < .35*target.hpMax) return true;
          for each(var foe:Avatar in rangedFoes106(target,400))
             if(foe !== target && skinReworkHero(foe)) return false;
@@ -26069,6 +26083,11 @@ package com.meng52.game.module.avatar
          var front:Avatar = skinReworkFront(0,1)[0] as Avatar;
          if(!front) return;
          abilityDash(front);
+         if(formB(2))
+         {
+            for each(foe in rangedFoes106(this,450,3,true)) skinReworkHit(foe,v[4],1,String(v[3]));
+            return;
+         }
          var close:Array = rangedFoes106(this,450);
          target = close[0] as Avatar;
          for each(foe in close) if(skinReworkIsolated(foe)) {target=foe;break;}
@@ -26400,10 +26419,11 @@ package com.meng52.game.module.avatar
 
       private function skinReworkCritDamage() : Number
       {
+         var resultB:Number=1;
          if(GameMap.currentMap)
             for each(var ally:Avatar in skinReworkAllies())
-               if(ally.skinReworkKind() == 1210 && ally.shieldValue104() > 0) return 1.18;
-         return 1;
+               if(ally.skinReworkKind()==1210 && ally.shieldValue104()>0) resultB=Math.max(resultB,ally.formB(2) ? 1.45 : 1.18);
+         return resultB;
       }
 
       private function vowGuardian() : Avatar
@@ -26473,7 +26493,7 @@ package com.meng52.game.module.avatar
          if(kind < 1 || kind > 3 || dot) return amount;
          var hero:int = skinReworkKind();
          if(abilityState.skinAniviaEgg) amount *= .50;
-         if(hero == 1210 && shieldValue104() > 0) amount *= .80;
+         if(hero == 1210 && !formB(2) && shieldValue104() > 0) amount *= .80;
          return amount;
       }
 
@@ -26811,8 +26831,15 @@ package com.meng52.game.module.avatar
                   target=s2Pick("attack");s2Hit(target,s2Value(skill,"hit"),1);s2Mark(target,"wanted",1);
                   skin2.trap=true;break;
                case 1213:
-                  s2Shield(this,s2Value(skill,"shield"),1);s2Hit(target,s2Value(skill,"hit"));
-                  if(!skin2.ball || skin2.ball.hp<=0 || skin2.ball.line!=line) {ally=s2Pick("attack",true,true);skin2.ball=ally || this;fxTransfer104("ball",skin2.ball);skin2.ballTurn=manualOwnerActionSerial;}
+                  if(!formB(1)) s2Shield(this,s2Value(skill,"shield"),1);
+                  s2Hit(target,s2Value(skill,"hit"));
+                  if(!skin2.ball || skin2.ball.hp<=0 || skin2.ball.line!=line)
+                  {
+                     ally=formB(2) ? null : s2Pick("attack",true,true);
+                     if(formB(2)) for each(unit in s2Lane(true))
+                        if(unit!==this && rakanHero(unit) && (!ally || unit.hpRate<ally.hpRate)) ally=unit;
+                     skin2.ball=ally || this;fxTransfer104("ball",skin2.ball);skin2.ballTurn=manualOwnerActionSerial;
+                  }
                   else if(skin2.ball===this && manualOwnerActionSerial>int(skin2.ballTurn)) s2ReturnBall(target,true);
                   break;
                case 1214:
@@ -26847,9 +26874,9 @@ package com.meng52.game.module.avatar
                   {
                      skin2.wind=0;
                      for each(unit in targets) if(s2Hit(unit,s2Value(skill,"wind"),1)) {abilityControl(unit,"stun",1);if(unit.buffs.stun)s2Mark(unit,"airborne",1);}
-                     s2Shield(this,s2Value(skillB,"shield"));skin2.windGuard=true;
+                     if(!formB(1)) {s2Shield(this,s2Value(skillB,"shield"));skin2.windGuard=true;}
                   }
-                  else {s2Hit(target,s2Value(skill,"hit"),1);skin2.wind=int(skin2.wind || 0)+1;}break;
+                  else {s2Hit(target,s2Value(skill,"hit"),1);skin2.wind=formB(1) ? 2 : int(skin2.wind || 0)+1;}break;
                case 1221:
                   s2Hit(target,s2Value(skill,"hit"));if(targets.length>1) s2Hit(targets[1],s2Value(skill,"splash"));
                   unit=s2Pet();if(unit) {unit.skin2.command=true;unit.manualFocusTarget=target;}break;
@@ -27016,7 +27043,8 @@ package com.meng52.game.module.avatar
       {
          if(skin2.ballReturn==manualOwnerActionSerial || !skin2.ball) return;
          var holder:Avatar=skin2.ball;holder.fxTransfer104("ball",this);fxPulse104("ball",holder);fxPulse104("shot",this);skin2.ball=null;skin2.ballReturn=manualOwnerActionSerial;
-         s2Hit(target,s2Value(skillB,"hit")*power*(solo ? .5 : 1));s2Heal(holder,s2Value(skillB,"heal")*power*(solo ? .5 : 1));
+         if(!formB(2)) s2Hit(target,formB(1) && !solo && power==1 ? 4.5 : s2Value(skillB,"hit")*power*(solo ? .5 : 1));
+         s2Heal(holder,s2Value(skillB,"heal")*(formB(2) && !solo ? 1 : power)*(solo ? .5 : 1));
          skin2.shotUntil=manualOwnerActionSerial+2;abilityFeedback("射门机会");
       }
       private function skin2Event(event:String, source:Avatar, target:Avatar, amount:Number, overheal:Number) : void
@@ -27127,7 +27155,7 @@ package com.meng52.game.module.avatar
             {
                skin2.windGuard=false;removeBuff("shield");
                skin2.wind = Math.min(2,int(skin2.wind)+1);
-               promotedResponse106(source,1.50,1);
+               promotedResponse106(source,formB(2) ? 6.50 : 1.50,1);
                return 0;
             }
             for each(unit in GameMap.currentMap.getAliveList(team))

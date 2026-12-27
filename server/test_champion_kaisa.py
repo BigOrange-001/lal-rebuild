@@ -258,7 +258,11 @@ class ChampionKaisaTests(unittest.TestCase):
         bonded_camille = roster.battle_attributes(profile, ids[1])
         solo_camille = roster.battle_attributes(solo_profile, ids[1])
         self.assertEqual(bonded_camille['ap'], solo_camille['ap'])
-        self.assertEqual(bonded_camille['hp_max'], int(round(solo_camille['hp_max'] * 1.28, 5)))
+        # Bond growth truncates before the default form's independent multiplier.
+        with patch('battle_forms.apply_panel'):
+            base = roster.battle_attributes(solo_profile, ids[1])['hp_max']
+        self.assertEqual(solo_camille['hp_max'], int(base * 1.1))
+        self.assertEqual(bonded_camille['hp_max'], int(int(round(base * 1.28, 5)) * 1.1))
 
     def test_apex_solo_lane_guard_gather_no_crit_hp_and_guard_damage_share(self):
         kaisa = self.unit(KAISA, 1, 0, .80, leader=True)

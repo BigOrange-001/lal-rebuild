@@ -26,6 +26,10 @@ class OrangeAscension104Tests(unittest.TestCase):
         # This suite checks the original ascension contract. The six-star
         # follow-up has its own end-to-end balance checks.
         balance = patch('six_star_balance_105.apply_six_star_balance', lambda document:document)
+        # These fixtures predate the specialized skills that target the rewritten actions.
+        forms = patch('battle_forms.install')
+        forms.start()
+        cls.addClassCleanup(forms.stop)
         balance.start()
         cls.addClassCleanup(balance.stop)
         cls.backend=Backend(':memory:',ROOT/'config/reconstruction/full-config.json')

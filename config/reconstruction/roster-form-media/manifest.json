@@ -1,0 +1,2962 @@
+{
+  "digest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c",
+  "assets": [
+    {
+      "alias": "MOD_ROSTER_FORMS_0",
+      "path": "forms-0.png",
+      "sha256": "05a8dc50264af2729f946033e3d40439417d199d02b0021a37472a2cc0518e46",
+      "bytes": 1184188,
+      "width": 1008,
+      "height": 1008,
+      "kind": "image",
+      "role": "battleForm",
+      "packageId": "builtin.roster-forms",
+      "version": "1.0.7",
+      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+    },
+    {
+      "alias": "MOD_ROSTER_FORMS_1",
+      "path": "forms-1.png",
+      "sha256": "7d737de0aeb99127edb1305a496ba147b385dcbfa50ce1f1f87789cf37e64b2e",
+      "bytes": 1218888,
+      "width": 1008,
+      "height": 1008,
+      "kind": "image",
+      "role": "battleForm",
+      "packageId": "builtin.roster-forms",
+      "version": "1.0.7",
+      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+    },
+    {
+      "alias": "MOD_ROSTER_FORMS_2",
+      "path": "forms-2.png",
+      "sha256": "ed3470dea2b8b9ef51e4459ccd9089521a427c2c95ea90498fa23361d0a916cc",
+      "bytes": 1194650,
+      "width": 1008,
+      "height": 1008,
+      "kind": "image",
+      "role": "battleForm",
+      "packageId": "builtin.roster-forms",
+      "version": "1.0.7",
+      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+    },
+    {
+      "alias": "MOD_ROSTER_FORMS_3",
+      "path": "forms-3.png",
+      "sha256": "7796c29ee01e2b7021180cef2b8599857f5fdb6fcb5c575727d2d2c7d0873b28",
+      "bytes": 1238132,
+      "width": 1008,
+      "height": 1008,
+      "kind": "image",
+      "role": "battleForm",
+      "packageId": "builtin.roster-forms",
+      "version": "1.0.7",
+      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+    },
+    {
+      "alias": "MOD_ROSTER_FORMS_4",
+      "path": "forms-4.png",
+      "sha256": "991c99ef0033d5ccd1c1c02b62cb30a7a5457089acc1bac536aac14ea7cf961f",
+      "bytes": 1196732,
+      "width": 1008,
+      "height": 1008,
+      "kind": "image",
+      "role": "battleForm",
+      "packageId": "builtin.roster-forms",
+      "version": "1.0.7",
+      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+    },
+    {
+      "alias": "MOD_ROSTER_FORMS_5",
+      "path": "forms-5.png",
+      "sha256": "b6ffaaed7dd94b28497ab0ae1e6bcc57970d5c7d6edb95469c39915c7965c39b",
+      "bytes": 84143,
+      "width": 1008,
+      "height": 112,
+      "kind": "image",
+      "role": "battleForm",
+      "packageId": "builtin.roster-forms",
+      "version": "1.0.7",
+      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+    }
+  ],
+  "frames": {
+    "MOD_FORM_A_1001_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      1,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1001_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      113,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1001_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      225,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1002_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      337,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1002_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      449,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1002_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      561,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1003_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      673,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1003_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      785,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1003_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      897,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1004_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      1,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1004_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      113,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1004_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      225,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1005_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      337,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1005_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      449,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1005_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      561,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1006_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      673,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1006_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      785,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1006_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      897,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1007_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      1,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1007_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      113,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1007_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      225,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1008_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      337,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1008_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      449,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1008_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      561,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1009_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      673,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1009_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      785,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1009_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      897,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1010_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      1,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1010_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      113,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1010_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      225,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1011_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      337,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1011_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      449,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1011_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      561,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1012_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      673,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1012_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      785,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1012_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      897,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1013_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      1,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1013_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      113,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1013_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      225,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1014_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      337,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1014_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      449,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1014_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      561,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1015_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      673,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1015_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      785,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1015_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      897,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1016_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      1,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1016_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      113,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1016_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      225,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1017_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      337,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1017_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      449,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1017_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      561,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1018_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      673,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1018_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      785,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1018_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      897,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1019_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      1,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1019_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      113,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1019_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      225,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1020_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      337,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1020_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      449,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1020_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      561,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1021_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      673,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1021_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      785,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1021_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      897,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1022_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      1,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1022_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      113,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1022_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      225,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1023_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      337,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1023_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      449,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1023_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      561,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1024_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      673,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1024_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      785,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1024_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      897,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1025_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      1,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1025_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      113,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1025_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      225,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1026_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      337,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1026_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      449,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1026_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      561,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1027_6_0": [
+      "MOD_ROSTER_FORMS_0",
+      673,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1027_6_1": [
+      "MOD_ROSTER_FORMS_0",
+      785,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1027_6_2": [
+      "MOD_ROSTER_FORMS_0",
+      897,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1028_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      1,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1028_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      113,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1028_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      225,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1029_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      337,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1029_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      449,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1029_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      561,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1030_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      673,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1030_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      785,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1030_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      897,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1032_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      1,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1032_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      113,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1032_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      225,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1033_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      337,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1033_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      449,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1033_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      561,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1036_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      673,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1036_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      785,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1036_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      897,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1040_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      1,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1040_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      113,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1040_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      225,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1041_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      337,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1041_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      449,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1041_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      561,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1045_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      673,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1045_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      785,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1045_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      897,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1049_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      1,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1049_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      113,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1049_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      225,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1052_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      337,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1052_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      449,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1052_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      561,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1053_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      673,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1053_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      785,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1053_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      897,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1054_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      1,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1054_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      113,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1054_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      225,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1056_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      337,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1056_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      449,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1056_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      561,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1060_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      673,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1060_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      785,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1060_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      897,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1063_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      1,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1063_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      113,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1063_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      225,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1068_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      337,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1068_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      449,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1068_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      561,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1071_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      673,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1071_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      785,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1071_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      897,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1073_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      1,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1073_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      113,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1073_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      225,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1074_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      337,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1074_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      449,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1074_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      561,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1077_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      673,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1077_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      785,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1077_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      897,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1078_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      1,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1078_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      113,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1078_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      225,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1079_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      337,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1079_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      449,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1079_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      561,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1081_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      673,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1081_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      785,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1081_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      897,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1082_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      1,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1082_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      113,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1082_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      225,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1083_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      337,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1083_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      449,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1083_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      561,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1085_6_0": [
+      "MOD_ROSTER_FORMS_1",
+      673,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1085_6_1": [
+      "MOD_ROSTER_FORMS_1",
+      785,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1085_6_2": [
+      "MOD_ROSTER_FORMS_1",
+      897,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1086_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      1,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1086_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      113,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1086_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      225,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1090_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      337,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1090_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      449,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1090_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      561,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1093_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      673,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1093_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      785,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1093_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      897,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1094_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      1,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1094_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      113,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1094_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      225,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1095_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      337,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1095_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      449,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1095_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      561,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1096_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      673,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1096_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      785,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1096_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      897,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1097_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      1,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1097_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      113,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1097_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      225,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1098_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      337,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1098_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      449,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1098_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      561,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1099_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      673,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1099_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      785,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1099_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      897,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1101_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      1,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1101_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      113,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1101_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      225,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1103_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      337,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1103_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      449,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1103_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      561,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1105_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      673,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1105_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      785,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1105_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      897,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1106_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      1,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1106_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      113,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1106_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      225,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1108_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      337,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1108_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      449,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1108_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      561,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1109_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      673,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1109_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      785,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1109_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      897,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1112_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      1,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1112_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      113,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1112_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      225,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1113_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      337,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1113_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      449,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1113_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      561,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1114_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      673,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1114_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      785,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1114_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      897,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1115_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      1,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1115_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      113,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1115_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      225,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1117_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      337,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1117_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      449,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1117_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      561,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1119_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      673,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1119_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      785,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1119_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      897,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1120_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      1,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1120_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      113,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1120_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      225,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1123_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      337,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1123_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      449,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1123_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      561,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1124_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      673,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1124_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      785,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1124_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      897,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1125_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      1,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1125_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      113,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1125_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      225,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1126_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      337,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1126_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      449,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1126_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      561,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1127_6_0": [
+      "MOD_ROSTER_FORMS_2",
+      673,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1127_6_1": [
+      "MOD_ROSTER_FORMS_2",
+      785,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1127_6_2": [
+      "MOD_ROSTER_FORMS_2",
+      897,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1128_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      1,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1128_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      113,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1128_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      225,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1129_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      337,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1129_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      449,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1129_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      561,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1130_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      673,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1130_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      785,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1130_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      897,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1131_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      1,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1131_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      113,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1131_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      225,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1132_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      337,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1132_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      449,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1132_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      561,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1133_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      673,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1133_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      785,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1133_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      897,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1134_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      1,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1134_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      113,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1134_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      225,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1135_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      337,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1135_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      449,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1135_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      561,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1136_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      673,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1136_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      785,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1136_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      897,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1137_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      1,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1137_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      113,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1137_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      225,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1138_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      337,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1138_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      449,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1138_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      561,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1139_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      673,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1139_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      785,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1139_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      897,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1140_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      1,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1140_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      113,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1140_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      225,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1142_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      337,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1142_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      449,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1142_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      561,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1143_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      673,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1143_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      785,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1143_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      897,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1144_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      1,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1144_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      113,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1144_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      225,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1201_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      337,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1201_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      449,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1201_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      561,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1202_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      673,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1202_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      785,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1202_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      897,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1203_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      1,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1203_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      113,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1203_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      225,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1204_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      337,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1204_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      449,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1204_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      561,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1205_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      673,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1205_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      785,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1205_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      897,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1206_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      1,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1206_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      113,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1206_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      225,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1207_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      337,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1207_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      449,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1207_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      561,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1208_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      673,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1208_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      785,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1208_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      897,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1209_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      1,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1209_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      113,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1209_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      225,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1210_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      337,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1210_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      449,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1210_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      561,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1211_6_0": [
+      "MOD_ROSTER_FORMS_3",
+      673,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1211_6_1": [
+      "MOD_ROSTER_FORMS_3",
+      785,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1211_6_2": [
+      "MOD_ROSTER_FORMS_3",
+      897,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1212_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      1,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1212_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      113,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1212_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      225,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1213_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      337,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1213_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      449,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1213_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      561,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1214_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      673,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1214_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      785,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1214_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      897,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1215_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      1,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1215_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      113,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1215_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      225,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1216_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      337,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1216_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      449,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1216_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      561,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1217_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      673,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1217_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      785,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1217_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      897,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1218_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      1,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1218_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      113,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1218_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      225,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1219_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      337,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1219_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      449,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1219_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      561,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1221_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      673,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1221_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      785,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1221_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      897,
+      225,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1222_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      1,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1222_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      113,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1222_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      225,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1223_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      337,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1223_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      449,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1223_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      561,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1225_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      673,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1225_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      785,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1225_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      897,
+      337,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1226_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      1,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1226_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      113,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1226_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      225,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1227_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      337,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1227_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      449,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1227_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      561,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1228_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      673,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1228_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      785,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1228_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      897,
+      449,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1309_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      1,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1309_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      113,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1309_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      225,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1310_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      337,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1310_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      449,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1310_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      561,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1311_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      673,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1311_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      785,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1311_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      897,
+      561,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1801_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      1,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1801_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      113,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1801_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      225,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1802_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      337,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1802_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      449,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1802_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      561,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1803_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      673,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1803_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      785,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1803_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      897,
+      673,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1804_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      1,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1804_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      113,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1804_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      225,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1805_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      337,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1805_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      449,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1805_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      561,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1806_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      673,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1806_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      785,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1806_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      897,
+      785,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1808_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      1,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1808_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      113,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1808_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      225,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1809_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      337,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1809_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      449,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1809_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      561,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1810_6_0": [
+      "MOD_ROSTER_FORMS_4",
+      673,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1810_6_1": [
+      "MOD_ROSTER_FORMS_4",
+      785,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1810_6_2": [
+      "MOD_ROSTER_FORMS_4",
+      897,
+      897,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1811_6_0": [
+      "MOD_ROSTER_FORMS_5",
+      1,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1811_6_1": [
+      "MOD_ROSTER_FORMS_5",
+      113,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1811_6_2": [
+      "MOD_ROSTER_FORMS_5",
+      225,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1998_6_0": [
+      "MOD_ROSTER_FORMS_5",
+      337,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1998_6_1": [
+      "MOD_ROSTER_FORMS_5",
+      449,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1998_6_2": [
+      "MOD_ROSTER_FORMS_5",
+      561,
+      1,
+      110,
+      110
+    ]
+  }
+}

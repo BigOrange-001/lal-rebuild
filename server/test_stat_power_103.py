@@ -126,6 +126,7 @@ class StatPower103Tests(unittest.TestCase):
             'ftcFlee106':'base','ftcAttack106':'base','ftcPhysicalDefense106':'base','ftcMagicDefense106':'base',
             'applyAbyssRelic104':'stat,value','abyssRelicPowerRate104':'',
             'battleFormOptions':'','selectBattleForm':'key','formStat':'key,value',
+            'formB':'index','usingGuardForm':'number',
             'skinReworkKind':'','empyreanDefense':'value,magic','djAura106':'key',
             'laughingBatmanAction':'skill,ability','laughingBatmanSecondary':'value',
             'skin2Initialize':'','s2Family':'','sixNextPassive105':'name','sixStarPassive105':'','demonAttack105':'value','demonPassive105':'','skillEffect106':'slot','passiveEffect106':'','getBondRows104':'','bondPanel104':'stat,value','updateBondSkills104':'','getEquipmentBondRows104':'','equipmentSkillId104':'source','equipmentOutputRate104':'',

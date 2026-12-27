@@ -23,6 +23,10 @@ class EquipmentBonds104Tests(unittest.TestCase):
         skins.start()
         cls.addClassCleanup(skins.stop)
         balance = patch('six_star_balance_105.apply_six_star_balance', lambda document:document)
+        # These fixtures predate the specialized skills that target the rewritten actions.
+        forms = patch('battle_forms.install')
+        forms.start()
+        cls.addClassCleanup(forms.stop)
         balance.start()
         cls.addClassCleanup(balance.stop)
         prepared = patch("prepared_config.read_prepared", return_value=None)

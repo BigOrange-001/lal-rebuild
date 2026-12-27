@@ -128,6 +128,14 @@ def _equipment_forms(cfg, hero, form):
             overrides[sid] = row
 
 
+def install(cfg):
+    from form_group_a import configure as guard
+    from form_group_b import configure as damage
+    from form_group_c import configure as systems
+    roster_forms(cfg, {'a': guard, 'b': damage, 'c': systems})
+    install_icons(cfg)
+
+
 def roster_forms(cfg, groups):
     """Called after all skill, rank and bond overlays, with the shipped roster."""
     cards = json.loads(Path(__file__).with_name('roster_forms.json').read_text('utf-8'))
@@ -144,10 +152,9 @@ def roster_forms(cfg, groups):
                              terms=[word for word in terms if word in body]))
         rows[0]['stats'] = dict.fromkeys(PANEL_STATS, .10)
         register_forms(hero, rows)
-        if group in groups:
-            groups[group](cfg, hero, rows)
-            for form in rows[1:]:
-                _equipment_forms(cfg, hero, form)
+        groups[group](cfg, hero, rows)
+        for form in rows[1:]:
+            _equipment_forms(cfg, hero, form)
     for hero in cfg['avatar'].values():
         for form in hero.get('battleForms', [])[1:]:
             form['stoneCost'] = list(STONE_COST)

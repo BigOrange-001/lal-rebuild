@@ -1,0 +1,203 @@
+import copy
+import sqlite3
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from battle_engine import base_unit, serialize_player_team
+from battle_forms import PANEL_STATS, apply_panel, register_forms
+from empyrean_varus import AID
+from empyrean_varus_battle import mark
+from gameplay_roster import GameplayRosterEquipment
+from gateway import load_game_config
+from manual_ability_sim import SkillCompleteBattle
+from player_store import GameplayFault, PlayerStore
+
+
+class BattleFormsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.config = load_game_config(Path(__file__).resolve().parents[1] / 'config/reconstruction/full-config.json')
+        cls.cfg = cls.config['cfg']
+
+    def test_definitions_and_fallback(self):
+        heroes = self.cfg['avatar']
+        self.assertEqual([aid for aid, row in heroes.items() if row.get('battleForms')], [AID])
+        options = heroes[AID]['battleForms']
+        self.assertEqual([row['name'] for row in options], ['至高天', '瞬灭', '共猎'])
+        other = {}
+        register_forms(other, copy.deepcopy(options))
+        other['battleForms'][0]['stats'] = {'tough': .5}
+        stats = {'ap': 100, 'tough': 200}
+        apply_panel(other, 'retired', stats)
+        self.assertEqual(stats, {'ap': 100, 'tough': 300, 'battle_form': 'ascendant'})
+        origin = {'new_4attrs': dict(hit=1000, flee=500, crit=100, tough=400)}
+        for _ in range(2):
+            unit = base_unit(self.cfg, AID, overrides=origin)
+            self.assertEqual(unit['new_4attrs']['hit'], 1100)
+            self.assertEqual(origin['new_4attrs']['hit'], 1000)
+
+    def test_distinct_form_textures_are_shipped_with_the_hero(self):
+        from mod_packages import validate_media
+        from orange_ascension_104 import builtin_asset
+
+        forms = self.cfg['avatar'][AID]['battleForms']
+        assets = {row['alias']: row for row in self.cfg['mod_runtime']['assets']}
+        textures = set()
+        for form in forms:
+            row = assets[form['icon']]
+            self.assertEqual(row['role'], 'battleForm')
+            self.assertNotIn('cardFrame', row)
+            data, mime = builtin_asset(self.cfg, row['contentDigest'], row['path'])
+            self.assertEqual(mime, 'image/png')
+            self.assertEqual(len(data), row['bytes'])
+            image = validate_media(data, row['path'])
+            self.assertEqual((image['width'], image['height']), (row['width'], row['height']))
+            self.assertEqual(image['width'], image['height'])
+            textures.add(row['sha256'])
+        self.assertEqual(len(textures), len(forms))
+
+    def test_persistence_receipt_and_player_projection(self):
+        db = sqlite3.connect(':memory:', check_same_thread=False)
+        self.addCleanup(db.close)
+        store = PlayerStore(db, self.config)
+        uid = store.login('form-test')['uid']
+        roster = GameplayRosterEquipment.for_config(store, self.config)
+        first, second, other = AID+'|101', AID+'|102', 'A_1002_6|103'
+        def seed(p):
+            p['team'] = [[None]*6, [first, None, other, None, None, None], [None]*6]
+            p['avatars'] = {key: dict(aid=key, lv=99, slv=10, hit=2500, crit=1500, tough=400, flee=500)
+                            for key in (first, second, other)}
+            return p, {}
+        store.atomic_update(uid, seed)
+        def save(card, form, action):
+            return roster.dispatch(uid, 'user.set_battle_form', dict(id=card, form=form, receipt_only=True, actionID=action))
+        baseline = roster.battle_attributes(store.profile_raw(uid), first)
+        self.assertEqual(baseline['battle_form'], 'ascendant')
+        receipt = save(first, 'instant', '1')
+        self.assertEqual(receipt['battle_form'], 'instant')
+        self.assertNotIn('avatars', receipt)
+        self.assertTrue(save(first, 'instant', '1')['replayed'])
+        for i, (key, form) in enumerate(((AID, 'hunt'), ('missing', 'hunt'), (other, 'hunt'),
+                                         (second, 'fake'), (second, {}), (first, None))):
+            with self.assertRaises(GameplayFault):
+                save(key, form, 'wrong'+str(i))
+        profile = store.state_snapshot(uid)['profile']
+        self.assertEqual(profile['avatars'][first]['battle_form'], 'instant')
+        self.assertNotIn('battle_form', profile['avatars'][second])
+        current = roster.battle_attributes(profile, first)
+        for stat in PANEL_STATS:
+            self.assertEqual(baseline[stat], int(current[stat]*1.1), stat)
+        for stat in ('speed', 'range'):
+            self.assertEqual(baseline[stat], current[stat])
+        save(second, 'hunt', '2')
+        profile = store.profile_raw(uid)
+        team = serialize_player_team(self.cfg, profile, 1, [[first,0,.1], None, [other,0,.3]], roster.battle_attributes)
+        self.assertEqual([u.get('battle_form') for u in team], ['instant',None])
+        # The same family can only be fielded once across A/B/C. The second
+        # card can still be edited in storage, then swapped into the lineup.
+        self.assertEqual(roster.battle_attributes(profile, second)['battle_form'], 'hunt')
+        profile['team'][1][0] = second
+        swapped = serialize_player_team(self.cfg, profile, 1, [[second,0,.2]], roster.battle_attributes)
+        self.assertEqual(swapped[0]['battle_form'], 'hunt')
+        save(first, 'ascendant', '3')
+        refreshed = serialize_player_team(self.cfg, store.profile_raw(uid), 1, [[first,0,.1]], roster.battle_attributes)[0]
+        self.assertEqual(refreshed['battle_form'], 'ascendant')
+        self.assertEqual(team[0]['battle_form'], 'instant')
+        self.assertEqual(refreshed['hp_max'], int(team[0]['hp_max']*1.1))
+        self.assertEqual(refreshed['new_4attrs']['hit'], int(team[0]['new_4attrs']['hit']*1.1))
+
+    def battle(self, form, level=10):
+        def unit(team, lane=0):
+            return base_unit(self.cfg, 'A_1002_6', 50, 10, lane, .5, False, team)
+        archer = base_unit(self.cfg, AID, 50, level, 0, .5, True, 1, overrides={'battle_form': form})
+        b = SkillCompleteBattle([archer, unit(1), unit(1), unit(1, 1)],
+                                [unit(2), unit(2), unit(2), unit(2, 1)], config=self.cfg)
+        for i, foe in enumerate(b.b):
+            foe.update(pos=1000-10*i, hp=100000, hp_max=100000)
+        for i, ally in enumerate(b.a):
+            ally.update(pos=1050, ap=1000*(i+1))
+        return b, b.a[0]
+
+    def test_instant_no_channel_or_double_release_and_miss_keeps_marks(self):
+        for level in (1, 10):
+            b, owner = self.battle('instant', level)
+            for target in b.b:
+                mark(b, owner, target)
+            hits = []
+            def hit(source, target, ratio, kind):
+                hits.append((ratio, kind))
+                b._ability_last_hit = target is not b.b[1]
+                if b._ability_last_hit:
+                    target['hp'] -= int(100*ratio)
+            owner['_skill_cd'] = -1
+            with patch.object(b, '_native_damage', side_effect=hit), patch.object(b, '_injured', wraps=b._injured) as actual:
+                self.assertTrue(b._use_skill_slot(owner, b.b, 'skill', '_skill_cd'))
+                self.assertNotIn('empyrean_channel', b.state(owner))
+                self.assertGreater(owner['_skill_cd'], 0)
+                self.assertEqual(b._purify_layers(owner), 1)
+                self.assertEqual([c.args[1:3] for c in actual.call_args_list], [(24,3), (18,3)])
+                b.turn_start(owner)
+            self.assertEqual(hits, [(2,1), (1.5,1), (1.5,1)])
+            self.assertEqual([len(b.state(u).get('empyrean_marks', ())) for u in b.b], [0,1,0,1])
+
+    def test_hunt_focus_selects_living_lane_hero_and_rearms_by_global_round(self):
+        b, owner = self.battle('hunt')
+        with patch.object(b, '_basic_attack') as basic:
+            for target in [b.b[3], b.b[0], b.b[1]]:
+                for _ in range(4):
+                    mark(b, owner, target)
+            basic.assert_called_once_with(b.a[2], b.b[0], focus=True)
+            b.round_index += 1
+            b.a[2]['hp'] = 0
+            for _ in range(3):
+                mark(b, owner, b.b[2])
+            self.assertEqual(basic.call_count, 2)
+            self.assertIs(basic.call_args.args[0], b.a[1])
+        b, owner = self.battle('hunt')
+        b.a[2]['pos'] = 3000
+        with patch.object(b, '_basic_attack') as basic:
+            for _ in range(3):
+                mark(b, owner, b.b[0])
+            basic.assert_not_called()
+            b.a[2]['pos'] = 1050
+            for _ in range(3):
+                mark(b, owner, b.b[1])
+            basic.assert_called_once_with(b.a[2], b.b[1], focus=True)
+
+    def test_instant_respects_both_bonds(self):
+        b, owner = self.battle('instant')
+        owner.update(bonds_104=['varus_darkin_107'], equipment_bonds_104=['E_4024_6'])
+        target = b.b[0]
+        target['hp'] -= 1000
+        mark(b, owner, target)
+        def hit(*args):
+            b._ability_last_hit = True
+        with patch.object(b, '_native_damage', side_effect=hit):
+            self.assertTrue(b._apply_native_skill(owner, b.b))
+        self.assertEqual(b._purify_layers(owner), 2)
+        self.assertEqual(target['hp_max'] - target['hp'], 1150)
+
+    def test_hunt_amplifies_only_other_heroes_physical_and_magic(self):
+        b, owner = self.battle('hunt')
+        target = b.b[0]
+        ally = b.a[1]
+        for _ in range(2):
+            mark(b, owner, target)
+        for source, kind, expected in ((owner,1,1000), (ally,1,1160), (ally,2,1160), (ally,3,1000)):
+            before = target['hp']
+            b._injured(target, 1000, kind, source=source)
+            self.assertEqual(before-target['hp'], expected)
+
+    def test_hunt_half_arrow_preserves_detonation(self):
+        b, owner = self.battle('hunt')
+        mark(b, owner, b.b[0])
+        self.assertTrue(b._apply_native_skill(owner, b.b, 'skill'))
+        self.assertEqual(b.state(owner)['empyrean_channel'], 9)
+        def hit(source, target, ratio, kind):
+            b._ability_last_hit = True
+            target['hp'] -= int(100*ratio)
+        with patch.object(b, '_native_damage', side_effect=hit) as arrow, patch.object(b, '_injured', wraps=b._injured) as burst:
+            b.turn_start(owner)
+        self.assertEqual([c.args[2] for c in arrow.call_args_list], [9,4.5,4.5])
+        self.assertEqual(burst.call_args.args[1:3], (108,3))

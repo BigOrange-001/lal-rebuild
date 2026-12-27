@@ -68,6 +68,28 @@ class FormationShareTests(unittest.TestCase):
     def start(self,fid,action='fight'):
         return self.library.dispatch(self.other,'user.pk_combat_formation',dict(actionID=action,formation_id=fid,team_num=0,team=self.other_team))
 
+    def test_export_retains_form_id_but_does_not_trust_form_parameters(self):
+        from empyrean_varus import AID
+        def swap(profile):
+            grant_reward(profile, dict(heroes=[dict(aid=AID, num=1)]), self.backend.config, allow_skin=True)
+            iid = next(k for k in profile['avatars'] if k.split('|')[0] == AID)
+            profile['avatars'][iid]['battle_form'] = 'instant'
+            profile['team'][0][0] = self.team[0][0] = iid
+            return profile, {}
+        self.backend.players.atomic_update(self.uid, swap)
+        payload = decode_code(self.export()['code'])
+        first = payload['members'][0]
+        self.assertEqual(first['battle_form'], 'instant')
+        first['battleForms'] = [{'id': 'instant', 'stats': {'ap': 999}}]
+        fid = self.imported(encode_code(payload))['formation']['id']
+        enemy = self.start(fid)['orgin_team_b'][0]
+        self.assertNotIn('battleForms', enemy)
+        self.assertEqual(enemy['battle_form'], 'instant')
+        self.assertEqual(enemy['ap'], first['ap'])
+        first['battle_form'] = 'invalid'
+        with self.assertRaises(GameplayFault):
+            self.imported(encode_code(payload), action='invalid-form')
+
     def test_reordered_relics_survive_export_and_challenge_without_importing_coefficients(self):
         import random
         from abyss_relics import main_effect, new_relic

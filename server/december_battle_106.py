@@ -6,7 +6,7 @@ from copy import deepcopy
 # abilities belong to the new summon and are initialized by the battle engine.
 BUILD_FIELDS = ('skill', 'skillB', 'talent', 'slv', 'range', 'speed', 'phase',
                 'limit_break', 'morph', 'culture_schema', 'tpl', 'bonds_104',
-                'equipment_bonds_104', 'equip_passives', 'relic_contribution')
+                'equipment_bonds_104', 'equip_passives', 'relic_contribution', 'battle_form')
 
 
 def coefficient(skill, index, fallback):

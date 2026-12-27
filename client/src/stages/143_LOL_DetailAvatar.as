@@ -1,6 +1,7 @@
 package com.meng52.game.ui.element
 {
    import com.meng52.display.ScrollScreenForTxt;
+   import com.meng52.display.TextFieldHtmlRenderer;
    import com.meng52.game.command.avatar.AvatarData;
    import com.meng52.game.global.GlobalConfig;
    import com.meng52.game.global.GlobalData;
@@ -15,6 +16,7 @@ package com.meng52.game.ui.element
    import com.meng52.game.ui.panel.PanelActivityExploration;
    import com.meng52.game.ui.panel.PanelDetailAvatar;
    import com.meng52.game.ui.panel.PanelInforPop;
+   import com.meng52.game.ui.screen.PanelBase;
    import com.meng52.game.ui.stage.LayoutUIAnimation;
    import com.meng52.sound.SoundManager;
    import com.meng52.net.SendAndSelect;
@@ -517,6 +519,198 @@ package com.meng52.game.ui.element
          else if(_avatar.mDestiny && _avatar.mDestiny.nameArr) setDestinyTxts(_avatar.mDestiny.nameArr,mTxt_destiny.x,mTxt_destiny.y);
          else setDestinyTxts(null);
          if(mDestinyBox) setChildIndex(mDestinyBox,numChildren-1);
+      }
+
+      private static function formIcon(row:Object, size:int) : Sprite
+      {
+         var icon:Sprite = new Sprite();
+         var frame:Image = GlobalFunction.createImage("all0004");
+         var art:Image = GlobalFunction.createImage(String(row.icon));
+         // Form art can be exported at double the native frame resolution.
+         frame.width = frame.height = size;
+         art.width = art.height = size;
+         icon.addChild(frame);
+         icon.addChild(art);
+         icon.touchable = false;
+         return icon;
+      }
+
+      // Both roster detail panels and the seven-slot squad view use this entry.
+      // Add it to the part that is cleared on every rebind, including swipes.
+      public static function addBattleFormEntry(parent:Sprite, hero:Avatar, x:int, y:int, rightEdge:int, refresh:Function) : void
+      {
+         if(!hero || !hero.battleForm || !GlobalData.$userData || !GlobalData.$userData.avatars) return;
+         var id:String = hero.id;
+         var owned:Object = GlobalData.$userData.avatars[id];
+         // The squad page already called initFightAttr(), so hpMax can be
+         // nonzero even for an editable card. Verify the owned instance.
+         if(!owned || String(owned.aid || id).split("|")[0] != hero.avatarData.id) return;
+         var entry:Sprite = new Sprite();
+         entry.x = x;
+         entry.y = y;
+         entry.addChild(formIcon(hero.battleForm,55));
+         var width:int = Math.min(118,Math.max(55,rightEdge-x));
+         if(width >= 99)
+         {
+            var label:LOL_TextField = new LOL_TextField(width >= 113 ? "形态›" : "形态",width-55,55);
+            label.style(GlobalConfig.FONT_0,19,0xFFCC66,"center");
+            label.shadowFilter();
+            label.x = 55;
+            label.touchable = false;
+            entry.addChild(label);
+         }
+         var hit:Quad = new Quad(width,57);
+         hit.alpha = .01;
+         entry.addChild(hit);
+         hit.addEventListener("touch",function(event:TouchEvent):void
+         {
+            event.stopPropagation();
+            var touch:Touch = event.getTouch(hit,"ended");
+            if(!touch || !hit.getBounds(hit).containsPoint(touch.getLocation(hit))) return;
+            openBattleForms(hero,refresh);
+         });
+         parent.addChild(entry);
+      }
+
+      private static function formDescription(row:Object) : String
+      {
+         var text:String = String(row.description).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+         text = text.replace(/([0-9]+(?:\.[0-9]+)?(?:%|层|次)?)/g,"<font color='#FFFF00'>$1</font>");
+         if(row.terms) for each(var term:String in row.terms)
+            text = text.split(term).join("<font color='#58DEFF'>"+term+"</font>");
+         return "<font face='"+GlobalConfig.FONT_0+"' size='21' color='#FFFFFF'>"+text+"</font>";
+      }
+
+      private static function openBattleForms(hero:Avatar, refresh:Function) : void
+      {
+         var rows:Array = hero.battleFormOptions();
+         if(!rows || rows.length != 3) return;
+         var id:String = hero.id;
+         var panel:PanelBase = battleFormPanel(rows,String(hero.battleForm.id),function(requested:String):void
+         {
+            if(SendAndSelect.checkRepeat("user.set_battle_form","")) return;
+            SendAndSelect.sendAndSelectService("user.set_battle_form",{id:id,form:requested,receipt_only:true},function(reply:Object):void
+            {
+               if(!GlobalFunction.didApplyProfileStateSync(reply)) return;
+               var saved:Object = GlobalData.$userData.avatars[id];
+               if(!saved || saved.battle_form != requested) return;
+               hero.selectBattleForm(saved.battle_form);
+               GlobalData.$tempTeamPowerTemp = GlobalFunction.getSquadPower(GlobalData.activeSquad());
+               refresh(id,saved);
+               GlobalData.$mEventDispatcher.dispatchEventWith("update_team_power");
+               GlobalFunction.popToast("已切换为"+hero.battleForm.name);
+            });
+         });
+         panel.mPop_currID = GlobalData.$mGameClassObject.openPopForPanel(panel);
+      }
+
+      public static function battleFormPanel(rows:Array, current:String, save:Function) : PanelBase
+      {
+         var panel:PanelBase = new PanelBase();
+         panel.setPopPanelBg("战斗形态",740,640);
+         var chosen:int = 0;
+         var shades:Array = [];
+         var checks:Array = [];
+         var select:Function = function(index:int):void
+         {
+            chosen = index;
+            for(var j:int=0;j<shades.length;j++)
+            {
+               checks[j].visible = j == chosen;
+               shades[j].alpha = j == chosen ? 0 : .55;
+            }
+         };
+         var pick:Function = function(event:TouchEvent):void
+         {
+            var hit:Quad = event.currentTarget as Quad;
+            var touch:Touch = event.getTouch(hit,"ended");
+            if(touch && hit.getBounds(hit).containsPoint(touch.getLocation(hit))) select(int(hit.name));
+         };
+         var y:int = 80;
+         for(var i:int=0;i<rows.length;i++)
+         {
+            var row:Object = rows[i];
+            var height:int = i == 2 ? 206 : (i == 1 ? 170 : 164);
+            var shade:Quad = new Quad(574,height-12,0);
+            shade.x = 33;
+            shade.y = y+6;
+            panel.addChild(shade);
+            shades.push(shade);
+            var card:Scale9Image = GlobalFunction.createScale9Image("UI_bg_9slice_7_0000",584,height,new Rectangle(30,25,50,20));
+            card.x = 28;
+            card.y = y;
+            panel.addChild(card);
+            var icon:Sprite = formIcon(row,72);
+            icon.x = 52;
+            icon.y = y + int((height-112)/2);
+            panel.addChild(icon);
+            var title:LOL_TextField = new LOL_TextField(String(row.name),112,36);
+            title.style(GlobalConfig.FONT_0,24,0xFFCC66,"center");
+            title.shadowFilter();
+            title.x = 32;
+            title.y = icon.y + 76;
+            panel.addChild(title);
+            var tick:Image = GlobalFunction.createImage("UI_checkin_ok_0000");
+            tick.x = icon.x+47;
+            tick.y = icon.y+45;
+            tick.width = tick.height = 34;
+            panel.addChild(tick);
+            checks.push(tick);
+            var body:TextFieldHtmlRenderer = GlobalTextStyle.getHtmlTextRenderer();
+            body.isHTML = true;
+            body.wordWrap = true;
+            body.width = 446;
+            body.textFormat = GlobalTextStyle.style_format();
+            body.textFormat.leading = 4;
+            body.text = formDescription(row);
+            body.touchable = false;
+            body.x = 148;
+            body.y = y + 12;
+            body.name = String(height-24);
+            body.addEventListener("addedToStage",positionFormText);
+            panel.addChild(body);
+            var area:Quad = new Quad(584,height);
+            area.name = String(i);
+            area.x = 28;
+            area.y = y;
+            area.alpha = .01;
+            area.addEventListener("touch",pick);
+            panel.addChild(area);
+            if(row.id == current) chosen = i;
+            y += height + 4;
+         }
+         select(chosen);
+         var cancel:LOL_Scale9Button = new LOL_Scale9Button("取消",150,60,"UI_btn_guild_2_0000");
+         var confirm:LOL_Scale9Button = new LOL_Scale9Button("确定",150,60,"UI_btn_guild_2_red_0000");
+         cancel.x = 115;
+         confirm.x = 375;
+         cancel.fontColor = confirm.fontColor = 0xFFFFFF;
+         cancel.y = confirm.y = 650;
+         panel.addChild(cancel);
+         panel.addChild(confirm);
+         cancel.addEventListener("triggered",panel.onTRIGGERED_closePanel);
+         confirm.addEventListener("triggered",function(event:Event):void
+         {
+            var requested:String = String(rows[chosen].id);
+            if(requested != current) save(requested);
+            panel.onCLOSE_PANEL_SELF();
+         });
+         return panel;
+      }
+
+      private static function positionFormText(event:Event) : void
+      {
+         var field:TextFieldHtmlRenderer = event.currentTarget as TextFieldHtmlRenderer;
+         field.removeEventListener("addedToStage",positionFormText);
+         field.validate();
+         field.y += int((int(field.name)-field.height)/2);
+      }
+
+      private function refreshBattleForm(id:String, saved:Object) : void
+      {
+         if(!stage || !_avatar || _avatar.id != id) return;
+         if(_type == "show_type_team") GlobalData.$mEventDispatcher.dispatchEventWith("update_panelequip");
+         else bind(new Avatar(id,saved),false);
       }
 
       public function bind(param1:*, param2:Boolean = false) : void
@@ -1025,6 +1219,8 @@ package com.meng52.game.ui.element
             _uiMain.addChild(_quadSkillPassive);
             _quadSkillPassive.addEventListener("touch",quadSkill_Touch);
          }
+         if(_avatar && _type == "show_type_team" && _lockImg)
+            addBattleFormEntry(_uiMain,_avatar,_iconBg.x+100,_iconBg.y-60,mFoster.x,refreshBattleForm);
       }
 
       private function showGlow() : void
@@ -1701,6 +1897,8 @@ package com.meng52.game.ui.element
             txtSkillDescPassive.y = skillPassiveBtn.y + skillPassiveBtn.height + 39;
             _uiMain.addChild(txtSkillDescPassive);
          }
+         if(_avatar && _type == "show_type_info" && !(_data.hasOwnProperty("isSoul") && _data.isSoul))
+            addBattleFormEntry(_uiMain,_avatar,_iconBg.x+80,_iconBg.y-60,mFoster2.x,refreshBattleForm);
       }
 
       private function maze_Touch(param1:TouchEvent) : void

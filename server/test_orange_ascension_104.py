@@ -158,6 +158,7 @@ class OrangeAscension104Tests(unittest.TestCase):
                 self.assertEqual(store.profile(uid)['avatar_soul'].get(aid,0),0)
 
     def test_builtin_media_transport_and_mod_compile_preserve_assets(self):
+        from mod_packages import validate_media
         from mod_policy import runtime
         self.assertEqual(runtime(self.doc), {})
         uid=self.backend.players.login('orange-media')['uid']
@@ -171,7 +172,16 @@ class OrangeAscension104Tests(unittest.TestCase):
         for asset in envelope['assets']:
             data,mime=self.backend.mods.asset(asset['contentDigest'],asset['path'])
             self.assertEqual(mime,'image/png');self.assertEqual(hashlib.sha256(data).hexdigest(),asset['sha256'])
-            if asset['role']=='icon':self.assertEqual(asset['cardFrame'],[24,16,112,128])
+            # Only the original ascension cards share a fixed crop. Newer
+            # portraits carry their own geometry, while form art is uncropped.
+            if asset['role']=='icon':
+                frame=validate_media(data,asset['path'])['cardFrame']
+                self.assertEqual(asset['cardFrame'],frame)
+                if asset['packageId']=='builtin.orange-ascension-104':
+                    self.assertEqual(frame,[24,16,112,128])
+            elif asset['role']=='battleForm':
+                self.assertNotIn('cardFrame',asset)
+                self.assertNotIn('cardFrame',validate_media(data,asset['path']))
         digest=self.cfg['builtin_assets_104']['digest']
         for path in ('../full-config.json','cards/../manifest.json','manifest.json'):
             with self.assertRaises(GameplayFault):self.backend.mods.asset(digest,path)

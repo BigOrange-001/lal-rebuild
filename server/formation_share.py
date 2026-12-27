@@ -35,7 +35,7 @@ METHODS = {'user.export_formation', 'user.import_formation', 'user.list_formatio
 UNIT_KEYS = {'aid','ap','morph','buffs','de_ma','de_ph','hp','hp_max','isme','leader','line','lv',
              'new_4attrs','pos','slv','tpl','talent','skill','leader_skill','book_skill','skillB',
              'skill_diff','modUnitType','phase','culture_schema','bonds_104','equipment_bonds_104',
-             'limit_break','growth_stats_applied','base_aid','equip_passives'}
+             'limit_break','growth_stats_applied','base_aid','equip_passives','battle_form'}
 REQUIRED_UNIT_KEYS = {'aid','hp','hp_max','ap','de_ph','de_ma','lv','slv','line','pos','leader','tpl','new_4attrs'}
 SKILL_KEYS = ('skill','leader_skill','book_skill','skillB')
 RESULT_COLUMNS = (('wins','INTEGER NOT NULL DEFAULT 0'),('losses','INTEGER NOT NULL DEFAULT 0'),
@@ -236,6 +236,10 @@ class FormationLibrary:
         unit={key:copy.deepcopy(value) for key,value in raw.items() if key in UNIT_KEYS}
         if not isinstance(unit['aid'],str) or unit['aid'] not in self.cfg['avatar']:
             fail('FormationHeroUnavailable', '阵容中有英雄在当前版本不可用。')
+        if 'battle_form' in unit:
+            from battle_forms import selected_form
+            if not selected_form(self.cfg['avatar'][unit['aid']], unit['battle_form'], default=False):
+                fail('InvalidFormationCode', '英雄战斗形态不正确。')
         for key,low,high in (('lv',1,125),('slv',1,10),('line',0,self.lanes-1),('phase',0,3)):
             value=unit.get(key,0)
             if type(value) is not int or not low <= value <= high:

@@ -8,7 +8,7 @@
       "index": 1,
       "class": "com.meng52.game.global.GlobalData",
       "source": "client/src/stages/001_GlobalData.as",
-      "source_sha256": "595dd2c0da608700897f089328d2c7e44362ee44eecd7ce18069db4756f765f2"
+      "source_sha256": "02cd68301f58f518d7e07c358a46654ae8e24647e762e48ba822e749622ae862"
     },
     {
       "index": 2,
@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "498dfff5e5c0c79537a5b93cb5dc8d00df3aa53fb05c1b6f1dd42e3368d95260"
+      "source_sha256": "5686eb4da96f66b5c8f7709ab461e22d015ca57f2eb72f12969385c6dd83430d"
     },
     {
       "index": 141,
@@ -855,7 +855,7 @@
       "index": 142,
       "class": "com.meng52.game.module.skill.SkillSet",
       "source": "client/src/stages/139_SkillSet.as",
-      "source_sha256": "fa2c1f7c22f0414275672a3b4a0276473f67d805532c71300f88eb64b4681c7b"
+      "source_sha256": "342b649e5e2eb9bb216519569dc6b9875a1a2b8ba20bc1e0187df7a67dda0fa2"
     },
     {
       "index": 143,
@@ -867,7 +867,7 @@
       "index": 144,
       "class": "com.meng52.game.ui.panel.PanelDetailAll",
       "source": "client/src/stages/141_PanelDetailAll.as",
-      "source_sha256": "1649b31b258e3a5420cff90080164a3d875b9ff3680264b65ceecd9ffc3a79f6"
+      "source_sha256": "08cec0d591f468a5f1d3a6e7c09ecfef06c44189cbee7eaf844420af2d38d1c7"
     },
     {
       "index": 145,
@@ -879,7 +879,7 @@
       "index": 146,
       "class": "com.meng52.game.ui.element.LOL_DetailAvatar",
       "source": "client/src/stages/143_LOL_DetailAvatar.as",
-      "source_sha256": "9b76dd0b393aaee97954854d2dc4645d5414e5b937c3a63a434e714f7356d23e"
+      "source_sha256": "9b424617c14923e59107a63b80fdaad31d732d54dbb7baf5237ef1aefbc71473"
     },
     {
       "index": 147,

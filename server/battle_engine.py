@@ -117,6 +117,9 @@ def base_unit(config, aid, level=1, slv=1, line=0, pos=0.2, leader=False, team=1
         for key in ("hp","hp_max","ap","de_ma","de_ph","line","pos","new_4attrs","tpl","talent","skill","leader_skill","book_skill","skillB","morph","phase","culture_schema","growth_stats_applied","bonds_104","equipment_bonds_104","equip_passives","relic_contribution"):
             if key in overrides: result[key] = overrides[key]
     result["culture_schema"] = str(result.get("culture_schema") or "")
+    if avatar.get('battleForms'):
+        from battle_forms import selected_form
+        result['battle_form'] = selected_form(avatar, supplied.get('battle_form'))['id']
     if not result.get('growth_stats_applied'):
         from talent_stats_103 import apply_stat_talent
         talent_id = result.get('talent')
@@ -131,6 +134,9 @@ def base_unit(config, aid, level=1, slv=1, line=0, pos=0.2, leader=False, team=1
         if row.get('growth_effect') == 'hp' and previous_max > 0:
             from combat_math import to_int
             result['hp'] = min(result['hp_max'], max(0, to_int(current_hp * result['hp_max'] / previous_max)))
+        if avatar.get('battleForms'):
+            from battle_forms import apply_panel
+            apply_panel(avatar, result['battle_form'], result)
         result['growth_stats_applied'] = True
     return result
 
@@ -196,6 +202,8 @@ def serialize_player_team(config, profile, team_num, submitted_team, attributes_
         projection_profile = {**profile, 'attrs': {**profile.get('attrs', {}), 'team_num': index}}
         raw = attributes_fn(projection_profile,iid) if attributes_fn else {}
         overrides={"hp":raw.get("hp"),"hp_max":raw.get("hp_max",raw.get("hp")),"ap":raw.get("ap"),"de_ph":raw.get("de_ph"),"de_ma":raw.get("de_ma"),"tpl":raw.get("tpl"),"talent":raw.get("talent"),"growth_stats_applied":raw.get("growth_stats_applied",False),"morph":raw.get("morph"),"skill":raw.get("skill"),"leader_skill":raw.get("leader_skill") if slot == 0 else None,"book_skill":raw.get("book_skill"),"skillB":raw.get("skillB"),"new_4attrs":{"hit":raw.get("hit",0),"flee":raw.get("flee",0),"crit":raw.get("crit",0),"tough":raw.get("tough",0)}} if attributes_fn else None
+        if 'battle_form' in raw or 'battle_form' in instance:
+            overrides = {**(overrides or {}), 'battle_form': raw.get('battle_form', instance.get('battle_form'))}
         result.append(base_unit(config,aid,int(instance.get("lv",1)),int(instance.get("slv",1)),line,max(0.0,min(1.0,pos)),slot==0,1,iid,overrides,
                                 limit_break=instance.get("limit_break") == 1))
         # Read progression from the owned roster, never from submitted tuples.

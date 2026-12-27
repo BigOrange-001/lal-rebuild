@@ -1338,7 +1338,7 @@ package com.meng52.game.global
       {
          return {
             "avatarNumbers":{"lv":[0,1],"slv":[0,1],"exp":[0],"hp":[0],"ap":[0],"de_ph":[0],"de_ma":[0],"phase":[0],"morph":[0],"love_exp":[0],"limit_break":[0],"pith_max":[0],"inherit_count":[0]},
-            "avatarBlank":["equips","talent","lock","locked","culture_legacy_raw","culture_roll_raw","worship_info"],
+            "avatarBlank":["equips","talent","battle_form","lock","locked","culture_legacy_raw","culture_roll_raw","worship_info"],
             "bookNumbers":{"lv":[0,1],"slv":[0,1],"sexp":[0],"haloLv":[0],"haloExp":[0],"rune_lv":[0],"magic_stage5":[0],"inherit_count":[0]},
             "bookAllZero":["new_4attrs","halo","alchemy","magic"],
             "bookBlank":["lock","locked"]

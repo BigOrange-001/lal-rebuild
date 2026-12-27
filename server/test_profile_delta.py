@@ -53,6 +53,23 @@ class ProfileDeltaTests(unittest.TestCase):
         self.assertTrue(self.rpc('inventory_lock', **args)[0]['unchanged'])
         self.assertIn('profile', self.rpc(legacy=True)[0])
 
+    def test_card_form_round_trip_and_reconnect(self):
+        from empyrean_varus import AID
+        from gameplay_common import grant_reward
+        def seed(p):
+            grant_reward(p, dict(heroes=[dict(aid=AID, num=1)]), self.backend.config, allow_skin=True)
+            return p, {}
+        self.store.atomic_update(self.auth['uid'], seed)
+        sync, _ = self.rpc()
+        self.revision = sync['revision']
+        iid = next(k for k in sync['profile']['avatars'] if k.split('|')[0] == AID)
+        for form in ('instant', 'hunt', 'ascendant'):
+            patch, receipt = self.rpc('set_battle_form', id=iid, form=form, receipt_only=True)
+            self.assertEqual(receipt['battle_form'], form)
+            self.assertEqual(patch['patches']['avatars']['rows'][iid]['battle_form'], form)
+            self.revision = patch['revision']
+        self.assertEqual(self.rpc(legacy=True)[0]['profile']['avatars'][iid]['battle_form'], 'ascendant')
+
     def test_feeding_receipts_only_include_target_and_consumption(self):
         def seed(p):
             p["gold"] = 1000000

@@ -262,6 +262,22 @@ package com.meng52.game.module.skill
 
       public function getInfo() : String
       {
+         if(avatar && avatar.battleForm && avatar.battleForm.skillInfo && skills && skills.length)
+         {
+            var action:Array = skills[0] as Array;
+            if(action && action[0] == "manual_ability" && avatar.battleForm.skillInfo[action[1]])
+            {
+               var text:String = String(avatar.battleForm.skillInfo[action[1]]);
+               var effect:Object = avatar.battleFormEffect(action[1]);
+               if(effect && effect.scale)
+               {
+                  var first:Number = Number(action[4]) * Number(effect.scale);
+                  text = text.replace("{first}",(Math.round(first*10000)/100)+"%");
+                  text = text.replace("{following}",(Math.round(first*5000)/100)+"%");
+               }
+               return conciseInfo104(text);
+            }
+         }
          return conciseInfo104(getRawInfo104());
       }
 

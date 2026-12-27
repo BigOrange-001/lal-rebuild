@@ -191,7 +191,7 @@
       "benefits": {
         "A_1807": {
           "mechanics": {"varus_awake_turns": 3, "varus_pierce_purify": 2},
-          "info": "《虹烬觉醒》持续时间由2回合延长至3回合；《裂界贯星》引导开始时额外获得1层净化（共2层）。"
+          "info": "《虹烬觉醒》持续时间由2回合延长至3回合。施放《裂界贯星》时额外获得1层净化（共2层）。"
         },
         "A_1113": {
           "mechanics": {"aatrox_blade_period_reduction": 1},

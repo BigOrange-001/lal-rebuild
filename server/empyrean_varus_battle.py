@@ -1,7 +1,9 @@
 """Empyrean Varus's combat state. A chain cast owns its frontier and visited set."""
 
 from champion_kaisa_battle import _add_purify
+from battle_forms import effect
 from new_skin_bonds_104 import equipment_mechanic_value, mechanic_value
+from skill_effects import passive_effect
 
 
 def has_passive(unit):
@@ -30,8 +32,33 @@ def mark(battle, owner, target):
     if target['hp'] <= 0:
         return
     marks = battle.state(target).setdefault('empyrean_marks', [])
-    if len(marks) < 3:
-        marks.append(owner)
+    if len(marks) >= 3:
+        return
+    marks.append(owner)
+    if len(marks) != 3 or not effect(battle._config, owner, 'empyrean_judgment').get('focus'):
+        return
+    state = battle.state(owner)
+    if state.get('empyrean_focus_round') == battle.round_index or target['line'] != owner['line']:
+        return
+    team = battle.a if battle._team_number(owner) == 1 else battle.b
+    allies = (u for u in team if u is not owner and u['hp'] > 0 and u['line'] == owner['line'] and battle.hero(u))
+    best = max(allies, key=lambda u: (battle._get_damage(u), -battle.state(u)['index']), default=None)
+    if best and (abs(best['pos'] - target['pos']) <= battle._get_range(best) or passive_effect(best) == 'dec_idol_p'):
+        # Reserve before the response: a second archer can apply marks too.
+        state['empyrean_focus_round'] = battle.round_index
+        previous = getattr(battle, '_ability_last_hit', False)
+        try:
+            battle._focus_fire([best], target)
+        finally:
+            battle._ability_last_hit = previous
+
+
+def ally_damage(battle, marks, source, amount):
+    if not battle.hero(source):
+        return amount
+    bonus = sum(effect(battle._config, owner, 'empyrean_judgment').get('allyDamage', 0)
+                for owner in marks if owner is not source and battle._team_number(owner) == battle._team_number(source))
+    return int(amount * (1 + bonus)) if bonus else amount
 
 
 def defense(battle, unit, value, magic):
@@ -97,9 +124,13 @@ def execute(battle, owner, kind, action):
     if kind == 'empyrean_pierce':
         if st.get('empyrean_channel') or not any(u['line'] == owner['line'] for u in pool):
             return False
-        st['empyrean_channel'] = action[4]
         charges = int(mechanic_value(battle._config, owner, 'varus_pierce_purify', 1))
         _add_purify(battle, owner, charges)
+        arrow = effect(battle._config, owner, kind)
+        if arrow.get('instant'):
+            pierce(battle, owner, arrow['first'], arrow['following'])
+        else:
+            st['empyrean_channel'] = action[4] * arrow.get('scale', 1)
         return True
     if kind == 'empyrean_chains' and pool:
         target = nearest(battle, pool, owner)[0]
@@ -107,6 +138,21 @@ def execute(battle, owner, kind, action):
             st.setdefault('empyrean_chains', []).append(({id(target)}, [target]))
         return True
     return False
+
+
+def pierce(battle, owner, first, following):
+    lane = [u for u in foes(battle, owner) if u['line'] == owner['line']]
+    direction = -1 if battle._team_number(owner) == 1 else 1
+    lane.sort(key=lambda u: (direction * u['pos'], battle.state(u)['index']))
+    for i, target in enumerate(lane):
+        if target['hp'] <= 0 or owner['hp'] <= 0:
+            continue
+        battle._native_damage(owner, target, following if i else first, 1)
+        if battle._ability_last_hit and target['hp'] > 0:
+            stacks = len(battle.state(target).pop('empyrean_marks', []))
+            if stacks:
+                mark_ratio = equipment_mechanic_value(battle._config, owner, 'varus_mark_detonate_ratio', .12)
+                battle._injured(target, int((target['hp_max'] - target['hp']) * mark_ratio * stacks), 3, source=owner)
 
 
 def turn_start(battle, owner):
@@ -122,19 +168,8 @@ def turn_start(battle, owner):
     if owner['hp'] <= 0:
         return
     if power:
-        lane = [u for u in foes(battle, owner) if u['line'] == owner['line']]
-        direction = -1 if battle._team_number(owner) == 1 else 1
-        lane.sort(key=lambda u: (direction * u['pos'], battle.state(u)['index']))
         with battle.context(owner, 'active'):
-            for i, target in enumerate(lane):
-                if target['hp'] <= 0 or owner['hp'] <= 0:
-                    continue
-                battle._native_damage(owner, target, power * (.5 if i else 1), 1)
-                if battle._ability_last_hit and target['hp'] > 0:
-                    stacks = len(battle.state(target).pop('empyrean_marks', []))
-                    if stacks:
-                        mark_ratio = equipment_mechanic_value(battle._config, owner, 'varus_mark_detonate_ratio', .12)
-                        battle._injured(target, int((target['hp_max'] - target['hp']) * mark_ratio * stacks), 3, source=owner)
+            pierce(battle, owner, power, power * .5)
     for visited, wave in st.pop('empyrean_chains', []):
         upcoming = []
         attempted = set(visited)

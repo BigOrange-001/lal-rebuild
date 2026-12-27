@@ -8,6 +8,12 @@ from copy import deepcopy
 from battle_forms import form_skill
 
 
+def form_c(unit):
+    """Only queried from the owning skill's handler, also for summoned copies."""
+    value = unit.get('battle_form') if unit else None
+    return 1 if value == 'spec1' else 2 if value == 'spec2' else 0
+
+
 def _retain(row, keep):
     """Compact parallel targeting/level arrays along with removed actions."""
     indices = {old: new for new, old in enumerate(keep)}
@@ -134,7 +140,8 @@ def configure(cfg, hero, forms):
         normal(2, shared+'继承150%属性的分身，进场嘲讽2回合，存续2次行动，本体不后退。'+end+'同时对分身周围400范围敌人造成350%物理伤害。')
         passive(2, '本体释放队长技能时，存活的分身也会释放队长技能。')
     elif card == 1011:
-        normal(1, '对本路当前目标造成{linear:275}物理伤害。暴击时对周围450范围其他敌人溅射等额伤害，并获得3000暴击2回合。')
+        row = normal(1, '对本路当前目标造成{linear:275}物理伤害。暴击时对周围450范围其他敌人溅射等额伤害，并获得3000暴击2回合。')
+        row['rankSettingGrowth104']['manualFixedScale104'] = [2.75/1.9, 2.75/1.9/9]
         normal(2, '对本路当前目标造成{linear:180}物理伤害，暴击时获得3000暴击2回合。施放前生命低于75%时，吃下橘子清除负面状态，并回复150%攻击力加15%最大生命。', cd=0)
     elif card == 1014:
         normal(1, '部署1座继承自身300%属性的炮台，上限4座。对当前目标造成{rank:1:1}魔法伤害并沉默1回合，随后本路己方炮台协同发射140%炮台攻击力的激光。', [(0, 1, 3)])
@@ -151,9 +158,16 @@ def configure(cfg, hero, forms):
         passive(2, '受到伤害损失生命且生命低于35%时，获得净化并免疫伤害1回合，跳过下次行动。', cd=3)
     elif card == 1040:
         row = normal(1, '对当前目标造成{rank:0:1}魔法伤害，召唤1株攻击继承160%、生命与双抗继承{rank:1:1}的植物，射程850，不能疗愈。普通技能与队长技能合计上限3株，超出时替换最早的植物。', keep=[0, 2])
-        row['manualSummonPolicy'].update(apRatio=1.6, attackRange=850)
+        row['captainSummonMultiplier'] = 1
         row = normal(2, '眩晕当前目标1回合，召唤1株攻击继承{rank:1:1}、生命与双抗继承160%的植物，射程550，疗愈回复量翻倍。普通技能与队长技能合计上限3株，超出时替换最早的植物。', keep=[1, 2])
-        row['manualSummonPolicy'].update(hpRatio=1.6, dePhRatio=1.6, deMaRatio=1.6)
+        row['captainSummonMultiplier'] = 1
+        for n in (1, 2):
+            captain = form_skill(cfg, hero, forms[n], 11)
+            captain['captainSummonMultiplier'] = 1
+            for action in captain['skill']:
+                if action[0]=='summon': action[1] = .8
+            captain['formInfo'] = ('对当前目标及其周围450范围最多3名敌人连续造成180%和260%魔法伤害，第二段命中后眩晕1回合，在主目标位置召唤2株荆棘植物，与普通技能共用3株上限。'
+                                   + ('攻击继承160%，射程850，不能疗愈。' if n==1 else '生命与双抗继承160%，疗愈回复量翻倍。'))
     elif card == 1049:
         shared = '突进至本路前排敌人面前，对其及周围300范围最多'
         tail = '。自身获得{rank:0:7}最大生命护盾2回合。'
@@ -208,7 +222,9 @@ def configure(cfg, hero, forms):
         shared = '从最近的敌人开始跨路弹射，最多命中5名，场上仅1名敌人时造成3倍伤害。首个目标受到{rank:0:4}魔法伤害，后续各受到{rank:0:5}魔法伤害。'
         end = '引导中不能移动、普攻或施放小技能。受到眩晕、沉默或死亡时中止并清空电荷。'
         normal(1, shared+'施放增加1层电荷，已有5层时改为站定引导，每次自身行动开始释放1道同样的闪电。'+end, [(0, 4, 5), (0, 5, 2.5)])
-        normal(2, shared+'普通施放只造成上述伤害的60%，增加1层电荷。已有2层时改为站定引导，每次自身行动开始释放3道全额闪电。'+end)
+        normal(2, shared+'普通施放只造成上述伤害的60%，增加1层电荷。已有2层时改为站定引导，每次自身行动开始释放6道全额闪电。'+end)
+        captain = form_skill(cfg, hero, forms[2], 11)
+        captain['formInfo'] = '电荷少于2层时获得1层电荷，已达2层时立即释放3次全额连锁闪电。'
     elif card == 1117:
         normal(1, '对本路当前目标造成{rank:0:1}魔法伤害，对其周围200范围最近的2名其他敌人各造成{rank:1:1}魔法伤害。', [(1, 1, 1)], keep=[0, 1])
         row = normal(2, '对本路当前目标造成{rank:0:1}魔法伤害并眩晕1回合，施加65%衰弱2回合。', keep=[0, 2])
@@ -297,4 +313,3 @@ def configure(cfg, hero, forms):
         passive(2, '施放小技能时，本路每有1名其他存活友军，含召唤物，缩短下次小技能的等待2回合，冷却最低为0。', [(0, 4, 2)])
     else:
         raise ValueError(f'Unknown growth hero {hero["id"]}')
-

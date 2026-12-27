@@ -1,4 +1,5 @@
 """State and skill resolution for the seventeen six-star reworks."""
+from form_group_c import form_c
 from skill_effects import passive_effect
 
 from combat_math import level_stats
@@ -264,11 +265,14 @@ class SixStarRangedBattle(MasterRangedKits):
             self.ranged_shield(owner, owner, overflow*.70)
         else:
             targets = self.candidates(owner, 3-self._team_number(owner), owner['line'],
-                                      owner['pos'], 550, 3, forward=True)
+                                      owner['pos'], 750 if form_c(owner) == 2 else 550,
+                                      1 if form_c(owner) == 1 else 5 if form_c(owner) == 2 else 3,
+                                      hero=form_c(owner)==1, order='ratio' if form_c(owner)==1 else 'nearest',
+                                      forward=form_c(owner)!=2)
             if not targets:
                 return False
             for target in targets:
-                low = target['hp'] < .5*target['hp_max']
+                low = form_c(owner) != 2 and target['hp'] < .5*target['hp_max']
                 ctx = self._context(owner)
                 before = ctx.get('hp_damage', 0)
                 if self.ranged_hit(owner, target, values[0], bonus=(target['hp_max']-target['hp'])*values[2] if low else 0):
@@ -319,12 +323,12 @@ class SixStarRangedBattle(MasterRangedKits):
                         self.ranged_status(owner, enemy, 'sunder', 2, .30)
         elif lane:
             state = self.state(owner)
-            card = state.get('ranged_card', 0)
+            card = state.get('ranged_card', int(form_c(owner) == 1))
             state['ranged_card'] = (card+1) % 3
             target = lane[0]
             for enemy in self.ranged_foes(owner, target, 300) if card == 1 else [target]:
                 if self.ranged_hit(owner, enemy, values[card]):
-                    if card == 0:
+                    if card == 0 and form_c(owner) != 2:
                         self.ranged_status(owner, enemy, 'stun', 1)
                     elif card == 1:
                         self.ranged_status(owner, enemy, 'sunder', 2, .30)
@@ -542,11 +546,11 @@ class SixStarRangedBattle(MasterRangedKits):
         hp_before = target['hp']
         landed = False
         for _ in range(2):
-            landed = self.ranged_hit(owner, target, values[0] * (1 if bound else .5), sure=bound) or landed
-        if landed:
-            self.ranged_dot(owner, target, 'ranged_fangs', 'poison', values[1], 2)
+            landed = self.ranged_hit(owner, target, values[0] * ((2.5 if form_c(owner)==2 else 1) if bound else .5), sure=bound) or landed
+        if landed and form_c(owner)!=2:
+            self.ranged_dot(owner, target, 'ranged_fangs', 'poison', values[1], 4 if form_c(owner)==1 else 2)
         if bound:
-            self.ranged_heal(owner, owner, max(0, hp_before-target['hp'])*.45, lifesteal=True)
+            self.ranged_heal(owner, owner, max(0, hp_before-target['hp'])*(.65 if form_c(owner)==2 else .45), lifesteal=True)
         return True
 
     def _ranged_brand(self, owner, captain, values):
@@ -562,10 +566,10 @@ class SixStarRangedBattle(MasterRangedKits):
                 target = next((enemy for enemy in self.ranged_foes(owner, target, 350)
                                if enemy is not target), None)
         else:
-            for enemy in self.ranged_foes(owner, target, 280, 3):
+            for enemy in [target] if form_c(owner)==1 else self.ranged_foes(owner, target, 500 if form_c(owner)==2 else 280, 3):
                 burning = self._has_manual_dot_kind(enemy, 'burn')
-                attack['ranged_brand_layers'] = 2 if burning else 1
-                self.ranged_hit(owner, enemy, values[0]*(1.3 if burning else 1))
+                attack['ranged_brand_layers'] = 3 if form_c(owner)==1 or (form_c(owner)==2 and burning) else 2 if burning else 1
+                self.ranged_hit(owner, enemy, values[0]*(1.3 if burning and not form_c(owner) else 1))
         return True
 
     def ranged_isolated(self, owner, target):
@@ -610,7 +614,7 @@ class SixStarRangedBattle(MasterRangedKits):
         target = self.ranged_high(self.ranged_foes(owner))
         if not target:
             return False
-        if self.ranged_hit(owner, target, values[0]):
+        if self.ranged_hit(owner, target, values[0]) and form_c(owner)!=1:
             self.ranged_dot(owner, target, 'ranged_dart', 'poison', values[1], 3)
             self.ranged_state(target, 'ranged_blind', 2, debuff=True)
         return True
@@ -782,8 +786,8 @@ class SixStarRangedBattle(MasterRangedKits):
 
     def ranged_dice(self, owner, *, kill=False):
         value = 6 if kill else 3 + self.rng.get_random(4)
-        self._add_buff(owner, 'strong', 2, value*.07)
-        self._add_buff(owner, 'critup', 2, value*700)
+        self._add_buff(owner, 'strong', 2, value*(.15 if form_c(owner)==2 else .07))
+        self._add_buff(owner, 'critup', 2, value*(2000 if form_c(owner)==2 else 700))
 
     def ranged_event(self, owner, event, source, target, amount=0, overheal=0):
         if owner is None:
@@ -865,10 +869,10 @@ class SixStarRangedBattle(MasterRangedKits):
             stacks = ctx.get('ranged_poison_layers', 1)
             if stacks and not self._status_immune(target):
                 layers = min(6, self.ranged_twitch_layers(owner, target)+stacks)
-                self.ranged_dot(owner, target, 'ranged_twitch_poison', 'poison', .35*layers, 3)
+                self.ranged_dot(owner, target, 'ranged_twitch_poison', 'poison', (.35, .85, 0)[form_c(owner)]*layers, 3)
                 key = ('ranged_twitch_poison', owner['_owner_token'])
                 self.ranged_state(target, key, 3, layers=layers)
-        elif kind == 'cassiopeia':
+        elif kind == 'cassiopeia' and form_c(owner)!=1:
             self.ranged_ground_apply(owner, target)
         elif kind == 'brand' and ctx['kind'] == 'active':
             self.ranged_brand_stack(owner, target, ctx.get('ranged_brand_layers', 1))
@@ -930,11 +934,12 @@ class SixStarRangedBattle(MasterRangedKits):
                 dots[key]['layers'] = layers
             return
         dots.pop(key, None)
-        amount = .16*target['hp_max']
-        if target.get('isBoss') or (self._avatar_definition(target) or {}).get('isBoss'):
+        amount = (min(.25*target['hp_max'], self._get_damage(owner)*8)
+                  if form_c(owner)==1 else .16*target['hp_max'])
+        if form_c(owner)!=1 and (target.get('isBoss') or (self._avatar_definition(target) or {}) .get('isBoss')):
             amount = min(amount, self._get_damage(owner)*3.8)
         with self.context(owner, 'response'):
-            for enemy in self.ranged_foes(owner, target, 320):
+            for enemy in [target] if form_c(owner)==1 else self.ranged_foes(owner, target, 320):
                 self.ranged_hit(owner, enemy, 0, raw=amount, sure=True)
 
     def ranged_ground(self, owner, target):
@@ -969,8 +974,9 @@ class SixStarRangedBattle(MasterRangedKits):
             if pool.get(mover['line'], 0):
                 pool[mover['line']] -= 1
                 with self.context(owner, 'response'):
-                    for target in self.ranged_foes(owner, mover, 250):
-                        self.ranged_hit(owner, target, 1.75, bonus=.08*mover['hp_max'])
+                    for target in self.ranged_foes(owner, mover, 400 if form_c(owner)==1 else 250):
+                        scale, hp = ((1.75, .08), (3.5, .15), (1, 0))[form_c(owner)]
+                        self.ranged_hit(owner, target, scale, bonus=hp*(target if form_c(owner) else mover)['hp_max'])
 
     def ranged_moved(self, mover, old_line, old_pos, *, forced=False, advance=False):
         if old_line == mover['line'] and old_pos == mover['pos']:
@@ -1056,7 +1062,7 @@ class SixStarRangedBattle(MasterRangedKits):
                 value *= 1.4
         elif self.ranged_kind(unit) == 'kindred':
             value *= 1+.08*state.get('master_marks', 0)
-        value *= 1+.06*state.get('master_evil', 0)+.07*state.get('master_charge', 0)
+        value *= 1+(.06,0,.30)[form_c(unit)]*state.get('master_evil', 0)+.07*state.get('master_charge', 0)
         value *= 1-state.get('ranged_polymorph', {}).get('attack', 0)
         shield = self._buff(unit, 'shield')
         if shield and shield.value > 0 and any(
@@ -1072,7 +1078,7 @@ class SixStarRangedBattle(MasterRangedKits):
         value = super()._get_de_ph(unit, ignore_sunder)
         flat, factor = self.ranged_defense_bonus(unit)
         stacks = sum(self.ranged_twitch_layers(owner, unit) for owner in self.opponents(unit)
-                     if self.ranged_kind(owner) == 'twitch')
+                     if self.ranged_kind(owner) == 'twitch' and form_c(owner) != 1)
         return int((value+flat)*factor*(1-min(.90, .05*stacks)))
 
     def _get_de_ma(self, unit, ignore_sunder=False):
@@ -1113,7 +1119,7 @@ class SixStarRangedBattle(MasterRangedKits):
 
     def _get_crit(self, unit):
         state = self.state(unit)
-        return super()._get_crit(unit)+180*state.get('master_evil', 0)+800*state.get('master_charge', 0)
+        return super()._get_crit(unit)+(500 if form_c(unit)==2 else 180)*state.get('master_evil', 0)+800*state.get('master_charge', 0)
 
     def _get_speed(self, unit):
         value = super()._get_speed(unit)

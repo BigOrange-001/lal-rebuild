@@ -1,5 +1,6 @@
 """Battle simulation for six-star fighter/juggernaut reworks (Batch A)."""
 
+from form_group_c import form_c
 from battle_engine import _to_int
 from new_skin_bonds_104 import mechanic_value
 from six_star_followup_battle_105 import percent_debuff
@@ -288,8 +289,8 @@ class SixStarFtaBattle:
             if not foes:
                 return False
             primary = foes[0]
-            self.mark(owner, primary, 'fta_illaoi_soul', 2)
-            self.control(owner, primary, 'sunder', 2, percent_debuff(a[5]))
+            self.mark(owner, primary, 'fta_illaoi_soul', 4 if form_c(owner)==1 else 2)
+            if a[5]: self.control(owner, primary, 'sunder', 4 if form_c(owner)==1 else 2, percent_debuff(a[5]))
             self.six_fta_illaoi_slam(owner, self.six_fta_group(owner, primary, 250, 3), a[4])
             return True
 
@@ -426,7 +427,7 @@ class SixStarFtaBattle:
             if st['serial'] % 2 == 0:
                 lane = owner['line']
                 tentacles = st['illaoi_tentacles']
-                tentacles[lane] = min(3, tentacles.get(lane, 0) + 1)
+                tentacles[lane] = min(1 if form_c(owner)==2 else 3, tentacles.get(lane, 0) + 1)
 
     def six_fta_skill_finished(self, owner, slot, skill, ctx, cast):
         if cast and owner.get('hp', 0) > 0 and slot in ('skill', 'leader_skill'):
@@ -511,7 +512,7 @@ class SixStarFtaBattle:
                     slam_ratio = n_actions[0][4] if n_actions and n_actions[0][:2] == ['manual_ability', 'six_fta_illaoi_n'] else 1.8
                     extra = self.six_next_radius(owner, target, 250, 2 if target.get('hp', 0) > 0 else 3, (target,))
                     group = ([target] if target.get('hp', 0) > 0 else []) + extra
-                    self.six_fta_illaoi_slam(owner, group[:3], slam_ratio)
+                    self.six_fta_illaoi_slam(owner, group[:3], 5 if form_c(owner)==1 else slam_ratio)
                 finally:
                     ctx.pop('fta_basic_proc', None)
             return

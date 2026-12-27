@@ -104,7 +104,7 @@ def execute(b, owner, skill, kind):
         unit['_iron_mushroom'] = True
         unit['range'] = 1500
     else:
-        if kind == 'shaco':
+        if kind == 'shaco' and len(steps)>3:
             b.six_batch_execute(owner,'six_batch_shaco_box',dict(skill,skills=[steps[3]]))
         if kind == 'rengar_c':
             b._add_buff(owner,'strong',2,steps[0][1],source=owner)

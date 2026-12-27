@@ -1,5 +1,6 @@
 """Battle simulation for the fourth six-star balance batch."""
 
+from form_group_c import form_c
 import copy
 from combat_rules import ratio_enabled
 from rune_wars_volibear_battle import blocks_shield, unstoppable
@@ -159,13 +160,13 @@ class SixStarNextBattle:
         elif kind == 'six_next_aoxing_n':
             if state.get('next_storm') or not self.opponents(owner):
                 return False
-            if state.get('next_charge', 0) >= 5:
+            if state.get('next_charge', 0) >= (2 if form_c(owner)==2 else 5):
                 state['next_storm'] = a
             else:
-                self.six_next_lightning(owner, a)
+                self.six_next_lightning(owner, a[:4]+[a[4]*.6, a[5]*.6] if form_c(owner)==2 else a)
                 state['next_charge'] = state.get('next_charge', 0)+1
         elif kind == 'six_next_aoxing_c':
-            if state.get('next_charge', 0) < 5:
+            if state.get('next_charge', 0) < (2 if form_c(owner)==2 else 5):
                 state['next_charge'] = state.get('next_charge', 0)+1
             elif (owner.get('skill') or {}).get('skills'):
                 for _ in range(3):
@@ -184,7 +185,7 @@ class SixStarNextBattle:
             if self.marked(mark_owner, target, 'next_mirror'):
                 self.state(target).pop(('mark', 'next_mirror', self.state(mark_owner)['index']), None)
                 self._native_damage(owner, target, a[5]/self._real_damage_rate, 3)
-                self.control(owner, target, 'silence', 1)
+                if form_c(mark_owner)!=2: self.control(owner, target, 'silence', 1)
             else:
                 self._native_damage(owner, target, a[4], 2)
                 if self._ability_last_hit:
@@ -198,6 +199,8 @@ class SixStarNextBattle:
                         self._add_buff(target, 'curse', 2, source=owner)
                 self._add_buff(owner, 'shield', 2, owner['hp_max']*a[5], source=owner)
             else:
+                if form_c(owner)==1:
+                    foes=sorted((u for u in foes if self.hero(u)),key=lambda u:-u['hp_max'])[:1]
                 for target in foes:
                     cursed = self._buff(target, 'curse')
                     self._add_buff(target, 'curse', 2, source=owner)
@@ -246,9 +249,9 @@ class SixStarNextBattle:
 
     def six_next_spawn_mirror(self, owner, dodger, passive):
         generation = dodger.get('next_mirror_generation', 0)
-        if generation >= int(passive[6]):
+        if form_c(owner)==1 or generation >= int(passive[6]):
             return
-        clone = self._spawn_summon(owner, owner['aid'], passive[4], 3, position_anchor=dodger, action_type=1)
+        clone = self._spawn_summon(owner, owner['aid'], passive[4], 4 if form_c(owner)==2 else 3, position_anchor=dodger, action_type=1)
         if clone is None:
             return
         self.six_next_copy_normal(clone, owner)
@@ -363,14 +366,14 @@ class SixStarNextBattle:
                 for target in self.opponents(owner):
                     self._native_damage(owner, target, requiem, 2)
             else:
-                for _ in range(3):
+                for _ in range((3, 1, 6)[form_c(owner)]):
                     if state.get('next_storm'):
                         self.six_next_lightning(owner, storm)
         return bool(requiem)
 
     def six_next_last_cast(self, owner):
         state = self.state(owner)
-        if not self.six_next_passive(owner, 'karthus') or state.get('next_last_cast') or not owner.get('skill'):
+        if owner.get('morde_ghost') or not self.six_next_passive(owner, 'karthus') or state.get('next_last_cast') or not owner.get('skill'):
             return
         allies = owner.get('_team', [])
         if not any(u is not owner and u['hp']>0 and self.hero(u) for u in allies):
@@ -379,7 +382,7 @@ class SixStarNextBattle:
         self.six_next_interrupt(owner)
         owner['hp'] = 1
         try:
-            for _ in range(2):
+            for _ in range(3 if form_c(owner)==2 else 2):
                 if owner['hp'] > 0:
                     self._apply_native_skill(owner, self.opponents(owner), 'skill')
         finally:

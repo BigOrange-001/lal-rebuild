@@ -1,5 +1,6 @@
 """Battle behavior for the second batch of six-star fighter and tank reworks."""
 
+from form_group_c import form_c
 from battle_engine import _to_int
 from six_star_followup_battle_105 import percent_debuff
 
@@ -112,7 +113,7 @@ class SixStarFtbBattle:
             frost['stacks'] = 0
             state[ready_key] = self.round_index + 3
             with self.context(owner, 'passive'):
-                self.control(owner, target, 'stun', 1)
+                self.control(owner, target, 'stun', 2 if form_c(owner)==2 else 1)
 
     def six_ftb_alistar_roar(self, owner, passive):
         state = self.state(owner)
@@ -186,10 +187,13 @@ class SixStarFtbBattle:
         if not primary:
             return False
         passive = self.six_ftb_passive(owner, 'sejuani')
-        targets = [primary, *self.six_ftb_radius(owner, primary, 300, 2, (primary,))]
+        targets = [primary, *self.six_ftb_radius(owner, primary, 300, 4 if form_c(owner)==1 else 2, (primary,))]
         for target in targets:
             if self.six_ftb_magic_hit(owner, target, action[4], bonus=owner['hp_max'] * action[5]) and passive:
-                self.six_ftb_add_frost(owner, target, int(action[6]))
+                if form_c(owner)==2:
+                    self.control(owner, target, 'sunder', 2, percent_debuff(.65))
+                else:
+                    self.six_ftb_add_frost(owner, target, int(action[6]))
         if owner['hp'] > 0:
             self._add_buff(owner, 'shield', 2, owner['hp_max'] * action[7], source=owner)
         return True
@@ -204,14 +208,14 @@ class SixStarFtbBattle:
         return bool(targets)
 
     def six_ftb_amumu_normal(self, owner, reach, action):
-        if not self.six_ftb_charge_target(owner, reach):
+        if form_c(owner)!=2 and not self.six_ftb_charge_target(owner, reach):
             return False
         passive = self.six_ftb_passive(owner, 'amumu')
         hits = 0
-        for target in self.six_star_lane(owner, 300):
+        for target in self.six_star_lane(owner, 250 if form_c(owner)==2 else 300):
             if self.six_ftb_magic_hit(owner, target, action[4]):
                 hits += 1
-                self.control(owner, target, 'weak', 2, percent_debuff(action[5]))
+                if action[5]: self.control(owner, target, 'weak', 2, percent_debuff(action[5]))
                 if passive:
                     self.six_ftb_add_status(target, 'ftb_despair', passive[4])
         self.six_ftb_heal(owner, owner, owner['hp_max'] * action[6] * hits)
@@ -237,8 +241,8 @@ class SixStarFtbBattle:
         armor = self._get_de_ph(owner)
         raw = self._get_damage(owner) * action[4] + armor * action[5]
         if self.six_ftb_magic_hit(owner, target, action[4], raw=raw, defense_base=owner['ap'] + armor):
-            self.control(owner, target, 'weak', 2, percent_debuff(action[6]))
-            self.six_ftb_add_status(target, 'ftb_flee_down', action[7])
+            if form_c(owner)!=1: self.control(owner, target, 'weak', 2, percent_debuff(action[6]))
+            if form_c(owner)!=1: self.six_ftb_add_status(target, 'ftb_flee_down', action[7])
             if owner['hp'] > 0:
                 self._add_buff(owner, 'strong', 2, action[6], source=owner)
                 self._add_buff(owner, 'hitup', 2, action[7], source=owner)
@@ -367,7 +371,8 @@ class SixStarFtbBattle:
             seen.add(id(target))
             for ally in self.six_ftb_lane_allies(source):
                 if self.six_ftb_passive(ally, 'sejuani') and not self._buff(ally, 'camille_wild'):
-                    self.six_ftb_add_frost(ally, target, 1)
+                    if form_c(ally)==1 and ally is not source: continue
+                    self.six_ftb_add_frost(ally, target, 2 if form_c(ally) else 1)
                     break
         will = self.six_ftb_status(source, 'ftb_alistar_will')
         if will and not ctx.get('ftb_trample_proc'):

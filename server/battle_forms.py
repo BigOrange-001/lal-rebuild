@@ -6,12 +6,35 @@ current rules by both simulators, never from a submitted formation.
 """
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 
 PANEL_STATS = ('hp', 'ap', 'de_ph', 'de_ma', 'hit', 'flee', 'crit', 'tough')
 STONE_COST = (50, 50, 50, 50, 50)
 BASE_DESCRIPTION = '生命、攻击力、物防、法防、命中、闪避、暴击和韧性各独立提高10%。'
+MEDIA = Path(__file__).resolve().parents[1] / 'config/reconstruction/roster-form-media'
+
+
+def install_icons(cfg):
+    manifest = json.loads((MEDIA / 'manifest.json').read_text('utf-8'))
+    for hero in cfg['avatar'].values():
+        for form in hero.get('battleForms', []):
+            if form['icon'].startswith('MOD_FORM_'):
+                form['iconSheet'] = manifest['frames'][form['icon']]
+    for key in ('builtin_assets_104', 'mod_runtime'):
+        cfg[key]['assets'].extend(copy.deepcopy(manifest['assets']))
+
+
+def builtin_asset(cfg, digest, path):
+    for row in cfg.get('builtin_assets_104', {}).get('assets', []):
+        if (row.get('packageId') == 'builtin.roster-forms' and row['contentDigest'] == digest
+                and row['path'] == path):
+            data = (MEDIA / path).read_bytes()
+            if hashlib.sha256(data).hexdigest() != row['sha256']:
+                raise ValueError('Form texture hash mismatch')
+            return data, 'image/png'
+    return None
 
 
 def form_skill(cfg, hero, form, slot):
@@ -23,6 +46,83 @@ def form_skill(cfg, hero, form, slot):
     if sid not in overrides:
         overrides[sid] = copy.deepcopy(cfg['skill'][sid])
     return overrides[sid]
+
+
+def _equip_component(base, row, effect):
+    """Apply an affinity only to its original action, or its authored rework."""
+    from equipment_bonds_104 import apply_part, part_for_skill
+    from skill_balance_overlay import _get
+    part = part_for_skill(row, effect)
+    rework = part is not effect
+    index = part['index']
+    if isinstance(index, int) and not part.get('passive_extra_105'):
+        old = index
+        if not rework:
+            kept = row.get('formActionIndices')
+            if kept is not None:
+                if old not in kept:
+                    return False
+                index = kept.index(old)
+            if index >= len(row['skill']) or old >= len(base['skill']):
+                return False
+            action = row['skill'][index]
+            original = base['skill'][old]
+            # Manual skills share an opcode but have different parameter layouts.
+            prefix = 2 if original[0] == 'manual_ability' else 1
+            if action[:prefix] != original[:prefix]:
+                return False
+            part = dict(part, index=index, signature=[a[0] for a in row['skill'][:index+1]])
+        if index >= len(row['skill']):
+            return False
+        for path in (part['path'], *part.get('extra_paths', ())):
+            try:
+                value = _get(row['skill'][index], path)
+            except (IndexError, TypeError, KeyError):
+                return False
+            if type(value) not in (int, float) or value <= 0:
+                return False
+    return apply_part(row, part)
+
+
+def _equipment_forms(cfg, hero, form):
+    from bonds_104 import extend_action_metadata
+    from equipment_bonds_104 import append_effect, part_for_skill
+    aid = hero['id']
+    simple = cfg['system_simple']
+    variants = simple.get('equipment_skill_variants_104', {}).get(aid, {})
+    definitions = simple.get('equipment_bonds_104', {}).get(aid, [])
+    overrides = form.get('skillOverrides', {})
+    for source, private in list(overrides.items()):
+        base = cfg['skill'][source]
+        slot = hero['pl'].index(source)
+        if private.get('rankManualDisplay104') and not private.get('rankGrowth104'):
+            private['rankGrowth104'] = dict(slot=slot, magnitudes=[])
+        slot_name = {10: 'normal', 11: 'captain', 13: 'passive'}[slot]
+        for key, sid in variants.get(source, {}).items():
+            equipment = key.split('|')
+            row = copy.deepcopy(private)
+            row['equipment_base_action_count_104'] = len(row['skill'])
+            bonus = 0
+            for effect in definitions:
+                if effect['equipment'] not in equipment or effect.get('slot', 'normal') != slot_name:
+                    continue
+                if effect['kind'] == 'exclusive':
+                    append_effect(row, effect)
+                elif effect['kind'] == 'ordinary' and _equip_component(base, row, effect):
+                    effect = part_for_skill(row, effect)
+                else:
+                    continue
+                bonus += effect.get('power_budget', .12)
+                if not effect.get('passive_extra_105'):
+                    row.setdefault('equipment_notes_104', []).append('装备·'+effect['name']+'：'+effect['info'])
+            extend_action_metadata(row)
+            row.update(id=sid, equipment_bonds_104=equipment, equipment_output_rate_104=1,
+                       equipment_source_skill_104=cfg['skill'][sid].get('equipment_source_skill_104', source),
+                       bond_power_rate_104=private.get('bond_power_rate_104', 1) * (1+bonus))
+            for policy in ('manualClonePolicy', 'manualSummonPolicy'):
+                if row.get(policy):
+                    row[policy]['skillId'] = sid
+            overrides[sid] = row
 
 
 def roster_forms(cfg, groups):
@@ -43,6 +143,8 @@ def roster_forms(cfg, groups):
         register_forms(hero, rows)
         if group in groups:
             groups[group](cfg, hero, rows)
+            for form in rows[1:]:
+                _equipment_forms(cfg, hero, form)
     for hero in cfg['avatar'].values():
         for form in hero.get('battleForms', [])[1:]:
             form['stoneCost'] = list(STONE_COST)

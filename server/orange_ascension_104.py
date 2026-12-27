@@ -109,6 +109,10 @@ def builtin_asset(cfg, content_digest, path):
     custom = senna_asset(cfg, content_digest, path)
     if custom is not None:
         return custom
+    from battle_forms import builtin_asset as roster_asset
+    custom = roster_asset(cfg, content_digest, path)
+    if custom is not None:
+        return custom
     from empyrean_varus import builtin_asset as varus_asset
     custom = varus_asset(cfg, content_digest, path)
     if custom is not None:

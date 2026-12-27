@@ -1355,7 +1355,7 @@ package com.meng52.game.module.avatar
          queueVitalBar104();
       }
 
-      public function sixReactionConfigurePlant105(skillId:String) : void
+      public function sixReactionConfigurePlant105(skillId:String, owner:Avatar=null) : void
       {
          skill0=new SkillSet(skillId,this,1);
          skill1=null;
@@ -29747,6 +29747,13 @@ package com.meng52.game.module.avatar
          var _loc2_:Boolean = false;
          var previousLimitBreak:int = limitBreak;
          var previousMorph:int = morph;
+         // A replay constructs its skills before initSkills(). Choose the
+         // definition here, while the previous instance is still discarded.
+         var selection:String = param1 && !(param1 is Array) && param1.battle_form ? String(param1.battle_form) : null;
+         selectBattleForm(selection);
+         if(selection && !param1.hp_max && battleForm && battleForm.stoneCost &&
+            (!(param1.unlocked_forms is Array) || param1.unlocked_forms.indexOf(selection) < 0))
+            selectBattleForm(null);
          skill0 = null;
          skill1 = null;
          skill2 = null;
@@ -29890,7 +29897,6 @@ package com.meng52.game.module.avatar
             id = avatarData.id + "-" + index;
             index += 1;
          }
-         selectBattleForm(param1 && !(param1 is Array) && param1.battle_form ? String(param1.battle_form) : null);
          initHalo(param1);
          initSkills();
          if(m_avatarRes && (previousLimitBreak != limitBreak || previousMorph != morph))

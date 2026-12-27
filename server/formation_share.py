@@ -19,7 +19,6 @@ import zlib
 
 from battle_engine import validate_team_lane_coverage
 from battle_intents import create_intent, consume_intent
-from native_skill_snapshot import _native_skill_snapshot
 from abyss_relics import A_TYPES, NAMES, main_effect
 from squad_roster import equipment_rows, squad_equipment
 from player_store import GameplayFault

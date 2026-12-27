@@ -22,7 +22,16 @@ class BattleFormsTest(unittest.TestCase):
 
     def test_definitions_and_fallback(self):
         heroes = self.cfg['avatar']
-        self.assertEqual([aid for aid, row in heroes.items() if row.get('battleForms')], [AID])
+        forms = {aid: row['battleForms'] for aid, row in heroes.items() if row.get('battleForms')}
+        self.assertEqual(len(forms), 138)
+        self.assertFalse(set(forms).intersection({'A_19999_6','A_1224_6','A_1997_6','A_1999_6'}))
+        for aid, rows in forms.items():
+            self.assertEqual(len(rows), 3, aid)
+            self.assertEqual(len({r['id'] for r in rows}), 3, aid)
+            self.assertEqual(rows[0]['stats'], dict.fromkeys(PANEL_STATS, .1), aid)
+            self.assertNotIn('stoneCost', rows[0])
+            for row in rows[1:]:
+                self.assertEqual(row['stoneCost'], [50] * 5, aid)
         options = heroes[AID]['battleForms']
         self.assertEqual([row['name'] for row in options], ['至高天', '瞬灭', '共猎'])
         other = {}
@@ -65,13 +74,14 @@ class BattleFormsTest(unittest.TestCase):
         roster = GameplayRosterEquipment.for_config(store, self.config)
         first, second, other = AID+'|101', AID+'|102', 'A_1002_6|103'
         def seed(p):
+            p['attrs']['sp'] = [100]*5 + [42]
             p['team'] = [[None]*6, [first, None, other, None, None, None], [None]*6]
             p['avatars'] = {key: dict(aid=key, lv=99, slv=10, hit=2500, crit=1500, tough=400, flee=500)
                             for key in (first, second, other)}
             return p, {}
         store.atomic_update(uid, seed)
         def save(card, form, action):
-            return roster.dispatch(uid, 'user.set_battle_form', dict(id=card, form=form, receipt_only=True, actionID=action))
+            return roster.dispatch(uid, 'user.set_battle_form', dict(id=card, form=form, unlock=True, receipt_only=True, actionID=action))
         baseline = roster.battle_attributes(store.profile_raw(uid), first)
         self.assertEqual(baseline['battle_form'], 'ascendant')
         receipt = save(first, 'instant', '1')
@@ -83,6 +93,7 @@ class BattleFormsTest(unittest.TestCase):
             with self.assertRaises(GameplayFault):
                 save(key, form, 'wrong'+str(i))
         profile = store.state_snapshot(uid)['profile']
+        self.assertEqual(profile['attrs']['sp'], [50]*5 + [42])
         self.assertEqual(profile['avatars'][first]['battle_form'], 'instant')
         self.assertNotIn('battle_form', profile['avatars'][second])
         current = roster.battle_attributes(profile, first)
@@ -93,7 +104,8 @@ class BattleFormsTest(unittest.TestCase):
         save(second, 'hunt', '2')
         profile = store.profile_raw(uid)
         team = serialize_player_team(self.cfg, profile, 1, [[first,0,.1], None, [other,0,.3]], roster.battle_attributes)
-        self.assertEqual([u.get('battle_form') for u in team], ['instant',None])
+        self.assertEqual([u.get('battle_form') for u in team], ['instant','balanced'])
+        self.assertEqual(profile['attrs']['sp'], [0]*5+[42])
         # The same family can only be fielded once across A/B/C. The second
         # card can still be edited in storage, then swapped into the lineup.
         self.assertEqual(roster.battle_attributes(profile, second)['battle_form'], 'hunt')
@@ -106,6 +118,57 @@ class BattleFormsTest(unittest.TestCase):
         self.assertEqual(team[0]['battle_form'], 'instant')
         self.assertEqual(refreshed['hp_max'], int(team[0]['hp_max']*1.1))
         self.assertEqual(refreshed['new_4attrs']['hit'], int(team[0]['new_4attrs']['hit']*1.1))
+
+    def test_unlock_requires_consent_and_checks_every_color_before_spending(self):
+        db = sqlite3.connect(':memory:', check_same_thread=False)
+        self.addCleanup(db.close)
+        store = PlayerStore(db, self.config)
+        uid = store.login('unlock-test')['uid']
+        roster = GameplayRosterEquipment.for_config(store, self.config)
+        aid = 'A_1228_6'
+        card, other = aid+'|101', aid+'|102'
+
+        def seed(p):
+            p['team'] = [[card]+[None]*5, [None]*6, [None]*6]
+            p['avatars'] = {key: dict(aid=key, lv=99, slv=10) for key in (card, other)}
+            p['attrs']['sp'] = [100, 100, 100, 100, 49, 888]
+            return p, {}
+
+        store.atomic_update(uid, seed)
+        def select(key, form, unlock=False):
+            return roster.dispatch(uid, 'user.set_battle_form', dict(id=key, form=form, unlock=unlock,
+                                   receipt_only=True, stoneCost=[0]*5, unlocked_forms=[form]))
+        # A locked preview cannot be used to spend materials or spoof their cost.
+        with self.assertRaises(GameplayFault):
+            select(card, 'spec1', True)
+        self.assertEqual(store.profile_raw(uid)['attrs']['sp'], [100,100,100,100,49,888])
+        def fund(p):
+            p['attrs']['sp'][4] = 100
+            return p, {}
+        store.atomic_update(uid, fund)
+        for value in (False, 1, 'yes', [True]):
+            with self.assertRaises(GameplayFault):
+                select(card, 'spec1', value)
+        self.assertEqual(store.profile_raw(uid)['attrs']['sp'], [100]*5+[888])
+        select(card, 'spec1', True)
+        select(card, 'balanced')
+        select(card, 'spec1')
+        select(card, 'spec1', True)
+        self.assertEqual(store.profile_raw(uid)['attrs']['sp'], [50]*5+[888])
+        with self.assertRaises(GameplayFault):
+            select(other, 'spec1')
+        roster.dispatch(uid, 'user.team_preset_save', dict(slot=1))
+        def forged(p):
+            p['attrs']['team_presets'][0]['battle_forms'][card] = 'spec2'
+            return p, {}
+        store.atomic_update(uid, forged)
+        roster.dispatch(uid, 'user.team_preset_load', dict(slot=1))
+        self.assertEqual(store.profile_raw(uid)['avatars'][card]['battle_form'], 'spec1')
+        select(card, 'spec2', True)
+        self.assertEqual(store.profile_raw(uid)['attrs']['sp'], [0]*5+[888])
+        self.assertEqual(store.profile_raw(uid)['avatars'][card]['unlocked_forms'], ['spec1','spec2'])
+        self.assertNotIn('unlocked_forms',store.profile_raw(uid)['avatars'][other])
+        select(card, 'spec1')
 
     def battle(self, form, level=10):
         def unit(team, lane=0):

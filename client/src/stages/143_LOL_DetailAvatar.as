@@ -35,6 +35,7 @@ package com.meng52.game.ui.element
    import starling.events.Event;
    import starling.events.Touch;
    import starling.events.TouchEvent;
+   import starling.textures.Texture;
 
    public class LOL_DetailAvatar extends Sprite
    {
@@ -525,7 +526,14 @@ package com.meng52.game.ui.element
       {
          var icon:Sprite = new Sprite();
          var frame:Image = GlobalFunction.createImage("all0004");
-         var art:Image = GlobalFunction.createImage(String(row.icon));
+         var sheet:Array = row.iconSheet as Array;
+         var art:Image;
+         if(sheet && sheet.length == 5)
+         {
+            var texture:Texture = GlobalData.$assetManager.getTexture(String(sheet[0]));
+            if(texture) art = new Image(Texture.fromTexture(texture,new Rectangle(sheet[1],sheet[2],sheet[3],sheet[4])));
+         }
+         if(!art) art = GlobalFunction.createImage(String(row.icon));
          // Form art can be exported at double the native frame resolution.
          frame.width = frame.height = size;
          art.width = art.height = size;
@@ -586,12 +594,12 @@ package com.meng52.game.ui.element
          var rows:Array = hero.battleFormOptions();
          if(!rows || rows.length != 3) return;
          var id:String = hero.id;
-         var panel:PanelBase = battleFormPanel(rows,String(hero.battleForm.id),function(requested:String):void
+         var panel:PanelBase = battleFormPanel(rows,String(hero.battleForm.id),function(requested:String, unlock:Boolean = false):void
          {
             if(SendAndSelect.checkRepeat("user.set_battle_form","") ||
                SendAndSelect.checkRepeat("user.team_preset_load","") ||
                SendAndSelect.checkRepeat("user.team_preset_save","")) return;
-            SendAndSelect.sendAndSelectService("user.set_battle_form",{id:id,form:requested,receipt_only:true},function(reply:Object):void
+            SendAndSelect.sendAndSelectService("user.set_battle_form",{id:id,form:requested,unlock:unlock,receipt_only:true},function(reply:Object):void
             {
                if(!GlobalFunction.didApplyProfileStateSync(reply)) return;
                var saved:Object = GlobalData.$userData.avatars[id];
@@ -600,22 +608,66 @@ package com.meng52.game.ui.element
                GlobalData.$tempTeamPowerTemp = GlobalFunction.getSquadPower(GlobalData.activeSquad());
                refresh(id,saved);
                GlobalData.$mEventDispatcher.dispatchEventWith("update_team_power");
-               GlobalFunction.popToast("已切换为"+hero.battleForm.name);
+               GlobalFunction.popToast((unlock ? "已解锁并切换为" : "已切换为")+hero.battleForm.name);
             });
-         });
+         },GlobalData.$userData.avatars[id]);
          panel.mPop_currID = GlobalData.$mGameClassObject.openPopForPanel(panel);
       }
 
-      public static function battleFormPanel(rows:Array, current:String, save:Function) : PanelBase
+      private static function unlockBattleForm(host:Sprite, row:Object, accept:Function) : void
+      {
+         var modal:Object = GlobalFunction.uiModal(host,"解锁「"+row.name+"」",568,362);
+         var stock:Array = GlobalData.$userData.attrs.sp as Array;
+         var costs:Array = row.stoneCost as Array;
+         var enough:Boolean = true;
+         GlobalFunction.uiText("消耗以下天赋石，为这张卡永久解锁该形态",21,0x573419,"center",528,44,modal.box,20,65);
+         for(var n:int = 0;n < costs.length;n++)
+         {
+            var cx:int = 74 + 105*n;
+            var stone:Image = GlobalFunction.createImage("UI_soulStone_icon_0_000"+n);
+            stone.width = stone.height = 54;
+            stone.x = cx - 27;
+            stone.y = 118;
+            modal.box.addChild(stone);
+            var stockCount:int = stock && n < stock.length ? int(stock[n]) : 0;
+            var ok:Boolean = stockCount >= int(costs[n]);
+            if(!ok) enough = false;
+            GlobalFunction.uiText(String(stockCount)+"/"+costs[n],18,ok ? 0x30642A : 0xAD2A1D,"center",104,34,modal.box,cx-52,177);
+         }
+         GlobalFunction.uiText(enough ? "解锁后可随时免费切换" : "天赋石不足，红色为尚缺的种类",21,
+            enough ? 0x573419 : 0xAD2A1D,"center",524,40,modal.box,22,219);
+         var dismiss:Function = function():void { modal.root.removeFromParent(true); };
+         GlobalFunction.uiButton(enough ? "取消" : "返回",180,54,"normal",modal.box,enough ? 74 : 194,274,dismiss);
+         if(enough)
+         {
+            var pay:LOL_Scale9Button = new LOL_Scale9Button("解锁并切换",196,54,"UI_btn_guild_2_red_0000");
+            pay.x = 302;
+            pay.y = 274;
+            pay.fontColor = 0xFFFFFF;
+            modal.box.addChild(pay);
+            pay.addEventListener("triggered",function(event:Event):void
+            {
+               dismiss();
+               accept();
+            });
+         }
+      }
+
+      public static function battleFormPanel(rows:Array, current:String, save:Function, owned:Object = null) : PanelBase
       {
          var panel:PanelBase = new PanelBase();
          panel.setPopPanelBg("战斗形态",740,640);
          var chosen:int = 0;
          var shades:Array = [];
          var checks:Array = [];
+         var locks:Array = [];
+         var confirm:LOL_Scale9Button = new LOL_Scale9Button("确定",160,60,"UI_btn_guild_2_red_0000");
+         var unlock:LOL_Scale9Button = new LOL_Scale9Button("解锁形态",174,60,"UI_btn_guild_2_red_0000");
          var select:Function = function(index:int):void
          {
             chosen = index;
+            unlock.visible = locks[index];
+            confirm.visible = !unlock.visible;
             for(var j:int=0;j<shades.length;j++)
             {
                checks[j].visible = j == chosen;
@@ -632,7 +684,9 @@ package com.meng52.game.ui.element
          for(var i:int=0;i<rows.length;i++)
          {
             var row:Object = rows[i];
-            var height:int = i == 2 ? 206 : (i == 1 ? 170 : 164);
+            var height:int = i == 0 ? 134 : 201;
+            var locked:Boolean = row.stoneCost && (!owned || !(owned.unlocked_forms is Array) || owned.unlocked_forms.indexOf(row.id) < 0);
+            locks.push(locked);
             var shade:Quad = new Quad(574,height-12,0);
             shade.x = 33;
             shade.y = y+6;
@@ -647,11 +701,20 @@ package com.meng52.game.ui.element
             icon.y = y + int((height-112)/2);
             panel.addChild(icon);
             var title:LOL_TextField = new LOL_TextField(String(row.name),112,36);
-            title.style(GlobalConfig.FONT_0,24,0xFFCC66,"center");
+            title.style(GlobalConfig.FONT_0,String(row.name).length > 4 ? 20 : 24,0xFFCC66,"center");
             title.shadowFilter();
             title.x = 32;
             title.y = icon.y + 76;
             panel.addChild(title);
+            if(locked)
+            {
+               var lockIcon:Image = GlobalFunction.createImage("UI_icon_lock_0_0000");
+               lockIcon.width = 29;
+               lockIcon.height = 35;
+               lockIcon.x = icon.x-8;
+               lockIcon.y = icon.y+45;
+               panel.addChild(lockIcon);
+            }
             var tick:Image = GlobalFunction.createImage("UI_checkin_ok_0000");
             tick.x = icon.x+47;
             tick.y = icon.y+45;
@@ -683,17 +746,30 @@ package com.meng52.game.ui.element
          }
          select(chosen);
          var cancel:LOL_Scale9Button = new LOL_Scale9Button("取消",150,60,"UI_btn_guild_2_0000");
-         var confirm:LOL_Scale9Button = new LOL_Scale9Button("确定",150,60,"UI_btn_guild_2_red_0000");
          cancel.x = 115;
          confirm.x = 375;
-         cancel.fontColor = confirm.fontColor = 0xFFFFFF;
-         cancel.y = confirm.y = 650;
+         unlock.x = 368;
+         cancel.fontColor = confirm.fontColor = unlock.fontColor = 0xFFFFFF;
+         cancel.y = confirm.y = unlock.y = 650;
          panel.addChild(cancel);
          panel.addChild(confirm);
+         panel.addChild(unlock);
+         unlock.addEventListener("triggered",function(event:Event):void
+         {
+            var requested:Object = rows[chosen];
+            if(!locks[chosen]) return;
+            unlockBattleForm(panel.parent as Sprite,requested,function():void
+            {
+               if(!panel.stage) return;
+               save(String(requested.id),true);
+               panel.onCLOSE_PANEL_SELF();
+            });
+         });
          cancel.addEventListener("triggered",panel.onTRIGGERED_closePanel);
          confirm.addEventListener("triggered",function(event:Event):void
          {
             var requested:String = String(rows[chosen].id);
+            if(locks[chosen]) return;
             if(requested != current) save(requested);
             panel.onCLOSE_PANEL_SELF();
          });

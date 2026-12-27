@@ -144,6 +144,8 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
         self.six_followup_finished(owner,kind)
         if self.six_star_row(skill).get('sixStarLeech105'):
             drained = ctx.get('hp_damage', 0)
+            if kind == 'six_kennen_p' and owner.get('battle_form') in ('spec1','spec2'):
+                drained = int(drained*.4) if owner['battle_form']=='spec2' else 0
             if drained:
                 self._injured(owner, drained, 4, source=owner)
         for _ in range(ctx.get('six_katarina_recasts',0)):
@@ -237,8 +239,8 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
                 self._add_manual_skill_dot(target, (owner['_owner_token'], 'fire'), 'burn',
                                            self._get_damage(owner)*action[4], 0, 2, owner, 1, False)
             elif kind == 'six_darius_p':
-                for _ in range(5 if state.get('six_bloodrage') and not self._has_manual_dot_kind(target, 'bleed')
-                               else 2 if ctx.get('six_slot') == 'skill' and self.hero(target) else 1):
+                for _ in range(5 if state.get('six_bloodrage') and owner.get('battle_form')!='spec2' and not self._has_manual_dot_kind(target, 'bleed')
+                               else (4 if owner.get('battle_form')=='spec1' else 2) if ctx.get('six_slot') == 'skill' and self.hero(target) else 1):
                     self.six_star_bleed(owner, target, action[4], action[5])
             elif kind == 'six_talon_p' and ctx['kind'] == 'active' and ctx.get('six_slot') != 'skillB':
                 key = (owner['_owner_token'], 'talon_hits')
@@ -271,7 +273,7 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
         state = self.state(owner)
         if len(layers) >= 4 and not state.get('six_bloodrage'):
             state['six_bloodrage'] = True
-            self._add_manual_battle_stack(owner, 'attack', fury, 1)
+            if owner.get('battle_form')!='spec2': self._add_manual_battle_stack(owner, 'attack', fury, 1)
             self._add_manual_battle_stack(owner, 'defense', fury, 1)
 
     def six_star_extra_damage(self, attacker, target, ctx, raw, share, crit, sign_a, sign_b):

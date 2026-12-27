@@ -55,8 +55,8 @@ class MasterPromotedKits(MasterSkinKits):
                             self.ranged_status(owner, enemy, 'stun', 1)
             elif effect == 'xin_duel' and slot == 'skill':
                 self.ranged_state(target, ('master_duel', state['index']), 2, debuff=True)
-            elif effect == 'katarina_wound' and slot == 'skill':
-                self.ranged_state(target, ('ranged_wound', owner['_owner_token']), 2, debuff=True, reduction=.40)
+            elif effect == 'katarina_wound' and owner.get('battle_form') != 'spec1' and slot == 'skill':
+                self.ranged_state(target, ('ranged_wound', owner['_owner_token']), 2, debuff=True, reduction=.75 if owner.get('battle_form') == 'spec2' else .40)
             elif effect == 'ezreal_recharge' and slot == 'skill' and self.hero(target) and not ctx.get('master_ez_cd'):
                 ctx['master_ez_cd'] = True
                 self.ranged_cd(owner, '_skill_cd_leader', 1)
@@ -99,6 +99,8 @@ class MasterPromotedKits(MasterSkinKits):
                 if target is None or target['hp'] <= 0:
                     break
                 self._basic_attack(ally, target)
+        elif effect == 'jax_counter' and slot == 'skill' and owner.get('battle_form') in ('spec1','spec2'):
+            if owner['battle_form'] == 'spec1': self._add_buff(owner,'fleeup',2,25000)
         elif effect in ('jax_counter', 'akali_dodge') and slot == 'skill':
             self._add_buff(owner, 'fleeup', 1, 5000)
         elif effect == 'xin_guard' and slot == 'leader_skill':

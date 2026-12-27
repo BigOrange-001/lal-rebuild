@@ -174,7 +174,7 @@ class SixStarFollowupBattle:
 
     def six_followup_finished(self, owner, kind):
         if kind == 'six_lee_p':
-            self.state(owner)['six_lee_armed'] = True
+            self.state(owner)['six_lee_armed'] = 2 if owner.get('battle_form') == 'spec2' else 1
         elif kind == 'six_morgana_p':
             ratio,=self.six_followup_passive(owner,'morgana')
             self._add_buff(owner,'purify',2)
@@ -188,8 +188,14 @@ class SixStarFollowupBattle:
             self._add_buff(owner,'shield',2,int(overheal*ctx['six_fiora_overflow']))
         if event=='basic_attack':
             lee=self.six_followup_passive(owner,'lee')
-            if lee and target and self.state(owner).pop('six_lee_armed',False):
+            charges=self.state(owner).pop('six_lee_armed',0) if lee and target else 0
+            if charges:
+                if charges>1: self.state(owner)['six_lee_armed']=charges-1
                 with self.context(owner,'response'):
+                    if owner.get('battle_form') == 'spec2':
+                        self.six_followup_hit(owner,target,lee[0],2)
+                        if owner['hp']>0: self._injured(owner,int(owner['hp_max']*lee[1]),4,source=owner)
+                        return
                     radius=self.candidates(owner,3-self._team_number(owner),target['line'],target['pos'],400,-1)
                     for foe in radius:
                         if self.six_followup_hit(owner,foe,lee[0],2):

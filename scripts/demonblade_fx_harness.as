@@ -143,7 +143,15 @@ package
          var m:Matrix=new Matrix();
          canvas.draw(shape,new Matrix(1,0,0,1,at[0],at[1]));
          var art:BitmapData=arts[unit.art];
-         if(art)
+         if(art && unit.cardFrame)
+         {
+            // Match ModCardImage and Avatar.newFightRes on the 94 x 94 battle tile.
+            var bounds:Array=unit.cardFrame;
+            m.translate(-bounds[0],-bounds[1]);m.scale(103/bounds[2],118/bounds[3]);
+            m.translate(at[0]-52,at[1]-52);
+            canvas.draw(art,m,null,null,null,true);
+         }
+         else if(art)
          {
             // The chibi art sits in the middle of a wide canvas.
             var scale:Number=86/(art.height*.82);

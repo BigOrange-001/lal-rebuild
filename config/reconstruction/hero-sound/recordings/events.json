@@ -309,5 +309,27 @@
     "accent_seconds": 0.08,
     "duration_seconds": 0.29,
     "recipe": "scripts/render_golden_vow.py"
+  },
+  "demon:fury": {
+    "bank": "EndlessRage",
+    "events": [
+      "lethal_impact",
+      "heart_double_beat",
+      "rage_bellow",
+      "ember_crackle"
+    ],
+    "accent_seconds": 0.085,
+    "duration_seconds": 1.46,
+    "source": "Original Sound effects. Body impact at onset, layered low-pitched bellow, heartbeat and fire crackle."
+  },
+  "demon:calm": {
+    "bank": "EndlessRage",
+    "events": [
+      "heartbeat_settles",
+      "embers_fade"
+    ],
+    "accent_seconds": 0.355,
+    "duration_seconds": 0.79,
+    "source": "Original Sound effects. A slower double heartbeat under fading embers."
   }
 }

@@ -7985,7 +7985,7 @@ package com.meng52.game.module.avatar
 
       // BEGIN DEMON FX CORE 105
       // Demonblade Tryndamere effects, painted in code: no texture files.
-      // Blood crimson and black smoke, with the spectral demon blade as the signature.
+      // Blood crimson and black smoke, with unfurling wings for Endless Rage.
       // This core only touches flash.* so scripts/demonblade_fx_preview.py renders the same code.
       private static const DEMON_FX_GROUND105:Number = .42;
 
@@ -8002,7 +8002,8 @@ package com.meng52.game.module.avatar
             case "flame": return [64,128];
             case "shard": return [32,64];
             case "smoke": return [128,128];
-            case "blade": return [96,256];
+            case "ray": return [256,128];
+            case "fiend": return [192,192];
          }
          return [32,32];
       }
@@ -8114,33 +8115,90 @@ package com.meng52.game.module.avatar
             }
             demonFxDraw105(bmp,shape,8);
          }
-         else if(id=="blade")
+         else if(id=="ray")
          {
-            // The demon blade: serrated, point up, a white-hot fuller down the middle.
-            var edge:Array=[[48,4],[58,30],[54,38],[66,70],[60,78],[70,110],[63,118],[68,150],[60,168],[90,176],[80,192],[55,188],[54,232]];
-            for(pass=0;pass<2;pass++)
-            {
-               shape=new flash.display.Shape();g=shape.graphics;m=new flash.geom.Matrix();m.createGradientBox(96,256,0,0,0);
-               if(pass==0) g.beginGradientFill("linear",[0x50001A,0xE0102E,0xFF6A84,0xE0102E,0x50001A],[1,1,1,1,1],[0,90,128,166,255],m);
-               else g.beginFill(0xFFFFFF,1);
-               var k2:Number=pass ? .18 : 1;
-               for(i=0;i<edge.length;i++)
-               {
-                  var ex:Number=48+(edge[i][0]-48)*k2;
-                  if(i==0) g.moveTo(ex,edge[i][1]);else g.lineTo(ex,edge[i][1]);
-               }
-               for(i=edge.length-1;i>=0;i--) g.lineTo(48-(edge[i][0]-48)*k2,edge[i][1]);
-               g.endFill();
-               if(pass==0)
-               {
-                  g.beginFill(0x7A0A3A,1);g.drawCircle(48,242,9);g.endFill();
-                  g.beginFill(0xFF6A84,1);g.drawCircle(48,242,3);g.endFill();
-                  demonFxDraw105(bmp,shape,1,0xFF103A,12);
-               }
-               else demonFxDraw105(bmp,shape,1.5);
-            }
+            demonFxPaintRay105(bmp);
+         }
+         else if(id=="fiend")
+         {
+            demonFxPaintFiend105(bmp);
          }
          return bmp;
+      }
+
+      // One tapered streak of light, painted once. Each streak fans out and
+      // bends independently on the battle clock. There is no filled wing shape.
+      private static function demonFxPaintRay105(bmp:flash.display.BitmapData) : void
+      {
+         var layers:Array=[
+            // width, bend, vertical drift, blur, colour, opacity
+            [35,1,0,20,0xFF001B,.38],[17,.83,6,9,0xFD0014,.51],
+            [10,1,0,5,0xFF0A19,.86],[5,1,0,2.5,0xFF362E,1],
+            [2.35,1,0,1,0xFFDEC2,.99],[1.25,1.45,-5,.5,0xFF5539,.86],
+            [2.1,.32,9,1.5,0xFF071F,.88],[1.1,.16,12,.5,0xFF9968,.74]];
+         for(var j:int=0;j<layers.length;j++)
+         {
+            var band:Array=layers[j];
+            var shape:flash.display.Shape=new flash.display.Shape();
+            var g:flash.display.Graphics=shape.graphics;
+            var m:flash.geom.Matrix=new flash.geom.Matrix();
+            m.createGradientBox(232,128,0,12,0);
+            var c:uint=band[4];var a:Number=band[5];
+            g.beginGradientFill("linear",[0xFD0032,c,c,0xFF2432],[0,a,a*.9,0],[0,51,160,255],m);
+            for(var i:int=0;i<=96;i++)
+            {
+               var p:Number=i<=48 ? i/48 : (96-i)/48;
+               var u:Number=Math.sin(p*Math.PI);
+               var x:Number=12+232*p;
+               var y:Number=88-32*p+Number(band[2])*p-u*(22+15*Math.cos(p*Math.PI))*Number(band[1]);
+               var w:Number=Number(band[0])*Math.pow(u,.8)*(1.32-.88*p);
+               y+=i<=48 ? -w*.65 : w;
+               if(i==0) g.moveTo(x,y);else g.lineTo(x,y);
+            }
+            g.endFill();
+            demonFxDraw105(bmp,shape,band[3]);
+         }
+      }
+
+      // Mirror one half of the horned shadow. Keep dark sockets behind the eyes
+      // so that the mark is readable on a bright card even at partial opacity.
+      private static function demonFxPaintFiend105(bmp:flash.display.BitmapData) : void
+      {
+         var half:flash.display.BitmapData=new flash.display.BitmapData(192,192,true,0);
+         var shape:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shape.graphics;
+         var m:flash.geom.Matrix=new flash.geom.Matrix();
+         m.createGradientBox(130,164,Math.PI/2,31,12);
+         g.lineStyle(4,0xFF183A);
+         g.beginGradientFill("linear",[0xC30134,0x4F0129,0x150416,0x460320],[1,1,1,1],[0,79,147,255],m);
+         g.moveTo(96,51);g.lineTo(84,39);g.lineTo(80,56);
+         g.curveTo(47,47,66,12);g.curveTo(22,36,48,76);
+         g.lineTo(28,69);g.lineTo(42,94);g.lineTo(14,88);
+         g.curveTo(40,106,41,135);g.lineTo(51,126);g.curveTo(56,155,96,181);
+         g.lineStyle();g.lineTo(96,51);g.endFill();
+         // Swept horn ridges, flame-shaped cheek, and a furrowed brow.
+         g.beginFill(0xD50037);g.moveTo(58,23);g.curveTo(37,56,74,66);
+         g.lineTo(55,72);g.curveTo(30,50,58,23);g.endFill();
+         g.beginFill(0xFF4B46);g.moveTo(63,17);g.curveTo(42,33,45,51);
+         g.lineTo(50,44);g.lineTo(54,54);g.curveTo(49,37,63,17);g.endFill();
+         g.beginFill(0x91012E);g.moveTo(96,60);g.lineTo(82,68);g.lineTo(59,64);
+         g.lineTo(75,77);g.lineTo(52,78);g.curveTo(79,85,96,106);g.endFill();
+         g.beginFill(0xFF2338);g.moveTo(36,79);g.lineTo(53,90);g.lineTo(69,116);
+         g.lineTo(53,109);g.lineTo(57,121);g.lineTo(28,97);g.lineTo(46,103);g.endFill();
+         g.beginFill(0xFF352F);g.moveTo(51,81);g.curveTo(85,88,91,109);
+         g.curveTo(63,106,51,81);g.endFill();
+         g.beginFill(0xFFF1AE);g.moveTo(60,88);g.lineTo(84,99);g.lineTo(87,105);
+         g.curveTo(68,101,60,88);g.endFill();
+         g.beginFill(0xF91A35);g.moveTo(96,125);g.lineTo(84,117);
+         g.lineTo(77,125);g.lineTo(62,114);g.curveTo(67,144,96,163);g.endFill();
+         g.beginFill(0xFFBA70);g.moveTo(67,121);g.lineTo(78,130);g.lineTo(77,143);
+         g.lineTo(73,133);g.endFill();g.beginFill(0x33041C);
+         g.moveTo(96,147);g.lineTo(90,137);g.lineTo(86,146);g.lineTo(80,138);
+         g.lineTo(83,152);g.lineTo(96,169);g.endFill();
+         demonFxDraw105(half,shape,0,0xFF062D,10);
+         bmp.copyPixels(half,new flash.geom.Rectangle(0,0,96,192),new flash.geom.Point());
+         bmp.draw(half,new flash.geom.Matrix(-1,0,0,1,192,0),null,null,new flash.geom.Rectangle(96,0,96,192));
+         half.dispose();
       }
       private static function demonFxCrescent105(g:flash.display.Graphics, cx:Number, cy:Number, rx:Number, ry:Number, span:Number, width:Number) : void
       {
@@ -8256,6 +8314,56 @@ package com.meng52.game.module.avatar
       {
          // The flame texture's base sits 60 pixels below its centre.
          demonFxPut105(out,"flame",x,groundY-60*sy,sx,sy,sway,a,c);
+      }
+
+      // Each strip pivots at (12,88). The high rays open first, the lower
+      // rays trail them and oscillate out of phase once the burst has settled.
+      private static function demonFxWings105(out:Array, t:Number, x:Number, y:Number, wake:Boolean) : void
+      {
+         if(wake && (t<.16 || t>.67)) return;
+         var settle:Number=demonFxOut105((t-.47)/.9);
+         var root:Number=28+5*settle;
+         var surge:Number=(t-.16)/.51;
+         for(var i:int=0;i<5;i++)
+         {
+            var age:Number=t-.05-i*.022;
+            if(age<=0) continue;
+            var open:Number=demonFxBack105(age/.27);
+            var beat:Number=Math.sin(t*3.8-i*.56);
+            var tilt:Number=-1.2+(.55+i*.305)*open+.085*beat;
+            var span:Number=(.77-.123*i-(i%2)*.04)*open*(1-.43*settle);
+            var height:Number=(.88-i*.102)*(.55+.45*open)*(1-.35*settle);
+            var opacity:Number=(1-i*.065)*demonFxOut105(age/.17)*(1-.14*settle);
+            if(i%2) {height*=.71;opacity*=.83;}
+            if(wake)
+            {
+               var travel:Number=demonFxOut105(surge);
+               tilt-=.07*travel;span*=1+.48*travel;height*=1+.6*travel;
+               opacity*=.58*(1-surge)*(1-surge);
+            }
+            else
+            {
+               span*=1+.044*Math.sin(t*4.9+i);
+               height*=1+.14*Math.sin(t*5.1-i);
+            }
+            var dx:Number=116*span*Math.cos(tilt)+24*height*Math.sin(tilt);
+            var dy:Number=116*span*Math.sin(tilt)-24*height*Math.cos(tilt);
+            for(var side:int=-1;side<=1;side+=2)
+            {
+               var rx:Number=x+side*root;
+               var ry:Number=y+10+i*3;
+               demonFxPut105(out,"ray",rx+side*dx,ry+dy,side*span,height,side*tilt,opacity,wake ? 0xFF2630 : 0xFFC588);
+               if(wake) continue;
+               // A narrow travelling highlight separates neighbouring streams.
+               var glint:Number=(age*.95+.28*i)%1;
+               var along:Number=232*span*glint;
+               var up:Number=height*(32*glint+Math.sin(glint*Math.PI)*(22+15*Math.cos(glint*Math.PI)));
+               var px:Number=rx+side*(along*Math.cos(tilt)+up*Math.sin(tilt));
+               var py:Number=ry+along*Math.sin(tilt)-up*Math.cos(tilt);
+               var hot:Number=Math.sin(glint*Math.PI);
+               demonFxPut105(out,"spark",px,py,.64*hot,.29,side*tilt,opacity*hot,0xFF9C75);
+            }
+         }
       }
 
       // Sprites of one effect at time t: {k,x,y,sx,sy,r,a,c,add}. (sx,sy) is the caster, (tx,ty) the target.
@@ -8433,68 +8541,75 @@ package com.meng52.game.module.avatar
          }
          else if(kind=="fury")
          {
-            // Lethal damage: the demon blade drops into the ground, a white burst,
-            // a slammed rune circle and a pillar of demonfire.
-            demonFxSmoke105(out,seed,t,sx,sy+30,10,.14,1.3,72,.85,.8);
-            p=t/.32;
-            if(p<=1)
+            // Gather inwards, then drive the blast out along the two leading edges.
+            demonFxSmoke105(out,seed,t,sx,sy+30,8,.14,1.3,72,.85,.8);
+            if(t<.16)
             {
-               demonFxPut105(out,"glow",sx,sy,1.4+1.1*demonFxOut105(p),1.4+1.1*demonFxOut105(p),0,(1-p)*.8,0xFF3010);
-               demonFxPut105(out,"glow",sx,sy,.8+.8*demonFxOut105(p),.8+.8*demonFxOut105(p),0,1-p);
+               p=t/.16;
+               for(i=0;i<8;i++)
+               {
+                  a=i*Math.PI/4+.3;var pull:Number=100-78*p*p;
+                  demonFxPut105(out,"spark",sx+Math.cos(a)*pull,sy+Math.sin(a)*pull*.7,1.1,.45,a,p,0xFF3852);
+               }
             }
-            a=t<1.45 ? 1 : Math.max(0,1-(t-1.45)/.45);
+            p=(t-.12)/.32;
+            if(p>=0 && p<=1)
+            {
+               s=.6+1.7*demonFxOut105(p);
+               demonFxPut105(out,"glow",sx,sy,s,s,0,(1-p)*.9,0xFF202C);
+               demonFxPut105(out,"spark",sx,sy,4.6,.95,0,1-p);
+            }
+            a=t<.6 ? 1 : Math.max(0,1-(t-.6)/.64);
             s=1.05-.3*demonFxOut105(t/.22);
-            demonFxPut105(out,"sigil",sx,sy+34,s,s,-t*2.2,a,0xFFFFFF,true,G);
-            demonFxPut105(out,"sigil",sx,sy+34,s*.62,s*.62,t*3.4,a*.85,0xFF5A7A,true,G);
-            for(i=0;i<3;i++) demonFxRing105(out,t,sx,sy+30,.14+i*.13,.7,.35,1.6-i*.25,1,i==2 ? 0xFF3048 : 0xFFFFFF);
-            for(i=0;i<18;i++)
+            demonFxPut105(out,"sigil",sx,sy+39,s,s,-t*2.2,a,0xFF7078,true,G);
+            for(i=0;i<3;i++) demonFxRing105(out,t,sx,sy+38,.14+i*.13,.7,.35,1.6-i*.25,.92,i==2 ? 0xFF3048 : 0xFF7459);
+            for(i=0;i<10;i++)
             {
-               p=(t-.04-i*.018)/1.1;if(p<0 || p>1) continue;
-               a=i*Math.PI*2/18;
-               var lift:Number=Math.pow(Math.sin(p*Math.PI),.6);
-               demonFxFlame105(out,sx+Math.cos(a)*30,sy+34+Math.sin(a)*30*G,.45,.3+.8*lift,Math.sin(t*10+i*1.3)*.14,lift);
+               p=(t-.06-i*.02)/.84;if(p<0 || p>1) continue;
+               a=i*Math.PI/5;
+               var lift:Number=Math.sin(p*Math.PI);
+               demonFxFlame105(out,sx+Math.cos(a)*44,sy+39+Math.sin(a)*30*G,.35,.13+.46*lift,Math.cos(a)*.35,lift*.7,0xFF4058);
             }
-            for(i=0;i<3;i++)
+            demonFxWings105(out,t,sx,sy,true);
+            for(i=-1;i<=1;i+=2)
             {
-               p=(t-.06-i*.08)/1.3;if(p<0 || p>1) continue;
-               lift=Math.pow(Math.sin(p*Math.PI),.5);
-               demonFxFlame105(out,sx+(i-1)*12,sy+38,.7-i*.12,(.8+.15*Math.sin(t*14+i))*lift,Math.sin(t*7+i)*.08,lift,i==1 ? 0xFFFFFF : 0xFF9AB0);
+               p=(t-.12)/.46;
+               if(p>=0 && p<=1)
+               {
+                  px=sx+i*(34+105*demonFxOut105(p));py=sy-52*demonFxOut105(p);
+                  demonFxPut105(out,"glow",px,py,.95,.78,0,.95*(1-p),0xFF3840);
+                  demonFxPut105(out,"spark",px,py,2.3,.55,-i*.48,1-p,0xFFAC78);
+               }
+               for(var n:int=0;n<10;n++)
+               {
+                  p=(t-.16-.15*demonFxRand105(seed+i,n))/.69;
+                  if(p<0 || p>1) continue;
+                  a=-1.05+1.3*demonFxRand105(seed+i,n+10);
+                  var reach:Number=(78+90*demonFxRand105(seed+i,n+20))*demonFxOut105(p);
+                  px=sx+i*(40+reach*Math.cos(a));py=sy+reach*Math.sin(a)-20*p*p;
+                  demonFxPut105(out,"spark",px,py,.12+.68*(1-p),.26,i*a,1-p*p,0xFF6846);
+               }
             }
-            // The demon blade drops point first; its tip is 124 texture pixels below the centre.
-            p=t/.16;a=t<1.3 ? 1 : Math.max(0,1-(t-1.3)/.45);
-            var fall:Number=Math.min(1,p*p);var bladeY:Number=sy+40-124*.78-200*(1-fall);
-            demonFxPut105(out,"blade",sx,bladeY,.94,.84,Math.PI,a*.75,0x300010,false);
-            demonFxPut105(out,"blade",sx,bladeY,.78,.78,Math.PI,a);
-            if(t>=.14) demonFxPut105(out,"blade",sx,bladeY,.78*(1+.5*demonFxOut105((t-.14)/.3)),.78,Math.PI,Math.max(0,1-(t-.14)/.3)*.7,0xFFE8EE);
-            demonFxSparks105(out,seed,t,sx,sy,22,.05,.65,120,0xFFFFFF,30);
-            demonFxEmbers105(out,seed,t,sx,sy+10,20,.15,1.2,70,120);
+            demonFxEmbers105(out,seed,t,sx,sy+24,10,.17,1.2,195,126,0xFF3824);
          }
          else if(kind=="aura")
          {
-            // Endless Rage, looping while it lasts: the demon blade hovers behind him.
-            for(i=0;i<2;i++)
+            // Move the embers to the flanks and leave the bars and portrait legible.
+            var pulse:Number=.5+.5*Math.cos((t-.46)*3.8);
+            demonFxPut105(out,"sigil",sx,sy+39,.62,.62,t*.9,(.32+.15*pulse)*demonFxOut105((t-.52)/.7),0xFF3048,true,G);
+            for(i=-1;i<=1;i+=2)
+               demonFxPut105(out,"glow",sx+i*57,sy-3,1.12,1.29,0,.53+.18*pulse,0x9C001C,false);
+            demonFxWings105(out,t,sx,sy,false);
+            for(i=0;i<8;i++)
             {
-               p=(t*.45+i*.5)%1;
-               demonFxPut105(out,"smoke",sx+(i ? 18 : -18)+Math.sin(t+i)*6,sy+34-26*p,.8+.4*p,(.8+.4*p)*.6,t*.3+i,.5*Math.sin(p*Math.PI),0xFFFFFF,false);
+               p=(t*.68+demonFxRand105(seed,i))%1;
+               px=sx+(i%2 ? 1 : -1)*(38+46*demonFxRand105(seed,i+30)+Math.sin(t*4+i)*6);
+               demonFxPut105(out,"ember",px,sy+36-94*p,.3,.32,0,Math.sin(p*Math.PI),0xFF7C60);
             }
-            px=sx+36;py=sy-22+Math.sin(t*2.2)*5;
-            demonFxPut105(out,"blade",px,py,.64,.6,Math.PI+.3,.6,0x300010,false);
-            demonFxPut105(out,"blade",px,py,.55,.55,Math.PI+.3,.62+.15*Math.sin(t*5));
-            demonFxPut105(out,"sigil",sx,sy+36,.68,.68,t*.9,.5+.12*Math.sin(t*3),0xFF4060,true,G);
-            demonFxPut105(out,"glow",sx,sy,1.05+.08*Math.sin(t*7),1.05+.08*Math.sin(t*7),0,.42+.08*Math.sin(t*11),0xE0103A);
-            for(var back:int=1;back>=0;back--)
-               for(i=0;i<6;i++)
-               {
-                  a=i*Math.PI/3+t*1.3;
-                  if((Math.sin(a)<0)!=(back==1)) continue;
-                  demonFxFlame105(out,sx+Math.cos(a)*30,sy+36+Math.sin(a)*30*G,.4,.42+.16*Math.sin(t*11+i*1.7),Math.sin(t*6+i)*.12,back ? .55 : .85);
-               }
-            for(i=0;i<10;i++)
-            {
-               p=(t*.7+demonFxRand105(seed,i))%1;
-               px=sx+(demonFxRand105(seed,i+30)-.5)*54+Math.sin(t*4+i)*6;
-               demonFxPut105(out,"ember",px,sy+30-100*p,.5,.5,0,Math.sin(p*Math.PI));
-            }
+            var reveal:Number=demonFxOut105((t-.17)/.25);
+            s=(.32+.04*pulse+.075*(1-demonFxOut105((t-.56)/.62)))*reveal;
+            py=sy-4-4*pulse;
+            demonFxPut105(out,"fiend",sx,py,s,s,0,(.045+.67*pulse*pulse)*reveal,0xFFFFFF,false);
          }
          else if(kind=="edge")
          {
@@ -8620,13 +8735,21 @@ package com.meng52.game.module.avatar
          if(looping)
             for each(var live:Object in demonFxLive105)
                if(live.kind==kind && live.source===source && !live.stop) return;
-         heroSound106("demon:"+kind);
+         // Fury and aura start on the same tick. Only the impact owns the sound.
+         if(kind=="calm") heroSound106("demon:calm",true);
+         else if(kind!="aura") heroSound106("demon:"+kind);
          var from:Point=demonFxOrigin105(source);var to:Point=demonFxOrigin105(target);
          if(!from || !to) return;
          var holder:Sprite=new Sprite();holder.touchable=false;demonFxLayer105.addChild(holder);
          demonFxLive105.push({kind:kind,age:0,source:source,target:target,sx:from.x,sy:from.y,tx:to.x,ty:to.y,
-            seed:++demonFxSeed105,holder:holder,images:[],follow:looping || kind=="calm" || kind=="mend" || kind=="warcry",fade:1,stop:false});
-         if(demonFxLive105.length>24) demonFxDrop105(0);
+            seed:++demonFxSeed105,holder:holder,images:[],follow:looping || kind=="fury" || kind=="calm" || kind=="mend" || kind=="warcry",fade:1,stop:false});
+         if(demonFxLive105.length>24)
+         {
+            // A crowd of short hits must not evict the only indicator of invulnerability.
+            var drop:int=0;
+            while(drop<demonFxLive105.length-1 && demonFxLive105[drop].kind=="aura" && !demonFxLive105[drop].stop) ++drop;
+            demonFxDrop105(drop);
+         }
       }
       private static function demonFxEnd105(kind:String, source:Avatar, battle:Object) : void
       {

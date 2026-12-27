@@ -83,6 +83,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self.ranged_opening()
         for unit in self.a + self.b:
             self.rework_opening(unit)
+            if unit.get('battle_form') == 'spec1':
+                if passive_effect(unit) == 'dec_dj_p':
+                    self.state(unit)['solo_melody'] = next(iter(winter.melodies(self, unit)))
+                actions = (unit.get('skillB') or {}).get('skills') or []
+                if actions and actions[0][0] == 'polar_basic':
+                    cap = int(actions[0][2]) + int(mechanic_value(self._config, unit, 'ashe_passive_cap_bonus'))
+                    self.state(unit).update(polar_count=cap, polar_round=self.round_index, polar_basic=False)
         voli.opening(self)
         senna.opening_bond(self)
         for unit in self.a + self.b:
@@ -331,6 +338,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return value*float(row.get('equipment_parts_104',{}).get(part,1))
 
     def execute(self, owner, kind, scale, skill):
+        if kind in ('skin2_1204_0', 'skin2_1204_1'):
+            return winter.apple_cast(self, owner, kind, skill)
         if kind.startswith(('dec_dj_', 'dec_fiddle_', 'dec_idol_', 'dec_hunter_')) or kind in ('skin2_1221_0', 'skin2_1221_1'):
             return winter.cast(self, owner, kind, skill)
         if kind.startswith('dec_'):
@@ -741,6 +750,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             for target in allies:
                 if target.get('hp',0)<=0:continue
                 self._injured(target,amount,4,source=owner)
+                if owner.get('battle_form') == 'spec2' and self.hero(target):
+                    self.ranged_shield(owner, target, owner['hp_max'] * skill['skills'][0][5])
         else:
             # Select once; healing the first target must not retarget the second.
             primary=min(allies,key=lambda u:u['hp']/max(1,u['hp_max']))
@@ -757,7 +768,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _on_healing_received(self,target,amount,overheal=0):
         if getattr(self,'_equip_origin',None) in ('relic_lifesteal','relic_regen','relic_triumph'):return
         actions=(target.get('skillB') or {}).get('skills') or []
-        if target.get('hp',0)<=0 or amount<=0 or not actions or actions[0][0]!='nurse_healing':return
+        if target.get('battle_form') == 'spec2' or target.get('hp',0)<=0 or amount<=0 or not actions or actions[0][0]!='nurse_healing':return
         state=self.state(target);pending=state.setdefault('nurse_pending',[])
         overheal=max(0,min(amount,overheal))
         overflow_rate=float(actions[0][2]) if len(actions[0])>2 else 1.0
@@ -769,7 +780,11 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 raw=pending.pop(0)
                 if raw<=0:continue
                 with self.context(target,'passive'):
-                    for victim in self.opponents(target):
+                    victims = self.opponents(target)
+                    if target.get('battle_form') == 'spec1':
+                        victims = sorted((v for v in victims if v['line']==target['line']),
+                                         key=self._get_damage, reverse=True)[:1]
+                    for victim in victims:
                         if victim['line']!=target['line']:continue
                         if target.get('hp',0)<=0:break
                         if not self._hostile_effect_lands(target, victim):continue
@@ -794,6 +809,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             if not targets:return False
             params=skill['skills'][0]
             if params[4]>0:self._add_buff(owner,'critup',1,float(params[4]))
+            if owner.get('battle_form') == 'spec2': targets = targets[:1]
             reduction=float(params[5])
             for target in targets:
                 if self.hit(owner,target,float(params[6]),1) and target['hp']>0:
@@ -813,7 +829,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self.manual_casts[kind]=self.manual_casts.get(kind,0)+1
         return True
 
-    def polar_basic_attack(self,owner):
+    def polar_basic_attack(self,owner,primary=None):
         actions=(owner.get('skillB') or {}).get('skills') or []
         if owner.get('hp',0)<=0 or not actions or actions[0][0]!='polar_basic':return
         state=self.state(owner);current=self.round_index
@@ -829,7 +845,11 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         state['polar_basic']=True
         targets=self.candidates(owner,3-self._team_number(owner),owner['line'],owner['pos'],self._LINE_POS,-1)
         if not targets:return
-        target=targets[int(self.rng.get_random(len(targets)))%len(targets)]
+        if owner.get('battle_form') == 'spec2':
+            target = primary
+            if not target or target['hp'] <= 0 or target['line'] != owner['line']: return
+        else:
+            target=targets[int(self.rng.get_random(len(targets)))%len(targets)]
         with self.context(owner,'passive'):self.hit(owner,target,float(policy[1])*state['polar_count'],1)
 
     def execute_cat_skin(self,owner,kind,skill):
@@ -884,6 +904,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             unit = self.garen_control_target(unit, caster, kind)
             if unit is None:return
         if self.state(unit).get('fta_trynd_undying') and kind=='stun': return
+        if self.state(unit).get('annie_until', 0) > self.state(unit)['serial'] and kind in winter._DEBUFFS:return
         if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
         if mundo.intercept_control(self, unit, kind):return
         if voli.intercept_control(self, unit, kind):return
@@ -908,6 +929,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if shield_before is not None and (self._buff_value(unit, 'shield') > shield_before
                                           or kind == 'shield' and self._buff(unit, kind) is not previous):
             self.rework_shield_received(unit)
+        if kind in winter._DEBUFFS and self._buff(unit,kind) is not None:
+            winter.annie_status(self, unit, kind)
         self.master_friendly_buff(unit,result or kind,source if source is not None else (ctx['owner'] if ctx else None),previous)
         if kind in ('stun','silence','charm') and self._buff(unit,kind):
             self.six_next_interrupt(unit)
@@ -937,6 +960,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def _status_received(self, target, kind):
         super()._status_received(target, kind)
+        winter.annie_status(self, target, kind)
         if kind=='poison':
             from hero_adjustment_battle_107 import poison_reaction
             poison_reaction(self,target)
@@ -999,7 +1023,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def _add_manual_skill_dot(self, target, key, kind, ap_tick, hp_max_fraction,
                               rounds, source, damage_type, stack):
-        if self.six_batch_kayle_immune(target, kind):
+        if self.six_batch_kayle_immune(target, kind) or self.state(target).get("annie_until", 0) > self.state(target)["serial"]:
             return False
         return super()._add_manual_skill_dot(target, key, kind, ap_tick, hp_max_fraction,
                                             rounds, source, damage_type, stack)
@@ -1051,6 +1075,10 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 amount *= 2
             if damage_type in (1,2,3,6,7,8) and state.get('zed_marks'):
                 amount *= 1 + state['zed_marks'] * (.08 if target['hp']*2 < target['hp_max'] else .05)
+            if (source and ctx and ctx['kind'] == 'active' and damage_type in (1, 2, 3)
+                    and self._team_number(source) != self._team_number(target)
+                    and ('apple_exposed' in state or 'apple_exposed' in self.state(source))):
+                amount = winter.apple_incoming(self, source, target, amount)
             amount = self.six_reaction_incoming(target, amount, damage_type, source)
             amount = self.six_batch_damage_received(target, amount, damage_type, source, dot_kind)
             guard = state.get('guard')
@@ -1270,7 +1298,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 senna.assist(self, attacker, victim, True)
         self.ranged_basic_finished(attacker, target, id(target) in ctx['targets'])
         self.six_ftc_basic_attack(attacker)
-        self.polar_basic_attack(attacker)
+        self.polar_basic_attack(attacker,target)
         if len(riven_targets) > 3 and attacker['hp'] > 0:
             with self.context(attacker, 'passive'):
                 for foe in riven_targets:
@@ -1502,6 +1530,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if self.state(unit).get('fiddle_drain') or self.state(unit).get('fiddle_ghost'):
             winter.interrupt(self, unit)
             self.state(unit).pop('fiddle_ghost', None)
+        winter.apple_death(self, unit)
         december.raise_ghost(self, unit)
         self.promoted_clone_end(unit)
         self.ranged_death(unit)

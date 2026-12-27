@@ -27,7 +27,7 @@ def melodies(battle, dj):
 def aura(battle, unit, key):
     if getattr(battle, '_reading_dj_stats', False):
         return 0
-    return sum(int(melodies(battle, dj).get(key, 0) / 2) for dj in unit.get('_team', ())
+    return sum(int(melodies(battle, dj).get(key, 0) * (.7 if dj.get('battle_form') == 'spec2' else .5)) for dj in unit.get('_team', ())
                if dj is not unit and has_passive(dj, 'dec_dj_p')
                and dj['line'] == unit['line'] and dj['hp'] > 0)
 
@@ -64,7 +64,10 @@ def cast(battle, owner, kind, skill):
     elif kind == 'dec_dj_n':
         team = allies(battle, owner)
         lane = allies(battle, owner, True)
-        for key in melodies(battle, owner):
+        songs = melodies(battle, owner)
+        if owner.get('battle_form') == 'spec1':
+            songs = [state.get('solo_melody', next(iter(songs)))]
+        for key in songs:
             if key == 'hit':
                 for unit in team:
                     receipt = {}
@@ -94,8 +97,10 @@ def cast(battle, owner, kind, skill):
         if not lane:
             return False
         values = battle.master_skin_values(skill)
-        for target, key in zip(lane, ('hit', 'splash')):
+        for target, key in zip(lane, ('hit',) if owner.get('battle_form') == 'spec2' else ('hit', 'splash')):
             battle._native_damage(owner, target, values[key], 2)
+            if owner.get('battle_form') == 'spec2' and battle._ability_last_hit and target['hp'] > 0:
+                battle.control(owner, target, 'stun', 1)
         pet = state.get('tibbers')
         if pet and pet['hp'] > 0:
             battle.state(pet)['tibbers_command'] = owner
@@ -162,7 +167,7 @@ def event(battle, owner, name, target, overflow):
                         battle._injured(unit, overflow//2, 4, source=owner, fixed_recovery=True)
             finally:
                 del state['fiddle_sharing']
-    elif name == 'basic_attack' and has_passive(owner, 'dec_dj_p') and target and not getattr(battle, '_dj_focus', False):
+    elif name == 'basic_attack' and has_passive(owner, 'dec_dj_p') and owner.get('battle_form') != 'spec2' and target and not getattr(battle, '_dj_focus', False):
         lane_focus(battle, owner, target)
 
 
@@ -178,10 +183,13 @@ def has_skill(unit, slot, kind):
 def idol_response(battle, owner, target):
     before = target['hp']
     with battle.context(owner, 'passive'):
-        for _ in range(2):
+        solo = owner.get('battle_form') == 'spec1'
+        for _ in range(3 if solo else 2):
             if min(owner['hp'],target['hp']) > 0:
-                battle._native_damage(owner,target,1.75,2)
-    amount = int(.66 * max(0,before-max(0,target['hp'])))
+                battle._native_damage(owner,target,2.5 if solo else 1.75,2)
+    if solo:
+        return
+    amount = int((.9 if owner.get('battle_form') == 'spec2' else .66) * max(0,before-max(0,target['hp'])))
     if amount:
         for ally in allies(battle,owner,True):
             battle._injured(ally,amount,4,source=owner,fixed_recovery=True)
@@ -253,7 +261,107 @@ def tour_cast(battle, owner, kind, skill):
         if front:
             pull(battle, owner, target, 500, front[0])
         if kind=='dec_idol_n':
-            battle._remove_all_good(target, 2)
+            if owner.get('battle_form') == 'spec2':
+                for ally in allies(battle, owner, True):
+                    battle._add_buff(ally, 'strong', 1, .6, source=owner)
+            else:
+                battle._remove_all_good(target, 2)
             battle._add_buff(target,'sunder',1,1,source=owner)
         lane_focus(battle,owner,target)
     return True
+
+
+def annie_status(battle, owner, kind):
+    """Resolve the original skin's post-application callback once per chain."""
+    if kind not in _DEBUFFS and kind != 'exposed':
+        return
+    if not has_passive(owner, 'skin2_1221_2') or owner['hp'] <= 0 or battle._buff(owner, 'camille_wild'):
+        return
+    state = battle.state(owner)
+    spec = battle.six_star_row(owner['skillB']).get('annie_core_105')
+    if not spec or state.get('annie_next', 0) > state['serial']:
+        return
+    state['annie_next'] = state['serial'] + spec['cooldown'] + 1
+    with battle.context(owner, 'passive'):
+        team = allies(battle, owner)
+        for unit in team:
+            battle._remove_all_debuff(unit)
+            s = battle.state(unit)
+            s['annie_until'] = max(s.get('annie_until', 0), s['serial'] + spec['purify_rounds'])
+        if owner.get('battle_form') == 'spec1':
+            for unit in team:
+                if battle.hero(unit):
+                    battle.ranged_heal(owner, unit, owner['hp_max'] * .25)
+                    battle.ranged_shield(owner, unit, owner['hp_max'] * .25)
+            return
+        for foe in battle.opponents(owner):
+            for key in ('weak', 'sunder'):
+                value = spec[key]
+                battle._add_buff(foe, key, spec['debuff_rounds'], value / (1 - value), source=owner)
+            battle._add_manual_skill_dot(foe, 'annie_core_105_' + str(state['index']), 'poison',
+                                         int(battle._get_damage(owner)*spec['poison_ap']), 0,
+                                         spec['debuff_rounds'], owner, 6, True)
+            if spec.get('stun_enabled'):
+                battle._add_buff(foe, 'stun', spec['control_rounds'], source=owner)
+            battle._add_buff(foe, 'silence', spec['control_rounds'], source=owner)
+
+
+def exposed(battle, target):
+    state = battle.state(target)
+    mark = state.get('apple_exposed')
+    return mark if mark and state['serial'] < mark[1] else None
+
+
+def apple_cast(battle, owner, kind, skill):
+    lane = battle.six_star_lane(owner, front=True)
+    values = battle.master_skin_values(skill)
+    if kind == 'skin2_1204_0':
+        if not lane:
+            return False
+        target = max(lane, key=lambda u: abs(u['pos']-owner['pos']))
+        if owner.get('battle_form') != 'spec1':
+            battle.ranged_pull(target, owner['pos'], battle._LINE_POS)
+        battle._native_damage(owner, target, values['hit'], 1)
+        if battle._ability_last_hit and target['hp'] > 0:
+            if owner.get('battle_form') != 'spec2':
+                battle.control(owner, target, 'stun', 1)
+            state = battle.state(target)
+            if state['serial'] >= state.get('annie_until', 0):
+                state['apple_exposed'] = (owner, state['serial'] + 2, values['exposedAmp'])
+                annie_status(battle, target, 'exposed')
+    else:
+        for ally in allies(battle, owner, True):
+            battle.add_purify_charges(ally, 1)
+            battle.ranged_shield(owner, ally, battle._get_damage(owner)*values['shield'])
+        for target in lane:
+            battle._native_damage(owner, target, values['hit'], 2)
+            mark = exposed(battle, target)
+            if mark and mark[0] is owner:
+                battle.control(owner, target, 'silence', 1)
+    return True
+
+
+def apple_incoming(battle, source, target, amount):
+    mark = exposed(battle, target)
+    if mark:
+        amount *= 1 + mark[2]
+    mark = exposed(battle, source)
+    if mark:
+        owner = mark[0]
+        battle.state(source).pop('apple_exposed', None)
+        values = battle.master_skin_values(owner['skillB'])
+        recipients = allies(battle, owner, True) if owner.get('battle_form') == 'spec1' else [target]
+        for ally in recipients:
+            battle._add_buff(ally, 'shield', 1, battle._get_damage(owner)*values['shield'], source=owner)
+    return amount
+
+
+def apple_death(battle, unit):
+    mark = exposed(battle, unit)
+    if mark:
+        owner = mark[0]
+        battle.state(unit).pop('apple_exposed', None)
+        ally = battle.ranged_low(allies(battle, owner, True))
+        if ally:
+            values = battle.master_skin_values(owner['skillB'])
+            battle.ranged_heal(owner, ally, battle._get_damage(owner)*values['heal'])

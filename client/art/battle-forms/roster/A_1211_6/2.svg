@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="-10 -10 120 120">
+  <title>沙漠治安官凯瑟琳 · 押送车队 · 蓝色套索</title>
+  <defs>
+    <linearGradient id="gem" x1=".35" y1=".08" x2=".65" y2=".94"><stop stop-color="#94f8ff"/><stop offset=".34" stop-color="#1583ff"/><stop offset=".65" stop-color="#341ab2"/><stop offset=".91" stop-color="#1583ff"/><stop offset="1" stop-color="#94f8ff"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1=".7" x2=".72" y2=".1"><stop stop-color="#1583ff"/><stop offset=".3" stop-color="#94f8ff"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <linearGradient id="gold" x1=".3" y1="0" x2=".7" y2="1"><stop stop-color="#ffffc1"/><stop offset=".4" stop-color="#ffcc41"/><stop offset=".8" stop-color="#dc630d"/><stop offset="1" stop-color="#fff29e"/></linearGradient>
+    <radialGradient id="sky"><stop stop-color="#94f8ff"/><stop offset=".3" stop-color="#1583ff"/><stop offset=".62" stop-color="#15307d"/><stop offset="1" stop-color="#100b25"/></radialGradient>
+    <clipPath id="badge"><rect width="100" height="100" rx="6"/></clipPath>
+  </defs>
+  <g clip-path="url(#badge)" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="100" height="100" fill="url(#sky)"/>
+    <g opacity=".58" transform="rotate(133 50 50)"><path d="M-20 94L35 47 -22 71 52 28 110 -15 66 38 129 5 61 59 113 30 25 108 36 66Z" fill="#1583ff" stroke="none" stroke-width="3"/><path d="M-5 60L38 38 14 55ZM70 41L116 3 92 31ZM13 100L42 68 31 91ZM71 62L119 37 110 49Z" fill="#fffef0" stroke="none" stroke-width="0"/><path d="M13 75A45 45 0 0 1 74 12M82 15A45 45 0 0 1 43 93" fill="none" stroke="#94f8ff" stroke-width="1"/></g>
+    <g transform="translate(50 50) rotate(0) scale(0.97) translate(-50 -50)"><path d="M15 72Q62 4 79 26Q101 64 46 69Q9 58 47 35Q74 28 59 49" fill="none" stroke="#140e29" stroke-width="13"/><path d="M15 72Q62 4 79 26Q101 64 46 69Q9 58 47 35Q74 28 59 49" fill="none" stroke="#1583ff" stroke-width="7"/><path d="M3 80L30 53 41 65 17 93Z" fill="url(#gold)" stroke="#140e29" stroke-width="3"/><path d="M34 45Q45 22 70 23" fill="none" stroke="#94f8ff" stroke-width="2.8"/><g transform="translate(53 50) rotate(0) scale(0.35) translate(-50 -50)"><circle cx="50" cy="50" r="35" fill="url(#gem)" stroke="#140e29" stroke-width="3"/><circle cx="50" cy="50" r="22" fill="#15307d" stroke="#140e29" stroke-width="3"/><path d="M18 47Q23 19 51 18" fill="none" stroke="#fffef0" stroke-width="3"/><path d="M76 61Q70 80 46 80" fill="none" stroke="#94f8ff" stroke-width="2"/></g></g>
+    <g transform="translate(11 22) rotate(0) scale(0.42857142857142855) translate(-50 -50)"><path d="M50 36L53 47 62 50 53 53 50 64 47 53 38 50 47 47Z" fill="#fffef0" stroke="none" stroke-width="0"/></g><g transform="translate(79 89) rotate(0) scale(0.5714285714285714) translate(-50 -50)"><path d="M50 36L53 47 62 50 53 53 50 64 47 53 38 50 47 47Z" fill="#fffef0" stroke="none" stroke-width="0"/></g><g transform="translate(89 11) rotate(0) scale(0.35714285714285715) translate(-50 -50)"><path d="M50 36L53 47 62 50 53 53 50 64 47 53 38 50 47 47Z" fill="#fffef0" stroke="none" stroke-width="0"/></g>
+    <rect x="1" y="1" width="98" height="98" rx="5" stroke="#341ab2" stroke-width="2" fill="none"/>
+  </g>
+</svg>

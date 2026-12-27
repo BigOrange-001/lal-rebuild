@@ -25,7 +25,7 @@ class StrengthStatisticsTests(unittest.TestCase):
     def test_summon_credit_uses_owner_identity(self):
         battle = self.battle
         owner, enemy = battle.a[0], battle.b[0]
-        summon = dict(unit('A_3001_6', 1, 1800), summon_owner_token=owner['_owner_token'])
+        summon = dict(unit('A_3001_6', 1, 1800), summon_owner_token=owner['_owner_token'], _team=battle.a)
         battle._injured(enemy, 200, 1, source=summon)
         self.assertEqual(battle.statistics[(1, owner['_owner_token'])]['damage'], 200)
 

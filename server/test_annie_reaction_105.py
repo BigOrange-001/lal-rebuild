@@ -15,7 +15,7 @@ class AnnieReactionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with patch('annie_reaction_105.apply_annie_reaction',lambda d:d), \
-             patch('hero_passive_quality_105.restrict_low_star_passives'):
+             patch('hero_active_quality_106.remove_legacy_passive_slots'):
             cls.before=load_game_config(ROOT/'config/reconstruction/full-config.json')['cfg']
         cls.cfg=load_game_config(ROOT/'config/reconstruction/full-config.json')['cfg']
 

@@ -2,7 +2,7 @@
       {
          var result:Array=[];var key:String;var state:Object;var unit:Avatar;var kind:String;var count:int;
          if(hp<=0) return result;
-         if(yasuoIs104() && shieldValue104()>0) result.push({key:"nightShield104",kind:"guard",target:this});
+         if(yasuoPassive104() && shieldValue104()>0) result.push({key:"nightShield104",kind:"guard",target:this});
          for each(key in ["wanted","exposed","charmed","cold","airborne","contract","windmark"])
             if(s2LiveMark(this,key)) result.push({key:key,kind:key,target:this});
          for(key in skin2)
@@ -43,7 +43,7 @@
          if(skin2.frost && manualOwnerActionSerial<skin2.frost.end) result.push({key:"frost",kind:"cold",lane:skin2.frost.lane,pos:GameMapConfig.LINE_POS/2,span:GameMapConfig.LINE_POS,ground:true});
          state=skin2.previous || skin2.record;
          if(s2Family()==1140 && state) result.push({key:"record",kind:"time",lane:state.line,pos:state.pos,ground:true});
-         if(s2Family()==1228 && avatarData.id!="A_1228_6")
+         if(s2Family()==1228)
          {
             var weak:Boolean=false;for each(unit in s2Lane(true)) if(unit.hp/unit.hpMax<.6)weak=true;
             result.push({key:"aura",kind:weak ? "aura_heal" : "aura_guard",target:this,body:true});

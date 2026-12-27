@@ -78,12 +78,10 @@ class OutputTuningTests(TestCase):
             self.assertIn(text, self.cfg["skill"][self.skill_id(hero, slot)]["rankInfoTemplate"])
         self.assertEqual(self.cfg["skill"][self.skill_id(1129)]["rankDisplayFactors104"]["0:5"], .8)
         variants = self.cfg["system_simple"]["bond_skill_variants_104"]
-        for aid, key, action in (("A_1030_6", "b028", "sunder_percent"),
-                                 ("A_1217_6", "b107", "dispel_good")):
-            sid = variants[aid][key]["skill"]
-            self.assertEqual(self.cfg["skill"][sid]["skill"][0][0], action)
+        for aid, key in (("A_1030_6", "b028"), ("A_1217_6", "b107")):
+            self.assertEqual(variants[aid][key], {})
 
-    def test_diana_bond_keeps_its_shield_burst_bonus(self):
+    def test_diana_equipment_keeps_base_shield_burst_ratio(self):
         from hero_adjustments_107 import variants
         keys = variants(self.cfg["system_simple"], "A_1086_6", "skill", self.skill_id(1086))
         ratios = set()
@@ -94,7 +92,7 @@ class OutputTuningTests(TestCase):
                 continue
             ratios.add(action[6])
             self.assertIn(f"盾量{action[6] * 100:g}%", row["rankInfoTemplate"])
-        self.assertEqual(ratios, {.65, 1.1076})
+        self.assertEqual(ratios, {.65})
 
     def test_karthus_cast_uses_configured_range(self):
         harness = battle_cases.SixStarBalanceTests()

@@ -39,6 +39,13 @@ def method_body(source, name):
     raise ValueError(f'Unclosed Avatar method: {name}')
 
 
+def skill_effect_methods():
+    source = (ROOT / 'client/src/stages/137_Avatar.as').read_text('utf8')
+    return ''.join('methods.' + method + '=function(' + params + '){with(this){' +
+                   method_body(source, method) + '}};'
+                   for method, params in [('skillEffect106', 'slot'), ('passiveEffect106', '')])
+
+
 HARNESS = r'''
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -82,10 +89,10 @@ const unit = {
   id: 'A_1226_6', manualFocusTarget: null, abilityState: {},
   avatarData: {skill_diff: 18}, buffs: options.guarded ? {stun: {}} : {},
   get camilleWild() { return !!this.buffs.camille_wild; },
-  skill0: null, skill1: null, skill2: null, skillB: passive,
+  isLeader: false, skill0: null, skill1: null, skill2: null, skillB: passive,
   fightRes: {parent: null},
-  camilleAction: noop, champKaisaAction: noop, ftaRenekPreControl106: noop, ftbPreControl106: noop,
-  advanceManualOwnerAction: noop, kaisaTryCaptain104: noop, getScale() { return 1; },
+  laughingBatmanShield: noop, baobaoGuard: noop, laughingBatmanAction: noop, passiveEffect106: () => "", camilleAction: noop, champKaisaAction: noop, ftaRenekPreControl106: noop, ftbPreControl106: noop,
+  advanceManualOwnerAction: noop, kaisaTryCaptain104: noop, sennaTryDawn: noop, getScale() { return 1; },
   emitModEvent: noop, sixFollowupTurn105: noop,
   refreshIcon: noop, getTeamHp: noop, abilityTurnStart() { return false; },
   checkBuff() { return false; }, getEffectiveActionType() { return 2; },
@@ -118,6 +125,20 @@ class AvatarPassivePathTests(unittest.TestCase):
                                 capture_output=True, text=True, encoding='utf-8', timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
+
+    def test_equipped_effects_follow_the_actual_slot(self):
+        script = 'const methods = {};\n' + skill_effect_methods() + r'''
+const assert = require("node:assert/strict");
+const hero = {...methods, skillB:null};
+const chord = {skills:[["mod_step"]],getNativeSetting:key=>key==="battleEffect106" ? "sona_chord" : ""};
+const dj = {skills:[["manual_ability","dec_dj_p"]]};
+for (const slot of [null, chord, dj, null]) {
+  hero.skillB = slot;
+  assert.equal(hero.passiveEffect106(), slot === chord ? "sona_chord" : slot === dj ? "dec_dj_p" : "");
+}
+'''
+        result = subprocess.run([NODE, '-e', script], capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_finished_lane_still_casts_global_passive_on_other_lane(self):
         result = self.run_path()

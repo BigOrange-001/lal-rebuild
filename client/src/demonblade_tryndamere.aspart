@@ -10,21 +10,16 @@
       private var demonActed105:Boolean = false;
       private var demonForceCrit105:Boolean = false;
 
-      public function demonIs105() : Boolean
-      {
-         var row:Object=GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[avatarData.id] : null;
-         return row && row.demonbladeTryndamere105===true;
-      }
       public function demonPassive105() : Array
       {
-         if(!skillB || !skillB.skills || !demonIs105()) return null;
+         if(!skillB || !skillB.skills) return null;
          for each(var action:Array in skillB.skills)
             if(action[0]=="manual_ability" && action[1]=="demon_trynd_p") return action;
          return null;
       }
       public function demonCaptain105() : Array
       {
-         if(!isLeader || !skill1 || !skill1.skills || !demonIs105()) return null;
+         if(!isLeader || !skill1 || !skill1.skills) return null;
          for each(var action:Array in skill1.skills)
             if(action[0]=="manual_ability" && action[1]=="demon_trynd_c") return action;
          return null;
@@ -128,6 +123,7 @@
       }
       public function demonHurtTaken105() : void
       {
+         if(camilleWild) return;
          var passive:Array=demonPassive105();
          if(!passive) return;
          var cap:Number=Number(passive[20])*skinBondNumber104("demon_rage_gain",1);
@@ -173,7 +169,7 @@
       }
       private function demonCanCast105(kind:String) : Boolean
       {
-         if(!demonIs105() || hp<=0 || kind=="demon_trynd_p") return false;
+         if(hp<=0 || kind=="demon_trynd_p") return false;
          if(kind=="demon_trynd_c") return true;
          var front:Array=demonLane105();
          if(!front.length) return false;

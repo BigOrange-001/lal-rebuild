@@ -37,17 +37,20 @@ class Review104Tests(unittest.TestCase):
     def test_turret_bond_really_summons_at_purple_and_orange(self):
         for aid,sources in self.cfg['system_simple']['bond_skill_sources_104'].items():
             pl=self.cfg['avatar'][aid]['pl']
-            self.assertEqual(sources,{'skill':pl[10],'leader_skill':pl[11]})
+            expected = {'skill':pl[10], 'leader_skill':pl[11]}
+            if 'skillB' in sources:
+                expected['skillB'] = pl[13]
+            self.assertEqual(sources, expected)
         for quality in (5,6):
             aid=f'A_1014_{quality}';bond=next(b for b in self.cfg['system_simple']['bonds_104'] if b['id']=='b039')
-            sid=skill_ids(self.cfg,aid,[bond])['skill']
+            self.assertEqual(skill_ids(self.cfg,aid,[bond]), {})
+            sid=self.cfg['avatar'][aid]['pl'][10]
             owner=base_unit(self.cfg,aid,60,10,0,.5,False,1)
             enemy=base_unit(self.cfg,'A_1001_5',60,1,0,.5,False,2)
             owner['skill']=_native_skill_snapshot(self.cfg,sid,10)
             battle=SkillCompleteBattle([owner],[enemy],config=self.cfg)
             self.assertTrue(battle._apply_native_skill(battle.a[0],battle.b,'skill'))
-            self.assertEqual(len(battle.a),2)
-            self.assertEqual(battle.a[1]['aid'],'A_2001_4')
+            self.assertEqual([u['aid'] for u in battle.a[1:]], ['A_2001_4'] * (quality-4))
 
     def test_explicit_mod_skill_patch_wins_over_old_bond_variant(self):
         doc=self.compile_patch('A_1007_5','skills.normal.warmup',7)
@@ -80,20 +83,18 @@ class Review104Tests(unittest.TestCase):
         p['as_equips'][1]=[]
         self.assertGreater(equipped['ap'],roster.battle_attributes(p,ids[0])['ap'])
 
-    def test_riven_bond_boosts_actual_damage_and_buff_not_only_scale(self):
-        aid='A_1056_5';bond=next(b for b in self.cfg['system_simple']['bonds_104'] if b['id']=='b012')
-        base=self.cfg['avatar'][aid]['pl'][11];boost=skill_ids(self.cfg,aid,[bond])['leader_skill']
-        results=[]
-        for sid in (base,boost):
-            owner=base_unit(self.cfg,aid,60,10,0,.5,True,1);enemy=base_unit(self.cfg,'A_1001_5',60,1,0,.5,False,2)
-            owner['leader_skill']=_native_skill_snapshot(self.cfg,sid,1)
-            b=SkillCompleteBattle([owner],[enemy],config=self.cfg);coeff=[]
-            b.hit=lambda o,t,c,k,shared_total=0:coeff.append(c*b._context(o)['damage_factor']) or True
-            self.assertTrue(b._apply_native_skill(b.a[0],b.b,'leader_skill'))
-            results.append((coeff,b._buff_value(b.a[0],'strong')))
-        self.assertTrue(results[0][0]);self.assertEqual(len(results[0][0]),len(results[1][0]))
-        for x,y in zip(results[0][0],results[1][0]):self.assertAlmostEqual(y/x,1.32)
-        self.assertAlmostEqual(results[1][1]/results[0][1],1.32)
+    def test_riven_bond_boosts_panel_without_changing_ability_ratios(self):
+        profile = self.profile(['A_1056_5', 'A_1119_5', 'A_1012_5'])
+        roster = GameplayRosterEquipment(None, self.doc)
+        iid = profile['team'][0][0]
+        boosted = roster.battle_attributes(profile, iid)
+        self.assertEqual(boosted['bonds_104'], ['b012'])
+        profile['team'][0].pop()
+        base = roster.battle_attributes(profile, iid)
+        for key in ('ap', 'hp_max'):
+            self.assertEqual(boosted[key], int(round(base[key] * 1.2, 5)))
+        for field in ('skill', 'leader_skill', 'skillB'):
+            self.assertEqual(boosted[field], base[field])
 
     def test_nurse_client_heal_matches_server_global_output_and_bond(self):
         sys.path.insert(0,str(ROOT/'scripts'))

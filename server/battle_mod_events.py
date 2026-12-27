@@ -1,4 +1,5 @@
 """Bounded generic passive events; synchronous settlement with explicit chain guards."""
+from skill_effects import passive_effect
 def has_buff(battle,unit,kind):
     if kind == 'burn':
         return battle._has_manual_dot_kind(unit,kind)
@@ -24,7 +25,7 @@ def emit(battle,owner,event,source=None,target=None,amount=0,overheal=0):
     if gate.get('unitType')=='summon' and not summon or gate.get('unitType')=='hero' and (other is None or summon or battle._get_type(other)!=1):return False
     if amount<gate.get('minAmount',0) or max(0,owner.get('hp',0))/max(1,owner.get('hp_max',1))>gate.get('hpBelow',1):return False
     if gate.get('masterMelee106') and (other is None or battle._get_raw_attack_range(other) > 350):return False
-    if owner.get('aid') == 'A_1021_6' and battle._get_manual_battle_stack(owner,'attack') >= .375:
+    if passive_effect(owner) == 'ezreal_pursuit' and battle._get_manual_battle_stack(owner,'attack') >= .375:
         gate = dict(gate,maxPerRound=0)
     if gate.get('requiredBuff') and not has_buff(battle,owner,gate['requiredBuff']):return False
     from battle_mod_effects import targets, zed_shadow_can_spawn, zed_shadow_policy

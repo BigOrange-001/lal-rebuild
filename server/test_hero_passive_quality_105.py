@@ -12,11 +12,26 @@ CONFIG = Path(__file__).resolve().parents[1] / 'config/reconstruction/full-confi
 class HeroPassiveQualityTests(TestCase):
     @classmethod
     def setUpClass(cls):
-        with patch('hero_passive_quality_105.restrict_low_star_passives'), patch('hero_active_quality_106.synchronize_five_star_kits'):
+        with patch('hero_active_quality_106.remove_legacy_passive_slots'), patch('hero_active_quality_106.synchronize_hero_kits'):
             cls.before = load_game_config(CONFIG)['cfg']
-        with patch('hero_active_quality_106.synchronize_five_star_kits'):
+        with patch('hero_active_quality_106.synchronize_hero_kits'):
             cls.legacy = load_game_config(CONFIG)['cfg']
         cls.cfg = load_game_config(CONFIG)['cfg']
+
+    def test_new_slots_and_swapped_effects_need_no_hero_allowlist(self):
+        from hero_active_quality_106 import bind_skill_effects, load_skill_bindings, remove_legacy_passive_slots
+        plan = load_skill_bindings()
+        sid = next(key for key, effect in plan['nativeEffects'].items() if effect == 'ashe_frost')
+        cards = {aid: {'pl': [None] * 10 + ['another', None, None, sid]}
+                 for aid in ('A_1033_5', 'A_1002_6', 'A_1999_2')}
+        cfg = {'avatar': cards, 'skill': {key: {'skill': [['damage']]} for key in ('another', sid)},
+               'system_simple': {'equipment_skill_variants_104': {}}}
+        remove_legacy_passive_slots(cfg, plan['removedPassiveSlots'])
+        bind_skill_effects(cfg, plan['nativeEffects'])
+        for card in cards.values():
+            self.assertEqual(card['pl'][13], sid)
+        self.assertEqual(cfg['skill'][sid]['battleEffect106'], 'ashe_frost')
+        self.assertNotIn('battleEffect106', cfg['skill']['another'])
 
     def test_only_the_requested_low_star_slots_change(self):
         removed = {
@@ -37,43 +52,113 @@ class HeroPassiveQualityTests(TestCase):
                 else:
                     self.assertEqual(current, original)
 
-    def test_five_star_active_slots_and_original_passives_across_the_roster(self):
-        from panel_balance_106 import ROLES
+    def test_all_playable_lower_rarities_share_final_skills_and_keep_passive_unlocks(self):
         from native_skill_snapshot import _native_skill_snapshot
         from bonds_104 import skill_ids
+        from hero_active_quality_106 import TRUE_PREFIXES
 
-        for number in ROLES:
-            five, six = (f'A_{number}_{quality}' for quality in (5, 6))
-            if five not in self.cfg['avatar']:
+        simple, book = self.cfg['system_simple'], self.cfg['skill']
+        families = {family for bond in simple['bonds_104'] for family in bond['families']}
+        checked = 0
+        for low, card in self.cfg['avatar'].items():
+            family, _, rarity = low.rpartition('_')
+            if family not in families or rarity == '6':
                 continue
-            with self.subTest(hero=five):
-                panel = self.cfg['avatar'][five]['pl']
-                original = self.legacy['avatar'][five]['pl']
-                self.assertEqual(panel[12:], original[12:])
+            high = family + '_6'
+            checked += 1
+            with self.subTest(card=low):
+                panel, final = card['pl'], self.cfg['avatar'][high]['pl']
+                original = self.legacy['avatar'][low]['pl']
                 self.assertEqual(panel[:10], original[:10])
-                for slot, ranks in ((10, range(1, 11)), (11, (1,))):
-                    other = self.cfg['avatar'][six]['pl'][slot]
-                    for rank in ranks:
-                        snapshots = [_native_skill_snapshot(self.cfg, sid, rank) for sid in (panel[slot], other)]
-                        for snapshot in snapshots:
-                            snapshot.pop('skid')
-                            snapshot.pop('equipment_source_skill_104')
-                        if slot == 11 and self.cfg['skill'][panel[slot]].get('captainMagnitude106'):
-                            self.assertEqual(snapshots[0]['pl'], snapshots[1]['pl'])
-                            self.assertEqual(snapshots[0]['actionTargetPolicies'], snapshots[1]['actionTargetPolicies'])
-                        else:
-                            self.assertEqual(*snapshots)
-                keys = self.cfg['system_simple']['bond_skill_variants_104'].get(six, {})
-                for key in keys:
+                self.assertEqual(panel[12], original[12])
+                self.assertEqual(len(panel), len(original))
+                unlocked = len(original) > 13 and bool(original[13])
+                if not unlocked:
+                    self.assertEqual(panel[13:], original[13:])
+                ordinary = (book[final[11]]['name'].startswith(TRUE_PREFIXES)
+                            and not book[original[11]]['name'].startswith(TRUE_PREFIXES))
+                for slot in (10, 11, 13):
+                    if slot == 13 and not unlocked:
+                        continue
+                    if slot == 11 and ordinary:
+                        self.assertEqual(panel[slot], f'S_9894{family[2:]}_5')
+                        self.assertEqual(book[panel[slot]]['captainMagnitude106'], .75)
+                        self.assertEqual(book[panel[slot]]['name'], book[final[slot]]['name'][2:])
+                        self.assertEqual(book[panel[slot]]['pl'], book[final[slot]]['pl'])
+                        continue
+                    self.assertEqual(panel[slot], final[slot])
+                    for rank in range(1, 11):
+                        self.assertEqual(*[_native_skill_snapshot(self.cfg, sid, rank)
+                                           for sid in (panel[slot], final[slot])])
+                for key in simple['bond_skill_variants_104'].get(high, {}):
                     bonds = [{'id': bond} for bond in key.split('|')]
-                    low, high = [skill_ids(self.cfg, aid, bonds) for aid in (five, six)]
-                    self.assertEqual(low.get('skillB'), skill_ids(self.legacy, five, bonds).get('skillB'))
-                    for field in ('skill', 'leader_skill'):
-                        sid = low.get(field)
-                        if field == 'leader_skill' and sid and self.cfg['skill'][sid].get('captainMagnitude106'):
-                            self.assertEqual(self.cfg['skill'][sid]['name'], self.cfg['skill'][high[field]]['name'][2:])
-                        else:
-                            self.assertEqual(sid, high.get(field))
+                    a, b = [skill_ids(self.cfg, aid, bonds) for aid in (low, high)]
+                    self.assertEqual(a.get('skillB'), b.get('skillB') if unlocked else None)
+                    self.assertEqual(a.get('skill'), b.get('skill'))
+                    captain = a.get('leader_skill')
+                    if captain and book[captain].get('captainMagnitude106'):
+                        self.assertEqual(book[captain]['name'], book[b['leader_skill']]['name'][2:])
+                    else:
+                        self.assertEqual(captain, b.get('leader_skill'))
+        self.assertGreaterEqual(checked, 199)
+
+    def test_equipment_and_relic_copies_retain_native_skill_events(self):
+        from native_skill_snapshot import _native_skill_snapshot
+        from skill_effects import skill_effect
+
+        book, simple = self.cfg['skill'], self.cfg['system_simple']
+        sources = [(source, copy) for variants in simple['equipment_skill_variants_104'].values()
+                   for source, copies in variants.items() for copy in copies.values()]
+        relics = [(row['relic_source_skill'], sid) for sid, row in book.items() if row.get('relic_source_skill')]
+        for pairs in (sources, relics):
+            checked = 0
+            for original, variant in pairs:
+                effect = book[original].get('battleEffect106')
+                if effect:
+                    self.assertEqual(skill_effect(_native_skill_snapshot(self.cfg, variant, 10)), effect, variant)
+                    checked += 1
+            self.assertGreater(checked, 0)
+
+    def test_passive_follows_equipped_skill_instead_of_card(self):
+        from manual_ability_sim import SkillCompleteBattle
+        from december_battle_106 import after_damage
+        from winter_skin_battle_106 import aura
+        donor, receiver, ally = [base_unit(self.cfg, aid, 50, 10)
+                                 for aid in ('A_1203_6', 'A_1001_2', 'A_1228_5')]
+        battle = SkillCompleteBattle([donor, receiver, ally], [base_unit(self.cfg, 'A_1001_2', 50, team=2)],
+                                     config=self.cfg)
+        donor, receiver, ally = battle.a
+        target = battle.b[0]
+        battle._add_buff(target, 'curse', 1)
+        donor['skillB'], receiver['skillB'] = ally['skillB'], donor['skillB']
+        initial = target['hp_max']
+        after_damage(battle, donor, target, 100, 1, None)
+        self.assertEqual(target['hp_max'], initial)
+        after_damage(battle, receiver, target, 100, 1, None)
+        self.assertEqual(target['hp_max'], initial - initial // 20)
+        ally['skillB'] = None
+        with patch('winter_skin_battle_106.melodies', return_value={'hit': 400}):
+            self.assertEqual(aura(battle, receiver, 'hit'), 200)
+            donor['skillB'] = None
+            self.assertEqual(aura(battle, receiver, 'hit'), 0)
+
+    def test_native_riders_and_channel_follow_the_cast_slot(self):
+        from manual_ability_sim import SkillCompleteBattle
+        units = [base_unit(self.cfg, aid, 50, 10, leader=True)
+                 for aid in ('A_1001_6', 'A_1002_2', 'A_1218_5')]
+        b = SkillCompleteBattle(units, [base_unit(self.cfg, 'A_1002_2', 50, team=2)], config=self.cfg)
+        garen, ashe, fiddle = b.a
+        garen['leader_skill'], ashe['leader_skill'] = ashe['leader_skill'], garen['leader_skill']
+        foe = b.b[0]
+        foe.update(hp=5000, hp_max=10000)
+        for unit, expected in [(garen, 0), (ashe, 900)]:
+            with b.context(unit, 'active', skill=unit['leader_skill']) as ctx:
+                ctx['six_slot'] = 'leader_skill'
+                self.assertEqual(b.promoted_direct(unit, foe, 1, 3, ctx, 0)[1], expected)
+        self.assertEqual(b._get_speed(fiddle), 0)
+        ashe['skill'], fiddle['skill'] = fiddle['skill'], ashe['skill']
+        self.assertEqual(b._get_speed(ashe), 0)
+        self.assertGreater(b._get_speed(fiddle), 0)
 
     def test_unprefixed_captain_coefficients_and_bond_combinations(self):
         from bonds_104 import skill_ids

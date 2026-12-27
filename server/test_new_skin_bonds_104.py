@@ -64,8 +64,9 @@ class NewSkinBondsTests(unittest.TestCase):
         for aid,iid in zip([YASUO,KAISA],ids[:2]):
             with_affinity=GameplayRosterEquipment(None,self.doc).battle_attributes(p,iid)
             without=GameplayRosterEquipment(None,neutral).battle_attributes(p,iid)
-            self.assertEqual(with_affinity['ap'],int(round(without['ap']*1.2,5)))
-            self.assertEqual(with_affinity['hp_max'],int(round(without['hp_max']*1.2,5)))
+            self.assertEqual(with_affinity['ap'],int(round(without['ap']*1.28,5)))
+            self.assertEqual(with_affinity['hp_max'],int(round(without['hp_max']*(1.28 if aid == KAISA else 1),5)))
+            self.assertEqual(with_affinity['crit'],int(round(without['crit']*(1.5 if aid == YASUO else 1),5)))
             for field in ('skill','leader_skill','skillB'):
                 self.assertEqual(with_affinity[field],without[field])
             # The slots belong to the wearer; an unassigned new skin has no gear bonus.
@@ -81,9 +82,11 @@ class NewSkinBondsTests(unittest.TestCase):
         for aid,iid in zip([YASUO,KAISA,*PARTNERS],ids):
             extra=GameplayRosterEquipment(None,self.doc).battle_attributes(p,iid)
             base=GameplayRosterEquipment(None,neutral).battle_attributes(p,iid)
-            rate=.14 if aid in (KAISA,'A_1206_6') else .2 if aid in PARTNERS[:2] else 0
-            self.assertEqual(extra['ap'],int(round(base['ap']*(1+rate),5)))
-            self.assertEqual(extra['hp_max'],int(round(base['hp_max']*(1+rate),5)))
+            rates = {KAISA:dict(hit=.5), 'A_1206_6':dict(hit=.5),
+                     'A_1219_6':dict(ap=.4), 'A_1210_6':dict(ap=.2,hp_max=.2)}
+            for stat in ('ap', 'hp_max', 'hit'):
+                rate = rates.get(aid, {}).get(stat, 0)
+                self.assertEqual(extra[stat],int(round(base[stat]*(1+rate),5)))
         current=copy.deepcopy(self.doc)
         apply_new_skin_bonds_104(current)
         self.assertEqual(current,self.doc)
@@ -164,7 +167,7 @@ class NewSkinNativeStatsTests(unittest.TestCase):
             p,_=builder.profile(heroes,equipment=True)
             self.harness.compare(p)
 
-    def test_brothers_preserves_existing_xin_skill_variant_in_both_runtimes(self):
+    def test_brothers_preserves_original_xin_skill_in_both_runtimes(self):
         builder = NewSkinBondsTests()
         builder.cfg = self.harness.document['cfg']
         lineup = ['A_1009_6', 'A_1001_6', 'A_1007_6', 'A_1803_6', 'A_1012_6']
@@ -176,7 +179,7 @@ class NewSkinNativeStatsTests(unittest.TestCase):
         baseline['team'][0][3] = None
         original = roster.battle_attributes(baseline, ids[0])
         self.assertEqual(original['bonds_104'], ['b001'])
-        self.assertNotEqual(original['skill']['skid'], builder.cfg['avatar'][lineup[0]]['pl'][10])
+        self.assertEqual(original['skill']['skid'], builder.cfg['avatar'][lineup[0]]['pl'][10])
         self.assertEqual(stacked['skill']['skid'], original['skill']['skid'])
         self.assertEqual(stacked['ap'], int(round(original['ap'] * 1.2, 5)))
         self.assertEqual(stacked['hp_max'], int(round(original['hp_max'] * 1.2, 5)))

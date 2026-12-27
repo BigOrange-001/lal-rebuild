@@ -23,12 +23,39 @@ ROOT = Path(__file__).resolve().parents[1]
 class EquipmentRebindingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with patch('equipment_rebinding_105.rebind_ordinary', lambda c, p: None), \
+        # The historical table predates the skin reworks. Compare both sides
+        # at that stage, then use the full current kit for combat/slot checks.
+        from output_tuning import apply_output_tuning
+        with patch('skin_reworks.apply_skin_reworks', lambda doc: doc), \
+             patch('output_tuning.apply_output_tuning',
+                   lambda doc, reworked=False: doc if reworked else apply_output_tuning(doc)):
+            cls.rebound = load_game_config(ROOT/'config/reconstruction/full-config.json')['cfg']
+            cls.before = cls.legacy_config()
+        cls.cfg = load_game_config(ROOT/'config/reconstruction/full-config.json')['cfg']
+
+    @classmethod
+    def legacy_config(cls):
+        # December coefficients are keyed by item ID. Reverse only the ID
+        # mapping when loading the same ability on its original equipment.
+        from december_bonds_106 import AFFINITIES
+        legacy = {}
+        for items in cls.rebound['system_simple']['equipment_bonds_104'].values():
+            for item in items:
+                for part in (item, *item.get('reworks', {}).values()):
+                    action = part.get('expected_action') or []
+                    if len(action) > 1 and action[1] in AFFINITIES:
+                        kind = action[1]
+                        old = item.get('previous_equipment_105', item['equipment'])
+                        legacy.setdefault(kind, {})[old] = AFFINITIES[kind][item['equipment']]
+        if set(legacy) != set(AFFINITIES):
+            raise AssertionError('Incomplete December equipment map')
+        with patch('december_bonds_106.AFFINITIES', legacy), \
+             patch('equipment_rebinding_105.rebind_ordinary', lambda c, p: None), \
              patch('equipment_rebinding_105.apply_six_star_redesigns', lambda c, p: None), \
              patch('equipment_rebinding_105.rebind_new_skins', lambda c, p: None), \
+             patch('hero_adjustments_107.validate_bindings', lambda c: None), \
              patch('equipment_rebinding_105.validate_bindings', lambda c: None):
-            cls.before = load_game_config(ROOT/'config/reconstruction/full-config.json')['cfg']
-        cls.cfg = load_game_config(ROOT/'config/reconstruction/full-config.json')['cfg']
+            return load_game_config(ROOT/'config/reconstruction/full-config.json')['cfg']
 
     def test_every_equipment_one_to_three_owners_and_user_assignments(self):
         c = self.cfg
@@ -59,7 +86,7 @@ class EquipmentRebindingTests(unittest.TestCase):
             *SIX_STAR_REDESIGNS, *SIX_STAR_REDESIGNS_FTA, *SIX_STAR_REDESIGNS_FTB,
             *SIX_STAR_REDESIGNS_FTC, *EQUIP_REBINDS,
         )}
-        for aid, rows in self.cfg['system_simple']['equipment_bonds_104'].items():
+        for aid, rows in self.rebound['system_simple']['equipment_bonds_104'].items():
             old_rows = self.before['system_simple']['equipment_bonds_104'][aid]
             for row, old in zip(rows, old_rows):
                 if row.get('passive_extra_105') or (aid, row['equipment']) in redesigned:
@@ -72,18 +99,18 @@ class EquipmentRebindingTests(unittest.TestCase):
                     self.assertEqual(row['mechanics'], old['mechanics'])
                     continue
                 slot = {'normal': 10, 'captain': 11, 'passive': 13}.get(row.get('slot'), 10)
-                sources = {self.cfg['avatar'][aid]['pl'][slot]}
+                sources = {self.rebound['avatar'][aid]['pl'][slot]}
                 field = {10: 'skill', 11: 'leader_skill', 13: 'skillB'}[slot]
-                sources.update(v[field] for v in self.cfg['system_simple']['bond_skill_variants_104'][aid].values() if field in v)
+                sources.update(v[field] for v in self.rebound['system_simple']['bond_skill_variants_104'][aid].values() if field in v)
                 for source in sources:
                     before = skill_id(self.before, aid, source, [old])
-                    after = skill_id(self.cfg, aid, source, [row])
+                    after = skill_id(self.rebound, aid, source, [row])
                     for level in (1, 10):
                         b = _native_skill_snapshot(self.before, before, level)
-                        a = _native_skill_snapshot(self.cfg, after, level)
+                        a = _native_skill_snapshot(self.rebound, after, level)
                         self.assertEqual(a['pl'], b['pl'], (aid, row['equipment']))
                         self.assertEqual(a['skills'], b['skills'], (aid, row['equipment'], level))
-                        self.assertEqual(self.cfg['skill'][after].get('equipment_parts_104'), self.before['skill'][before].get('equipment_parts_104'))
+                        self.assertEqual(self.rebound['skill'][after].get('equipment_parts_104'), self.before['skill'][before].get('equipment_parts_104'))
 
     def test_redesigned_affinities_enhance_base_and_team_bond_versions(self):
         c = self.cfg
@@ -175,13 +202,13 @@ class EquipmentRebindingTests(unittest.TestCase):
         self.assertIn('annie_companion_105', self.cfg['skill'][normal])
 
     def test_all_unequipped_hero_skills_keep_current_behavior(self):
-        for aid, hero in self.cfg['avatar'].items():
+        for aid, hero in self.rebound['avatar'].items():
             original = self.before['avatar'][aid]
             for slot in (10, 11, 13):
                 if len(hero['pl']) <= slot or not hero['pl'][slot]:
                     continue
                 before = self.before['skill'][original['pl'][slot]]
-                after = self.cfg['skill'][hero['pl'][slot]]
+                after = self.rebound['skill'][hero['pl'][slot]]
                 self.assertEqual(after['skill'], before['skill'], (aid, slot))
                 self.assertEqual(after['pl'], before['pl'], (aid, slot))
 

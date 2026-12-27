@@ -14,11 +14,8 @@ RAGE_MAX = 100
 
 
 class DemonTryndBattleMixin:
-    def demon_is(self, unit):
-        return bool(unit and self._config.get('avatar', {}).get(unit.get('aid'), {}).get('demonbladeTryndamere105'))
-
     def demon_passive(self, unit):
-        if not self.demon_is(unit):
+        if not unit:
             return None
         for action in (unit.get('skillB') or {}).get('skills', []):
             if action[:2] == ['manual_ability', 'demon_trynd_p']:
@@ -195,7 +192,7 @@ class DemonTryndBattleMixin:
         return self.hit(owner, target, coefficient / max(rate, .000001), 1)
 
     def execute_demon(self, owner, kind, skill):
-        if not self.demon_is(owner) or kind == 'demon_trynd_p':
+        if kind == 'demon_trynd_p':
             return False
         action = skill['skills'][0]
         if kind == 'demon_trynd_c':

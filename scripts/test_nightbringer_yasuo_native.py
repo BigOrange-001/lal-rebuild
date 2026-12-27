@@ -13,6 +13,7 @@ from test_dragonmancer_kaisa_native import strip_as_comments
 
 
 def translate():
+    from test_avatar_passive import skill_effect_methods
     source=(ROOT/'client/src/nightbringer_yasuo.aspart').read_text('utf-8')
     avatar=(ROOT/'client/src/stages/137_Avatar.as').read_text('utf-8')
     source+=avatar[avatar.index('      private function voliBlocksShield('):avatar.index('      private function voliGrantShield(')]
@@ -40,7 +41,7 @@ def translate():
             left,right=body[a+9:b].split(' in ',1)
             body=body[:a]+'for ('+left+' of Object.values('+right+'))'+body[b+1:]
         result.append('methods.'+match[1]+'=function('+args+'){with(this){'+body+'}};')
-    return '\n'.join(result)
+    return skill_effect_methods() + '\n'.join(result)
 
 
 class NativeYasuoTests(unittest.TestCase):

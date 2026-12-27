@@ -78,7 +78,7 @@ def apply_stats(stats, aid, bonds):
         benefit = bond['benefits'][family]
         rates = {**benefit.get('stats', {}), **benefit.get('stats_by_quality', {}).get(quality, {})}
         for key, rate in rates.items():
-            stats[key] = int(round(float(stats[key]) * (1 + rate), 5))
+            stats[key] = int(round(float(stats.get(key, 0)) * (1 + rate), 5))
         for key, amount in benefit.get('flat_by_quality', {}).get(quality, {}).items():
             stats[key] = int(stats.get(key, 0)) + amount
 
@@ -160,19 +160,6 @@ def apply_bonds_104(document):
             raise ValueError('Mixed ordinary/skin bond: '+bond['name'])
         bond['minimum_quality'] = {family: min(int(aid.rsplit('_', 1)[1]) for aid in heroes if aid.rsplit('_', 1)[0] == family)
                                    for family in bond['families']}
-        count = len(bond['families'])
-        for family, benefit in bond['benefits'].items():
-            if 'secondary' in benefit:
-                keys = benefit.pop('secondary')
-                budget = {2: 6000, 3: 10000, 4: 15000, 5: 20000}[count]
-                rows = {int(aid.rsplit('_', 1)[1]): row for aid, row in heroes.items() if aid.rsplit('_', 1)[0] == family}
-                reference = rows.get(6, rows[max(rows)])['pl']
-                reference_total = sum(float(reference[i]) for i in (0, 2, 4, 6))
-                benefit['flat_by_quality'] = {}
-                for quality, row in rows.items():
-                    ratio = sum(float(row['pl'][i]) for i in (0, 2, 4, 6)) / max(1, reference_total)
-                    total = round(budget * ratio)
-                    benefit['flat_by_quality'][str(quality)] = {key: total // len(keys) + int(i < total % len(keys)) for i, key in enumerate(keys)}
     simple['bonds_104'] = definitions
     simple['purple_bonds'] = []
     for aid, hero in heroes.items():

@@ -51,10 +51,10 @@ KITS = {
     ),
 }
 
-BOND_EFFECTS = {
-    1210: ('b083', '舞会护卫激活时，第三斩后净化自身1次并获得120%攻击护盾2回合。'),
-    1211: ('b088', '司法追猎激活时，射击后额外驱散目标1个通用正面效果。'),
-}
+# Retired Caitlyn and Riven party skills (including equipment combinations).
+# Never reuse their IDs for another hero's skill in an existing battle snapshot.
+RETIRED_SKILL_IDS = {*range(981011, 981021), *range(981037, 981047)}
+
 # Translate the two affinity components onto the corresponding effects.
 AFFINITIES = {
     1209: ({4: (4, '飞镖伤害'), 5: (5, '中毒伤害')}, {}),
@@ -122,6 +122,8 @@ def apply_skin_reworks(document):
 
     def add(row):
         nonlocal next_id
+        while next_id in RETIRED_SKILL_IDS:
+            next_id += 1
         sid = f'S_{next_id}_6'
         next_id += 1
         if sid in skills:
@@ -142,7 +144,7 @@ def apply_skin_reworks(document):
         aid = f'A_{number}_6'
         panel = cfg['avatar'][aid]['pl']
         equipment = simple['equipment_skill_variants_104'].setdefault(aid, {})
-        variants = simple['bond_skill_variants_104'].setdefault(aid, {})
+        simple['bond_skill_variants_104'].setdefault(aid, {})
         sources = simple['bond_skill_sources_104'].setdefault(aid, {})
         definitions = simple['equipment_bonds_104'][aid]
         text = '\n'.join(spec[4] for spec in kit)
@@ -190,39 +192,10 @@ def apply_skin_reworks(document):
                 if slot == 1:
                     row['tipNotes105'].append(['残影', '每次自身行动开始时记录的位置与生命'])
             panel[index] = sources[field] = base = add(row)
-            rebuilt = {}
             equip_slot = ('normal', 'captain', 'passive')[slot]
 
-            def bind(old_source, new_source):
-                mapped = equipment[new_source] = {}
-                for key in sorted(equipment.get(old_source, {})):
-                    effects = [by_item[item] for item in key.split('|') if by_item[item].get('slot', 'normal') == equip_slot]
-                    if updated := equipment_variant(skills[new_source], effects, new_source):
-                        mapped[key] = add(updated)
-
-            bind(original, base)
-            for bond_key, variant in sorted(variants.items()):
-                previous = variant.get(field)
-                if not previous:
-                    continue
-                special, text = BOND_EFFECTS.get(number, ('', ''))
-                if slot == 0 and special in bond_key.split('|'):
-                    old = skills[previous]
-                    key = (previous, special)
-                    if key not in rebuilt:
-                        rebuilt[key] = add(dict(row, name=old['name'], skinReworkBond=True,
-                                                info=description + '\n' + text,
-                                                rankInfoTemplate=description + '\n' + text))
-                        bind(previous, rebuilt[key])
-                    variant[field] = rebuilt[key]
-                else:
-                    variant[field] = base
-    for bond in simple['bonds_104']:
-        focus = bond.get('focus')
-        aid = f'{focus}_6'
-        if aid not in simple.get('bond_skill_variants_104', {}) or aid not in {f'A_{n}_6' for n in KITS}:
-            continue
-        variant = simple['bond_skill_variants_104'][aid].get(bond['id'], {})
-        for label, field in zip(('normal', 'captain'), SLOTS):
-            if field in variant and label in bond.get('mechanism', {}):
-                bond['mechanism'][label]['info'] = skills[variant[field]]['info']
+            mapped = equipment[base] = {}
+            for key in sorted(equipment.get(original, {})):
+                effects = [by_item[item] for item in key.split('|') if by_item[item].get('slot', 'normal') == equip_slot]
+                if updated := equipment_variant(skills[base], effects, base):
+                    mapped[key] = add(updated)

@@ -23,11 +23,16 @@ def rebind_ordinary(cfg, plan):
             # A change of item quality must not silently rebalance the skill.
             effect['power_budget'] = effect['skill_budget']
         hero['equipment'] = replacements
+        if aid == 'A_1123_6':
+            # Both underlying components survived the rename.
+            for effect, title in zip(hero['affinities'], ('恶魔回力标', '狂野连击')):
+                effect['info'] = effect['info'].replace(effect['skill_name'], title)
+                effect['skill_name'] = title
         if aid == 'A_1221_6':
             effect = next(e for e in hero['affinities'] if e['equipment'] == 'E_4999_6')
             effect.update(passive_extra_105=True, slot='passive', index='annie_core', path=[],
-                          reworks={}, skill_name='不讲道理', part='异常反击与全队净化',
-                          info=design['annie_core']['info'], strength=0, power_budget=.20)
+                          reworks={}, skill_name='不讲道理', part='异常反击附加眩晕',
+                          info='本人穿戴烈焰核心时，不讲道理额外对全体敌人施加1回合眩晕。', strength=0, power_budget=.20)
 
 
 def rebind_six_star_components(cfg, plan):
@@ -101,7 +106,7 @@ def rebind_six_star_components(cfg, plan):
 # (hero, equipment, slot, component, action index, expected action, path, output share)
 # Shares below one keep a focused hit or secondary effect within the original budget.
 SIX_STAR_REDESIGNS = (
-    ('A_1310_6', 'E_4020_6', 'normal', '钢铁冲击首轮飞弹伤害', 0, 'damage', (1,), 1/3),
+    ('A_1310_6', 'E_4020_6', 'normal', '钢铁冲击第一次冲击伤害', 0, 'damage', (1,), 1/3),
     ('A_1311_6', 'E_1032_6', 'captain', '龟派气功冲击波伤害', 0, 'six_ranged_super_wukong_c', (4,), .8),
     ('A_1053_6', 'E_5001_5', 'normal', '快速拔枪的普攻增伤幅度', 0, 'six_next_graves_n', (5,), 1),
     ('A_1119_6', 'E_1001_6', 'normal', '疾风斩第二段伤害', 2, 'damage', (1,), .56),
@@ -157,11 +162,6 @@ def apply_six_star_redesigns(cfg, plan):
         else:
             effect.update(index=index, path=[targets[0]], extra_paths=[[i] for i in targets[1:]],
                           expected_action=prefix, signature=[a[0] for a in actions[:index+1]])
-        if (aid, eid) == ('A_1007_6', 'E_3001_5'):
-            effect['reworks']['光盾壁垒'] = {
-                'index': 1, 'path': [1], 'signature': ['damage', 'caster_hp_shield'],
-                'part': '光盾壁垒的生命值护盾', 'info': f'光盾壁垒的生命值护盾提高{strength:.2%}。',
-            }
 
 
 def rebind_new_skins(cfg, equipment):

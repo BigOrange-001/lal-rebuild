@@ -1,4 +1,5 @@
 """State and skill resolution for the seventeen six-star reworks."""
+from skill_effects import passive_effect
 
 from combat_math import level_stats
 from new_skin_bonds_104 import mechanic_value
@@ -732,7 +733,7 @@ class SixStarRangedBattle(MasterRangedKits):
             self.ranged_shield(target, target, target['hp_max']*.30)
             self.ranged_cd(target, NORMAL_CD)
             self.ranged_cd(target, CAPTAIN_CD)
-        elif target.get('aid') in ('A_1216_5', 'A_1216_6') and target.get('skillB') and not state.get('master_reborn') and not self.rework_kind(target):
+        elif passive_effect(target) == 'skin2_1216_2' and not state.get('master_reborn'):
             state['master_reborn'] = True
             passive = self.master_skin_values(target.get('skillB'))
             target['hp'] = max(1,int(target['hp_max']*passive.get('eggHp',.3)))
@@ -1148,7 +1149,7 @@ class SixStarRangedBattle(MasterRangedKits):
     def ranged_stunned(self, target):
         context = self._context()
         source = context['owner'] if context else None
-        if source and source.get('skillB') and source.get('aid') == 'A_1020_6':
+        if passive_effect(source) == 'leona_sunlight':
             self.ranged_state(target, ('master_sunlight', self.state(source)['index']), 3, owner=source)
         for owner in self.opponents(target):
             if (owner['line'] == target['line'] and self.ranged_kind(owner) == 'anivia'

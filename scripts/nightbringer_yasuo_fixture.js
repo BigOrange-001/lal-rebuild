@@ -5,6 +5,7 @@ let units=[],contexts=[],afterHit=null,critical=1,missTargets=new Set();
 const GameMapConfig={LINE_POS:3000};
 const GameMapLayer={gl:null};
 const debuffs=['stun','silence','curse','poison','burn','weak','sunder','root','evil'];
+const RAKAN_SHIELD_PREFIX="rakanShield_";
 const GlobalData={$mConfig_avatar:{[data.aid]:{nightbringerYasuo104:true}},$mConfig_simple:{hero_skill_output_rate_104:.8}};
 const GameMap={actionDelay:0,currentMap:{isEnd:()=>false}};
 function Buff(type,round,value=0){Object.assign(this,{type,round,value,displayObject:null})}
@@ -23,7 +24,7 @@ function make(team=1,pos=2400,yasuo=true){
  u.skill0=skill(data.normal);u.skill1=skill(data.captain);u.skillB=yasuo?skill(data.passive):null;
  u.getCrit=()=>u.baseCrit+u.yasuoCritBonus104;
  u.getHpMax=()=>u.hpMax;u.getRecoveryTalentMultiplier=()=>1;
- u.camilleWild=false;u.abilitySerial=0;u.initializingFightAttributes=false;
+ u.rakanCharmed=()=>false;u.camilleWild=false;u.abilitySerial=0;u.initializingFightAttributes=false;
  u.ftcAttack106=u.ftaAttack106=u.rangedAttack106=value=>value;u.mundoAttackBonus=u.voliAttackBonus=()=>0;
  u.abilityEntryAttack=0;u.manualAttackStack=0;u.timedAttackStack=0;
  u.getManualBattleStack=()=>u.manualAttackStack;u.getManualTimedStack=()=>u.timedAttackStack;

@@ -24,9 +24,9 @@ class MasterHeroBalanceTests(TestCase):
         c.update(pos=1420, hp=300_000, hp_max=300_000)
         return SkillCompleteBattle([a], [b, c] if two_enemies else [b], config=self.cfg)
 
-    def test_panel_roster_has_131_non_abandoned_orange_heroes(self):
+    def test_panel_roster_contains_non_abandoned_orange_heroes(self):
         applied = self.cfg['panel_balance_106']
-        self.assertEqual(len(applied), 132)
+        self.assertEqual(len(applied), 133)
         for aid, role in applied.items():
             with self.subTest(aid=aid):
                 panel = self.cfg['avatar'][aid]['pl']
@@ -274,8 +274,8 @@ class MasterHeroBalanceTests(TestCase):
         gp_base = self.cfg['skill']['S_985101110_6']
         gp_eq = self.cfg['skill'][ev['A_1011_6']['S_985101110_6']['E_3004_5']]
         self.assertIn('34.9%攻击力', gp_base['info'])
-        self.assertIn('39.1%攻击力', gp_eq['info'])
+        self.assertIn('41.6%攻击力', gp_eq['info'])
         self.assertIn('装备·枪火谈判', gp_eq['info'])
         wk_eq = self.cfg['skill'][ev['A_1005_6']['S_985100510_6']['E_1017_6']]
-        self.assertIn('101.1%物理伤害', wk_eq['info'])
+        self.assertIn('107.7%物理伤害', wk_eq['info'])
         self.assertIn('装备·真假猴王', wk_eq['info'])

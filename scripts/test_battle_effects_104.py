@@ -17,7 +17,7 @@ class EffectsTests(unittest.TestCase):
   fixture=fixture.replace('/*RUNTIME_DATA*/',json.dumps(runtime_data(),ensure_ascii=False))
   fixture+='''
 function Avatar(){}
-function prepare(u){u.abilitySerial=1;u.manualBattleStacks={};u.manualTimedStacks=[];u.ftaWorldEnder106=()=>null;u.ftaFieldRows106=()=>[];u.yasuoNight104=()=>false;u.yasuoIs104=()=>false;return u}
+function prepare(u){u.abilitySerial=1;u.manualBattleStacks={};u.manualTimedStacks=[];u.ftaWorldEnder106=()=>null;u.ftaFieldRows106=()=>[];u.yasuoNight104=()=>false;u.yasuoPassive104=()=>false;return u}
 let {a,b,c,ally}=fresh(1140);roster.forEach(prepare);
 a.s2Mark(b,'wanted',1);assert(b.fxState104().some(x=>x.kind==='wanted'));
 a.manualOwnerActionSerial+=2;assert(!b.fxState104().some(x=>x.kind==='wanted'));

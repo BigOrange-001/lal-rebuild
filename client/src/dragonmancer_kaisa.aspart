@@ -6,18 +6,13 @@
       private var kaisaBurst104:Boolean = false;
       private var kaisaPlasmaIcons104:Object = {};
 
-      private function kaisaIs104() : Boolean
-      {
-         var row:Object = GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[avatarData.id] : null;
-         return row && row.dragonmancerKaisa104 === true;
-      }
       private function kaisaLane104(lane:int) : Array
       {
          return abilityCandidates(otherTeam,lane,GameMapConfig.LINE_POS/2,GameMapConfig.LINE_POS,-1,false,"front");
       }
       private function kaisaTarget104() : Avatar
       {
-         if(!kaisaIs104() || kaisaRoot104 || !isLeader || hp<=0 || !GameMap.currentMap) return null;
+         if(skillEffect106(skill1)!="dragon_kaisa_c" || kaisaRoot104 || !isLeader || hp<=0 || !GameMap.currentMap) return null;
          var single:Boolean=kaisaSingleLane104();
          for each(var unit:Avatar in GameMap.currentMap.getAliveList(otherTeam))
             if(unit.hp>0 && !GameMap.currentMap.isEnd(unit.line) && (unit.line!=line || single) && unit.getType()==1 && !unit.isManualSummonUnit && unit.buffs.stun) return unit;
@@ -33,7 +28,7 @@
       }
       private function kaisaCanCast104(kind:String) : Boolean
       {
-         if(!kaisaIs104() || hp<=0) return false;
+         if(hp<=0) return false;
          if(kind=="dragon_kaisa_n") return kaisaLane104(line).length>0;
          if(kind=="dragon_kaisa_c") return skill0 && !kaisaHunting104 && kaisaTarget104()!=null;
          return false;
@@ -164,7 +159,7 @@
       }
       private function kaisaEvent104(event:String,source:Avatar,target:Avatar) : void
       {
-         if(event!="hit" || source!==this || !kaisaIs104() || kaisaBurst104 || !target || target.hp<=0 || target.team==team || !skillB) return;
+         if(event!="hit" || source!==this || kaisaBurst104 || !target || target.hp<=0 || target.team==team || !skillB) return;
          var enabled:Boolean=false;
          for each(var action:Array in skillB.skills) if(action[0]=="manual_ability" && action[1]=="dragon_kaisa_p") enabled=true;
          if(!enabled) return;

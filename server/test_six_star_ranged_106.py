@@ -110,7 +110,7 @@ class RangedReworkTests(TestCase):
                 for field in fields:
                     self.assertAlmostEqual(equipped[field], original[field]*(1+entry['strength']))
 
-    def test_retains_passives_with_all_three_replacement_bonds(self):
+    def test_stat_bonds_leave_all_three_kits_and_passives_unchanged(self):
         bonds = {entry['id']: entry for entry in self.cfg['system_simple']['bonds_104']}
         for number, identifier in ((1071, 'b109'), (1081, 'b102'), (1082, 'b046')):
             bond = bonds[identifier]
@@ -118,14 +118,9 @@ class RangedReworkTests(TestCase):
             owned = [family+'_6' for family in bond['families']]
             enabled = active_bonds(self.cfg, aid, owned)
             self.assertIn(bond, enabled)
-            variants = skill_ids(self.cfg, aid, enabled)
-            slots = {}
-            base = self.hero(number, 1, leader=True)
-            for field in ('skill', 'leader_skill'):
-                if field in variants:
-                    slots[field] = _native_skill_snapshot(self.cfg, variants[field], 10 if field == 'skill' else 1)
-            self.assertTrue(any(base[field]['skills'] != value['skills'] for field, value in slots.items()))
-            battle, owner = self.battle(number, slots=slots)
+            self.assertEqual(skill_ids(self.cfg, aid, enabled), {})
+            self.assertTrue(bond['benefits'][aid[:-2]]['stats'])
+            battle, owner = self.battle(number)
             foe = battle.b[0]
             if number == 1071:
                 host = battle.state(owner)['ranged_link']

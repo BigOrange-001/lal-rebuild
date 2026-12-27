@@ -1,4 +1,5 @@
 """Native counterparts for the four targeted second-revision skins."""
+from skill_effects import passive_effect
 
 
 class MasterSkinKits:
@@ -93,22 +94,22 @@ class MasterSkinKits:
         return True
 
     def master_skin_event(self, owner, event, target):
-        family = owner.get('aid')
+        passive = passive_effect(owner)
         state = self.state(owner)
         if event == 'turn_end':
-            if family in ('A_1201_5', 'A_1201_6') and owner.get('skillB') and not self.rework_kind(owner):
+            if passive == 'skin2_1201_2':
                 state['master_knight_guard'] = self.ranged_low(self.ranged_allies(owner,exclude=True))
-            elif family in ('A_1219_5', 'A_1219_6') and state.pop('master_wind_return', False):
+            elif passive == 'skin2_1219_2' and state.pop('master_wind_return', False):
                 state['master_wind'] = 2
         elif event == 'hit' and target and owner['hp'] > 0:
             ctx = self._context(owner)
             if ctx and ctx['kind'] == 'active':
                 for ally in self.ranged_allies(owner,exclude=True):
-                    if ally['aid'] in ('A_1213_5', 'A_1213_6') and self.state(ally).get('master_football_host') is owner:
+                    if passive_effect(ally) == 'skin2_1213_2' and self.state(ally).get('master_football_host') is owner:
                         self.master_ball_return(ally,target,1)
 
     def master_skin_turn(self, owner):
-        if owner.get('aid') not in ('A_1216_5', 'A_1216_6') or self.rework_kind(owner):
+        if passive_effect(owner) != 'skin2_1216_2':
             return
         state = self.state(owner)
         egg = state.get('master_egg')
@@ -124,7 +125,7 @@ class MasterSkinKits:
         if kind not in (1,2,3) or dot_kind or source is None or self._team_number(source) == self._team_number(target):
             return amount
         state = self.state(target)
-        if target.get('aid') == 'A_1216_6' and state.get('master_egg'):
+        if passive_effect(target) == 'skin2_1216_2' and state.get('master_egg'):
             amount *= .55
         ctx = self._context(source)
         if not ctx or ctx['kind'] != 'active':
@@ -132,7 +133,7 @@ class MasterSkinKits:
         guard = state.pop('master_wind_shield', None) if self._get_raw_attack_range(source) > 350 else None
         if guard and self._buff(target,'shield') is guard:
             self._remove_buff(target,'shield')
-            if target.get('aid') == 'A_1219_6':
+            if passive_effect(target) == 'skin2_1219_2':
                 state['master_wind'] = min(2,state.get('master_wind',0)+1)
                 self.promoted_hero_hit(target,source,1.50,1)
             return 0

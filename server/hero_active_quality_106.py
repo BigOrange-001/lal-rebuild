@@ -1,10 +1,11 @@
-"""Bind playable five-star heroes to the final six-star active skills and bond variants."""
+"""Share final hero skills across rarities while retaining passive unlocks and true captains."""
 
 import copy
+import json
 import re
+from pathlib import Path
 
 from captain_strength import _EXTRA_PATHS, _update_growth
-from panel_balance_106 import ROLES
 from skill_balance_overlay import _action_paths, _get, _set
 
 
@@ -64,7 +65,7 @@ def _ordinary_captain(skills, source_id, sid):
     template = row.get('rankInfoTemplate')
     if template:
         # Render from the coefficients, so a rounded six-star tooltip never
-        # supplies the input to the five-star calculation (e.g. Ezreal's third hit).
+        # supplies the input to the ordinary captain calculation (e.g. Ezreal's third hit).
         def rank_value(match):
             kind, action, position = match.groups()
             value = row['skill'][int(action)][int(position)]
@@ -80,53 +81,102 @@ def _ordinary_captain(skills, source_id, sid):
     return sid
 
 
-def active_kit_quality(aid):
-    """Resolve active-skill tier without changing the unit's actual star or attributes."""
-    if isinstance(aid, str) and len(aid) == 8 and aid.startswith('A_') and aid[2:6].isdigit():
-        if aid[-2:] == '_5' and int(aid[2:6]) in ROLES:
-            return '6'
-    return str(aid).rsplit('_', 1)[-1]
+SLOTS = {'skill': 10, 'leader_skill': 11, 'skillB': 13}
 
 
-def synchronize_five_star_kits(document):
+def load_skill_bindings():
+    path = Path(__file__).resolve().parents[1] / 'config/reconstruction/hero-skill-bindings-106.json'
+    return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def remove_legacy_passive_slots(cfg, removed):
+    # Preserve the original unlocks. A new passive on the same card is valid.
+    for aid, old_skill in removed.items():
+        panel = cfg['avatar'].get(aid, {}).get('pl', ())
+        if len(panel) > 13 and panel[13] == old_skill:
+            panel[13] = None
+
+
+def bind_skill_effects(cfg, effects):
+    skills, simple = cfg['skill'], cfg['system_simple']
+    # Only the art lookup uses the template card. Combat events belong to
+    # skill definitions, including skills not currently in any hero's slots.
+    for aid, card in cfg['avatar'].items():
+        if aid.startswith('A_1') and aid.endswith('_6') and len(aid) == 8:
+            for sid in card['pl'][10:12]:
+                if sid in skills:
+                    skills[sid]['castArt106'] = int(aid[2:6])
+    for sid, key in effects.items():
+        if sid in skills and skills[sid]['skill'][0][0] != 'manual_ability':
+            skills[sid]['battleEffect106'] = key
+
+    def inherit(source, row):
+        if source in skills:
+            for key in ('battleEffect106', 'castArt106'):
+                if key in skills[source]:
+                    row[key] = skills[source][key]
+
+    # Process equipment first, since relics can copy an equipment variant.
+    for variants in simple['equipment_skill_variants_104'].values():
+        for source, copies in variants.items():
+            for sid in copies.values():
+                inherit(source, skills[sid])
+    for row in skills.values():
+        if 'relic_source_skill' in row:
+            inherit(row['relic_source_skill'], row)
+
+
+def synchronize_hero_kits(document):
     cfg = document['cfg']
     avatars, skills, simple = cfg['avatar'], cfg['skill'], cfg['system_simple']
     sources = simple['bond_skill_sources_104']
     variants = simple['bond_skill_variants_104']
-    for number in ROLES:
-        low, high = f'A_{number}_5', f'A_{number}_6'
-        if low not in avatars or high not in avatars or avatars[high].get('development_status_105') == 'abandoned':
+
+    def ordinary_copy(original, key):
+        # Keep the existing ordinary captain IDs for saves and equipment data.
+        sid = f'S_9894{key}_5'
+        if sid not in skills:
+            _ordinary_captain(skills, original, sid)
+        return sid
+
+    for low, card in avatars.items():
+        family, _, quality = low.rpartition('_')
+        high = family + '_6'
+        if quality not in ('1', '2', '3', '4', '5') or not family.startswith('A_1') or high not in avatars:
             continue
-        five, six = avatars[low]['pl'], avatars[high]['pl']
-        avatars[low]['activeKitQuality106'] = 6
-        if 'ranged_skill' in avatars[high]:
-            avatars[low]['ranged_skill'] = avatars[high]['ranged_skill']
-        old_name = skills[five[11]]['name']
-        five[10:12] = six[10:12]
-        captain = skills[six[11]]
-        ordinary = captain['name'].startswith(TRUE_PREFIXES) and not old_name.startswith(TRUE_PREFIXES)
+        template = avatars[high]
+        if template.get('development_status_105') == 'abandoned':
+            continue
+        panel, final = card['pl'], template['pl']
+        if not final[10] or not final[11]:
+            continue
+        for key in ('ranged_skill', 'tipTerms105'):
+            if key in template:
+                card[key] = copy.deepcopy(template[key])
+            else:
+                card.pop(key, None)
+        ordinary = (skills[final[11]]['name'].startswith(TRUE_PREFIXES)
+                    and not skills[panel[11]]['name'].startswith(TRUE_PREFIXES))
+        panel[10:12] = final[10:12]
         if ordinary:
-            five[11] = _ordinary_captain(skills, six[11], f'S_9894{number}_5')
-        # Match the six-star resolver's source check. A later replacement may
-        # have invalidated a generated variant on the six-star hero as well.
+            panel[11] = ordinary_copy(final[11], family[2:])
+        if len(panel) > 13 and panel[13] and len(final) > 13 and final[13]:
+            panel[13] = final[13]
+            card['skill_diff'] = template.get('skill_diff', 0)
+
+        # A variant is valid only for the original skill it was authored for.
+        if low not in sources and high not in sources:
+            continue
         current = sources.get(high, {})
-        active = {field: five[slot] for field, slot in (('skill', 10), ('leader_skill', 11))
-                  if current.get(field) == six[slot]}
-        if low in sources or high in sources:
-            old_sources = sources.get(low, {})
-            old_variants = variants.get(low, {})
-            sources[low] = {**old_sources, **active}
-            merged = {}
-            for bond in sorted(old_variants.keys() | variants.get(high, {}).keys()):
-                row = old_variants.get(bond, {})
-                kept = {'skillB': row['skillB']} if 'skillB' in row else {}
-                replacements = variants.get(high, {}).get(bond, {})
-                selected = {k: v for k, v in replacements.items() if k in active}
-                variant = selected.get('leader_skill')
-                if ordinary and variant and skills[variant]['name'].startswith(TRUE_PREFIXES):
-                    sid = f"S_9894{variant.split('_')[1]}_5"
-                    if sid not in skills:
-                        _ordinary_captain(skills, variant, sid)
-                    selected['leader_skill'] = sid
-                merged[bond] = {**kept, **selected}
-            variants[low] = merged
+        active = {field: panel[i] for field, i in SLOTS.items()
+                  if i < len(panel) and panel[i] and current.get(field) == final[i]}
+        sources[low] = active
+        merged = {}
+        for key in sorted(variants.get(low, {}).keys() | variants.get(high, {}).keys()):
+            replacements = variants.get(high, {}).get(key, {})
+            selected = {k: v for k, v in replacements.items() if k in active}
+            captain = selected.get('leader_skill')
+            if ordinary and captain and skills[captain]['name'].startswith(TRUE_PREFIXES):
+                selected['leader_skill'] = ordinary_copy(captain, captain.split('_')[1])
+            merged[key] = selected
+        variants[low] = merged

@@ -237,7 +237,7 @@ class ChampionKaisaTests(unittest.TestCase):
         self.assertEqual(kaisa['_champ_kaisa']['escort_count'], 3)
         self.assertEqual(battle._buff_value(mover, 'shield'), 0)
 
-    def test_champion_twins_bond_grants_camille_15_percent_stats(self):
+    def test_champion_twins_bond_gives_camille_more_health_for_her_shield(self):
         ids = [f'{KAISA}|1', f'{CAMILLE}|2']
         profile = {
             'avatars': {
@@ -256,8 +256,8 @@ class ChampionKaisaTests(unittest.TestCase):
         roster = GameplayRosterEquipment(None, self.doc)
         bonded_camille = roster.battle_attributes(profile, ids[1])
         solo_camille = roster.battle_attributes(solo_profile, ids[1])
-        self.assertEqual(bonded_camille['ap'], int(round(solo_camille['ap'] * 1.15, 5)))
-        self.assertEqual(bonded_camille['hp_max'], int(round(solo_camille['hp_max'] * 1.15, 5)))
+        self.assertEqual(bonded_camille['ap'], solo_camille['ap'])
+        self.assertEqual(bonded_camille['hp_max'], int(round(solo_camille['hp_max'] * 1.28, 5)))
 
     def test_apex_solo_lane_guard_gather_no_crit_hp_and_guard_damage_share(self):
         kaisa = self.unit(KAISA, 1, 0, .80, leader=True)

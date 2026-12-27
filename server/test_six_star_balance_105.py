@@ -47,7 +47,7 @@ class SixStarBalanceTests(TestCase):
     def cast(self, battle, owner, slot='skill'):
         return battle._apply_native_skill(owner, battle.opponents(owner), slot)
 
-    def test_exact_ids_timing_rank_endpoints_and_distinct_passive_rows(self):
+    def test_exact_ids_timing_rank_endpoints_and_shared_unlocked_passives(self):
         self.assertEqual(set(self.cfg['six_star_balance_105']), IDS)
         for aid in IDS:
             slots = self.cfg['avatar'][aid]['pl']
@@ -55,8 +55,8 @@ class SixStarBalanceTests(TestCase):
             for index in (10,11,13):
                 sid = slots[index] if len(slots)>index else None
                 if sid and self.cfg['skill'][sid].get('sixStarBalance105'):
-                    if index == 13:
-                        self.assertNotIn(sid, lower[10:14])
+                    if index == 13 and len(lower) > 13 and lower[13]:
+                        self.assertEqual(sid, lower[13])
                     if index!=10:
                         self.assertEqual(_native_skill_snapshot(self.cfg,sid,10),_native_skill_snapshot(self.cfg,sid,1))
         endpoints = [
@@ -93,18 +93,18 @@ class SixStarBalanceTests(TestCase):
             with self.subTest(hero=key[0],slot=key[1]):
                 self.assertEqual(tuple(self.snapshot(*key)['pl'][:2]),value)
 
-    def test_scope_does_not_change_unlisted_families_or_lower_stars(self):
-        with patch('six_star_balance_105.apply_six_star_balance', lambda d:d):
-            previous=load_game_config(CONFIG)['cfg']
+    def test_sync_leaves_source_cards_and_non_playable_cards_unchanged(self):
+        with patch('hero_active_quality_106.synchronize_hero_kits'):
+            previous = load_game_config(CONFIG)['cfg']
+        families = {f for b in self.cfg['system_simple']['bonds_104'] for f in b['families']}
         for aid, row in previous['avatar'].items():
-            if aid in IDS or (aid.endswith('_5') and aid[:-1]+'6' in IDS):
+            if aid.rpartition('_')[0] in families and not aid.endswith('_6'):
                 continue
             with self.subTest(aid=aid):
-                for slot in (10,11,13):
-                    sid = row['pl'][slot] if len(row['pl'])>slot else None
-                    if sid:
-                        self.assertEqual(self.cfg['avatar'][aid]['pl'][slot],sid)
-                        self.assertEqual(self.cfg['skill'][sid],previous['skill'][sid])
+                self.assertEqual(self.cfg['avatar'][aid], row)
+                for sid in row['pl'][10:12] + row['pl'][13:14]:
+                    if sid in previous['skill']:
+                        self.assertEqual(self.cfg['skill'][sid], previous['skill'][sid])
 
     def test_rebound_equipment_still_strengthens_its_component(self):
         for ident, slot, gear_index, action, position in ((1014,10,0,0,1), (1017,10,1,4,1),
@@ -386,8 +386,8 @@ class SixStarBalanceTests(TestCase):
                 for kind in kinds:
                     self.assertIsNone(battle._buff(owner, kind), kind)
                 self.assertNotIn('root', battle.state(owner))
-                self.assertEqual(set(owner['_manual_dots']), {'bleed'})
-                self.assertFalse(owner['_relic_dots'])
+                self.assertEqual(set(owner['_manual_dots']), {'bleed', 'poison'})
+                self.assertFalse(owner.get('_relic_dots'))
 
                 for kind in kinds:
                     battle._add_buff(owner, kind, 3, .2, source=enemy)
@@ -456,7 +456,11 @@ class SixStarBalanceTests(TestCase):
         self.assertEqual(enemies[1]['hp'], missing+400)
         battle._remove_all_debuff(enemies[1])
         battle._injured(enemies[1], 1000, 4, source=enemies[1])
-        self.assertEqual(enemies[1]['hp'], missing+1400)
+        self.assertEqual(enemies[1]['hp'], missing+800)  # The independent wound lasts two turns.
+        for _ in range(3):
+            battle.turn_start(enemies[1])
+        battle._injured(enemies[1], 1000, 4, source=enemies[1])
+        self.assertEqual(enemies[1]['hp'], missing+1800)
 
         battle, owner, enemies = self.arena(1126, [(0,1300,100000)])
         for end_round, damage in ((9, 1000), (10, 1300), (20, 1600)):
@@ -473,9 +477,11 @@ class SixStarBalanceTests(TestCase):
 
     def test_extended_vayne_and_twisted_fate(self):
         battle, owner, enemies = self.arena(1206, [(0,1300,100000), (0,400,100000), (1,300,100000)])
-        battle._basic_attack(owner,enemies[0])
-        self.assertTrue(self.cast(battle, owner))
+        battle._basic_attack(owner, battle._autonomous_target(owner, enemies[0]))
         self.assertLess(enemies[1]['hp'], 100000)
+        before = enemies[1]['hp']
+        self.assertTrue(self.cast(battle, owner))
+        self.assertLess(enemies[1]['hp'], before)
         self.assertEqual(enemies[0]['hp'], 100000)
         with patch.object(battle, '_native_damage', wraps=battle._native_damage) as hit:
             self.assertTrue(self.cast(battle, owner, 'leader_skill'))
@@ -544,33 +550,32 @@ class SixStarBalanceTests(TestCase):
         self.assertEqual(owner[normal_cd], 0)
         self.assertEqual(owner['skill']['pl'][1], 4)
 
-    def test_soraka_flat_hit_preserves_crown_healing_and_replacement_skills(self):
+    def test_soraka_flat_hit_and_crown_healing_survive_both_stat_bonds(self):
         from abyss_relics import A_TYPES, variant_id
         aid = 'A_1004_6'
         simple = self.cfg['system_simple']
         bonds = simple['bond_skill_variants_104'][aid]
         base, captain = self.cfg['avatar'][aid]['pl'][10:12]
-        for source in (base, bonds['b033']['skill']):
-            crowned = skill_id(self.cfg, aid, source, simple['equipment_bonds_104'][aid])
-            self.assertNotEqual(crowned, source)
-            for level in (1, 10):
-                regular = _native_skill_snapshot(self.cfg, source, level)['skills']
-                equipped = _native_skill_snapshot(self.cfg, crowned, level)['skills']
-                self.assertGreater(equipped[0][1], regular[0][1])
-                self.assertEqual(equipped[1:], regular[1:])
-                self.assertEqual(regular[2], ['stat_flat', 'hit', 10000, 1, 'FX60_HIT'])
-            for kind in A_TYPES:
-                relic = self.cfg['skill'][variant_id(crowned, kind, True)]
-                self.assertEqual(relic['skill'][2], regular[2])
-                self.assertIn('10000点命中', relic['info'])
+        for key in ('b033', 'b104', 'b033|b104'):
+            self.assertEqual(bonds[key], {})
+        source = base
+        crowned = skill_id(self.cfg, aid, source, simple['equipment_bonds_104'][aid])
+        self.assertNotEqual(crowned, source)
+        for level in (1, 10):
+            regular = _native_skill_snapshot(self.cfg, source, level)['skills']
+            equipped = _native_skill_snapshot(self.cfg, crowned, level)['skills']
+            self.assertGreater(equipped[0][1], regular[0][1])
+            self.assertEqual(equipped[1:], regular[1:])
+            self.assertEqual(regular[2], ['stat_flat', 'hit', 10000, 1, 'FX60_HIT'])
+        for kind in A_TYPES:
+            relic = self.cfg['skill'][variant_id(crowned, kind, True)]
+            self.assertEqual(relic['skill'][2], regular[2])
+            self.assertIn('10000点命中', relic['info'])
         for sid, amount in ((captain, 15000), (self.cfg['avatar']['A_1004_5']['pl'][11], 11250)):
             row = self.cfg['skill'][sid]
             self.assertEqual(row['skill'][2], ['stat_flat', 'hit', amount, 1, 'FX60_HIT'])
             self.assertEqual(row['skill'][3][2], 'tough')
             self.assertIn(f'命中提高{amount}点', row['info'])
-        for slot in ('skill', 'leader_skill'):
-            replacement = self.cfg['skill'][bonds['b104'][slot]]
-            self.assertFalse(any(a[:2] == ['stat_flat', 'hit'] for a in replacement['skill']))
 
     def test_sona_local_heal_and_shield_global_strength(self):
         allies = [(0, 1750, 80500), (0, 1780, 81000), (0, 2750, 81500), (1, 200, 100)]
@@ -939,7 +944,7 @@ class SixStarBalanceTests(TestCase):
             (1026,10,3,1,.5),(1026,10,4,1,.6),(1026,11,0,4,6.75),(1026,11,0,5,3.5),
             (1130,10,0,4,2.5),(1130,10,0,5,.12),(1130,11,0,4,1.75),
             (1131,10,0,4,4),(1131,10,0,5,1.75),(1131,10,0,6,.66),
-            (1132,10,0,4,.8),(1133,10,0,4,2.75),(1133,11,0,5,6.66),
+            (1132,10,0,4,1.6),(1133,10,0,4,2.75),(1133,11,0,5,6.66),
             (1138,10,0,1,2.5),(1138,11,4,1,15),(1138,11,1,1,1.2),(1138,11,2,1,3.5),
             (1142,10,0,4,1.6),(1202,10,0,4,0),
         ):
@@ -993,8 +998,10 @@ class SixStarBalanceTests(TestCase):
         enemies[1]['hp'] = 50000
         b.rng.get_random=lambda bound: 1 if bound==2 else 99
         self.assertTrue(self.cast(b,owner))
-        self.assertEqual([u['hp']<100000 for u in enemies],[False,True,False,False])
+        self.assertEqual([u['hp']<100000 for u in enemies],[True,True,False,True])
+        self.assertGreater(50000-enemies[1]['hp'], 100000-enemies[0]['hp'])
         self.assertGreater(b.state(enemies[1])['zed_marks'],0)
+        self.assertFalse(any(b.state(enemies[i]).get('zed_marks') for i in (0, 2, 3)))
         self.assertIsNone(b._buff(enemies[1],'poison'))
 
     def test_fiora_crit_and_waltz(self):

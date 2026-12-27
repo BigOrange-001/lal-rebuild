@@ -47,7 +47,7 @@
             return effect==action[3] ? VOLLEY_ACTION106[action[1]] : null;
          var key:String=avatarData.id.substr(2,4)+":"+slot.skillSetData.name;
          var mode:String=VOLLEY_SKILL106[key];
-         if((avatarData.id=="A_1003_6" || avatarData.id=="A_1003_5") && slot.skillSetData.name=="超负荷" && action[0]=="damage") return "runeBolt";
+         if(skillEffect106(slot)=="ryze_overload" && action[0]=="damage") return "runeBolt";
          if(!mode) return null;
          if(action[0]=="ricochet_bursts" || action[0]=="damage_chain" || (action[0]=="cure" && mode=="tideRelay")) return mode;
          // Control, purge, and outgoing healing keep their own state feedback.

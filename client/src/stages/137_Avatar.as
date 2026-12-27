@@ -2994,7 +2994,7 @@ package com.meng52.game.module.avatar
       {
          var context:Object = currentAbilityAttack();
          var source:Avatar = context ? context.owner as Avatar : null;
-         if(source && source.skillB && source.orangeNumber106() == 1020)
+         if(source && source.passiveEffect106() == "leona_sunlight")
             rangedState106(this,"masterSunlight_"+source.abilityIndex,3,{owner:source});
          for each(var owner:Avatar in rangedFoes106())
             if(owner.rangedKind106() == "anivia" && !owner.camilleWild)
@@ -3511,7 +3511,7 @@ package com.meng52.game.module.avatar
 
       public function masterTurretCount106(laneOnly:Boolean = false) : int
       {
-         if(activeNumber106() != 1014 || !GameMap.currentMap) return 0;
+         if(!GameMap.currentMap) return 0;
          var count:int = 0;
          for each(var unit:Avatar in GameMap.currentMap.getAliveList(team))
             if(unit.hp > 0 && unit.statisticsOwner104 === this && unit.abilityState.sixTurret105 &&
@@ -3519,22 +3519,17 @@ package com.meng52.game.module.avatar
          return count;
       }
 
-      public function activeKitQuality106() : int
+      public static function skillEffect106(slot:SkillSet) : String
       {
-         var row:Object = avatarData && GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[avatarData.id] : null;
-         return row && row.activeKitQuality106 ? int(row.activeKitQuality106) : getStar();
+         if(!slot || !slot.skills || !slot.skills.length || !slot.skills[0]) return "";
+         var action:Array = slot.skills[0];
+         if(action[0] == "manual_ability") return String(action[1]);
+         return String(slot.getNativeSetting("battleEffect106",action[0]));
       }
 
-      private function activeNumber106() : int
+      private function passiveEffect106() : String
       {
-         var aid:String = avatarData ? avatarData.id : "";
-         return aid.length == 8 && aid.indexOf("A_") == 0 && activeKitQuality106() == 6 ? int(aid.substr(2,4)) : 0;
-      }
-
-      private function orangeNumber106() : int
-      {
-         var aid:String = avatarData ? avatarData.id : "";
-         return aid.length == 8 && aid.indexOf("A_") == 0 && aid.substr(-2) == "_6" ? int(aid.substr(2,4)) : 0;
+         return skillEffect106(skillB);
       }
 
       private function promotedResponse106(target:Avatar, ratio:Number, kind:int = 2, raw:Number = -1, relay:Avatar=null, launch:Number=0) : Boolean
@@ -3549,13 +3544,14 @@ package com.meng52.game.module.avatar
       {
          if(sourceSkill !== skill0 && sourceSkill !== skill1) return;
          masterCastArt106(sourceSkill,attack);
-         var hero:int = activeNumber106();
+         var effect:String = skillEffect106(sourceSkill);
+         var passive:String = passiveEffect106();
          var friend:Avatar;
          var target:Avatar;
          for each(var record:Object in attack.targets)
             if(record.target && record.target.hp > 0) {target = record.target as Avatar; break;}
-         if(hero == 1006 && skillB) abilityState.masterStaccato = true;
-         else if(hero == 1007 && sourceSkill === skill1)
+         if(passive == "sona_chord") abilityState.masterStaccato = true;
+         if(effect == "jarvan_rally" && sourceSkill === skill1)
          {
             if(!target) target = sixStarLane105(3000,true)[0] as Avatar;
             for each(friend in rangedFriends106())
@@ -3566,20 +3562,20 @@ package com.meng52.game.module.avatar
                friend.attackAimList(one);
             }
          }
-         else if((hero == 1008 || hero == 1015) && sourceSkill === skill0) addBuff("fleeup",1,5000);
-         else if(hero == 1009 && sourceSkill === skill1) rangedState106(this,"masterDuelGuard",2,{reduction:.55*Number(sourceSkill.getNativeSetting("captainMagnitude106",1))});
-         else if(hero == 1013 && sourceSkill === skill0)
+         else if((effect == "jax_counter" || effect == "akali_dodge") && sourceSkill === skill0) addBuff("fleeup",1,5000);
+         else if(effect == "xin_guard" && sourceSkill === skill1) rangedState106(this,"masterDuelGuard",2,{reduction:.55*Number(sourceSkill.getNativeSetting("captainMagnitude106",1))});
+         else if(effect == "blitz_conductive" && sourceSkill === skill0)
          {
             target = attack.masterBlitzTarget as Avatar || target;
             if(target) rangedState106(target,"masterConductive_"+abilityIndex,2,{owner:this},true);
          }
-         else if(hero == 1014 && target)
+         else if(effect == "turret_volley" && target)
          {
             for each(friend in GameMap.currentMap.getAliveList(team))
                if(friend.line == line && friend.statisticsOwner104 === this && friend.abilityState.sixTurret105)
                   {friend.heroFx106("c:tlaser",target);friend.promotedResponse106(target,.75*Number(sourceSkill.getNativeSetting("captainMagnitude106",1)));}
          }
-         else if(hero == 1018 && skillB)
+         if(passive == "six_shen_p")
          {
             for each(friend in rangedFriends106())
                if(Math.abs(friend.pos-pos) <= 350)
@@ -3592,8 +3588,8 @@ package com.meng52.game.module.avatar
 
       private function promotedBasic106(target:Avatar,landed:Boolean) : void
       {
-         var hero:int = activeNumber106();
-         if(hero == 1012 && skillB)
+         var passive:String = passiveEffect106();
+         if(passive == "yi_double")
          {
             rangedReduce106(skill0,1);
             abilityState.masterYiHalf = !abilityState.masterYiHalf;
@@ -3604,24 +3600,25 @@ package com.meng52.game.module.avatar
                finally {endAbilityAttack(hit);}
             }
          }
-         else if(hero == 1006 && abilityState.masterStaccato)
+         else if(passive == "sona_chord" && abilityState.masterStaccato)
          {
             delete abilityState.masterStaccato;
             if(landed && promotedResponse106(target,1.20)) rangedState106(target,"masterStaccatoMute",1,{},true);
          }
          if(landed)
             for each(var ally:Avatar in rangedFriends106(true))
-               if(ally.orangeNumber106() == 1213 && ally.skin2.ball === this)
+               if(ally.passiveEffect106() == "skin2_1213_2" && ally.skin2.ball === this)
                   ally.s2ReturnBall(target,false,.5);
       }
 
       private function promotedEvent106(event:String,source:Avatar,target:Avatar,amount:Number,overheal:Number) : void
       {
-         var hero:int = activeNumber106();
+         var passive:String = passiveEffect106();
          var attack:Object = currentAbilityAttack();
          var active:Boolean = attack && attack.owner === this && attack.kind == "active";
          var basic:Boolean = attack && attack.owner === this && attack.kind == "basic";
          var slot:SkillSet = active ? attack.skill as SkillSet : null;
+         var effect:String = skillEffect106(slot);
          var key:String;
          var data:Object;
          var unit:Avatar;
@@ -3629,7 +3626,7 @@ package com.meng52.game.module.avatar
          {
             if(target.hp > 0)
             {
-               if(hero == 1002 && (basic || slot && slot === skill0))
+               if(basic && skillEffect106(skill0) == "ashe_frost" || slot && slot === skill0 && effect == "ashe_frost")
                {
                   key = "masterFrost_"+abilityIndex;
                   target.abilityState[key] = int(target.abilityState[key])+1;
@@ -3640,11 +3637,11 @@ package com.meng52.game.module.avatar
                      rangedStatus106(target,"stun",1);
                   }
                }
-               else if(hero == 1003 && slot)
+               else if(slot && (effect == "ryze_overload" || effect == "ryze_flux"))
                {
                   key = "masterFlux_"+abilityIndex;
-                  if(slot === skillB) rangedState106(target,key,2,{},true);
-                  else if(slot === skill0 && target.abilityState[key] && !attack.masterFluxHit)
+                  if(slot === skillB && effect == "ryze_flux") rangedState106(target,key,2,{},true);
+                  else if(slot === skill0 && effect == "ryze_overload" && target.abilityState[key] && !attack.masterFluxHit)
                   {
                      attack.masterFluxHit = true;
                      var forkAt:Number=GameMap.actionDelay+.06;
@@ -3657,22 +3654,22 @@ package com.meng52.game.module.avatar
                         }
                   }
                }
-               else if(hero == 1009 && slot && slot === skill0)
+               else if(effect == "xin_duel" && slot && slot === skill0)
                   rangedState106(target,"masterDuel_"+abilityIndex,2,{},true);
-               else if(hero == 1010 && slot && slot === skill0)
+               else if(effect == "katarina_wound" && slot && slot === skill0)
                   rangedState106(target,"rangedWound_"+abilityIndex,2,{reduction:.40},true);
-               else if(hero == 1021 && slot && slot === skill0 && target.getType() == 1 && !target.isManualSummonUnit && !attack.masterEzCd)
+               else if(effect == "ezreal_recharge" && slot && slot === skill0 && target.getType() == 1 && !target.isManualSummonUnit && !attack.masterEzCd)
                {
                   attack.masterEzCd = true;
                   rangedReduce106(skill1,1);
                }
             }
-            if(hero == 1001 && slot && slot === skill1 && !attack.masterGarenExecute)
+            if(effect == "garen_verdict" && slot && slot === skill1 && !attack.masterGarenExecute)
             {
                attack.masterGarenExecute = true;
                if(target.hp <= 0 || target.buffs["silence"]) rangedShield106(this,.16*Number(slot.getNativeSetting("captainMagnitude106",1))*hpMax);
             }
-            if(hero == 1226 && slot && slot === skillB && !attack.masterErlang)
+            if(slot && slot === skillB && slot.getNativeSetting("sixStarMasterErlang106",false) && !attack.masterErlang)
             {
                for each(unit in GameMap.currentMap.getAliveList(team))
                   if(unit.statisticsOwner104 === this && GlobalData.baseModHeroId(unit.avatarData.id) == "A_2024_6")
@@ -3695,13 +3692,13 @@ package com.meng52.game.module.avatar
          }
          else if(event == "crit" && target)
          {
-            if(hero == 1011 && slot && slot === skill0)
+            if(effect == "gangplank_n" && slot && slot === skill0)
             {
                addBuff("critup",2,3000);
                for each(unit in rangedFoes106(target,280))
                   if(unit !== target) promotedResponse106(unit,1.90*Number(skill0.getNativeSetting("manualFixedScale104",1)),1);
             }
-            else if(hero == 1016 && slot && slot === skillB && target.buffs["stun"])
+            else if(effect == "six_kennen_p" && slot && slot === skillB && target.buffs["stun"])
                target.buffs["stun"].round++;
          }
          else if(event == "dodge" && attack && attack.kind == "basic")
@@ -3719,15 +3716,15 @@ package com.meng52.game.module.avatar
                   unit.abilityState.sixShen105.charges++;
                }
          }
-         else if(event == "heal_done" && hero == 1004 && skillB && target && slot)
+         else if(event == "heal_done" && passive == "soraka_overheal" && target && slot)
          {
             if(overheal > 0) {heroFx106("b:fb_shield",target);rangedShield106(target,.60*overheal);}
             if(slot === skill1 && target.hp-amount < .45*target.hpMax)
                rangedState106(target,"rangedMonsoon_"+abilityIndex,1,{reduction:.30});
          }
-         else if(event == "kill" && hero == 1010 && skillB && target && target.getType() == 1 && !target.isManualSummonUnit)
+         else if(event == "kill" && passive == "six_katarina_p" && target && target.getType() == 1 && !target.isManualSummonUnit)
             rangedReduce106(skill1,1);
-         else if(event == "damage_dealt" && skillB && (hero == 1010 || hero == 1217) && target && (avatarData.id=="A_1217_6" || target.getType() == 1 && !target.isManualSummonUnit))
+         else if(event == "damage_dealt" && target && (passive == "santa_kill" || passive == "six_katarina_p" && target.getType() == 1 && !target.isManualSummonUnit))
          {
             if(!target.abilityState.masterAssists) target.abilityState.masterAssists = {};
             target.abilityState.masterAssists[abilityIndex] = this;
@@ -3737,7 +3734,7 @@ package com.meng52.game.module.avatar
             for each(unit in abilityState.masterAssists)
             {
                if(!unit || unit === source || unit.hp <= 0) continue;
-               if(unit.orangeNumber106() == 1010)
+               if(unit.passiveEffect106() == "six_katarina_p")
                {
                   rangedReduce106(unit.skill1,1);
                   unit.sixStarCombatEvent105("kill",this,amount,0);
@@ -3827,7 +3824,7 @@ package com.meng52.game.module.avatar
 
       private function masterCastArt106(slot:SkillSet, attack:Object) : void
       {
-         var hero:int = activeNumber106();
+         var hero:int = int(slot.getNativeSetting("castArt106",0));
          var pair:Array = MASTER_CAST_ART106[String(hero)] as Array;
          if(!pair) return;
          var art:String = pair[slot === skill1 ? 1 : 0];
@@ -6149,7 +6146,7 @@ package com.meng52.game.module.avatar
          if(!GameMap.currentMap) return;
          for each(var owner:Avatar in GameMap.currentMap.getAliveList(team))
          {
-            if(owner.avatarData.id!="A_1033_6" || owner.line!=line || owner.hp<=0 || !owner.skillB ||
+            if(owner.passiveEffect106()!="evelynn_poison" || owner.line!=line || owner.hp<=0 ||
                owner.abilityState.poisonRound===GameMap.currentMap.roundNum || owner.skillB.skills.length<5 ||
                owner.skillB.skills[4][0]!="poison") continue;
             owner.abilityState.poisonRound=GameMap.currentMap.roundNum;
@@ -6427,7 +6424,7 @@ package com.meng52.game.module.avatar
 
       public function sixStarSkillFinished105(attack:Object, sourceSkill:SkillSet) : void
       {
-         if(avatarData.id=="A_1134_6" && sourceSkill===skill1 && hp>0) decemberRight106();
+         if(sourceSkill===skill1 && skillEffect106(sourceSkill)=="kassadin_clone" && hp>0) decemberRight106();
          if(hp<=0 || sourceSkill === skillB) return;
          skinReworkFinished(sourceSkill);
          ftaFinished106(sourceSkill);
@@ -6841,7 +6838,7 @@ package com.meng52.game.module.avatar
             if(clone)
             {
                unit.addBuff("taunt",1);
-               if(key == "wukong" && activeNumber106() == 1005) unit.abilityState.masterMonkeyOwner = this;
+               if(key == "wukong") unit.abilityState.masterMonkeyOwner = this;
             }
             if(focus) unit.manualFocusTarget = focus;
             GameMap.currentMap.addAvatar(unit,team,line,Math.max(0,Math.min(GameMapConfig.LINE_POS,pos+(team == 1 ? -1 : 1)*(125+100*i))),false);
@@ -7084,18 +7081,13 @@ package com.meng52.game.module.avatar
       private var kaisaBurst104:Boolean = false;
       private var kaisaPlasmaIcons104:Object = {};
 
-      private function kaisaIs104() : Boolean
-      {
-         var row:Object = GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[avatarData.id] : null;
-         return row && row.dragonmancerKaisa104 === true;
-      }
       private function kaisaLane104(lane:int) : Array
       {
          return abilityCandidates(otherTeam,lane,GameMapConfig.LINE_POS/2,GameMapConfig.LINE_POS,-1,false,"front");
       }
       private function kaisaTarget104() : Avatar
       {
-         if(!kaisaIs104() || kaisaRoot104 || !isLeader || hp<=0 || !GameMap.currentMap) return null;
+         if(skillEffect106(skill1)!="dragon_kaisa_c" || kaisaRoot104 || !isLeader || hp<=0 || !GameMap.currentMap) return null;
          var single:Boolean=kaisaSingleLane104();
          for each(var unit:Avatar in GameMap.currentMap.getAliveList(otherTeam))
             if(unit.hp>0 && !GameMap.currentMap.isEnd(unit.line) && (unit.line!=line || single) && unit.getType()==1 && !unit.isManualSummonUnit && unit.buffs.stun) return unit;
@@ -7111,7 +7103,7 @@ package com.meng52.game.module.avatar
       }
       private function kaisaCanCast104(kind:String) : Boolean
       {
-         if(!kaisaIs104() || hp<=0) return false;
+         if(hp<=0) return false;
          if(kind=="dragon_kaisa_n") return kaisaLane104(line).length>0;
          if(kind=="dragon_kaisa_c") return skill0 && !kaisaHunting104 && kaisaTarget104()!=null;
          return false;
@@ -7244,7 +7236,7 @@ package com.meng52.game.module.avatar
       }
       private function kaisaEvent104(event:String,source:Avatar,target:Avatar) : void
       {
-         if(event!="hit" || source!==this || !kaisaIs104() || kaisaBurst104 || !target || target.hp<=0 || target.team==team || !skillB) return;
+         if(event!="hit" || source!==this || kaisaBurst104 || !target || target.hp<=0 || target.team==team || !skillB) return;
          var enabled:Boolean=false;
          for each(var action:Array in skillB.skills) if(action[0]=="manual_ability" && action[1]=="dragon_kaisa_p") enabled=true;
          if(!enabled) return;
@@ -7332,14 +7324,9 @@ package com.meng52.game.module.avatar
       private var yasuoShieldSerial104:int = 0;
       private var yasuoCritBurst104:Boolean = false;
 
-      private function yasuoIs104() : Boolean
-      {
-         var row:Object=GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[avatarData.id] : null;
-         return row && row.nightbringerYasuo104===true;
-      }
       private function yasuoPassive104() : Boolean
       {
-         if(!yasuoIs104() || !skillB) return false;
+         if(!skillB) return false;
          for each(var action:Array in skillB.skills)
             if(action[0]=="manual_ability" && action[1]=="night_yasuo_p") return true;
          return false;
@@ -7357,7 +7344,7 @@ package com.meng52.game.module.avatar
       }
       private function yasuoCastSilenced104() : Boolean
       {
-         return yasuoIs104() && hp>0 && !buffs.stun && skinBondNumber104("yasuo_c_silenced")>0;
+         return skillEffect106(skill1)=="night_yasuo_c" && hp>0 && !buffs.stun && skinBondNumber104("yasuo_c_silenced")>0;
       }
       private function yasuoImmune104(kind:String) : Boolean
       {
@@ -7374,7 +7361,7 @@ package com.meng52.game.module.avatar
       }
       private function yasuoCanCast104(kind:String) : Boolean
       {
-         return yasuoIs104() && hp>0 && kind!="night_yasuo_p" && yasuoLane104().length>0;
+         return hp>0 && kind!="night_yasuo_p" && yasuoLane104().length>0;
       }
       private function yasuoExecute104(kind:String, sourceSkill:*) : Boolean
       {
@@ -7717,21 +7704,16 @@ package com.meng52.game.module.avatar
       private var demonActed105:Boolean = false;
       private var demonForceCrit105:Boolean = false;
 
-      public function demonIs105() : Boolean
-      {
-         var row:Object=GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[avatarData.id] : null;
-         return row && row.demonbladeTryndamere105===true;
-      }
       public function demonPassive105() : Array
       {
-         if(!skillB || !skillB.skills || !demonIs105()) return null;
+         if(!skillB || !skillB.skills) return null;
          for each(var action:Array in skillB.skills)
             if(action[0]=="manual_ability" && action[1]=="demon_trynd_p") return action;
          return null;
       }
       public function demonCaptain105() : Array
       {
-         if(!isLeader || !skill1 || !skill1.skills || !demonIs105()) return null;
+         if(!isLeader || !skill1 || !skill1.skills) return null;
          for each(var action:Array in skill1.skills)
             if(action[0]=="manual_ability" && action[1]=="demon_trynd_c") return action;
          return null;
@@ -7881,7 +7863,7 @@ package com.meng52.game.module.avatar
       }
       private function demonCanCast105(kind:String) : Boolean
       {
-         if(!demonIs105() || hp<=0 || kind=="demon_trynd_p") return false;
+         if(hp<=0 || kind=="demon_trynd_p") return false;
          if(kind=="demon_trynd_c") return true;
          var front:Array=demonLane105();
          if(!front.length) return false;
@@ -9582,7 +9564,7 @@ package com.meng52.game.module.avatar
             return effect==action[3] ? VOLLEY_ACTION106[action[1]] : null;
          var key:String=avatarData.id.substr(2,4)+":"+slot.skillSetData.name;
          var mode:String=VOLLEY_SKILL106[key];
-         if((avatarData.id=="A_1003_6" || avatarData.id=="A_1003_5") && slot.skillSetData.name=="超负荷" && action[0]=="damage") return "runeBolt";
+         if(skillEffect106(slot)=="ryze_overload" && action[0]=="damage") return "runeBolt";
          if(!mode) return null;
          if(action[0]=="ricochet_bursts" || action[0]=="damage_chain" || (action[0]=="cure" && mode=="tideRelay")) return mode;
          // Control, purge, and outgoing healing keep their own state feedback.
@@ -18560,7 +18542,7 @@ package com.meng52.game.module.avatar
             case "kass":
             case "kshadow":
                if(name=="E_008") {heroFx106("c:kbolt",target);return true;}
-               if(name=="FX_S9110_SNARE" && avatarData.id=="A_1134_6") {decemberFx106("b:kass_orb",target);return true;}
+               if(name=="FX_S9110_SNARE" && skillEffect106(skill1)=="kassadin_clone") {decemberFx106("b:kass_orb",target);return true;}
                if(name=="FX_S9110_SNARE") {heroFx106("c:kbolt",target);heroFx106("c:khole",target);return true;}
                if(name=="FX_S9140_PURIFY") {heroFx106("c:kking",this,{follow:true});return true;}
                break;
@@ -24717,7 +24699,7 @@ package com.meng52.game.module.avatar
          if(readingDjStats106 || !hpMax || initializingFightAttributes || !GameMap.currentMap) return 0;
          var bonus:int=0;
          for each(var dj:Avatar in GameMap.currentMap.getAliveList(team))
-            if(dj!==this && dj.hp>0 && dj.line==line && dj.avatarData.id=="A_1228_6" && dj.skillB)
+            if(dj!==this && dj.hp>0 && dj.line==line && dj.passiveEffect106()=="dec_dj_p")
             {
                var stats:Array=dj.djStats106();
                if(dj.djOrder106(stats).indexOf(key)>=0) bonus+=int(stats[key]*.5);
@@ -24994,7 +24976,7 @@ package com.meng52.game.module.avatar
       private function winterEvent106(event:String, target:Avatar, overflow:Number) : void
       {
          var unit:Avatar;
-         if(abilityState.fiddleGhost || abilityState.fiddleDrain || avatarData.id=="A_1218_6")
+         if(abilityState.fiddleGhost || abilityState.fiddleDrain || passiveEffect106()=="dec_fiddle_p")
          {
             if(event=="death") {interruptSiphon106();delete abilityState.fiddleGhost;}
             if(event=="turn_end" && hp>0 && abilityState.fiddleDrain)
@@ -25029,7 +25011,7 @@ package com.meng52.game.module.avatar
                finally {delete abilityState.fiddleSharing;}
             }
          }
-         if(event=="basic_attack" && avatarData.id=="A_1228_6" && skillB && !djFocus106 && target && target.hp>0)
+         if(event=="basic_attack" && passiveEffect106()=="dec_dj_p" && !djFocus106 && target && target.hp>0)
          {
             decemberFx106("b:dj_focus",target);
             laneFocus106(target);
@@ -25045,7 +25027,7 @@ package com.meng52.game.module.avatar
 
       private function winterSnake106() : Avatar
       {
-         if(avatarData.id!="A_1227_6")
+         if(skillEffect106(skill0)!="snake_summon")
          {
             for each(var unit:Avatar in GameMap.currentMap.getAliveList(team))
                if(unit.statisticsOwner104===this && unit.isManualSummonUnit) return unit;
@@ -26330,8 +26312,8 @@ package com.meng52.game.module.avatar
 
       private function s2Family() : int
       {
-         var row:Object = GlobalData.$mConfig_avatar[avatarData.id];
-         return row && !skinReworkKind() ? int(row.skin_revision_v2_104 || 0) : 0;
+         var key:String = passiveEffect106();
+         return key.indexOf("skin2_") == 0 ? int(key.split("_")[1]) : 0;
       }
       private function s2Value(skill:*, key:String) : Number
       {
@@ -26698,12 +26680,9 @@ package com.meng52.game.module.avatar
                      abilitySummon(String(row.skin_v2_summon_id),1,s2Value(skill,"petPanel"),9999,"skin2bear");skin2.pets=abilityState.summons_skin2bear;
                      unit=s2Pet();if(unit) {unit.skin2.bearOwner=this;unit.skin2.initialHp=unit.hpMax;unit.skin2.initialAttack=unit.getDamage();}
                   }
-                  if(avatarData.id=="A_1221_6")
-                  {
-                     addBuff("shield",3,hpMax*.35,0,-1,this);
-                     decemberFx106("d:eguard",this);
-                     if(unit && unit.hp>0) {unit.addBuff("shield",3,unit.hpMax*.35,0,-1,this);unit.decemberFx106("d:eguard",unit);}
-                  }
+                  addBuff("shield",3,hpMax*.35,0,-1,this);
+                  decemberFx106("d:eguard",this);
+                  if(unit && unit.hp>0) {unit.addBuff("shield",3,unit.hpMax*.35,0,-1,this);unit.decemberFx106("d:eguard",unit);}
                   s2BearStrike(skill);break;
                case 1228:
                   heroFxClaim106("cast","1228_ult",target,{allies:allies});
@@ -26825,7 +26804,7 @@ package com.meng52.game.module.avatar
             }
             finally {--skin2Depth;}
          }
-         if(event=="heal_done" && avatarData.id!="A_1207_6" && family==1207 && target && overheal>0 && skin2Depth==0)
+         if(event=="heal_done" && family==1207 && target && overheal>0 && skin2Depth==0)
          {heroFxClaim106("shield","1207_overflow",target);target.addBuff("shield",2,overheal*s2Value(skillB,"overflow"),0,-1,this);}
          if(event=="death")
          {
@@ -26849,11 +26828,11 @@ package com.meng52.game.module.avatar
          var unit:Avatar;var state:Object;var family:int=s2Family();
          if(kind==4)
          {
-            for each(unit in GameMap.currentMap.getAliveList(team)) if(unit.s2Family()==1228 && unit.avatarData.id!="A_1228_6" && unit.line==line && hp/hpMax<.6) {amount*=1+unit.s2Value(unit.skillB,"healAmp");break;}
+            for each(unit in GameMap.currentMap.getAliveList(team)) if(unit.s2Family()==1228 && unit.line==line && hp/hpMax<.6) {amount*=1+unit.s2Value(unit.skillB,"healAmp");break;}
             return amount;
          }
          if(skin2Depth>0) return amount;
-         if(orangeNumber106() == 1216 && skin2.eggUntil && kind >= 1 && kind <= 3) amount *= .55;
+         if(family == 1216 && skin2.eggUntil && kind >= 1 && kind <= 3) amount *= .55;
          if(!source || source.team==team || kind<1 || kind>3) return amount;
          if(active)
          {
@@ -26865,24 +26844,21 @@ package com.meng52.game.module.avatar
             if(family==1219 && skin2.windGuard && buffs.shield && source.range>300)
             {
                skin2.windGuard=false;removeBuff("shield");
-               if(orangeNumber106() == 1219)
-               {
-                  skin2.wind = Math.min(2,int(skin2.wind)+1);
-                  promotedResponse106(source,1.50,1);
-               }
+               skin2.wind = Math.min(2,int(skin2.wind)+1);
+               promotedResponse106(source,1.50,1);
                return 0;
             }
             for each(unit in GameMap.currentMap.getAliveList(team))
             {
                if(unit.line!=line) continue;
-               if(unit.s2Family()==1228 && unit.avatarData.id!="A_1228_6")
+               if(unit.s2Family()==1228)
                {var weak:Boolean=false;for each(var ally:Avatar in unit.s2Lane(true)) if(ally.hp/ally.hpMax<.6)weak=true;if(!weak) {amount*=1-unit.s2Value(unit.skillB,"damageReduction");break;}}
             }
             for each(unit in GameMap.currentMap.getAliveList(team)) if(unit.s2Family()==1201 && unit.line==line && !unit.skin2.guardUsed)
             {
                if(unit.skin2.guarding===this && unit!==this)
                {
-                  unit.fxPulse104("guard",this);unit.skin2.guardUsed=true;if(unit.activeNumber106() == 1201) unit.skin2.masterGuardCharged=true;var transfer:Number=amount*unit.s2Value(unit.skillB,"transfer");amount-=transfer;
+                  unit.fxPulse104("guard",this);unit.skin2.guardUsed=true;unit.skin2.masterGuardCharged=true;var transfer:Number=amount*unit.s2Value(unit.skillB,"transfer");amount-=transfer;
                   ++skin2Depth;try {unit.injured(int(transfer*(1-unit.s2Value(unit.skillB,"transferReduction"))),1,null,8,source,false,source);}finally {--skin2Depth;}
                   unit.s2Shield(this,unit.s2Value(unit.skillB,"shield"),1);break;
                }
@@ -26988,7 +26964,7 @@ package com.meng52.game.module.avatar
          if(champKaisaHasBeacon106()) result.push({key:"champKaisaBeacon106",kind:"exposed",target:this});
          if(abilityState && abilityState.champKaisaShareRounds106!=null && int(abilityState.champKaisaShareRounds106)>=0)
             result.push({key:"champKaisaShare106",kind:"guard",target:this});
-         if(yasuoIs104() && shieldValue104()>0) result.push({key:"nightShield104",kind:"guard",target:this});
+         if(yasuoPassive104() && shieldValue104()>0) result.push({key:"nightShield104",kind:"guard",target:this});
          var sixKind:String = rangedKind106();
          if((sixKind == "orianna" || sixKind == "lulu") && abilityState.rangedLink)
          {
@@ -27043,7 +27019,7 @@ package com.meng52.game.module.avatar
          if(skin2.frost && manualOwnerActionSerial<skin2.frost.end) result.push({key:"frost",kind:"cold",lane:skin2.frost.lane,pos:GameMapConfig.LINE_POS/2,span:GameMapConfig.LINE_POS,ground:true});
          state=skin2.previous || skin2.record;
          if(s2Family()==1140 && state) result.push({key:"record",kind:"time",lane:state.line,pos:state.pos,ground:true});
-         if(s2Family()==1228 && avatarData.id!="A_1228_6")
+         if(s2Family()==1228)
          {
             var weak:Boolean=false;for each(unit in s2Lane(true)) if(unit.hp/unit.hpMax<.6)weak=true;
             result.push({key:"aura",kind:weak ? "aura_heal" : "aura_guard",target:this,body:true});
@@ -27399,7 +27375,7 @@ package com.meng52.game.module.avatar
          if(kind == "polar_n" || kind == "polar_c") return executePolarSkin(kind,effect,sourceSkill);
          if(kind == "santa_n" || kind == "santa_echo" || kind == "santa_c") return executeSantaSkin(kind,effect,sourceSkill);
          if(kind == "nurse_n" || kind == "nurse_c") return executeNurseSkin(kind,sourceSkill);
-         var orangeFourStatBuffMultiplier:Number = activeKitQuality106() == 6 ? 5 : 1;
+         var secondaryStatMultiplier:Number = 5;
          var enemies:Array;
          var targets:Array;
          var target:Avatar;
@@ -27505,10 +27481,7 @@ package com.meng52.game.module.avatar
             case "wukong_n":
                enemies=abilityEnemies(nativeAbilityNumber(sourceSkill,kind,"cast_0",175)); if(!enemies.length) return false;
                var monkeyLanded:Boolean;
-               if(activeNumber106() == 1005)
-                  monkeyLanded = rangedHit106(enemies[0],equipmentPart104(sourceSkill,"wukong_hit",1.80)*Number(sourceSkill.getNativeSetting("manualFixedScale104",1)),1,effect);
-               else
-                  monkeyLanded = abilityHit(enemies[0],equipmentPart104(sourceSkill,"wukong_hit",nativeAbilityNumber(sourceSkill,kind,"cast_2",1.4))*scale,nativeAbilityNumber(sourceSkill,kind,"cast_3",1),effect);
+               monkeyLanded = rangedHit106(enemies[0],equipmentPart104(sourceSkill,"wukong_hit",1.80)*Number(sourceSkill.getNativeSetting("manualFixedScale104",1)),1,effect);
                if(monkeyLanded) abilityControl(enemies[0],"sunder",nativeAbilityNumber(sourceSkill,kind,"cast_6",2),nativeAbilityNumber(sourceSkill,kind,"cast_7",0.25)*scale);
                abilitySummon(id,nativeAbilityNumber(sourceSkill,kind,"cast_8",1),nativeAbilityNumber(sourceSkill,kind,"cast_9",0.35)*scale,nativeAbilityNumber(sourceSkill,kind,"cast_10",2),"wukong",null,true); checkMove(false,nativeAbilityNumber(sourceSkill,kind,"cast_12",200));
                break;
@@ -27520,10 +27493,7 @@ package com.meng52.game.module.avatar
                break;
             case "gangplank_n":
                marked=hp/hpMax < nativeAbilityNumber(sourceSkill,kind,"cast_0",0.5); enemies=abilityEnemies(nativeAbilityNumber(sourceSkill,kind,"cast_1",600)); if(!enemies.length) return false;
-               if(activeNumber106() == 1011)
-                  rangedHit106(enemies[0],1.90*Number(sourceSkill.getNativeSetting("manualFixedScale104",1)),1,effect);
-               else
-                  abilityHit(enemies[0],nativeAbilityNumber(sourceSkill,kind,"cast_3",1.6)*scale,nativeAbilityNumber(sourceSkill,kind,"cast_4",1),effect);
+               rangedHit106(enemies[0],1.90*Number(sourceSkill.getNativeSetting("manualFixedScale104",1)),1,effect);
                if(marked) { removeAllDebuff(); abilityHeal(this,equipmentPart104(sourceSkill,"orange_heal_ap",nativeAbilityNumber(sourceSkill,kind,"cast_5",0.4))*scale); }
                break;
             case "gangplank_c":
@@ -27535,10 +27505,10 @@ package com.meng52.game.module.avatar
                enemies=abilityEnemies(nativeAbilityNumber(sourceSkill,kind,"cast_0",600),null,-1); if(!enemies.length) return false;
                coefficient=(enemies.length==nativeAbilityNumber(sourceSkill,kind,"cast_2",1) ? nativeAbilityNumber(sourceSkill,kind,"cast_3",2) : nativeAbilityNumber(sourceSkill,kind,"cast_4",1.1))*scale;
                for each(target in enemies.slice(0,nativeAbilityNumber(sourceSkill,kind,"cast_6",3))) abilityHit(target,coefficient,nativeAbilityNumber(sourceSkill,kind,"cast_7",1),effect);
-               if(!sourceSkill.getNativeSetting("reviewFleeQuality104",0)) addBuff("fleeup",nativeAbilityNumber(sourceSkill,kind,"cast_9",1),nativeAbilityNumber(sourceSkill,kind,"cast_10",600)*scale*orangeFourStatBuffMultiplier);
+               if(!sourceSkill.getNativeSetting("reviewFleeQuality104",0)) addBuff("fleeup",nativeAbilityNumber(sourceSkill,kind,"cast_9",1),nativeAbilityNumber(sourceSkill,kind,"cast_10",600)*scale*secondaryStatMultiplier);
                break;
             case "yi_c":
-               addBuff("strong",nativeAbilityNumber(sourceSkill,kind,"cast_1",3),nativeAbilityNumber(sourceSkill,kind,"cast_2",0.5)); addBuff("hitup",nativeAbilityNumber(sourceSkill,kind,"cast_4",3),nativeAbilityNumber(sourceSkill,kind,"cast_5",800)*orangeFourStatBuffMultiplier); removeBuff("weak");
+               addBuff("strong",nativeAbilityNumber(sourceSkill,kind,"cast_1",3),nativeAbilityNumber(sourceSkill,kind,"cast_2",0.5)); addBuff("hitup",nativeAbilityNumber(sourceSkill,kind,"cast_4",3),nativeAbilityNumber(sourceSkill,kind,"cast_5",800)*secondaryStatMultiplier); removeBuff("weak");
                abilityState.highlander={until:abilitySerial+nativeAbilityNumber(sourceSkill,kind,"cast_7",3),left:nativeAbilityNumber(sourceSkill,kind,"cast_8",2),debuff:false};
                if(skill0) skill0.useSkill();
                break;
@@ -27642,7 +27612,7 @@ package com.meng52.game.module.avatar
                enemies=abilityEnemies(nativeAbilityNumber(sourceSkill,kind,"cast_0",700),null,-1,true); primary=null;
                for each(target in enemies) if(abilityIsolated(target)) {primary=target; break;}
                if(!primary && enemies.length) primary=enemies[0]; if(!primary || !abilityDash(primary,true)) return false;
-               abilityHit(primary,abilityIsolated(primary) ? nativeAbilityNumber(sourceSkill,kind,"cast_3",4.2) : nativeAbilityNumber(sourceSkill,kind,"cast_4",2.8),nativeAbilityNumber(sourceSkill,kind,"cast_5",1),effect); addBuff("fleeup",nativeAbilityNumber(sourceSkill,kind,"cast_7",2),equipmentPart104(sourceSkill,"escape_dodge",nativeAbilityNumber(sourceSkill,kind,"cast_8",800))*orangeFourStatBuffMultiplier);
+               abilityHit(primary,abilityIsolated(primary) ? nativeAbilityNumber(sourceSkill,kind,"cast_3",4.2) : nativeAbilityNumber(sourceSkill,kind,"cast_4",2.8),nativeAbilityNumber(sourceSkill,kind,"cast_5",1),effect); addBuff("fleeup",nativeAbilityNumber(sourceSkill,kind,"cast_7",2),equipmentPart104(sourceSkill,"escape_dodge",nativeAbilityNumber(sourceSkill,kind,"cast_8",800))*secondaryStatMultiplier);
                if(primary.hp<=0 && primary.getType()==1 && !primary.isManualSummonUnit) sourceSkill.abilityCooldownOverride=nativeAbilityNumber(sourceSkill,kind,"cast_11",3);
                break;
             case "malzahar_n":
@@ -27666,7 +27636,7 @@ package com.meng52.game.module.avatar
                targets=abilityEnemies(nativeAbilityNumber(sourceSkill,kind,"cast_4",300),primary,nativeAbilityNumber(sourceSkill,kind,"cast_5",2),false,"nearest",[primary]);
                abilityHit(primary,nativeAbilityNumber(sourceSkill,kind,"cast_7",2)+Math.min(nativeAbilityNumber(sourceSkill,kind,"cast_8",2)*getDamage(),(primary.hpMax-primary.hp)*equipmentPart104(sourceSkill,"missing_hp",nativeAbilityNumber(sourceSkill,kind,"cast_9",0.12)))/Math.max(nativeAbilityNumber(sourceSkill,kind,"cast_10",1),getDamage()),nativeAbilityNumber(sourceSkill,kind,"cast_11",1),effect);
                for each(target in targets) abilityHit(target,nativeAbilityNumber(sourceSkill,kind,"cast_12",1.2),nativeAbilityNumber(sourceSkill,kind,"cast_13",1),effect);
-               if(context && context.kills.length) {addBuff("strong",nativeAbilityNumber(sourceSkill,kind,"cast_15",2),nativeAbilityNumber(sourceSkill,kind,"cast_16",0.3)); addBuff("critup",nativeAbilityNumber(sourceSkill,kind,"cast_18",2),nativeAbilityNumber(sourceSkill,kind,"cast_19",800)*orangeFourStatBuffMultiplier); if(skill0) skill0.useSkill();}
+               if(context && context.kills.length) {addBuff("strong",nativeAbilityNumber(sourceSkill,kind,"cast_15",2),nativeAbilityNumber(sourceSkill,kind,"cast_16",0.3)); addBuff("critup",nativeAbilityNumber(sourceSkill,kind,"cast_18",2),nativeAbilityNumber(sourceSkill,kind,"cast_19",800)*secondaryStatMultiplier); if(skill0) skill0.useSkill();}
                break;
             case "tahm_n":
                enemies=abilityEnemies(nativeAbilityNumber(sourceSkill,kind,"cast_0",500)); if(!enemies.length) return false;
@@ -27689,7 +27659,7 @@ package com.meng52.game.module.avatar
                {
                   if(team==1 ? other.pos>primary.pos && other.pos<pos : other.pos<primary.pos && other.pos>pos) {target=other; break;}
                }
-               addBuff("hitup",nativeAbilityNumber(sourceSkill,kind,"cast_8",1),nativeAbilityNumber(sourceSkill,kind,"cast_9",800)*orangeFourStatBuffMultiplier); marked=target.abilityHasMark(this,"aim");
+               addBuff("hitup",nativeAbilityNumber(sourceSkill,kind,"cast_8",1),nativeAbilityNumber(sourceSkill,kind,"cast_9",800)*secondaryStatMultiplier); marked=target.abilityHasMark(this,"aim");
                if(abilityHit(target,marked ? equipmentPart104(sourceSkill,"marked_shot",nativeAbilityNumber(sourceSkill,kind,"cast_11",5)) : nativeAbilityNumber(sourceSkill,kind,"cast_12",4),nativeAbilityNumber(sourceSkill,kind,"cast_13",1),effect) && marked) delete target.abilityState["mark_aim_"+abilityIndex];
                break;
             case "karthus_n":
@@ -27757,7 +27727,7 @@ package com.meng52.game.module.avatar
          if(kind != "santa_c")
          {
             // Lock this cast's repeat count before any of its hits can kill.
-            var count:int = (kind == "santa_n" ? 1 : 0)+int(int(abilityState.santaKills)/(avatarData.id=="A_1217_6" ? 1 : 2));
+            var count:int = (kind == "santa_n" ? 1 : 0)+int(abilityState.santaKills);
             for(var i:int = 0;i < count;i++)
             {
                targets = abilityCandidates(otherTeam,line,pos,GameMapConfig.LINE_POS,-1);
@@ -27775,7 +27745,7 @@ package com.meng52.game.module.avatar
             abilityState.veigarCastHit = oldHit104+10000*Number(sourceSkill.getNativeSetting("manualFixedScale104",1));
             try {
                for each(var target:Avatar in targets)
-                  if((activeNumber106() == 1217 ? rangedHit106(target,1.65,3,effect) : abilityHit(target,0.3,3,effect)) && target.hp > 0) abilityControl(target,"stun",1);
+                  if(rangedHit106(target,1.65,3,effect) && target.hp > 0) abilityControl(target,"stun",1);
             } finally { abilityState.veigarCastHit = oldHit104; }
          }
          return true;
@@ -27861,7 +27831,7 @@ package com.meng52.game.module.avatar
          if(camilleWild || hp <= 0 || !skillB || !skillB.skills || !skillB.skills.length || skillB.skills[0][0] != "santa_kill") return;
          abilityState.santaStacks = int(abilityState.santaStacks)+int(skillB.skills[0][1]);
          abilityState.santaKills = int(abilityState.santaKills)+int(skillB.skills[0][2]);
-         if(avatarData.id=="A_1217_6") decemberFx106("d:egrow",this,0,"winter:santa_stack");
+         decemberFx106("d:egrow",this,0,"winter:santa_stack");
       }
 
       private function executePolarSkin(kind:String, effect:String, sourceSkill:*) : Boolean
@@ -27933,11 +27903,8 @@ package com.meng52.game.module.avatar
          var ticket:int = Random.getRandom(targets.length);
          var target:Avatar = targets[((ticket % targets.length)+targets.length)%targets.length] as Avatar;
          var context:Object = beginAbilityAttack(this,"passive");
-         if(avatarData.id=="A_1202_6")
-         {
-            volleyAt106(GameMap.actionDelay,"frostArrow",this,target,volleyFlight106(this,target));
-            heroQueueSound106("winter:frost_arrow",GameMap.actionDelay);
-         }
+         volleyAt106(GameMap.actionDelay,"frostArrow",this,target,volleyFlight106(this,target));
+         heroQueueSound106("winter:frost_arrow",GameMap.actionDelay);
          try { abilityHit(target,Number(policy[1])*int(abilityState.polarCount),1,"FX_S9004_ARC"); }
          finally { endAbilityAttack(context); }
       }
@@ -27994,12 +27961,8 @@ package com.meng52.game.module.avatar
                targets = abilityAllEnemies();
                for each(target in targets)
                {
-                  if(activeNumber106() == 1129)
-                  {
-                     context.masterCritBonus106 = target.hp < .35*target.hpMax ? 35 : 0;
-                     rangedHit106(target,.38,3,effect);
-                  }
-                  else abilityHit(target,0.3,3,effect);
+                  context.masterCritBonus106 = target.hp < .35*target.hpMax ? 35 : 0;
+                  rangedHit106(target,.38,3,effect);
                }
             }
          }
@@ -28038,12 +28001,9 @@ package com.meng52.game.module.avatar
                      if(targets.length == 0) break;
                      var ticket:int = Random.getRandom(targets.length);
                      var victim:Avatar = targets[((ticket % targets.length)+targets.length)%targets.length] as Avatar;
-                     if(avatarData.id=="A_1129_6")
-                     {
-                        var knifeTime:Number=GameMap.actionDelay+strike*.06;
-                        volleyAt106(knifeTime,"knife",this,victim,volleyFlight106(this,victim));
-                        heroQueueSound106("winter:dagger",knifeTime);
-                     }
+                     var knifeTime:Number=GameMap.actionDelay+strike*.06;
+                     volleyAt106(knifeTime,"knife",this,victim,volleyFlight106(this,victim));
+                     heroQueueSound106("winter:dagger",knifeTime);
                      abilityHit(victim,Number(policy[1]),3,"FX_S9130_COMBO");
                   }
                }
@@ -28346,7 +28306,7 @@ package com.meng52.game.module.avatar
       {
          if(event=="skill_cast") rakanGrantFeather();
          if(event=="hit" && abilityState.boxCurse && target) {delete abilityState.boxCurse;if(target.hp>0) abilityControl(target,"curse",1);}
-         if(GameMap.currentMap && (abilityState.fiddleGhost || abilityState.fiddleDrain || avatarData.id=="A_1218_6" || avatarData.id=="A_1228_6")) winterEvent106(event,target,overheal);
+         if(GameMap.currentMap && (abilityState.fiddleGhost || abilityState.fiddleDrain || passiveEffect106()=="dec_fiddle_p" || passiveEffect106()=="dec_dj_p")) winterEvent106(event,target,overheal);
          if(event=="hit" && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="dec_hunter_p")
          {
             var hunterContext:Object=currentAbilityAttack();
@@ -28432,7 +28392,7 @@ package com.meng52.game.module.avatar
             abilityState.modEventRound = round; abilityState.modEventCount = 0;
          }
          var limit:int = gate.maxPerRound == null ? 1 : int(gate.maxPerRound);
-         if(orangeNumber106() == 1021 && getManualBattleStack("attack") >= .375) limit = 0;
+         if(passiveEffect106() == "ezreal_pursuit" && getManualBattleStack("attack") >= .375) limit = 0;
          if(limit > 0 && int(abilityState.modEventCount) >= limit) return false;
          var every:int = gate.everyEvents == null ? 1 : int(gate.everyEvents);
          if(every > 1)
@@ -28869,7 +28829,7 @@ package com.meng52.game.module.avatar
             if(rengar) chance=Math.min(100,chance*Number(rengar[4]));
          }
          var specialCrit:Number = sixAttack && sixAttack.owner === param1 ? Number(sixAttack.masterCritBonus106 || 0) : 0;
-         if(sixAttack && sixAttack.owner === param1 && sixAttack.kind == "active" && param1.orangeNumber106() == 1017 &&
+         if(sixAttack && sixAttack.owner === param1 && sixAttack.kind == "active" && param1.passiveEffect106() == "pantheon_execute" &&
              param2.hp < .35*param2.hpMax) force = true;
          if(param2.skinReworkWanted(param1)) specialCrit += 15;
          chance=Math.min(100,chance+param1.demonCritBonus105()+specialCrit);
@@ -31583,7 +31543,7 @@ package com.meng52.game.module.avatar
 
       public function getSpeed(param1:Boolean = false) : int
       {
-         if(avatarData.id=="A_1218_6") return 0;
+         if(skillEffect106(skill0)=="dec_fiddle_n") return 0;
          var _loc5_:int = 0;
          var _loc4_:* = null;
          var _loc3_:Buff = null;
@@ -32928,7 +32888,7 @@ package com.meng52.game.module.avatar
          if(abilityState.sixTurret105 || param5 && abilityState.channel) return 0;
          if(param5 && mundoPassive()) return 0;
          if(param5 && voliUnstoppable()) return 0;
-         if(!param5 && (abilityState.empyreanChannel || avatarData.id=="A_1218_6")) return 0;
+         if(!param5 && (abilityState.empyreanChannel || skillEffect106(skill0)=="dec_fiddle_n")) return 0;
          if(!param5 && (abilityState.jannaChannel107 || abilityState.nextStorm && param2==0)) return 0;
          if(!param5 && s2LiveMark(this,"cold") && param2>0) param2=Math.round(param2*s2ColdMoveFactor());
          if(abilityState.root && !param5) return 0;
@@ -32947,7 +32907,7 @@ package com.meng52.game.module.avatar
          if(param5 && pushedBy && pushedBy.kind == "active")
          {
             var xin:Avatar = pushedBy.owner as Avatar;
-            if(xin && xin.activeNumber106() == 1009 && pushedBy.skill === xin.skill1 && abilityState["masterDuel_"+xin.abilityIndex]) return 0;
+            if(xin && skillEffect106(xin.skill1) == "xin_guard" && pushedBy.skill === xin.skill1 && abilityState["masterDuel_"+xin.abilityIndex]) return 0;
          }
          if(param2>0 && !param5 && isResolvingSkill() && (rangedIntercept106() || param1 && !ftcBeforeMove106(line,true,false)))
          {
@@ -33283,16 +33243,16 @@ package com.meng52.game.module.avatar
          var _loc11_:* = undefined;
          _loc11_ = findAimList(param1,param2,param3,param4);
          if(param5<0 && skillB && !manualFocusTarget && _loc11_.length>1 &&
-            (avatarData.id=="A_1103_6" || avatarData.id=="A_1206_6" ||
+            (passiveEffect106()=="six_next_malzahar_p" || passiveEffect106()=="skin2_1206_2" ||
              (skillB.skills && skillB.skills.length && skillB.skills[0][1]=="corporate_mundo_passive")))
          {
             var best:Avatar=_loc11_[0];
-            if(avatarData.id=="A_1103_6" || avatarData.id=="A_1206_6")
+            if(passiveEffect106()=="six_next_malzahar_p" || passiveEffect106()=="skin2_1206_2")
             {
                for each(var candidate:Avatar in _loc11_)
                {
-                  if(avatarData.id=="A_1206_6" && (team==1 ? candidate.pos<best.pos : candidate.pos>best.pos)) best=candidate;
-                  else if(avatarData.id=="A_1103_6" && !candidate.hasModBuff("silence")) {best=candidate;break;}
+                  if(passiveEffect106()=="skin2_1206_2" && (team==1 ? candidate.pos<best.pos : candidate.pos>best.pos)) best=candidate;
+                  else if(passiveEffect106()=="six_next_malzahar_p" && !candidate.hasModBuff("silence")) {best=candidate;break;}
                }
             }
             else if(!best.buffs["taunt"])
@@ -33543,8 +33503,8 @@ package com.meng52.game.module.avatar
          if(skillBasic && (abilityState.jannaChannel107 || abilityState.fiddleDrain || abilityState.ironMissiles)) return 0;
          if(skillBasic && skillB && param1 && param1.length)
          {
-            if(avatarData.id=="A_1103_6") decemberFx106("c:kbolt",param1[0],0,"winter:void_bolt");
-            if(avatarData.id=="A_1206_6") decemberFx106("b:vayne_bolt",param1[0]);
+            if(passiveEffect106()=="six_next_malzahar_p") decemberFx106("c:kbolt",param1[0],0,"winter:void_bolt");
+            if(passiveEffect106()=="skin2_1206_2") decemberFx106("b:vayne_bolt",param1[0]);
          }
          var kayleStage:int=skillBasic && skillB ? sixBatchKayleStage105() : 0;
          if(kayleStage>=2 && param1 && param1.length) return sixBatchKayleAttack105(param1[0],kayleStage);
@@ -33678,7 +33638,7 @@ package com.meng52.game.module.avatar
             recoveryBase += getHpMax() * 0.1;
          }
          var _loc14_:int = Tools.toInt(rawOverride>=0 ? rawOverride : recoveryBase * param3);
-         if(sixAttack105 && sixAttack105.owner === this && sixAttack105.kind == "active" && sixAttack105.skill === skill1 && activeNumber106() == 1007)
+         if(sixAttack105 && sixAttack105.owner === this && sixAttack105.kind == "active" && sixAttack105.skill === skill1 && skillEffect106(skill1) == "jarvan_rally")
          {
             var flagged:int = 0;
             for each(var flagBearer:Avatar in rangedFriends106()) if(flagBearer.buffs["strong"]) flagged++;
@@ -34374,7 +34334,7 @@ package com.meng52.game.module.avatar
       public function injured(param1:int, param2:Number = 1, param3:* = null, param4:int = -1, param5:Avatar = null, param6:Boolean = false, param7:Avatar = null, param8:Buff = null, dotKind:String = "", derivedDamage104:Boolean = false, fixedRecovery105:Boolean = false, originalFighterDamageType:int = -1, healReceipt:Object = null, vowShare:Boolean = false) : int
       {
          var poisonAttack:Object=currentAbilityAttack();
-         if(param7 && param7.avatarData.id=="A_1033_6" && param7.skillB && !dotKind && param4>=1 && param4<=3 &&
+         if(param7 && param7.passiveEffect106()=="evelynn_poison" && !dotKind && param4>=1 && param4<=3 &&
             poisonAttack && poisonAttack.owner===param7 && (poisonAttack.kind=="active" || poisonAttack.kind=="passive") && hasManualDotKind("poison")) param1=int(param1*1.3);
          var relicRaw:int = param1;
          var relicDerived:Boolean = abyssDerived104();
@@ -34391,7 +34351,7 @@ package com.meng52.game.module.avatar
          var settledCriticalDamage104:Number=0;
          var abilityHpBefore:int = hp;
          if(!relicDerived && (abilityState.sixBatchZiggsWound105 || abilityState.sixBatchKayleGuard105 ||
-            skillB && avatarData.id=="A_1119_6" || param7 && param7.skillB && param7.avatarData.id=="A_1126_6"))
+            passiveEffect106()=="six_batch_yasuo_p" || param7 && param7.passiveEffect106()=="six_batch_syndra_p"))
             param1=sixBatchIncoming105(param1,param7,param4,dotKind);
          var modShieldBefore:Number = shieldValue104();
          var nurseHealAmount:int = 0;
@@ -34522,7 +34482,7 @@ package com.meng52.game.module.avatar
             {
                var fighterExtra:int = !derivedDamage104 && !dotKind ? int(ftExtraDamage106(param7,param4) * directMultiplier) : 0;
                var executeCast:Object = currentAbilityAttack();
-               if(param4 == 3 && !dotKind && param7 && param7.activeNumber106() == 1001 &&
+               if(param4 == 3 && !dotKind && param7 && skillEffect106(param7.skill1) == "garen_verdict" &&
                   executeCast && executeCast.owner === param7 && executeCast.skill === param7.skill1)
                   fighterExtra += int(countDamage(param7,this,int(.18*Number(param7.skill1.getNativeSetting("captainMagnitude106",1))*(hpMax-hp)),3)[0]);
                if(!derivedDamage104) param1 = Tools.toInt(Tools.toInt(param1 * param2) * _loc24_[21]);
@@ -34571,7 +34531,7 @@ package com.meng52.game.module.avatar
                   param1 = int(skin2Incoming(param1,param7 || param5,param4));
                   param1 = int(yasuoDamage104(param1,param7 || param5,derivedDamage104));
                }
-               if(abilityState.sixMorganaSources105 || param7 && param7.skillB && param7.avatarData.id=="A_1024_6")
+               if(abilityState.sixMorganaSources105 || param7 && param7.passiveEffect106()=="six_irelia_p")
                   param1 = sixFollowupIncoming105(param1,param7,param4,dotKind);
             }
             if(vowShare) param1 = relicRaw;
@@ -34780,7 +34740,7 @@ package com.meng52.game.module.avatar
             _loc19_.delayCall(refreshHp,GameMap.actionDelay,hp,false,shieldValue104(),hpMax);
          if(hp<=0 && abilityHpBefore>0 && this.skillB) sixNextLastCast105();
          var modActualDamage:Number = param4 == 4 ? 0 : (abyssRevivedNow104 ? Math.max(0,abilityHpBefore) : Math.max(0,abilityHpBefore-Math.max(0,hp)));
-         if(modActualDamage>0 && (abilityState.sixReactionMfStacks105 || skillB && avatarData.id=="A_1036_6"))
+         if(modActualDamage>0 && (abilityState.sixReactionMfStacks105 || passiveEffect106()=="six_reaction_elise_p"))
             sixReactionDamageTaken105();
          if(abilityHpBefore > 0 && param4 != 0 && param4 != 4 && param4 != 5) abyssAfterDamage104(param7,modActualDamage,abyssShieldSpent104,param4,dotKind);
          if(param4 >= 1 && param4 != 4 && param4 != 5)
@@ -34794,14 +34754,14 @@ package com.meng52.game.module.avatar
          if(modKilled && abilityState.mordeClaim) decemberGhost106();
          if(param7 && param7.team!=team && param7.skillB)
          {
-            if(modActualDamage>0 && param7.avatarData.id=="A_1203_6" && buffs.curse)
+            if(modActualDamage>0 && param7.passiveEffect106()=="six_next_baron_p" && buffs.curse)
             {
                var stolen:int=Math.min(hpMax-1,int(hpMax*.05));
                if(stolen>0) decemberFx106("b:ryze_leech",param7);
                hpMax-=stolen;hp=Math.min(hp,hpMax);
                param7.hpMax+=stolen;if(param7.hp>0) param7.hp+=stolen;
             }
-            if(hp>0 && param4>=1 && param4<=3 && (param7.avatarData.id=="A_1132_6" || param7.abilityState.zedOwner))
+            if(hp>0 && param4>=1 && param4<=3 && param7.passiveEffect106()=="dec_zed_p")
             {
                var decAttack:Object=currentAbilityAttack();
                if(decAttack && decAttack.owner===param7 && (decAttack.kind=="basic" || decAttack.kind=="active"))
@@ -34850,7 +34810,7 @@ package com.meng52.game.module.avatar
             if(modActualHeal > 0 && bookHealer.avatarData.id == "A_2904100_5" && getType() == 1 && !isManualSummonUnit)
             {
                var zongziOwner:Avatar = bookHealer.statisticsOwner104;
-               if(zongziOwner && zongziOwner.avatarData.id == "A_1212_6")
+               if(zongziOwner && zongziOwner.passiveEffect106() == "zongzi_heal")
                   zongziOwner.trySequencePassive107("heal_done",zongziOwner,this,modActualHeal,modOverheal);
             }
          }
@@ -34862,7 +34822,7 @@ package com.meng52.game.module.avatar
                emitModEvent("damage_taken",param7,this,modActualDamage);
                if(param7) param7.emitModEvent("damage_dealt",param7,this,modActualDamage);
             }
-            else if(statisticsShield104 > 0 && avatarData.id == "A_1123_6" && param7)
+            else if(statisticsShield104 > 0 && passiveEffect106() == "gnar_retaliate" && param7)
                trySequencePassive107("damage_taken",param7,this,statisticsShield104,0);
             if(param4 <= 3 && param7)
             {
@@ -34929,7 +34889,7 @@ package com.meng52.game.module.avatar
             }
          }
          if(param4 != 4) abilityRecordDamage(param7,param4,abilityHpBefore,abilityDamageTaken);
-         if(!camilleWild && modActualDamage>0 && skillB && avatarData.id=="A_1138_6" && sixFollowupPassive105("tahm"))
+         if(!camilleWild && modActualDamage>0 && sixFollowupPassive105("tahm"))
             abilityState.sixTahmGrey105=Number(abilityState.sixTahmGrey105 || 0)+modActualDamage;
          var catContext:Object = currentAbilityAttack();
          if(param2 > 1 && param4 >= 1 && param4 <= 3 && param7 && catContext && catContext.owner === param7 && catContext.catCaptainCapture)
@@ -34937,7 +34897,7 @@ package com.meng52.game.module.avatar
          if(hp <= 0 && abilityHpBefore > 0 && param7 && param7.team != team && param7.skillB && param7.skillB.skills && param7.skillB.skills.length && param7.skillB.skills[0][0] == "cat_passive")
             param7.queueCatSkinKill();
          if(hp <= 0 && abilityHpBefore > 0 && param7 && param7.team != team && param7.skillB && param7.skillB.skills && param7.skillB.skills.length && param7.skillB.skills[0][0] == "santa_kill")
-            if(param7.avatarData.id=="A_1217_6" || getType() == 1 && !isManualSummonUnit) param7.queueSantaKill();
+            param7.queueSantaKill();
          if(param4 == 4 && nurseHealAmount > 0 && abyssOrigin104 != "relic_lifesteal" && abyssOrigin104 != "relic_regen" && abyssOrigin104 != "relic_triumph") queueNurseHealing(nurseHealAmount,Math.max(0,nurseHealAmount-Math.max(0,hpMax-abilityHpBefore)));
          if(param4>=1 && param4<=3 && param7 && catContext &&
             (catContext.pixTargets107 || param7.abilityState.pixSilence107 || catContext.sixNamiTicket105 || param7.abilityState.sixNamiBless105))
@@ -35306,7 +35266,7 @@ package com.meng52.game.module.avatar
 
       public function checkSkillB() : void
       {
-         if(camilleWild || avatarData.id=="A_1033_6" || avatarData.id=="A_1227_6" && skillB && skillB.isModEffectSequence() && skillB.skillSetData.skills[0][2]=="lane_lowest_hp") return;
+         if(camilleWild || passiveEffect106()=="evelynn_poison" || passiveEffect106()=="snake_curse" && skillB && skillB.isModEffectSequence() && skillB.skillSetData.skills[0][2]=="lane_lowest_hp") return;
          if(skillB && GlobalData.skillBoo)
          {
             GlobalData.skillBoo = false;

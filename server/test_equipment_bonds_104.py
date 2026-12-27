@@ -15,6 +15,13 @@ class EquipmentBonds104Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Baseline component weights predate the six-star skill rewrite.
+        # Later skin bindings also need the six-star paths excluded by this fixture.
+        tuning = patch('output_tuning.apply_output_tuning', lambda document, **kwargs:document)
+        tuning.start()
+        cls.addClassCleanup(tuning.stop)
+        skins = patch('skin_reworks.apply_skin_reworks', lambda document:document)
+        skins.start()
+        cls.addClassCleanup(skins.stop)
         balance = patch('six_star_balance_105.apply_six_star_balance', lambda document:document)
         balance.start()
         cls.addClassCleanup(balance.stop)
@@ -153,12 +160,16 @@ class EquipmentBonds104Tests(unittest.TestCase):
             self.assertEqual(len(after['skill']),len(before['skill']))
 
     def test_component_weights_recover_whole_skill_budget_including_reworks(self):
+        from skill_bond_balance_106 import GAIN
         for rows in self.cfg['system_simple']['equipment_bonds_104'].values():
             for effect in rows:
                 if effect['kind']!='ordinary' or effect.get('passive_extra_105'):continue
-                for target in [effect,*effect['reworks'].values()]:
-                    achieved=target['benefit_share']*((1+target['strength'])**target['benefit_curve']-1)
-                    self.assertAlmostEqual(achieved,effect['power_budget'],places=9)
+                for target in [effect,*effect.get('reworks', {}).values()]:
+                    # The later 1.6 multiplier scales the operand and power
+                    # budget independently, after the original nonlinear split.
+                    strength = target['strength'] / GAIN
+                    achieved = target['benefit_share'] * ((1+strength)**target['benefit_curve']-1)
+                    self.assertAlmostEqual(achieved*GAIN, effect['power_budget'], places=9)
                     self.assertGreaterEqual(target['strength'],0)
 
     def test_all_existing_hero_bond_variants_have_reviewed_equipment_targets(self):

@@ -87,8 +87,7 @@ class HeroMechanicTermTests(unittest.TestCase):
         sources = {self.cfg['avatar'][aid]['pl'][SLOTS['C']]}
         sources.update(row['leader_skill'] for row in bonds.values() if 'leader_skill' in row)
         self.assertEqual(len(sources), 1)
-        self.assertTrue(any(row.get('skill') != self.cfg['avatar'][aid]['pl'][10]
-                            for row in bonds.values() if 'skill' in row))
+        self.assertFalse(any('skill' in row for row in bonds.values()))
         variants = {sid for source in sources for sid in equipment.get(source, {}).values()}
         self.assertTrue(variants)
         for sid in sources | variants:

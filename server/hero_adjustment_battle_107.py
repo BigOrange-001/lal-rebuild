@@ -1,4 +1,5 @@
 """Lane-locked skill sequences shared by base, bonded and equipped cards."""
+from skill_effects import passive_effect
 from six_star_followup_battle_105 import percent_debuff
 
 
@@ -161,7 +162,7 @@ def execute(b, owner, skill, kind):
 def poison_reaction(b, target):
     roster = b.a if b._team_number(target)==1 else b.b
     for owner in roster:
-        if (owner['aid']!='A_1033_6' or not owner.get('skillB') or owner['hp']<=0
+        if (passive_effect(owner) != 'evelynn_poison' or owner['hp']<=0
                 or owner['line']!=target['line'] or b.state(owner).get('poison_round')==b.round_index
                 or [step[0] for step in owner['skillB']['skills'][:5]] != ['purify','attrup','attrup','damage','poison']):
             continue

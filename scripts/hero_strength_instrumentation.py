@@ -27,19 +27,22 @@ class MeasuredBattle(SkillCompleteBattle):
     """Attribute health, shield and healing events to their originating hero."""
 
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+        # Some skills hit or summon before the first turn.
         self.statistics = {}
-        for side, roster in ((1, self.a), (2, self.b)):
-            for unit in roster:
-                token = unit['_owner_token']
-                self.statistics[(side, token)] = dict(damage=0, healing=0, taken=0)
+        super().__init__(*args, **kwargs)
+        for unit in self.a + self.b:
+            self._stat_key(unit)
 
     def _stat_key(self, unit):
         if not unit:
             return None
-        side = self._team_number(unit)
         token = unit.get('summon_owner_token') or unit.get('_owner_token')
-        return (side, token) if (side, token) in self.statistics else None
+        if token is None:
+            return None
+        key = (self._team_number(unit), token)
+        if key not in self.statistics:
+            self.statistics[key] = dict(damage=0, healing=0, taken=0)
+        return key
 
     def _study_statistics_event(self, source, target, damage, healing):
         actor, victim = self._stat_key(source), self._stat_key(target)

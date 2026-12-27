@@ -103,7 +103,7 @@ def apply_abyss_config(document, native_placeholders=None):
                          family(a) in skin_families and a[:-1]+'5' not in avatars)
     cfg.setdefault('system_simple', {})['roguelite_abyss'] = {
         'schema': 6, 'map_version': MAP_VERSION, 'level': 99, 'orange_panel_ratio':1.4,
-        'standalone_orange_panel_ratio':.7, 'skill_level': 5, 'pool_cap': 20,
+        'standalone_orange_panel_ratio':.7, 'bond_secondary_reference':10000, 'skill_level': 5, 'pool_cap': 20,
         'skin_stat_multiplier': .66, 'skin_skill_level': 3, 'skin_skill_level_max': 6,
         'eligible_ordinary_purple':eligible,
         'initial_purple': initial, 'skin_purple': paired, 'skin_orange_only': orange_only,
@@ -238,15 +238,21 @@ def standard_team(cfg, heroes, formation, team=1, scale=1):
     for unit in result:
         bonds = active_bonds(cfg, unit['aid'], aids)
         stats = {key:unit[key] for key in MAIN_STATS}
-        stats.update(hit=0,flee=0,crit=0,tough=0)
+        # This mode has no personal equipment. Scale the same percentages
+        # against a standardized wash value, granting only the earned delta.
+        secondary = ('hit', 'flee', 'crit', 'tough')
+        reference = rules(cfg)['bond_secondary_reference']
+        stats.update(dict.fromkeys(secondary, reference))
         apply_stats(stats, unit['aid'], bonds)
+        for key in secondary:
+            stats[key] -= reference
         skin_factor = rules(cfg).get('skin_stat_multiplier', 1) if is_skin(unit['aid'], cfg) else 1
         for key in MAIN_STATS:
             panel = max(1, int(stats[key]*skin_factor)) if skin_factor != 1 else stats[key]
             unit[key] = max(1, int(panel*scale))
         unit['hp_max'] = unit['hp']
         unit['new_4attrs'] = {key:int(stats[key]*skin_factor) if skin_factor != 1 else stats[key]
-                             for key in ('hit','flee','crit','tough')}
+                             for key in secondary}
         for field,sid in skill_ids(cfg, unit['aid'], bonds).items():
             if field != 'leader_skill' or unit['leader']:
                 unit[field] = _native_skill_snapshot(cfg, sid, unit['slv'] if field=='skill' else 1)

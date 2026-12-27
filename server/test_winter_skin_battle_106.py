@@ -125,6 +125,24 @@ class WinterSkinTests(unittest.TestCase):
                 self.assertGreater(shield.value,0)
             self.assertEqual(sum(u is bear for u in b.a),1)
 
+    def test_annie_firecrackers_and_pet_command_work_without_passive(self):
+        for rarity in (5, 6):
+            owner = base_unit(self.cfg, f'A_1221_{rarity}', 50, 10, leader=True)
+            foes = [base_unit(self.cfg, 'A_1001_2', 50, team=2) for _ in range(2)]
+            for unit in foes:
+                unit.update(hp=500000, hp_max=500000)
+            b = SkillCompleteBattle([owner], foes, config=self.cfg)
+            owner = b.a[0]
+            b.rng.get_random = lambda *args: 99
+            self.assertTrue(b._apply_native_skill(owner, b.b, 'leader_skill'))
+            bear = b.state(owner)['tibbers']
+            before = [u['hp'] for u in b.b]
+            self.assertTrue(b._apply_native_skill(owner, b.b, 'skill'))
+            self.assertTrue(all(u['hp'] < hp for u, hp in zip(b.b, before)))
+            self.assertIs(b.state(bear)['tibbers_command'], owner)
+            b._basic_attack(bear, bear['_ability_focus'])
+            self.assertNotIn('tibbers_command', b.state(bear))
+
     def test_white_opening_requires_ready_normal_and_a_cursed_enemy_in_lane(self):
         b=self.battle(1227)
         owner=b.a[0]

@@ -1,4 +1,5 @@
 """Battle mechanics shared by the December six-star skill definitions."""
+from skill_effects import passive_effect
 from copy import deepcopy
 
 # Setup information follows the victim. Ownership, current buffs and captain
@@ -95,7 +96,7 @@ def rescue(battle, owner):
 def after_damage(battle, source, target, lost, kind, ctx):
     if not source or battle._team_number(source) == battle._team_number(target):
         return
-    if lost and source.get('skillB') and source['aid'] == 'A_1203_6' and battle._buff(target, 'curse'):
+    if lost and passive_effect(source) == 'six_next_baron_p' and battle._buff(target, 'curse'):
         battle.state(source).setdefault('baron_entry_hp',source['hp_max'])
         steal = min(target['hp_max']-1, target['hp_max']//20)
         target['hp_max'] -= steal
@@ -103,8 +104,7 @@ def after_damage(battle, source, target, lost, kind, ctx):
         source['hp_max'] += steal
         if source['hp'] > 0:
             source['hp'] += steal
-    if kind in (1,2,3) and ctx and ctx['kind'] in ('basic','active') and target['hp'] > 0 and source.get('skillB') and (
-            source['aid'] == 'A_1132_6' or battle.state(source).get('zed_owner')):
+    if kind in (1,2,3) and ctx and ctx['kind'] in ('basic','active') and target['hp'] > 0 and passive_effect(source) == 'dec_zed_p':
         for key in ('poison', 'burn'):
             dot = battle._buff(source, key)
             if dot:

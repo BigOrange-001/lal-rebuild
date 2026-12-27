@@ -30,20 +30,15 @@ class SkinRevisionTests(unittest.TestCase):
   c=self.cfg;h=c['avatar']['A_1140_6'];self.assertEqual(h['name'],'艾克');self.assertIn('A_1140_6',c['system_simple']['skin_hero_ids'])
   for pool in ['advanced','vip']:
    cards=c['summon_calibration']['pools'][pool]['qualities']['orange']['cards'];self.assertEqual(sum(x['id']=='A_1140_6' for x in cards),1)
-  bonds=[x for x in c['system_simple']['bonds_104'] if 'A_1140' in x['families']];self.assertEqual(len(bonds),2)
- def test_purple_ekko_retains_legacy_kit_after_orange_rework(self):
+  bonds=[x for x in c['system_simple']['bonds_104'] if 'A_1140' in x['families']];self.assertEqual({b['id'] for b in bonds},{'b131','b132','varus_prism_107'})
+ def test_purple_ekko_shares_the_final_reworked_kit(self):
   c=self.cfg;purple=c['avatar']['A_1140_5'];orange=c['avatar']['A_1140_6']
   self.assertEqual(purple['name'],'艾克')
-  self.assertEqual(purple['skin_revision_v2_104'],1140)
   self.assertEqual(purple['skill_diff'],orange['skill_diff'])
-  self.assertTrue(purple['pl'][13])
-  self.assertNotEqual(purple['pl'][13], orange['pl'][13])
-  for slot in (10,11):
-   psid,osid=purple['pl'][slot],orange['pl'][slot]
-   self.assertNotEqual(psid,osid)
-   p,o=(_native_skill_snapshot(c,sid,10) for sid in (psid,osid))
-   self.assertEqual(p['skills'][0][1],f'skin2_1140_{slot-10}')
-   self.assertEqual(o['skills'][0][1],f'skin_rework_1140_{slot-10}')
+  for index,slot in enumerate((10,11,13)):
+   self.assertEqual(purple['pl'][slot],orange['pl'][slot])
+   skill=_native_skill_snapshot(c,purple['pl'][slot],10)
+   self.assertEqual(skill['skills'][0][1],f'skin_rework_1140_{index}')
  def test_purple_ekko_keeps_purple_panel_art_and_acquisition(self):
   document=json.loads((ROOT/'config/reconstruction/full-config.json').read_text('utf8'))
   c=document['cfg'];before=copy.deepcopy(c['avatar']['A_1140_5'])

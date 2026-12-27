@@ -40,7 +40,8 @@ class FighterTankATests(TestCase):
         state = battle.state(owner)
         with patch.object(battle, '_roll_attack', return_value=2):
             self.assertTrue(self.cast(battle, owner))
-            self.assertEqual(owner['_skill_cd'], 1)
+            # Three critical strikes reach the two-turn reduction cap.
+            self.assertEqual(owner['_skill_cd'], owner['skill']['pl'][1] - 2)
             self.assertGreater(owner['hp'], 50_000)
         battle._add_buff(owner, 'weak', 3, .2)
         battle._add_buff(owner, 'root', 3)

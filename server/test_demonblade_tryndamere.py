@@ -45,7 +45,9 @@ class DemonbladeTryndamereTests(unittest.TestCase):
     def test_configuration_panel_ranks_and_acquisition(self):
         c = self.cfg
         h = c['avatar'][AID]
-        self.assertEqual(h['pl'][:8], c['avatar']['A_1206_6']['pl'][:8])
+        self.assertIn(AID, c['panel_balance_106'])
+        for i in (0, 2, 4, 6):
+            self.assertAlmostEqual(h['pl'][i+1], h['pl'][i] / 24.5)
         self.assertEqual((h['res'], h['role'], h['hero_category_104'], h['tl'][2]), ('MOD_DEMONBLADE_6', '战士', 'skin', 1))
         self.assertEqual(h['pl'][9], 350)
         self.assertEqual(h['pl'][10:14], [NORMAL, CAPTAIN, h['pl'][12], PASSIVE])
@@ -62,24 +64,19 @@ class DemonbladeTryndamereTests(unittest.TestCase):
         apply_demonblade_tryndamere(fresh)
         self.assertEqual(fresh, c)
 
-    def test_five_star_keeps_rage_without_endless_rage_or_other_passive_bonuses(self):
+    def test_five_star_shares_rage_and_endless_rage_with_six_star(self):
         hero = self.cfg['avatar'][FIVE_STAR_AID]
         self.assertEqual(hero['res'], 'MOD_DEMONBLADE_5')
         self.assertEqual(hero['pl'][:8], self.cfg['avatar']['A_1206_5']['pl'][:8])
+        self.assertEqual(hero['pl'][13], PASSIVE)
         passive = self.cfg['skill'][hero['pl'][13]]
-        self.assertEqual([note[0] for note in passive['tipNotes105']], ['怒气'])
+        self.assertEqual([note[0] for note in passive['tipNotes105']], ['怒气', '无尽怒火'])
         b, owner, _, enemies = self.battle(aid=FIVE_STAR_AID)
         self.assertEqual(b.demon_rage(owner), 20)
-        self.assertEqual(b.demon_basic_ratio(owner), 1)
-        self.assertEqual(b._crit_damage_rate(owner), 1)
-        owner['hp'] //= 2
-        self.assertEqual(b._get_damage(owner), 100)
         self.assertTrue(self.cast(b, owner))
-        self.assertEqual(b.demon_rage(owner), 25)
-        self.assertAlmostEqual(b.demon_crit_bonus(owner), 10)
         b._injured(owner, 200000, 1, source=enemies[0])
-        self.assertLessEqual(owner['hp'], 0)
-        self.assertFalse(b.demon_fury(owner))
+        self.assertGreater(owner['hp'], 0)
+        self.assertTrue(b.demon_fury(owner))
 
     def test_bonds_equipment_and_rage_cap(self):
         from bonds_104 import active_bonds, apply_stats
@@ -92,7 +89,7 @@ class DemonbladeTryndamereTests(unittest.TestCase):
             rows = [row for row in active_bonds(self.cfg, aid, allies) if row['id'] == 'demonblade_brothers_105']
             stats = {'ap': 100, 'hp': 100}
             apply_stats(stats, aid, rows)
-            self.assertEqual(stats, {'ap': 120, 'hp': 120})
+            self.assertEqual(stats, {'ap': 120, 'hp': 120} if aid == 'A_1009_6' else {'ap': 140, 'hp': 100})
         b, o, _, en = self.battle(3)
         o['bonds_104'] = [r['id'] for r in active]
         o['equipment_bonds_104'] = ['E_1004_5', 'E_5001_5']

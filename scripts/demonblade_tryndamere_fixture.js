@@ -16,7 +16,7 @@ function skill(sid,rank=1){const row=data.skills[sid],actions=structuredClone(ro
 function make(team,pos,{demon=false,leader=false,line=0}={}){
  const u={team,otherTeam:3-team,line,pos,hp:100000,hpMax:100000,ap:100,isLeader:leader,
   avatarData:{id:demon?data.aid:'other'},buffs:{},abilityState:{},bars:[],feedback:[],
-  demonRage105:0,demonFury105:-1,demonFuryReady105:0,demonFuryUsed105:0,demonHurtGain105:0,demonAuraGain105:0,
+  camilleWild:false,demonRage105:0,demonFury105:-1,demonFuryReady105:0,demonFuryUsed105:0,demonHurtGain105:0,demonAuraGain105:0,
   demonDealt105:false,demonActed105:false,demonForceCrit105:false};
  Object.assign(u,methods);
  // Effects are visual only: record which ones each skill plays.
@@ -82,9 +82,9 @@ let cases=0;
  a.avatarData.id=data.fiveAid;a.skillB=skill(data.fivePassive);a.demonStart105();
  assert.equal(a.demonRage105,20);
  assert.equal(a.demonGain105(5),5);assert.equal(a.demonCritBonus105(),10);
- a.hp=50000;assert.equal(a.getDamage(),100);assert.equal(a.demonCritDamageRate105(),1);
+ a.hp=50000;assert.equal(a.getDamage(),140);assert.equal(a.demonCritDamageRate105(),1.3);
  a.injured(200000,1,null,1,en[0]);
- assert.ok(a.hp<=0);assert.equal(a.demonFuryActive105(),false);assert.deepEqual(a.feedback,[]);
+ assert.ok(a.hp>0);assert.equal(a.demonFuryActive105(),true);
  cases++;
 }
 {

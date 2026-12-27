@@ -63,14 +63,15 @@ class SkinReworkTests(TestCase):
                         self.assertTrue(self.cast(battle, owner))
                         self.assertTrue(self.cast(battle, owner, True))
 
-    def test_riven_and_caitlyn_bond_variants_and_equipment_preserve_new_kit(self):
+    def test_riven_and_caitlyn_stat_bonds_and_equipment_preserve_new_kit(self):
         cases = [(1210, 'b083', 'E_1003_6', 5), (1211, 'b088', 'E_5016_6', 4)]
         for number, bond, item, component in cases:
             with self.subTest(number=number):
                 aid = f'A_{number}_6'
                 binding = skill_ids(self.cfg, aid, [{'id': bond}])
-                sid = binding['skill']
-                self.assertTrue(self.cfg['skill'][sid]['skinReworkBond'])
+                self.assertEqual(binding, {})
+                sid = self.cfg['avatar'][aid]['pl'][10]
+                self.assertNotIn('skinReworkBond', self.cfg['skill'][sid])
                 equipped = skill_id(self.cfg, aid, sid, equipped_bonds(self.cfg, aid, [item]))
                 self.assertNotEqual(sid, equipped)
                 row = self.cfg['skill'][equipped]

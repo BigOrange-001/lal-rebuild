@@ -13,8 +13,8 @@ const methods={};
 /*METHODS*/
 function unit(family=0,team=1,pos=1500,quality=6){
  const aid=`A_${family}_${quality}`,def=data.avatar[aid];GlobalData.$mConfig_avatar[aid]={skin_revision_v2_104:def ? def.family : 0};
- let u=Object.assign({skin2:{},abilityState:{},avatarData:{id:aid},abilityIndex:++serial,hp:100000,hpMax:100000,ap:1000,team,otherTeam:3-team,pos,line:0,range:300,buffs:{},manualOwnerActionSerial:1,isManualSummonUnit:false},methods);
- u.getDamage=()=>u.ap;u.getType=()=>u.isManualSummonUnit?2:1;
+ let u=Object.assign({skillB:null,skin2:{},abilityState:{},avatarData:{id:aid},abilityIndex:++serial,hp:100000,hpMax:100000,ap:1000,team,otherTeam:3-team,pos,line:0,range:300,buffs:{},manualOwnerActionSerial:1,isManualSummonUnit:false},methods);
+ u.decemberFx106=()=>{};u.getDamage=()=>u.ap;u.getType=()=>u.isManualSummonUnit?2:1;
  u.getHpMax=()=>u.hpMax;u.heroSkillOutputRate104=()=>.8;
  u.beginAbilityAttack=beginAbilityAttack;u.endAbilityAttack=endAbilityAttack;u.currentAbilityAttack=currentAbilityAttack;
  u.abilityFeedback=()=>{};u.abilityControl=(v,k,d,value=0)=>{if(v&&v.hp>0)v.addBuff(k,d,value)};
@@ -58,7 +58,7 @@ function unit(family=0,team=1,pos=1500,quality=6){
  u.ftCastInterrupted106=()=>false;
  u.abilityDash=target=>{u.pos=target.pos+100};u.abilityPull=(target,center)=>{target.pos=center.pos-100};
  u.abilitySummon=(aid,count,ratio,turns,key)=>{let pets=[];for(let i=0;i<count;i++){let p=unit(0,team,u.pos-125);p.ap=u.ap*ratio;p.hpMax=p.hp=u.hpMax*ratio;p.isManualSummonUnit=true;p.statisticsOwner104=u;pets.push(p)}u.abilityState['summons_'+key]=pets;};
- if(def){[u.skill0,u.skill1,u.skillB]=def.skills.map(s=>({skills:structuredClone(s.skills),skillSetData:{id:s.skid,cooldown:s.pl[1]}}));}
+ if(def){[u.skill0,u.skill1,u.skillB]=def.skills.map(s=>({getNativeSetting:(k,fallback)=>data.skill[s.skid]?.[k]??fallback,skills:structuredClone(s.skills),skillSetData:{id:s.skid,cooldown:s.pl[1]}}));}
  u.skin2Initialize();roster.push(u);return u;
 }
 function fresh(f,quality=6){roster=[];contexts=[];skin2Depth=0;skin2AnnieChainDepth=0;skin2AnnieChain=[];GameMap.currentMap.winner=0;GameMap.currentMap.winnerList=[0,0,0];let a=unit(f,1,1500,quality),b=unit(0,2,1400),c=unit(0,2,1300),ally=unit(0,1,1600);return {a,b,c,ally}}
@@ -135,7 +135,7 @@ for(const finished of [0,1,2]){
  assert.equal(a.line,finished?1:0,'rewind must not enter a completed lane');
  assert.equal(a.pos,finished?1500:777,'completed recording keeps current position');
  assert.equal(a.hp,50000+Math.trunc(20000*a.s2Value(a.skill1,'rewind')),'recorded loss still heals');
- assert(!a.buffs.curse&&!a.skin2.cold,'rewind still cleanses');
+ assert(!a.buffs.curse&&a.skin2.cold,'rewind removes generic debuffs and preserves independent marks');
  assert(a.skin2.phase,'rewind still grants phase');
  if(finished)assert(b.hp<oldHp&&c.hp<100000,'captain damage resolves in the current lane');
  cases++;
@@ -178,7 +178,7 @@ for(let quality of [5,6]){
  let {a,b,ally}=fresh(1201);ally.hp=20000;a.skin2Event('turn_end',a,a,0,0);beginAbilityAttack(b,'active');b.s2Hit(ally,10);endAbilityAttack();assert(a.hp<100000);assert(ally.hp>10000,'guard reduces incoming loss');assert(a.skin2.guardUsed);cases++;
 }
 {
- let {a,b,c}=fresh(1216);c.line=2;cast(a,0);cast(a,1);assert.equal(c.hp,100000,'lane effects cannot hit another lane');a.s2Mark(b,'cold',2);b.removeAllDebuff();assert(!a.s2LiveMark(b,'cold'));cases++;
+ let {a,b,c}=fresh(1216);c.line=2;cast(a,0);cast(a,1);assert.equal(c.hp,100000,'lane effects cannot hit another lane');a.s2Mark(b,'cold',2);b.removeAllDebuff();assert(a.s2LiveMark(b,'cold'));cases++;
 }
 {
  let {a,b}=fresh(1203);cast(a,0);for(let i=0;i<15;i++){turn(a);cast(a,0)}assert.equal(a.skin2.growth,10);assert.equal(a.hpMax,150000);assert.equal(a.ap,1400);cases++;
@@ -218,7 +218,7 @@ for(let quality of [5,6]){
 {
  let {a,b}=fresh(1206);a.addBuff('curse',2);a.s2Mark(a,'cold',2);cast(a,1);
  assert(!a.buffs.curse,'captain cleanses debuffs before applying buffs');
- assert(!a.skin2.cold,'captain also cleanses authored debuff marks');
+ assert(a.skin2.cold,'captain preserves independent marks');
  assert.equal(a.buffs.strong.value,.4);assert.equal(a.buffs.fleeup.value,8000);cases++;
 }
 {

@@ -258,12 +258,13 @@ def build_static_config(path):
  apply_native_fx_wiring(document)
  from aoxing_chain_106 import apply_aoxing_chain_106
  apply_aoxing_chain_106(document)
- from hero_passive_quality_105 import restrict_low_star_passives
- restrict_low_star_passives(document)
+ from hero_active_quality_106 import load_skill_bindings, remove_legacy_passive_slots
+ bindings = load_skill_bindings()
+ remove_legacy_passive_slots(document["cfg"], bindings["removedPassiveSlots"])
  # After every text overlay: purify and curse are layered, not timed.
  from purify_curse_text_106 import apply_purify_curse_text
  apply_purify_curse_text(document)
- from copy_polish_104 import apply_ui_terminology
+ from copy_polish_104 import apply_ui_terminology, polish_sections
  apply_ui_terminology(document)
  from daily_exchange_105 import apply_summon_exchange_copy
  apply_summon_exchange_copy(document['cfg'])
@@ -274,11 +275,14 @@ def build_static_config(path):
  apply_hero_adjustments(document)
  from output_tuning import apply_output_tuning
  apply_output_tuning(document)
- from hero_active_quality_106 import synchronize_five_star_kits
- synchronize_five_star_kits(document)
  from skin_reworks import apply_skin_reworks
  apply_skin_reworks(document)
  apply_output_tuning(document, reworked=True)
+ from hero_active_quality_106 import bind_skill_effects, synchronize_hero_kits
+ bind_skill_effects(document["cfg"], bindings["nativeEffects"])
+ synchronize_hero_kits(document)
+ # The late skin and equipment passes also write player-facing bond descriptions.
+ polish_sections(document['cfg']['system_simple'], ('bonds_104', 'equipment_bonds_104'))
  from panel_balance_106 import apply_action_types
  apply_action_types(document["cfg"])
  return document

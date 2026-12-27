@@ -454,7 +454,10 @@ package com.meng52.game.module.skill
          if(row && row.tipNotes105 is Array)
             for each(var own:Array in row.tipNotes105)
             {
-               var note:String = tipPlain105(String(own[0]) + "：" + String(own[1]));
+               var revised:Object = avatar && avatar.battleForm ? avatar.battleForm.termNotes : null;
+               var detail:String = revised && revised.hasOwnProperty(own[0]) ? String(revised[own[0]]) : String(own[1]);
+               if(!detail) continue;
+               var note:String = tipPlain105(String(own[0]) + "：" + detail);
                notes.push("[" + note + "]");
                scanned += note;
             }

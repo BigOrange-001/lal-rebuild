@@ -16,6 +16,34 @@ BASE_DESCRIPTION = '生命、攻击力、物防、法防、命中、闪避、暴
 MEDIA = Path(__file__).resolve().parents[1] / 'config/reconstruction/roster-form-media'
 
 
+# Tooltips for a companion skill can also describe the altered mechanic.
+# Empty values suppress a retired term without changing another card's glossary.
+FORM_NOTES = {
+    'A_1120_6': ({'登神长阶': ''}, {'登神长阶': ''}),
+    'A_1094_6': ({'风暴之眼': '为本路最高攻友军施加护盾。'},
+                 {'风暴之眼': '护盾存在期间提高60%攻击力和80%移速。'}),
+    'A_1108_6': ({'坚定风采': ''}, {}),
+    'A_1144_6': ({}, {'魂契': '契约友军普攻赛娜射程内的目标时，赛娜追加普攻，双方各恢复追击实际伤害150%的生命。'}),
+    'A_1808_6': ({}, {'彻底上市': '心之钢满4层后解锁，免疫控制，重击将目标打飞。'}),
+    'A_1809_6': ({}, {'创伤': '持续3回合，再次受到雷霆扑咬时刷新。'}),
+    'A_1101_6': ({'怒气': '开战获得50点，普攻或受到直接伤害时获得10点，上限100点。'}, {}),
+    'A_1206_6': ({'心印': '穿心连射命中叠2枚，普攻与追猎命中各叠1枚，满3枚引爆。'}, {}),
+    'A_1219_6': ({'旋风': '普通斩钢积满2层，下次斩钢消耗2层并击飞。'}, {}),
+    'A_1222_6': tuple({'超限形态': '叠满5层超能充能时永久开启，净化并获得1次神佑，普攻追射'+rate+'攻击力的真实伤害。'}
+                      for rate in ('220%', '56.67%')),
+    'A_1054_6': ({}, {'巨龙真身': '怒气达到150点时永久化龙。'}),
+    'A_1027_6': ({'超凡邪力': '每层永久提高180暴击，无叠加上限。'},
+                 {'超凡邪力': '每层永久提高30%攻击力与500暴击，无叠加上限。'}),
+    'A_1040_6': ({'疗愈': ''}, {}),
+    'A_1049_6': ({'霜冻': '自身普攻叠2层，极寒突袭叠4层，满4层消耗并眩晕1回合。'},
+                 {'霜冻': '自身与本路友军普攻叠2层，满4层消耗并眩晕2回合。'}),
+    'A_1068_6': ({'炽热之焰': '每层附带40%攻击力的灼伤，满3层引爆目标25%最大生命的魔法伤害，至多为自身攻击力的800%。'}, {}),
+    'A_1099_6': ({'死亡毒液': '上限6层，每层每回合造成85%攻击力的毒伤。'},
+                 {'死亡毒液': '上限6层，每层降低5%物防。'}),
+    'A_1114_6': ({}, {'电荷': '施放连锁闪电获得1层，已有2层时再施放便开始引导。'}),
+}
+
+
 def install_icons(cfg):
     manifest = json.loads((MEDIA / 'manifest.json').read_text('utf-8'))
     for hero in cfg['avatar'].values():
@@ -153,7 +181,10 @@ def roster_forms(cfg, groups):
         rows[0]['stats'] = dict.fromkeys(PANEL_STATS, .10)
         register_forms(hero, rows)
         groups[group](cfg, hero, rows)
-        for form in rows[1:]:
+        for i, form in enumerate(rows[1:]):
+            notes = FORM_NOTES.get(aid, ({}, {}))[i]
+            if notes:
+                form['termNotes'] = notes
             _equipment_forms(cfg, hero, form)
     for hero in cfg['avatar'].values():
         for form in hero.get('battleForms', [])[1:]:

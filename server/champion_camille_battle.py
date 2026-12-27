@@ -76,6 +76,10 @@ def execute(battle, owner, ability, action):
 
     trophy_aid, p_atk, p_hp, t_atk, t_hp, radius, extra, stun, lifetime = action[4:13]
     heroes = [unit for unit in foes if battle._get_type(unit) == 1 and not battle._buff(unit, 'summon')]
+    if owner.get('battle_form') == 'spec2':
+        heroes = [h for h in heroes if h['line'] == owner['line']]
+        if not heroes:
+            return False
     target = max(heroes or foes, key=battle._get_damage)
     original_pos = owner['pos']
     trophy_life = int(mechanic_value(battle._config, owner, 'camille_trophy_lifetime', lifetime))
@@ -103,8 +107,13 @@ def execute(battle, owner, ability, action):
     battle.control(owner, target, 'stun', stun)
     nearby = sorted((unit for unit in lane if unit is not target and abs(unit['pos'] - target['pos']) <= radius),
                     key=lambda unit: abs(unit['pos'] - target['pos']))
-    targets = [target, *nearby[:extra]]
+    targets = [target] if owner.get("battle_form") == "spec1" else [target, *nearby[:extra]]
     for kind, attack_ratio, health_ratio in ((1, p_atk, p_hp), (3, t_atk, t_hp)):
+        if kind == 3 and owner.get('battle_form') == 'spec2':
+            for ally in owner['_team']:
+                if owner['hp'] > 0 and ally['hp'] > 0 and ally['line'] == owner['line']:
+                    battle.ranged_shield(owner, ally, owner['hp_max'] * action[13])
+            break
         for victim in targets:
             if owner['hp'] > 0 and victim['hp'] > 0:
                 if attack_ratio > 0:

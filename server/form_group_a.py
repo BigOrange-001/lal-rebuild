@@ -80,3 +80,29 @@ def configure(cfg, hero, forms):
         row = edit(2, values={6: .35})
         row['formInfo'] += '为全场生命比例最低的两名友方各提供施法者最大生命{rank:0:6}的护盾，持续2回合。'
         edit(2, 13, replace=[(follow, '')])
+    elif family == 1808:
+        edit(1, values={4: 0}, replace=[('回复自身{rank:0:4}最大生命；本路每有1名存活敌人，回复量提高20%（最多计5名）。', '')])
+        edit(1, 13, fixed={10: .30}, replace=[('11.2%', '30%')])
+        edit(2, values={4: .3})
+        edit(2, 13, fixed={7: 0, 8: 0, 13: .05}, replace=[
+            ('7%最大生命转为攻击力，彻底上市后提至9.8%。', ''), ('10%当前生命', '5%当前生命')])
+    elif family == 1809:
+        edit(1, values={10: 4, 11: 1.5, 12: .35}, fixed={5: .25, 6: 1.5},
+             replace=[('10%（最高60%）', '25%（最高150%）'), ('同时触发闪电链并叠加', '叠加')])
+        edit(2, replace=[('命中已带创伤的目标时，额外造成{rank:0:10}攻击力＋{rank:0:11}双抗之和＋{rank:0:12}目标最大生命物理伤害（双抗与生命部分不暴击）并刷新创伤。', '')])
+        edit(2, 13, fixed={14: 1, 15: 1}, replace=[('40%', '100%')])
+    elif family == 1805:
+        edit(1, values={7: 6.5, 8: .35}, replace=[('对其和落点300范围内同路最多3名敌人，各', '仅对其')])
+        edit(2, values={13: .35}, replace=[('全场攻击力最高', '本路攻击力最高'),
+             ('再造成{rank:0:7}攻击力＋{rank:0:8}目标最大生命的真实伤害', '再为本路所有友军提供卡密尔最大生命{rank:0:13}的护盾，持续2回合')])
+    elif family == 1810:
+        row = edit(1, values={4: 5, 15: .30})
+        row['formInfo'] = row['formInfo'].split('滑回')[0].replace('{rank:0:4}攻击魔伤', '{rank:0:4}攻击加{rank:0:15}自身最大生命的魔法伤害')
+        edit(2, info='飞向本路生命比例最低的队友，使自身和该队友受到的直接伤害降低60%，持续1回合。')
+    elif family == 1225:
+        for spec, damage, tick, replacement in [
+            (1, 0, .45, '对累计输出最高的存活敌方英雄施加可叠加的中毒、灼烧，持续3回合，每回合各造成记录量45%的真实伤害。'),
+            (2, 1, 0, '对累计输出最高的两名存活敌方英雄各造成记录量100%的真实伤害，施加50%虚弱1回合。'),
+        ]:
+            row = edit(spec, 13, fixed={7: damage, 8: 0, 10: tick})
+            row['formInfo'] = row['formInfo'].split('对累计输出')[0] + replacement + '穿戴小丑面具时，护盾提高至30%最大生命。'

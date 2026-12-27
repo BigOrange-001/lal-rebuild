@@ -14,7 +14,7 @@ def passive_kind(unit):
 
 class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtendedBattle, SixStarReactionBattle, SixStarNextBattle):
     def six_star_row(self, skill):
-        return self._config.get('skill', {}).get((skill or {}).get('skid'), {})
+        return self.skill_definition(skill)
 
     def six_star_lane(self, owner, reach=3000, *, front=False, forward=False):
         return self.candidates(owner, 3-self._team_number(owner), owner['line'], owner['pos'], reach, -1,

@@ -5,7 +5,55 @@ exactly once, after equipment and relics. Named mechanics are read from the
 current rules by both simulators, never from a submitted formation.
 """
 
+import copy
+import json
+from pathlib import Path
+
 PANEL_STATS = ('hp', 'ap', 'de_ph', 'de_ma', 'hit', 'flee', 'crit', 'tough')
+STONE_COST = (50, 50, 50, 50, 50)
+BASE_DESCRIPTION = '生命、攻击力、物防、法防、命中、闪避、暴击和韧性各独立提高10%。'
+
+
+def form_skill(cfg, hero, form, slot):
+    """Edit a private definition, not the global skill or a sibling's row."""
+    if slot not in (10, 11, 13):
+        raise ValueError('Not a hero skill slot')
+    sid = hero['pl'][slot]
+    overrides = form.setdefault('skillOverrides', {})
+    if sid not in overrides:
+        overrides[sid] = copy.deepcopy(cfg['skill'][sid])
+    return overrides[sid]
+
+
+def roster_forms(cfg, groups):
+    """Called after all skill, rank and bond overlays, with the shipped roster."""
+    cards = json.loads(Path(__file__).with_name('roster_forms.json').read_text('utf-8'))
+    for aid, (group, name, balanced, first, second) in cards.items():
+        hero = cfg['avatar'][aid]
+        if hero['id'] != aid or hero.get('battleForms'):
+            raise ValueError(f'Invalid or duplicate battle form hero: {aid} {name}')
+        terms = [cfg['skill'][sid]['name'] for sid in hero['pl'][10:14]
+                 if isinstance(sid, str) and sid in cfg['skill']]
+        rows = []
+        for i, (title, body) in enumerate(((balanced, BASE_DESCRIPTION), first, second)):
+            rows.append(dict(id=('balanced', 'spec1', 'spec2')[i], name=title,
+                             icon=f'MOD_FORM_{aid}_{i}', description=body,
+                             terms=[word for word in terms if word in body]))
+        rows[0]['stats'] = dict.fromkeys(PANEL_STATS, .10)
+        register_forms(hero, rows)
+        if group in groups:
+            groups[group](cfg, hero, rows)
+    for hero in cfg['avatar'].values():
+        for form in hero.get('battleForms', [])[1:]:
+            form['stoneCost'] = list(STONE_COST)
+
+
+def form_snapshot(config, form, sid, level=1):
+    from native_skill_snapshot import _native_skill_snapshot
+    row = (form or {}).get('skillOverrides', {}).get(sid)
+    if row:
+        return _native_skill_snapshot({'skill': {sid: row}}, sid, level)
+    return _native_skill_snapshot(config, sid, level)
 
 
 def register_forms(hero, forms):

@@ -66,6 +66,74 @@ class BattleFormsTest(unittest.TestCase):
             textures.add(row['sha256'])
         self.assertEqual(len(textures), len(forms))
 
+    def test_native_roster_icons_are_complete_and_do_not_overlap(self):
+        from mod_packages import validate_media
+        from orange_ascension_104 import builtin_asset
+        from battle_forms import MEDIA
+        import json
+
+        sheets = {a['alias']: a for a in self.cfg['mod_runtime']['assets']
+                  if a.get('packageId') == 'builtin.roster-forms'}
+        frames = json.loads((MEDIA / 'manifest.json').read_text('utf8'))['frames']
+        self.assertEqual(len(sheets), 6)
+        self.assertEqual(len(frames), 411)
+        locations = set()
+        for row in sheets.values():
+            data, mime = builtin_asset(self.cfg, row['contentDigest'], row['path'])
+            self.assertEqual(mime, 'image/png')
+            self.assertEqual(len(data), row['bytes'])
+            image = validate_media(data, row['path'])
+            self.assertEqual((image['width'], image['height']), (row['width'], row['height']))
+        for aid, template in self.cfg['avatar'].items():
+            if aid == AID:
+                continue
+            for index, form in enumerate(template.get('battleForms', [])):
+                icon = f'MOD_FORM_{aid}_{index}'
+                self.assertEqual(form['icon'], icon)
+                self.assertEqual(form['iconSheet'], frames[icon])
+                alias, x, y, w, h = frames[icon]
+                self.assertEqual((w, h, x % 112, y % 112), (110, 110, 1, 1))
+                self.assertTrue(x+w < sheets[alias]['width'] and y+h < sheets[alias]['height'])
+                self.assertNotIn((alias, x, y), locations)
+                locations.add((alias, x, y))
+        self.assertEqual(len(locations), 411)
+
+    def test_every_specialization_has_private_skills_including_equipment(self):
+        from battle_forms import form_snapshot
+        for aid, hero in self.cfg['avatar'].items():
+            if not hero.get('battleForms') or aid == AID:
+                continue
+            variants = self.cfg['system_simple']['equipment_skill_variants_104'].get(aid, {})
+            for form in hero['battleForms'][1:]:
+                with self.subTest(hero=aid, form=form['id']):
+                    rows = form.get('skillOverrides', {})
+                    for source in (hero['pl'][10], hero['pl'][11], hero['pl'][13]):
+                        if source in rows:
+                            self.assertTrue(set(variants.get(source, {}).values()) <= rows.keys())
+                    for sid, row in rows.items():
+                        self.assertIsNot(row, self.cfg['skill'][sid])
+                        self.assertEqual(sid, row['id'])
+                        for level in (1, 10):
+                            spell = form_snapshot(self.cfg, form, sid, level)
+                            self.assertEqual(spell['skid'], sid)
+                            self.assertEqual(spell['pl'][:3], row['pl'][:3])
+                            self.assertIsInstance(spell['skills'], list)
+
+    def test_mirrored_hero_definitions_remain_separate(self):
+        for aid, hero in self.cfg['avatar'].items():
+            if not hero.get('battleForms'):
+                continue
+            forms = hero['battleForms']
+            units = [base_unit(self.cfg, aid, 99, 10, 0, .4, True, i+1, overrides={'battle_form': f['id']})
+                     for i, f in enumerate(forms[1:])]
+            b = SkillCompleteBattle(units[:1], units[1:], config=self.cfg)
+            for unit, form in zip((b.a[0], b.b[0]), forms[1:]):
+                for field in ('skill', 'leader_skill', 'skillB'):
+                    if unit.get(field):
+                        sid = unit[field]['skid']
+                        row = form.get('skillOverrides', {}).get(sid, self.cfg['skill'][sid])
+                        self.assertIs(b.skill_definition(unit[field]), row, (aid, field, form['id']))
+
     def test_persistence_receipt_and_player_projection(self):
         db = sqlite3.connect(':memory:', check_same_thread=False)
         self.addCleanup(db.close)

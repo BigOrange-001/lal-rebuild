@@ -166,6 +166,7 @@ def install(cfg):
 
 def roster_forms(cfg, groups):
     """Called after all skill, rank and bond overlays, with the shipped roster."""
+    from yone_bonds_105 import compose_form_variants
     cards = json.loads(Path(__file__).with_name('roster_forms.json').read_text('utf-8'))
     for aid, (group, name, balanced, first, second) in cards.items():
         hero = cfg['avatar'][aid]
@@ -186,6 +187,7 @@ def roster_forms(cfg, groups):
             if notes:
                 form['termNotes'] = notes
             _equipment_forms(cfg, hero, form)
+            compose_form_variants(cfg, hero, form)
     for hero in cfg['avatar'].values():
         for form in hero.get('battleForms', [])[1:]:
             form['stoneCost'] = list(STONE_COST)

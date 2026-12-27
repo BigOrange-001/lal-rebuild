@@ -124,6 +124,47 @@ class GuardianFormTest(unittest.TestCase):
                 self.assertFalse(enemy.get('_buffs'))
                 self.assertFalse(enemy.get('_manual_dots'))
 
+    def test_passive_cooldown_extra_tick_requires_yasuo_critical(self):
+        for hero, spec, ticks in [(1001, 2, 0), (1119, 1, 1), (1119, 2, 2)]:
+            battle, owner = self.battle(hero, spec)
+            owner['_skill_cd_b'] = 5
+            for event in ('turn_end', 'hit', 'damage_taken'):
+                battle._emit_mod_event(owner, event, owner, battle.b[0])
+                self.assertEqual(owner['_skill_cd_b'], 5, (hero, event))
+            battle._emit_mod_event(owner, 'crit', owner, battle.b[0])
+            self.assertEqual(owner['_skill_cd_b'], 5 - ticks, hero)
+
+    def test_annie_protection_includes_statuses_until_recipient_turn(self):
+        battle, annie = self.battle(1221, 1)
+        ally = battle.a[-1]
+        battle._add_buff(annie, 'weak', 1, 1, source=battle.b[0])
+        state = battle.state(ally)
+        self.assertEqual(state['annie_until'], state['serial'] + 1)
+        for key in ('ranged_polymorph', 'ranged_blind', 'skin_rework_blind', 'ranged_disarm'):
+            self.assertFalse(battle.ranged_state(ally, key, 1, debuff=True), key)
+            self.assertNotIn(key, state)
+        self.assertTrue(battle.ranged_state(ally, 'ranged_eye', 1))
+        state['serial'] += 1
+        self.assertTrue(battle.ranged_state(ally, 'ranged_polymorph', 1, debuff=True))
+
+    def test_poppy_guard_needs_no_enemy_in_range(self):
+        for spec in (1, 2):
+            battle, poppy = self.battle(1108, spec)
+            poppy['pos'] = 500
+            for enemy in battle.b:
+                enemy['pos'] = 2500
+            ally = battle.a[2]
+            poppy['_skill_cd'] = -1
+            cast = battle._use_skill_slot(poppy, battle.b, 'skill', '_skill_cd')
+            self.assertEqual(bool(cast), spec == 2)
+            for unit in battle.a:
+                shield = unit.get('_buffs', {}).get('shield')
+                if spec == 2 and (unit is poppy or unit is ally):
+                    self.assertEqual((shield.value, shield.round), (60000, 2))
+                else:
+                    self.assertIsNone(shield)
+            self.assertEqual(poppy['pos'], 500)
+
     def test_single_target_stun_and_repel_lock(self):
         for aid, duration in [(1221, 1), (1013, 2)]:
             battle, captain = self.battle(aid, 2 if aid == 1221 else 1)

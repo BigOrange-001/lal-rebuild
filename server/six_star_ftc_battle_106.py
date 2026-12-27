@@ -43,6 +43,11 @@ class SixStarFtcBattle:
         if self.state(owner).get('ftc_zac_clump'):
             return False
         action = skill['skills'][0]
+        if kind == 'six_ftc_poppy_n' and owner.get('battle_form') == 'spec2':
+            ally = self.ranged_high([u for u in self.ranged_allies(owner) if u is not owner and self.hero(u)])
+            self.ranged_shield(owner, owner, owner['hp_max']*action[4])
+            if ally: self.ranged_shield(owner, ally, owner['hp_max']*action[4])
+            return True
         foes = self.six_star_lane(owner, abs(skill['pl'][2]), front=True)
         if not foes:
             return False
@@ -251,11 +256,6 @@ class SixStarFtcBattle:
                                                 defense_base=defense)
 
     def _ftc_poppy_charge(self, owner, target, action):
-        if owner.get('battle_form') == 'spec2':
-            ally = self.ranged_high([u for u in self.ranged_allies(owner) if u is not owner and self.hero(u)])
-            self.ranged_shield(owner, owner, owner['hp_max']*action[4])
-            if ally: self.ranged_shield(owner, ally, owner['hp_max']*action[4])
-            return True
         if not self.dash(owner, target):
             return False
         if self.six_ftc_hit_target(owner, target, action[4], 1) and target['hp'] > 0:

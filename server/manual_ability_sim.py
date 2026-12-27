@@ -1036,7 +1036,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 self.six_batch_vayne_event(owner, event, target)
             if event == 'crit' and self.six_batch_passive(owner, 'yasuo'):
                 self._tick_slot_cd(owner, '_skill_cd_b')
-            if owner.get('battle_form')=='spec2': self._tick_slot_cd(owner, '_skill_cd_b')
+                if owner.get('battle_form') == 'spec2':
+                    self._tick_slot_cd(owner, '_skill_cd_b')
             if event == 'kill':self.six_star_extend_yi(owner)
             self.six_next_event(owner,event,target)
             self.six_star_event(owner,event,target,amount,overheal)
@@ -1488,7 +1489,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return secondary(self, unit, super()._get_tough(unit) + winter.aura(self, unit, 'tough'))
 
     def _status_immune(self, target):
-        return self.state(target).get('fiddle_ghost') or super()._status_immune(target)
+        state = self.state(target)
+        return (state.get('fiddle_ghost') or state.get('annie_until', 0) > state['serial']
+                or super()._status_immune(target))
 
     @contextmanager
     def manual_skill_context(self, attacker, skill):

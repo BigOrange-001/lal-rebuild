@@ -134,6 +134,47 @@ class BattleFormsTest(unittest.TestCase):
                         row = form.get('skillOverrides', {}).get(sid, self.cfg['skill'][sid])
                         self.assertIs(b.skill_definition(unit[field]), row, (aid, field, form['id']))
 
+    def test_form_skills_compose_lineup_and_equipment_bonuses(self):
+        from battle_forms import form_snapshot
+        from gameplay_roster import GameplayRosterEquipment
+        roster = GameplayRosterEquipment(None, self.config)
+        ids = ['A_1022_6|1', 'A_1811_6|2']
+        profile = dict(avatars={i: dict(aid=i, lv=99, slv=10, battle_form='spec1',
+                                        unlocked_forms=['spec1', 'spec2']) for i in ids},
+                       team=[ids + [None]*4], attrs={'team_num': 0, 'dn': {}},
+                       my_equips={'orb': dict(eid='E_1002_5', lv=1)}, as_equips=[[] for _ in range(6)])
+        for gear, multiplier in [([], 1), (['orb'], 1.48)]:
+            profile['as_equips'][0] = gear
+            spell = roster.battle_attributes(profile, ids[0])['skill']
+            self.assertEqual([a[0] for a in spell['skills']], ['damage', 'true_damage'])
+            self.assertAlmostEqual(spell['skills'][1][1], 3.3 * 1.1 * multiplier)
+        profile['avatars'][ids[0]]['battle_form'] = 'spec2'
+        spell = roster.battle_attributes(profile, ids[0])['skill']
+        self.assertEqual([a[0] for a in spell['skills']], ['damage', 'heal_damage_sum', 'purify'])
+        self.assertAlmostEqual(spell['skills'][0][1], 2.5 * 1.1)
+        self.assertAlmostEqual(spell['skills'][1][1], .9)
+
+        simple = self.cfg['system_simple']
+        for aid, variants in simple['bond_skill_variants_104'].items():
+            hero = self.cfg['avatar'][aid]
+            equipment = simple['equipment_skill_variants_104'].get(aid, {})
+            for form in hero.get('battleForms', [])[1:]:
+                overrides = form.get('skillOverrides', {})
+                for binds in variants.values():
+                    for slot, field in ((10, 'skill'), (11, 'leader_skill'), (13, 'skillB')):
+                        if field not in binds or hero['pl'][slot] not in overrides:
+                            continue
+                        sid = binds[field]
+                        for variant in (sid, *equipment.get(sid, {}).values()):
+                            self.assertIn(variant, overrides, (aid, form['id'], variant))
+                            self.assertEqual(form_snapshot(self.cfg, form, variant, 10)['skid'], variant)
+        yone = self.cfg['avatar']['A_1811_6']
+        sid = simple['bond_skill_variants_104'][yone['id']]['yone_soul_105|yone_wind_105']['skill']
+        for form in yone['battleForms'][1:]:
+            actions = form_snapshot(self.cfg, form, sid, 10)['skills']
+            self.assertEqual([a[0] for a in actions[1:4]], ['true_damage', 'damage', 'true_damage'])
+            self.assertIn('真实伤害', form['skillOverrides'][sid]['formInfo'])
+
     def test_persistence_receipt_and_player_projection(self):
         db = sqlite3.connect(':memory:', check_same_thread=False)
         self.addCleanup(db.close)

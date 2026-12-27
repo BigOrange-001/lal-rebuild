@@ -5119,9 +5119,15 @@ package com.meng52.game.module.avatar
          return abilityCandidates(otherTeam,center.line,center.pos,skillAreaRadius(radius),-1,false,"nearest",excluded,forward);
       }
 
+      private function ftcPoppyGuard106(kind:String) : Boolean
+      {
+         return kind=="six_ftc_poppy_n" && hasSpecialization(2);
+      }
+
       private function ftcCanCast106(kind:String, distance:int) : Boolean
       {
-         return hp>0 && !abilityState.ftcZacClump && kind.slice(-2)!="_p" && ftcLane106(distance).length>0;
+         return hp>0 && !abilityState.ftcZacClump && kind.slice(-2)!="_p" &&
+            (ftcPoppyGuard106(kind) || ftcLane106(distance).length>0);
       }
 
       private function ftcStrike106(target:Avatar, ratio:Number, type:int, effect:String, hpRatio:Number = 0,
@@ -5140,9 +5146,16 @@ package com.meng52.game.module.avatar
 
       private function ftcExecute106(kind:String, effect:String, sourceSkill:SkillSet) : Boolean
       {
-         var foes:Array=ftcLane106(sourceSkill.getCastRange());
-         if(!foes.length || abilityState.ftcZacClump) return false;
+         if(hp<=0 || abilityState.ftcZacClump) return false;
          var action:Array=sourceSkill.getNativeAction();
+         if(ftcPoppyGuard106(kind))
+         {
+            rangedShield106(this,hpMax*action[4]);
+            rangedShield106(guardAlly("attack"),hpMax*action[4]);
+            return true;
+         }
+         var foes:Array=ftcLane106(sourceSkill.getCastRange());
+         if(!foes.length) return false;
          var first:Avatar=foes[0] as Avatar;
          switch(kind)
          {
@@ -5386,12 +5399,6 @@ package com.meng52.game.module.avatar
 
       private function ftcPoppyCharge106(target:Avatar, action:Array, effect:String) : Boolean
       {
-         if(hasSpecialization(2))
-         {
-            rangedShield106(this,hpMax*action[4]);
-            rangedShield106(guardAlly("attack"),hpMax*action[4]);
-            return true;
-         }
          if(!abilityDash(target)) return false;
          if(!ftcStrike106(target,action[4],1,"FX_FT_POPPY_CHARGE") || target.hp<=0) return true;
          var behind:Array=[];

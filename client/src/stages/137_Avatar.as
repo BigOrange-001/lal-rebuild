@@ -9281,8 +9281,9 @@ package com.meng52.game.module.avatar
          if(heroFxClaimC106(event,kind,target,extra)) return true;
          if(heroFxClaimE106(event,kind,target,extra)) return true;
          if(heroFxClaimD106(event,kind,target,extra)) return true;
-         if(event=="native" && kind=="FX_SUMMIT") return true;
          // Shared looks (generic heal / shield / cleanse...) answer only what no hero claimed.
+         // Summit skills already schedule their own impact and sound in the attack wave.
+         if(event=="native" && kind=="FX_SUMMIT") return true;
          return heroFxFallbackB106(event,kind,target,extra);
       }
       // Play a kind from this unit toward target.

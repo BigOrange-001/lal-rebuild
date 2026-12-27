@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 100 100" stroke-linejoin="round" stroke-linecap="round">
+<title>锤石 · 引魂灯笼</title>
+<defs>
+<radialGradient id="bg" cx=".45" cy=".45" r=".62"><stop offset="0" stop-color="#37eada"/><stop offset="0.33" stop-color="#007b90"/><stop offset="0.67" stop-color="#081935"/><stop offset="1" stop-color="#04051c"/></radialGradient>
+<linearGradient id="e" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#062626"/><stop offset="0.33" stop-color="#03854d"/><stop offset="0.67" stop-color="#54e785"/><stop offset="1" stop-color="#ffffa8"/></linearGradient><linearGradient id="g" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#301222"/><stop offset="0.33" stop-color="#b45913"/><stop offset="0.67" stop-color="#ffc332"/><stop offset="1" stop-color="#ffffd7"/></linearGradient><linearGradient id="s" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#121835"/><stop offset="0.33" stop-color="#637699"/><stop offset="0.67" stop-color="#d4f0ff"/><stop offset="1" stop-color="#fffeff"/></linearGradient><linearGradient id="t" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#081935"/><stop offset="0.33" stop-color="#007b90"/><stop offset="0.67" stop-color="#37eada"/><stop offset="1" stop-color="#eeffff"/></linearGradient>
+<clipPath id="clip"><rect x="2" y="2" width="96" height="96" rx="13"/></clipPath>
+</defs>
+<g clip-path="url(#clip)">
+<rect width="100" height="100" fill="url(#bg)"/>
+<path transform="rotate(15 50 50)" d="M47 24L40 -9L51 -5Z" fill="#37eada" opacity=".2"/>
+<path transform="rotate(43 50 50)" d="M47 27L45 -9L51 -5Z" fill="#37eada" opacity=".1"/>
+<path transform="rotate(69 50 50)" d="M47 21L34 -9L51 -5Z" fill="#37eada" opacity=".1"/>
+<path transform="rotate(94 50 50)" d="M47 33L31 -9L51 -5Z" fill="#37eada" opacity=".1"/>
+<path transform="rotate(111 50 50)" d="M47 28L33 -9L51 -5Z" fill="#37eada" opacity=".1"/>
+<path transform="rotate(146 50 50)" d="M47 21L42 -9L51 -5Z" fill="#37eada" opacity=".2"/>
+<path transform="rotate(180 50 50)" d="M47 21L44 -9L51 -5Z" fill="#37eada" opacity=".1"/>
+<path transform="rotate(193 50 50)" d="M47 18L45 -9L51 -5Z" fill="#37eada" opacity=".1"/>
+<path transform="rotate(223 50 50)" d="M47 18L34 -9L51 -5Z" fill="#37eada" opacity=".1"/>
+<path transform="rotate(259 50 50)" d="M47 24L41 -9L51 -5Z" fill="#37eada" opacity=".2"/>
+<path transform="rotate(285 50 50)" d="M47 24L36 -9L51 -5Z" fill="#37eada" opacity=".1"/>
+<path transform="rotate(320 50 50)" d="M47 24L31 -9L51 -5Z" fill="#37eada" opacity=".2"/>
+<path transform="rotate(348 50 50)" d="M47 31L40 -9L51 -5Z" fill="#37eada" opacity=".2"/>
+<ellipse cx="50" cy="50" rx="52" ry="29" transform="rotate(-58 50 50)" stroke="#37eada" stroke-width="1.4" fill="none" opacity=".65"/>
+<g transform="translate(5 5) scale(.9)">
+<g transform="translate(50 50) rotate(0) scale(1.00 1.00) translate(-50 -50)">
+<path d="M36 25Q35 2 50 6Q65 2 64 25L83 37L75 46L68 76L76 84L50 95L24 84L32 76L25 46L17 37Z" fill-rule="evenodd" fill="url(#t)" stroke="#090520" stroke-width="7"/>
+<path d="M36 25Q35 2 50 6Q65 2 64 25L83 37L75 46L68 76L76 84L50 95L24 84L32 76L25 46L17 37Z" fill="none" stroke="#eeffff" stroke-width="2.1"/>
+<path d="M32 44L68 44L60 72L40 72Z" fill="#eeffff" stroke="#eeffff" stroke-width=".7"/>
+<path d="M43 20Q50 7 57 20M28 36H72M50 48V66M39 81H61" fill="none" stroke="#160f32" stroke-width="3" opacity=".79"/>
+</g>
+<g transform="translate(50 56) rotate(0) scale(0.37 0.37) translate(-50 -50)">
+<path d="M50 6Q79 29 65 50L80 33C99 62 80 92 50 92C13 92 6 53 34 26Q25 51 42 54Q57 45 50 6Z" fill-rule="evenodd" fill="url(#e)" stroke="#090520" stroke-width="7"/>
+<path d="M50 6Q79 29 65 50L80 33C99 62 80 92 50 92C13 92 6 53 34 26Q25 51 42 54Q57 45 50 6Z" fill="none" stroke="#ffffa8" stroke-width="2.1"/>
+<path d="M51 47Q74 74 52 85Q28 80 37 61Q44 77 51 47Z" fill="#ffffa8" stroke="#ffffa8" stroke-width=".7"/>
+<path d="M61 46Q69 30 57 20" fill="none" stroke="#160f32" stroke-width="3" opacity=".79"/>
+</g>
+</g>
+<path fill="#eeffff" transform="translate(85 51)" d="M0 -4L1 -1L4 0L1 1L0 4L-1 1L-4 0L-1 -1Z"/>
+<path fill="#eeffff" transform="translate(13 55)" d="M0 -4L1 -1L4 0L1 1L0 4L-1 1L-4 0L-1 -1Z"/>
+<path fill="#eeffff" transform="translate(84 55)" d="M0 -5L1 -1L5 0L1 1L0 5L-1 1L-5 0L-1 -1Z"/>
+<path fill="#eeffff" transform="translate(19 16)" d="M0 -2L1 -1L2 0L1 1L0 2L-1 1L-2 0L-1 -1Z"/>
+<path fill="#eeffff" transform="translate(86 76)" d="M0 -5L1 -1L5 0L1 1L0 5L-1 1L-5 0L-1 -1Z"/>
+<path fill="#eeffff" transform="translate(13 84)" d="M0 -4L1 -1L4 0L1 1L0 4L-1 1L-4 0L-1 -1Z"/>
+<path fill="#eeffff" transform="translate(77 42)" d="M0 -2L1 -1L2 0L1 1L0 2L-1 1L-2 0L-1 -1Z"/>
+<path fill="#eeffff" transform="translate(21 22)" d="M0 -4L1 -1L4 0L1 1L0 4L-1 1L-4 0L-1 -1Z"/>
+<path fill="#eeffff" transform="translate(77 13)" d="M0 -3L1 -1L3 0L1 1L0 3L-1 1L-3 0L-1 -1Z"/>
+<path fill="#eeffff" transform="translate(16 68)" d="M0 -5L1 -1L5 0L1 1L0 5L-1 1L-5 0L-1 -1Z"/>
+<path fill="#eeffff" transform="translate(87 48)" d="M0 -4L1 -1L4 0L1 1L0 4L-1 1L-4 0L-1 -1Z"/>
+</g>
+<rect x="2" y="2" width="96" height="96" rx="13" fill="none" stroke="#090421" stroke-width="3"/>
+<rect x="4" y="4" width="92" height="92" rx="11" fill="none" stroke="url(#g)" stroke-width="1.4"/>
+</svg>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 100 100" stroke-linejoin="round" stroke-linecap="round">
+<title>联盟之喙艾维尼亚 · 冰晶追羽</title>
+<defs>
+<radialGradient id="bg" cx=".45" cy=".45" r=".62"><stop offset="0" stop-color="#86ecff"/><stop offset="0.33" stop-color="#2c8acc"/><stop offset="0.67" stop-color="#0b1640"/><stop offset="1" stop-color="#04051c"/></radialGradient>
+<linearGradient id="g" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#301222"/><stop offset="0.33" stop-color="#b45913"/><stop offset="0.67" stop-color="#ffc332"/><stop offset="1" stop-color="#ffffd7"/></linearGradient><linearGradient id="i" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#0b1640"/><stop offset="0.33" stop-color="#2c8acc"/><stop offset="0.67" stop-color="#86ecff"/><stop offset="1" stop-color="#f5ffff"/></linearGradient><linearGradient id="s" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#121835"/><stop offset="0.33" stop-color="#637699"/><stop offset="0.67" stop-color="#d4f0ff"/><stop offset="1" stop-color="#fffeff"/></linearGradient>
+<clipPath id="clip"><rect x="2" y="2" width="96" height="96" rx="13"/></clipPath>
+</defs>
+<g clip-path="url(#clip)">
+<rect width="100" height="100" fill="url(#bg)"/>
+<path transform="rotate(8 50 50)" d="M47 19L35 -9L51 -5Z" fill="#86ecff" opacity=".2"/>
+<path transform="rotate(37 50 50)" d="M47 23L31 -9L51 -5Z" fill="#86ecff" opacity=".2"/>
+<path transform="rotate(64 50 50)" d="M47 18L44 -9L51 -5Z" fill="#86ecff" opacity=".1"/>
+<path transform="rotate(92 50 50)" d="M47 30L32 -9L51 -5Z" fill="#86ecff" opacity=".2"/>
+<path transform="rotate(127 50 50)" d="M47 29L40 -9L51 -5Z" fill="#86ecff" opacity=".2"/>
+<path transform="rotate(147 50 50)" d="M47 18L42 -9L51 -5Z" fill="#86ecff" opacity=".2"/>
+<path transform="rotate(171 50 50)" d="M47 31L44 -9L51 -5Z" fill="#86ecff" opacity=".1"/>
+<path transform="rotate(209 50 50)" d="M47 22L33 -9L51 -5Z" fill="#86ecff" opacity=".2"/>
+<path transform="rotate(238 50 50)" d="M47 34L44 -9L51 -5Z" fill="#86ecff" opacity=".2"/>
+<path transform="rotate(249 50 50)" d="M47 32L33 -9L51 -5Z" fill="#86ecff" opacity=".1"/>
+<path transform="rotate(287 50 50)" d="M47 27L36 -9L51 -5Z" fill="#86ecff" opacity=".1"/>
+<path transform="rotate(308 50 50)" d="M47 23L41 -9L51 -5Z" fill="#86ecff" opacity=".2"/>
+<path transform="rotate(341 50 50)" d="M47 19L36 -9L51 -5Z" fill="#86ecff" opacity=".1"/>
+<ellipse cx="50" cy="50" rx="52" ry="29" transform="rotate(-63 50 50)" stroke="#86ecff" stroke-width="1.4" fill="none" opacity=".65"/>
+<g transform="translate(5 5) scale(.9)">
+<g transform="translate(50 50) rotate(-5) scale(0.97 0.97) translate(-50 -50)">
+<path d="M9 33L31 12L65 25L93 71L60 54L22 85L30 50Z" fill-rule="evenodd" fill="url(#i)" stroke="#090520" stroke-width="7"/>
+<path d="M9 33L31 12L65 25L93 71L60 54L22 85L30 50Z" fill="none" stroke="#f5ffff" stroke-width="2.1"/>
+<path d="M41 29L61 34L81 57L57 47Z M19 34L31 23L41 28L28 43Z" fill="#f5ffff" stroke="#f5ffff" stroke-width=".7"/>
+<path d="M38 47L58 51L31 70" fill="none" stroke="#160f32" stroke-width="3" opacity=".79"/>
+</g>
+</g>
+<path fill="#f5ffff" transform="translate(89 41)" d="M0 -2L1 -1L2 0L1 1L0 2L-1 1L-2 0L-1 -1Z"/>
+<path fill="#f5ffff" transform="translate(11 67)" d="M0 -2L1 -1L2 0L1 1L0 2L-1 1L-2 0L-1 -1Z"/>
+<path fill="#f5ffff" transform="translate(81 87)" d="M0 -3L1 -1L3 0L1 1L0 3L-1 1L-3 0L-1 -1Z"/>
+<path fill="#f5ffff" transform="translate(20 82)" d="M0 -3L1 -1L3 0L1 1L0 3L-1 1L-3 0L-1 -1Z"/>
+<path fill="#f5ffff" transform="translate(87 9)" d="M0 -4L1 -1L4 0L1 1L0 4L-1 1L-4 0L-1 -1Z"/>
+<path fill="#f5ffff" transform="translate(16 82)" d="M0 -2L1 -1L2 0L1 1L0 2L-1 1L-2 0L-1 -1Z"/>
+<path fill="#f5ffff" transform="translate(92 35)" d="M0 -3L1 -1L3 0L1 1L0 3L-1 1L-3 0L-1 -1Z"/>
+<path fill="#f5ffff" transform="translate(18 87)" d="M0 -3L1 -1L3 0L1 1L0 3L-1 1L-3 0L-1 -1Z"/>
+<path fill="#f5ffff" transform="translate(79 81)" d="M0 -5L1 -1L5 0L1 1L0 5L-1 1L-5 0L-1 -1Z"/>
+<path fill="#f5ffff" transform="translate(10 34)" d="M0 -5L1 -1L5 0L1 1L0 5L-1 1L-5 0L-1 -1Z"/>
+<path fill="#f5ffff" transform="translate(78 8)" d="M0 -4L1 -1L4 0L1 1L0 4L-1 1L-4 0L-1 -1Z"/>
+</g>
+<rect x="2" y="2" width="96" height="96" rx="13" fill="none" stroke="#090421" stroke-width="3"/>
+<rect x="4" y="4" width="92" height="92" rx="11" fill="none" stroke="url(#g)" stroke-width="1.4"/>
+</svg>

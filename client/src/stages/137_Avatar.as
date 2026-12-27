@@ -4798,7 +4798,7 @@ package com.meng52.game.module.avatar
 
       private function ftbCanCast106(kind:String, distance:int) : Boolean
       {
-         if(kind == "six_ftb_alistar_c") return true;
+         if(kind == "six_ftb_alistar_c" || (kind == "six_ftb_alistar_n" && hasSpecialization(2))) return true;
          if(kind.substr(-2) == "_p") return false;
          return sixStarLane105(Math.abs(distance)).length > 0;
       }
@@ -5748,6 +5748,7 @@ package com.meng52.game.module.avatar
       private function sixNextCanCast105(kind:String, distance:int) : Boolean
       {
          if(kind=="six_next_sivir_p") return !buffs.purify;
+         if(kind=="six_next_diana_n" && hasSpecialization(2)) return true;
          if(kind=="six_next_aoxing_n") return !abilityState.nextStorm && abilityAllEnemies().length>0;
          if(kind=="six_next_aoxing_c") return abilityAllEnemies().length>0;
          if(kind=="six_next_karthus_c") return !abilityState.nextRequiem && abilityAllEnemies().length>0;

@@ -26,8 +26,9 @@ class GuardianFormTest(unittest.TestCase):
 
         if isinstance(aid, int):
             aid = f'A_{aid}_6'
+        choice = f'spec{spec}' if spec else 'balanced'
         captain = base_unit(self.cfg, aid, 99, level, 0, .5, True, 1,
-                            overrides={'battle_form': f'spec{spec}'})
+                            overrides={'battle_form': choice})
         battle = SkillCompleteBattle([captain, unit(1), unit(1), unit(1, 1)],
                                      [unit(2), unit(2), unit(2), unit(2, 1)], config=self.cfg)
         for index, enemy in enumerate(battle.b):
@@ -35,7 +36,7 @@ class GuardianFormTest(unittest.TestCase):
         for index, ally in enumerate(battle.a):
             ally.update(pos=1050 + index * 30, hp=51000 - index * 1000,
                         hp_max=150000, ap=1000 * (index + 1))
-        self.assertEqual(battle.a[0]['battle_form'], f'spec{spec}')
+        self.assertEqual(battle.a[0]['battle_form'], choice)
         return battle, battle.a[0]
 
     def cast(self, battle, captain, leader=False):
@@ -146,6 +147,46 @@ class GuardianFormTest(unittest.TestCase):
         self.assertTrue(battle.ranged_state(ally, 'ranged_eye', 1))
         state['serial'] += 1
         self.assertTrue(battle.ranged_state(ally, 'ranged_polymorph', 1, debuff=True))
+
+    def test_defensive_forms_match_native_preflight_with_no_enemy_in_reach(self):
+        import shutil
+        import subprocess
+        from test_stat_power_103 import methods
+        cases = []
+        for hero, can_cast in ((1085, 'ftbCanCast106'), (1108, 'ftcCanCast106'), (1086, 'sixNextCanCast105')):
+            for spec in (0, 1, 2):
+                for distance in (500, 2000, None):
+                    battle, unit = self.battle(hero, spec)
+                    unit.update(pos=500, _skill_cd=-1)
+                    for enemy in battle.b:
+                        enemy['pos'] = 500 + (distance or 100)
+                        enemy['line'] = int(distance is None)
+                    skill = unit['skill']
+                    ok = bool(battle._use_skill_slot(unit, battle.b, 'skill', '_skill_cd'))
+                    self.assertEqual(ok, distance == 500 or spec == 2, (hero, spec, distance))
+                    if hero == 1086:
+                        self.assertEqual('shield' in unit.get('_buffs', {}), ok)
+                    if spec == 2 and hero == 1085:
+                        self.assertEqual(unit['_buffs']['taunt'].round, 2)
+                        self.assertEqual(unit['_buffs']['steel'].round, 2)
+                    cases.append([can_cast, unit['battle_form'], skill['skills'][0][1],
+                                  skill['pl'][2], distance, ok])
+        code = methods('137_Avatar.as', dict(specializationIndex='', hasSpecialization='index',
+                       ftbCanCast106='kind,distance', ftcCanCast106='kind,distance',
+                       ftcPoppyGuard106='kind', sixNextCanCast105='kind,distance'))
+        script = """
+const {code,cases}=JSON.parse(require('fs').readFileSync(0,'utf8'));
+for(const [method,id,kind,reach,distance,expected] of cases){
+  const lane = limit => distance!==null && distance<=limit ? [{}] : [];
+  const unit = {hp:1, abilityState:{}, battleForm:{id}, sixStarLane105:lane, ftcLane106:lane};
+  for(const [name,[params,body]] of Object.entries(code))
+    unit[name] = new Function(params,'with(this){'+body+'}');
+  require('assert').strictEqual(unit[method](kind,reach),expected,[id,kind,distance].join(' '));
+}
+"""
+        run = subprocess.run([shutil.which('node'), '-e', script], input=json.dumps(dict(code=code, cases=cases)),
+                             text=True, capture_output=True, encoding='utf8')
+        self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_poppy_guard_needs_no_enemy_in_range(self):
         for spec in (1, 2):

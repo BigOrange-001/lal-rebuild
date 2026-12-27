@@ -1072,6 +1072,7 @@ package com.meng52.game.module.avatar
             {
                if(formB(2))
                {
+                  if(!abilityState.rangedBasicHit) return;
                   sixFollowupHit105(target,Number(lee[4]),2,"FX60_MAGIC");
                   if(hp>0) sixFollowupHeal105(this,hpMax*Number(lee[5]));
                   return;
@@ -2804,7 +2805,7 @@ package com.meng52.game.module.avatar
 
       private function rangedFizzWound106(target:Avatar) : void
       {
-         rangedDot106(target,"rangedTrident","bleed",formB(2) ? 2.2 : skinBondNumber104("fizz_trident_dot_ratio",.60),2);
+         rangedDot106(target,"rangedTrident","bleed",skinBondNumber104("fizz_trident_dot_ratio",.60)+(formB(2) ? 1.60 : 0),2);
          rangedState106(target,"rangedWound_"+abilityIndex,2,{reduction:formB(2) ? .60 : .35},true);
       }
 
@@ -4506,7 +4507,7 @@ package com.meng52.game.module.avatar
             }
             else if(attack.kind == "basic" && (passive = ftPassive106("six_fta_trynd_p")))
             {
-               if(skill0 && !formB(1)) skill0.cooldown();
+               if(skill0) skill0.cooldown();
                if(!formB(2)) ftFixedHeal106((formB(1) ? hpMax : hpMax-hp) * Number(passive[8]));
             }
          }
@@ -6199,7 +6200,7 @@ package com.meng52.game.module.avatar
             addBuff("steel",2,Number(a[5][1]),0,-1,this);
             for each(unit in GameMap.currentMap.getAliveList(team))
                if(unit!==this && unit.line==line && rakanHero(unit) &&
-                  (!primary || (team==1 ? unit.pos>primary.pos : unit.pos<primary.pos))) primary=unit;
+                  (!primary || (team==1 ? unit.pos<primary.pos : unit.pos>primary.pos))) primary=unit;
             if(primary) primary.addBuff("shield",2,int(hpMax*.45),0,-1,this);
             return true;
          }
@@ -7740,7 +7741,7 @@ package com.meng52.game.module.avatar
          // Each entry is an ordinary shield Buff with its own native timer.
          // It never replaces or refreshes another entry, including allied shields.
          if(buffs.evil) {removeBuff("evil",true);return;}
-         var amountShield:int=Tools.toInt((getHpMax()*.05+getDamage()*.25)*(formB(2) ? 2 : 1)*getRecoveryTalentMultiplier()*precisionRecovery105(this));
+         var amountShield:int=Tools.toInt((getHpMax()*.05+getDamage()*.25)*(yasuoGuardWaveB() ? 2 : 1)*getRecoveryTalentMultiplier()*precisionRecovery105(this));
          if(amountShield<=0) return;
          var shield:Buff=new Buff("shield",2,amountShield);
          shield.source=this;
@@ -7769,9 +7770,15 @@ package com.meng52.game.module.avatar
          if(yasuoNight104()) amount=Tools.toInt(amount*.2);
          return amount;
       }
+      private function yasuoGuardWaveB() : Boolean
+      {
+         var contextB:Object = currentAbilityAttack();
+         return formB(2) && contextB && contextB.owner===this && contextB.skill===skill0;
+      }
+
       private function yasuoCritical104(target:Avatar, settledDamage:Number) : void
       {
-         if(formB(2) || !yasuoPassive104() || yasuoCritBurst104 || hp<=0 || !target || target.hp<=0 || target.team==team) return;
+         if(yasuoGuardWaveB() || !yasuoPassive104() || yasuoCritBurst104 || hp<=0 || !target || target.hp<=0 || target.team==team) return;
          var amount:int=Tools.toInt(settledDamage*skinBondNumber104("yasuo_crit_true",.35));
          if(amount<=0) return;
          yasuoCritBurst104=true;
@@ -25316,6 +25323,7 @@ package com.meng52.game.module.avatar
          clone.inheritSummonPanel(original,ratio);
          clone.statisticsOwner104=original;
          clone.skill1=clone.skill2=null;
+         if(hunter) clone.battleForm=original.battleForm;
          clone.skill0=hunter && original.skill0 ? new SkillSet(original.skill0.skillSetData.id,clone,original.skill0.lv) : null;
          clone.skillB=hunter && original.skillB ? new SkillSet(original.skillB.skillSetData.id,clone,original.skillB.lv) : null;
          clone.addBuff("summon",hunter ? 4 : 2);
@@ -28663,8 +28671,9 @@ package com.meng52.game.module.avatar
             abilityDash(primary);
             if(ftCastInterrupted106()) return true;
             var before:Number = Number(context.damage);
-            for each(target in targets) abilityHit(target,Number(params[5]),3,effect);
-            if(!formB(1)) abilityHit(primary,Number(params[6]),3,effect);
+            var catRateB:Number=(formB(1) || formB(2)) ? Math.max(.000001,Number(GlobalData.$mConfig_simple.hero_skill_output_rate_104)) : 1;
+            for each(target in targets) abilityHit(target,Number(params[5])/catRateB,3,effect);
+            if(!formB(1)) abilityHit(primary,Number(params[6])/catRateB,3,effect);
             var restore:int = Tools.toInt(Math.max(0,Number(context.damage)-before)*Number(params[7])*heroSkillOutputRate104());
             if(hp > 0 && restore > 0) injured(restore,1,null,4,null,false,this);
             return true;
@@ -28723,7 +28732,7 @@ package com.meng52.game.module.avatar
                      var knifeTime:Number=GameMap.actionDelay+strike*.06;
                      volleyAt106(knifeTime,"knife",this,victim,volleyFlight106(this,victim));
                      heroQueueSound106("winter:dagger",knifeTime);
-                     abilityHit(victim,Number(policy[1]),3,"FX_S9130_COMBO");
+                     abilityHit(victim,Number(policy[1])/(formB(1) ? Math.max(.000001,Number(GlobalData.$mConfig_simple.hero_skill_output_rate_104)) : 1),3,"FX_S9130_COMBO");
                   }
                }
                finally { endAbilityAttack(context); }

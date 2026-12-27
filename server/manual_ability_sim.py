@@ -898,8 +898,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 self._add_buff(owner,'shield',2,int(.45*owner['hp_max']),source=owner)
             self._add_buff(owner,'hitup',2,float(params[4]));self.dash(owner,primary)
             before=ctx.get('hp_damage',0)
-            for target in targets:self.hit(owner,target,float(params[5]),3)
-            if owner.get('battle_form')!='spec1': self.hit(owner,primary,float(params[6]),3)
+            rate = max(.000001,float(self._config['system_simple']['hero_skill_output_rate_104'])) if owner.get('battle_form') in ('spec1','spec2') else 1
+            for target in targets:self.hit(owner,target,float(params[5])/rate,3)
+            if owner.get('battle_form')!='spec1': self.hit(owner,primary,float(params[6])/rate,3)
             dealt=ctx.get('hp_damage',0)-before
             if owner['hp']>0:self._injured(owner,_to_int(dealt*float(params[7])*self.hero_output_rate_104(owner)),4,source=owner)
         else:
@@ -931,7 +932,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                         targets=self.opponents(owner)
                         if not targets:break
                         target=targets[int(self.rng.get_random(len(targets)))]
-                        self.hit(owner,target,float(policy[1]),3)
+                        rate = max(.000001,float(self._config['system_simple']['hero_skill_output_rate_104'])) if owner.get('battle_form')=='spec1' else 1
+                        self.hit(owner,target,float(policy[1])/rate,3)
         finally:state.update(cat_busy=False,cat_pending=0)
 
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1, *, vow_checked=False):
@@ -1358,6 +1360,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                     if foe['hp'] > 0:
                         if attacker.get('battle_form')!='spec2': self.control(attacker, foe, 'stun', 1)
                         self._native_damage(attacker, foe, riven[4], 1)
+        if attacker.get('battle_form')=='spec2' and self.state(attacker).get('six_lee_armed'):
+            self.six_followup_punch_b(attacker, target, entry is not None)
         self._emit_mod_event(attacker,'basic_attack',attacker,target)
         if double_shot:
             self.lucian_second_shot(attacker, target, entry is not None, vigilance)

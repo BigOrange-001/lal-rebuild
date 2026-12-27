@@ -72,12 +72,12 @@ class Review104Tests(unittest.TestCase):
     def test_selected_preset_equipment_stats_book_and_affinity_use_same_slot(self):
         p=self.profile(['A_1137_6','A_1001_6']);ids=p['team'][0]
         p['team'].append(ids[::-1]);p['attrs']['team_num']=1
-        p['my_equips']={'weapon':dict(eid='E_1002_5',lv=30),'book':dict(eid='E_6001_5',lv=1,slv=10)}
+        p['my_equips']={'weapon':dict(eid='E_1032_6',lv=30),'book':dict(eid='E_6001_5',lv=1,slv=10)}
         p['as_equips']=[[],['weapon','book']]
         normalized=copy.deepcopy(p);normalized['team']=[p['team'][1]];normalized['attrs']['team_num']=0
         roster=GameplayRosterEquipment(None,self.doc)
         for iid in ids:self.assertEqual(roster.battle_attributes(p,iid),roster.battle_attributes(normalized,iid))
-        equipped=roster.battle_attributes(p,ids[0]);self.assertIn('E_1002_5',equipped['equipment_bonds_104'])
+        equipped=roster.battle_attributes(p,ids[0]);self.assertIn('E_1032_6',equipped['equipment_bonds_104'])
         self.assertIsNotNone(equipped['book_skill'])
         self.native.compare(normalized,self.doc)
         p['as_equips'][1]=[]
@@ -101,7 +101,7 @@ class Review104Tests(unittest.TestCase):
         from test_skin_skills_103_client import SkinSkills103ClientTests
         client=SkinSkills103ClientTests()
         for rate in (1,1.32):
-            actual=client.run_case('unit.ap=1000;unit.heroSkillOutputRate104=()=>.8;unit.executeNurseSkin("nurse_n",{manualEffectMultiplier:'+str(rate)+',skills:[["manual_ability","nurse_n",1,"FX",.7]]});console.log(JSON.stringify(unit.hp-5000));')
+            actual=client.run_case('unit.ap=1000;unit.getDamage=()=>unit.ap;unit.heroSkillOutputRate104=()=>.8;unit.executeNurseSkin("nurse_n",{manualEffectMultiplier:'+str(rate)+',skills:[["manual_ability","nurse_n",1,"FX",.7]]});console.log(JSON.stringify(unit.hp-5000));')
             cfg=copy.deepcopy(self.cfg);aid='A_1208_5';sid=cfg['avatar'][aid]['pl'][10];cfg['skill'][sid]['manualEffectMultiplier']=rate
             owner=base_unit(cfg,aid,1,1,0,.5,False,1);owner.update(ap=1000,hp_max=10000,hp=5000);owner['skillB']=None
             b=SkillCompleteBattle([owner],[],config=cfg);b.a[0]['hp']=5000
@@ -122,21 +122,23 @@ class Review104Tests(unittest.TestCase):
         body=translated((ROOT/'client/src/stages/139_SkillSet.as').read_text('utf-8'),'executeModStep')
         script=r'''
 const input=JSON.parse(require('fs').readFileSync(0,'utf8')),int=Math.trunc,added=[];
-const GlobalData={$mConfig_avatar:{[input.step[11]]:input.definition},modDefinitionId:id=>id};
+const GlobalData={$mConfig_skill:{[input.sid]:input.row},$mConfig_avatar:{[input.step[11]]:input.definition},modDefinitionId:id=>id};
 const GameMapConfig={SUMMON_POS:200},GameMap={actionDelay:0,currentMap:{addAvatar:u=>added.push(u)}};
 const DisplayTools={getAttrs:()=>null};
 function Avatar(id){this.id=id;this.hp=1;this.goFight=()=>{};this.addBuff=(name,turns)=>this.buff=[name,turns];this.dead=()=>{};}
+Avatar.prototype.inheritSummonPanel=function(source,ratio){this.ap=int(source.getDamage()*ratio);this.hp=int(source.getHpMax()*ratio);return true;};
+Avatar.prototype.sixStarConfigureTurret105=function(){this.configured=true;};
 const owner={hp:10000,team:1,line:0,pos:1500,lv:60,getDamage:()=>1000,getHpMax:()=>10000,getDePh:()=>300,getDeMa:()=>200,getHit:()=>100,getFlee:()=>100,getCrit:()=>100,getTough:()=>100};
 const skill={avatar:owner,skillSetData:{id:input.sid},isModEffectSequence:()=>true,modStepAnchors:[],modEventContext:null,modSelectTargets:()=>[owner]};
 skill.execute=eval('(function(step,index){with(this){'+input.body+'}})');
 skill.execute(input.step,0);skill.execute(input.step,0);
-console.log(JSON.stringify(added.map(u=>({id:u.id,hp:u.hp,ap:u.ap,buff:u.buff}))));
+console.log(JSON.stringify(added.map(u=>({id:u.id,hp:u.hp,ap:u.ap,buff:u.buff,configured:u.configured}))));
 '''
-        run=subprocess.run(['node','-e',script],input=json.dumps(dict(body=body,step=step,sid=sid,definition=self.cfg['avatar'][step[11]])),capture_output=True,text=True,encoding='utf-8')
+        run=subprocess.run(['node','-e',script],input=json.dumps(dict(body=body,step=step,sid=sid,row=self.cfg['skill'][sid],definition=self.cfg['avatar'][step[11]])),capture_output=True,text=True,encoding='utf-8')
         self.assertEqual(run.returncode,0,run.stderr)
         # The client really summons two turrets; their exact stats are balance tuning.
         summoned=json.loads(run.stdout)
         self.assertEqual([(u['id'],u['buff']) for u in summoned],[('A_2001_4',['summon',2])]*2)
-        self.assertTrue(all(u['ap']>0 for u in summoned))
+        self.assertTrue(all(u['configured'] and u['ap']==int(1000*step[12]) for u in summoned))
 
 if __name__=='__main__':unittest.main()

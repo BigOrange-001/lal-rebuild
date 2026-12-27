@@ -127,15 +127,15 @@ NOTES = {
     1025: {'C': [('瞄准标记', '绳网瞄准命中后施加，持续2回合')]},
     1127: {'C': [('恶意魔印', '再次命中带魔印的目标时，改为真实伤害并沉默')]},
     1207: {'P': [('魅惑', '倾城独唱眩晕生效时施加，持续1回合；友军主动伤害技能优先选择该目标')]},
-    1211: {'C': [('通缉', '通缉射击施加，持续1回合；物防穿透比例见小技能')]},
+    1211: {'C': [('通缉', '通缉射击施加，持续2回合；物防穿透比例见小技能')]},
     1218: {'P': [('鸦群', '大招施放时及之后两次自身行动开始，各造成一次全路魔伤')]},
     1219: {'P': [('旋风', '斩钢前两次各积1层，第三次消耗2层并击飞')]},
     1040: {'N': [('疗愈', '治疗本路所有友军100%植物攻击力，满血友军获得净化')],
            'P': [('疗愈', '治疗本路所有友军100%植物攻击力，满血友军获得净化')]},
 }
 
-# Six-star-only cross-skill notes so lower-star avatars never inherit 6-star rules.
-SIX_STAR_NOTES = {
+# Companion notes for revised skills, shared by all cards that use them.
+REWORK_NOTES = {
     1132: {'C': [('灭魂劫印记', '影刃斩命中主目标时叠加，最多15层')]},
     1003: {'N': [('涌动', '符文逆涌命中前排时施加，持续2回合')]},
     1009: {'C': [('决斗标记', '三段突刺命中时施加，持续2回合')]},
@@ -146,7 +146,7 @@ SIX_STAR_NOTES = {
            'C': [('缚地毒瘴', '普攻与技能命中施加2回合：禁止主动位移并削减最多6000闪避')]},
     1068: {'N': [('炽热之焰', '每层附带40%攻击灼伤，满3层引爆目标16%最大生命范围魔伤')],
            'C': [('炽热之焰', '每层附带40%攻击灼伤，满3层引爆目标16%最大生命范围魔伤')]},
-    1071: {'C': [('魔偶', '使宿主双防提高45%，宿主普攻或施法时追加电弧魔伤')]},
+    1071: {'C': [('魔偶', '提高宿主双防，幅度见小技能。拥有发条协奏时，宿主普攻或施法会追加电弧魔伤')]},
     1073: {'C': [('饱腹', '本路敌方召唤物阵亡或护盾破裂时获得，上限4层，每层提高20%双防')]},
     1074: {'C': [('绝望', '自身主动技能命中施加2回合，期间所受魔法伤害提高25%')]},
     1082: {'C': [('剧毒蘑菇', '敌人普攻落空或向前突进时踩爆，造成175%攻击＋目标8%最大生命范围魔伤')]},
@@ -200,6 +200,23 @@ def _skill_rows(hero, skills, bond_variants, equipment_variants):
                 yield slot, skills[sid]
 
 
+def filter_hero_terms(cfg):
+    """A shared skill may refer to a passive that this card hasn't unlocked."""
+    simple = cfg['system_simple']
+    for aid, hero in cfg['avatar'].items():
+        colors = hero.get('tipTerms105')
+        if not colors:
+            continue
+        rows = _skill_rows(hero, cfg['skill'], simple['bond_skill_variants_104'].get(aid, {}),
+                           simple['equipment_skill_variants_104'].get(aid, {}))
+        text = '\n'.join(row.get('info', '') for _, row in rows)
+        active = {term: color for term, color in colors.items() if term in text}
+        if active:
+            hero['tipTerms105'] = active
+        else:
+            hero.pop('tipTerms105')
+
+
 def apply_hero_mechanic_terms(document):
     cfg = document.get('cfg', document)
     if cfg.get('hero_mechanic_terms_105'):
@@ -219,14 +236,14 @@ def apply_hero_mechanic_terms(document):
             continue
         hero.setdefault('tipTerms105', {}).update(present)
         family_notes = NOTES.get(number, {})
-        six_notes = SIX_STAR_NOTES.get(number, {}) if aid.endswith('_6') else {}
+        rework_notes = REWORK_NOTES.get(number, {})
         for slot, row in rows:
             notes = list(family_notes.get(slot, ()))
             if number == 1114 and slot == 'C':
                 actions = row.get('skill') or []
                 if actions and actions[0][:1] == ['manual_ability'] and len(actions[0]) > 1:
                     notes = list(AOXING_CHARGE_NOTES.get(actions[0][1], ()))
-            notes.extend(six_notes.get(slot, ()))
+            notes.extend(rework_notes.get(slot, ()))
             if not notes:
                 continue
             own = row.setdefault('tipNotes105', [])

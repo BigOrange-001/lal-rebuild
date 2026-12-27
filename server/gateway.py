@@ -268,8 +268,8 @@ def build_static_config(path):
  apply_ui_terminology(document)
  from daily_exchange_105 import apply_summon_exchange_copy
  apply_summon_exchange_copy(document['cfg'])
- # Last: mechanic names are matched against the final skill texts.
- from hero_mechanic_terms_105 import apply_hero_mechanic_terms
+ # Attach notes before copying skills so variants retain their explanations.
+ from hero_mechanic_terms_105 import apply_hero_mechanic_terms, filter_hero_terms
  apply_hero_mechanic_terms(document)
  from hero_adjustments_107 import apply_hero_adjustments
  apply_hero_adjustments(document)
@@ -281,6 +281,7 @@ def build_static_config(path):
  from hero_active_quality_106 import bind_skill_effects, synchronize_hero_kits
  bind_skill_effects(document["cfg"], bindings["nativeEffects"])
  synchronize_hero_kits(document)
+ filter_hero_terms(document['cfg'])
  # The late skin and equipment passes also write player-facing bond descriptions.
  polish_sections(document['cfg']['system_simple'], ('bonds_104', 'equipment_bonds_104'))
  from panel_balance_106 import apply_action_types

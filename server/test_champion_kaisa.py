@@ -213,8 +213,9 @@ class ChampionKaisaTests(unittest.TestCase):
         battle._add_buff(camille, 'poison', 2, 100)
         self.assertTrue(battle._apply_native_skill(camille, battle.b))
         self.assertEqual(camille['line'], 1)
-        # Escort cleanses Camille's poison with 1 purify layer, shields Camille, and heals her on beacon detonate!
-        self.assertIsNone(battle._buff(camille, 'poison'))
+        # Purify mitigates the next DOT tick without removing the poison.
+        self.assertIsNotNone(battle._buff(camille, 'poison'))
+        self.assertGreater(battle._purify_layers(camille), 0)
         self.assertGreater(battle._buff_value(camille, 'shield'), 0)
         self.assertGreater(camille['hp'], 60000)
         # Rear ally in vacated lane 0 gets shield and 3-turn steel (extended by champion_twins_106 bond!).

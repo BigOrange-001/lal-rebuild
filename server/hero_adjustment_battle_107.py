@@ -68,7 +68,7 @@ def execute(b, owner, skill, kind):
             b._add_buff(owner,'steel',2,steps[5][1],source=owner)
             others = [u for u in allies if u is not owner and b.hero(u) and u['hp'] > 0]
             if others:
-                ally = max(others,key=lambda u:u['pos'] if b._team_number(owner)==1 else -u['pos'])
+                ally = min(others,key=lambda u:u['pos'] if b._team_number(owner)==1 else -u['pos'])
                 b._add_buff(ally,'shield',2,int(.45*owner['hp_max']),source=owner)
     elif kind == 'katarina_b':
         if first:

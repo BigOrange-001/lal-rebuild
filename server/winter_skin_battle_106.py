@@ -207,6 +207,7 @@ def tour_clone(battle, owner, lane, hunter, ratio):
     if unit:
         unit['leader_skill'] = None
         unit['skill'] = owner.get('skill') if hunter else None
+        if hunter: unit['battle_form'] = owner.get('battle_form')
         unit['skillB'] = owner.get('skillB') if hunter else None
         if hunter and lane==owner['line']:
             side=battle._team_number(owner)

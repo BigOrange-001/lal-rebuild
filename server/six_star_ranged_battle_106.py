@@ -846,7 +846,8 @@ class SixStarRangedBattle(MasterRangedKits):
         self.ranged_heal(owner, owner, owner['hp_max']*.10)
 
     def ranged_fizz_wound(self, owner, target):
-        ratio = 2.2 if owner.get('battle_form')=='spec2' else mechanic_value(self._config, owner, 'fizz_trident_dot_ratio', .60)
+        ratio = mechanic_value(self._config, owner, 'fizz_trident_dot_ratio', .60)
+        if owner.get('battle_form')=='spec2': ratio += 1.60
         self.ranged_dot(owner, target, 'ranged_trident', 'bleed', ratio, 2)
         self.ranged_state(target, ('ranged_wound', owner['_owner_token']), 2, debuff=True, reduction=.60 if owner.get('battle_form')=='spec2' else .35)
 

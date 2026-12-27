@@ -186,20 +186,28 @@ class SixStarFollowupBattle:
         ctx=self._context(owner)
         if event=='healed' and source is owner and ctx and ctx.get('six_fiora_overflow') and overheal>0:
             self._add_buff(owner,'shield',2,int(overheal*ctx['six_fiora_overflow']))
-        if event=='basic_attack':
+        if event=='basic_attack' and owner.get('battle_form')!='spec2':
             lee=self.six_followup_passive(owner,'lee')
-            charges=self.state(owner).pop('six_lee_armed',0) if lee and target else 0
-            if charges:
-                if charges>1: self.state(owner)['six_lee_armed']=charges-1
+            if lee and target and self.state(owner).pop('six_lee_armed',False):
                 with self.context(owner,'response'):
-                    if owner.get('battle_form') == 'spec2':
-                        self.six_followup_hit(owner,target,lee[0],2)
-                        if owner['hp']>0: self._injured(owner,int(owner['hp_max']*lee[1]),4,source=owner)
-                        return
                     radius=self.candidates(owner,3-self._team_number(owner),target['line'],target['pos'],400,-1)
                     for foe in radius:
                         if self.six_followup_hit(owner,foe,lee[0],2):
                             self.control(owner,foe,'weak',1,percent_debuff(lee[1]))
+
+    def six_followup_punch_b(self, owner, target, landed):
+        # The basic attack context has closed by the time basic_attack is emitted.
+        # Consume one swing even on a miss, but neither heal nor strike on a miss.
+        state = self.state(owner)
+        state['six_lee_armed'] -= 1
+        lee = self.six_followup_passive(owner, 'lee')
+        if not landed or not lee or owner['hp'] <= 0:
+            return
+        with self.context(owner, 'response'):
+            self.six_followup_hit(owner, target, lee[0], 2)
+            if owner['hp'] > 0:
+                self._injured(owner, int(owner['hp_max'] * lee[1]), 4, source=owner)
+
 
     def six_followup_damage_received(self, target, amount, damage_type, source, dot_kind):
         if damage_type not in (1,2,3,6,7,8):

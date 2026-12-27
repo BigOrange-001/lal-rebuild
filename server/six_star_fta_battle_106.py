@@ -486,7 +486,7 @@ class SixStarFtaBattle:
                     crits.add(id(target))
                     if owner.get('battle_form')!='spec2': self.six_fta_heal(owner, .12*owner['hp_max'] if owner.get('battle_form')=='spec1' else self._get_damage(owner) * ctx['fta_trynd_heal'])
             elif ctx.get('kind') == 'basic' and (passive := self.six_fta_passive(owner, 'trynd')):
-                if owner.get('battle_form')!='spec1': self._tick_slot_cd(owner, '_skill_cd')
+                self._tick_slot_cd(owner, '_skill_cd')
                 if owner.get('battle_form')!='spec2': self.six_fta_heal(owner, .12*owner['hp_max'] if owner.get('battle_form')=='spec1' else max(0, owner['hp_max'] - owner['hp']) * passive[8])
             return
         if event == 'hit' and target is not None and ctx and ctx.get('kind') == 'basic' and not ctx.get('six_derived') and not ctx.get('fta_basic_proc'):

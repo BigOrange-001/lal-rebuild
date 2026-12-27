@@ -82,12 +82,13 @@ def configure(cfg, hero, forms):
         edit(2, 13, replace=[('普攻号令攻击范围内的本路友军集火目标一次。', ''), ('50%', '70%')])
     elif family == 1202:
         edit(1, 13, fixed={1: .5}, replace=[('75%', '50%'), ('n初始0', 'n开战时为上限')])
-        edit(2, values={6: .5}, replace=[('本路所有敌人', '当前目标')])
+        edit(2, values={6: .5}, replace=[('本路所有敌人', '当前目标')])['manualDamageMultiplier'] = 1
         edit(2, 13, fixed={1: 1.5}, replace=[('本路随机一名存活敌人', '普攻目标'), ('75%', '150%')])
     elif family == 1208:
         edit(1, 13, fixed={1: 1.8, 2: 0}, info='受到治疗时，对本路攻击力最高的敌人造成有效治疗量180%的真实伤害。该伤害可被闪避。')
         edit(2, 13, info='不再反击。全队急救同时为全队存活英雄提供护盾。')
-        edit(2, prep=0, values={4: 3, 5: .25}, info='净化全队所有存活友军并分别恢复{rank:0:4}攻击力的生命。全队存活英雄另获得护士最大生命{rank:0:5}的护盾，持续2回合。')
+        emergency = edit(2, prep=0, values={4: 3, 5: .25}, info='净化全队所有存活友军并分别恢复{rank:0:4}攻击力的生命。全队存活英雄另获得护士最大生命{rank:0:5}的护盾，持续2回合。')
+        emergency['manualEffectMultiplier'] = 1
     elif family == 1221:
         edit(1, 13, info='自身受到异常状态时，清除全体友军的通用减益并使其免疫有害状态1回合。全队存活英雄各回复安妮最大生命25%的生命并获得等量护盾，持续2回合。每次异常连锁只触发一次。')
         edit(2, prep=0, cd=0, values={4: 3}, replace=[('、最近另一敌人造成{rank:0:5}', '并眩晕1回合')])
@@ -145,6 +146,7 @@ def configure(cfg, hero, forms):
             row = edit(spec, values={1: damage}, replace=[('最多3名敌人', target)])
             row['actionTargetPolicies'] = [mode, mode]
             row['actionTargetMaxTargets'] = [limit, limit]
+            row['pl'][4] = 0 if spec == 1 else -1
             if spec == 1:
                 row['pl'][0] = 0
             else:
@@ -159,10 +161,7 @@ def configure(cfg, hero, forms):
         row['skill'][0][1] = 1
         sequence(edit(2, values={1: 1.5, (1, 1): 2}, info='为本路所有友军回复{rank:0:1}攻击力的生命，并提供{rank:1:1}攻击力的护盾1回合。'), 0, 1)
     elif family == 1013:
-        row = edit(1, replace=[('最远敌人拉至面前，眩晕1', '最近敌人击退700距离，眩晕2')])
-        row['actionTargetPolicies'][0] = 'enemy_lane_frontmost'
-        row['skill'][0][:4] = ['push', 0, 1, 700]
-        row['skill'][1][3] = 2
+        normal(1, 'repel', [.2800653069, .3734204086], '将本路最近的敌人击退700距离并眩晕2回合，施加{rank:0:4}虚弱与{rank:0:5}破甲1回合，并附加导电2回合。期间目标每次被本路友军命中，额外承受布里茨最大生命6%的魔法伤害，不可暴击。')
         normal(2, 'conduct', [.2800653069, .3734204086, .15], '对本路最前方敌人施加{rank:0:4}虚弱与{rank:0:5}破甲1回合，并附加导电2回合。期间目标每次被本路友军命中，额外承受布里茨最大生命{rank:0:6}的魔法伤害，不可暴击。')
     elif family == 1015:
         row = edit(1, cd=1, values={(4, 1): 6.5}, replace=[('、{rank:4:1}', '魔法伤害，最后对本路攻击最高的敌人造成{rank:4:1}')])
@@ -183,8 +182,8 @@ def configure(cfg, hero, forms):
         sequence(edit(1, values={(1, 1): 3.3}, info='对本路1200范围所有敌人造成{rank:0:1}魔法伤害，回程造成{rank:1:1}真实伤害。'), 0, 1)
         row = edit(2, values={1: 2.5}, info='对本路1200范围所有敌人造成{rank:0:1}魔法伤害，为本路所有友方各回复实际伤害总量90%的生命，为其中生命比例最低者净化1层。')
         row.update(skill=[row['skill'][0], ['heal_damage_sum', .9, [0], 'FX60_HEAL'], ['purify', 1, 'FX60_PURIFY']],
-                   actionTargetPolicies=['enemy_lane_all_in_radius','ally_lane_all','ally_lane_lowest_hp_ratio_any'],
-                   actionTargetPolicyArgs=[{'radius': 1200}, {'effectRange': 3000}, {'effectRange': 3000}],
+                   actionTargetPolicies=['enemy_lane_all_in_radius','ally_lane_all','ally_all_lowest_hp_ratio'],
+                   actionTargetPolicyArgs=[{'radius': 1200}, {'effectRange': 3000}, {'effectRange': 3000, 'laneFilter': 'same_as_caster'}],
                    actionTargetMaxTargets=[-1, -1, 1], skillUp=[[0,1,2.5/18]], formActionIndices=[0,2,2])
     elif family == 1029:
         row = edit(1, values={2: 2}, replace=[('全图', '本路')])
@@ -268,6 +267,12 @@ def configure(cfg, hero, forms):
     elif family == 1120:
         edit(1, cd=1, values={4: 1.8, 5: .15, 6: .35},
              info='为本路生命比例最低的友方回复凯尔{rank:0:4}攻击加{rank:0:5}最大生命的生命，净化1层，并提供凯尔最大生命{rank:0:6}的护盾，持续1回合。')
+        ward = form_skill(cfg, hero, forms[1], 10)
+        ward['rankSettingGrowth104'] = {}
+        ward['manualFixedScale104'] = 1
+        ward['manualEffectMultiplier'] = 1
+        ward['manualDamageMultiplier'] = 1
+        ward['actionTargetPolicies'] = ['ally_lane_lowest_hp_ratio_any']
         edit(1, 13, info='不再进阶。圣焰裁决改为保护友方，圣裁之刻庇护全队。')
         edit(1, 11, info='使全队存活英雄无敌至本回合结束，免疫物理、魔法、真实伤害和持续伤害，仍会受到控制。')
         edit(2, 13, fixed={4: 2.5}, info='开战时射程变为1800。普攻对本路所有敌人各造成250%魔法伤害，此后不再进阶。')
@@ -356,10 +361,14 @@ def cast(battle, owner, kind, skill):
     if not lane:
         return False
     first = lane[0]
-    if kind == 'guard_conduct':
+    if kind in ('guard_conduct','guard_repel'):
+        if kind == 'guard_repel':
+            first = min(lane, key=lambda u: abs(u['pos']-owner['pos']))
+            battle.ranged_push(first, 700)
+            battle.control(owner, first, 'stun', 2)
         battle.ranged_status(owner, first, 'weak', 1, v[4])
         battle.ranged_status(owner, first, 'sunder', 1, v[5])
-        battle._context(owner)['master_blitz_target'] = first
+        battle.ranged_state(first, ('master_conductive', battle.state(owner)['index']), 2, debuff=True, owner=owner)
     elif kind in ('guard_sun', 'guard_spin'):
         battle.dash(owner, first)
         if battle._skill_motion_interrupted(owner):

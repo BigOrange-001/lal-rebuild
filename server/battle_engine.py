@@ -1254,6 +1254,11 @@ class ReferenceBattle:
                 alive.sort(key=lambda u: abs(u['pos']-attacker['pos']))
             alive.sort(key=lambda u: self._get_type(u) != 1 or bool(u.get('summon_owner_token')))
             return alive[:int(priority)]
+        if policy in ('enemy_lane_highest_attack_hero', 'enemy_global_highest_attack_hero'):
+            eligible = [u for u in alive if self._get_type(u) == 1 and
+                        (policy.startswith('enemy_global_') or u['line'] == attacker['line'])]
+            eligible.sort(key=self._get_damage, reverse=True)
+            return eligible[:max(1, self._policy_max_targets(skill, index, 1))]
         if policy == 'ally_self':
             return [attacker] if any(u is attacker for u in alive) else []
         if policy == 'ally_lane_lowest_hp_ratio_any' and attacker.get('aid') == 'A_2904100_5':
@@ -2188,7 +2193,8 @@ class ReferenceBattle:
         if converted < 0:
             return
         axe = self._six_star_setting(skill,'Axe')
-        reaction = any(self._six_star_setting(skill, flag) for flag in ('ReactionBarrage', 'ReactionEvelynnTarget'))
+        reaction = (skill.get('battleEffect106') == 'ashe_frost' and attacker.get('battle_form') in ('spec1', 'spec2')
+                    or any(self._six_star_setting(skill, flag) for flag in ('ReactionBarrage', 'ReactionEvelynnTarget')))
         candidates = self._skill_targets(attacker, enemies, pl, skill=skill, index=index) if reaction else self._skill_targets(attacker, enemies, pl)
         targets = context.get('six_axe_targets', []) if axe else self._six_locked_targets(context, candidates) if reaction else candidates
         for target in targets:
@@ -3940,8 +3946,16 @@ class ReferenceBattle:
             # when it follows a shield, a heal or a different composite.
             node=dict(skill,skills=[copy.deepcopy(action)])
             factory=getattr(self,'manual_skill_context',None)
-            with factory(attacker,skill) if factory else nullcontext():
-                return execute(attacker,str(action[1]),float(action[2]),node)
+            # A one-node projection still belongs to the equipped form. Keep
+            # its private metadata visible only for the nested dispatch.
+            selected = self._form_rows.get(id(skill))
+            if selected and selected[0] is skill:
+                self._form_rows[id(node)] = (node, selected[1])
+            try:
+                with factory(attacker,skill) if factory else nullcontext():
+                    return execute(attacker,str(action[1]),float(action[2]),node)
+            finally:
+                self._form_rows.pop(id(node), None)
 
 
     def run(self):

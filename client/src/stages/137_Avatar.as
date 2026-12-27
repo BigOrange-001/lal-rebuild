@@ -28432,11 +28432,17 @@ package com.meng52.game.module.avatar
          var foes:Array=s2Lane();
          if(!foes.length) return false;
          first=foes[0];
-         if(kind=="guard_conduct")
+         if(kind=="guard_conduct" || kind=="guard_repel")
          {
+            if(kind=="guard_repel")
+            {
+               first=abilityEnemies(GameMapConfig.LINE_POS)[0];
+               rangedPush106(first,700);
+               abilityControl(first,"stun",2);
+            }
             rangedStatus106(first,"weak",1,v[4]);
             rangedStatus106(first,"sunder",1,v[5]);
-            currentAbilityAttack().masterBlitzTarget=first;
+            rangedState106(first,"masterConductive_"+abilityIndex,2,{owner:this},true);
          }
          else if(kind=="guard_spin" || kind=="guard_sun")
          {
@@ -28479,7 +28485,7 @@ package com.meng52.game.module.avatar
          if(kind == "nurse_n")
          {
             for each(target in allies) if(target.hp > 0) target.addBuff("purify",1);
-            amount = Tools.toInt(Tools.toInt(getDamage()*(1+checkTalent(1)))*Number(sourceSkill.getNativeAction()[4])*healingRate*heroSkillOutputRate104());
+            amount = Tools.toInt(Tools.toInt(getDamage()*(1+checkTalent(1)))*Number(sourceSkill.getNativeAction()[4])*healingRate*(usingGuardForm(2)?1:heroSkillOutputRate104()));
             for each(target in allies)
             {
                if(target.hp <= 0) continue;
@@ -28571,7 +28577,7 @@ package com.meng52.game.module.avatar
             if(usingGuardForm(2)) targets=targets.slice(0,1);
             var reduction:Number = Number(params[5]);
             for each(target in targets)
-               if(abilityHit(target,Number(params[6]),1,effect) && target.hp > 0)
+               if(abilityHit(target,Number(params[6])/(usingGuardForm(2)?heroSkillOutputRate104():1),1,effect) && target.hp > 0)
                   abilityControl(target,"sunder",1,reduction/(1-reduction));
             return true;
          }
@@ -28631,7 +28637,7 @@ package com.meng52.game.module.avatar
          var context:Object = beginAbilityAttack(this,"passive");
          volleyAt106(GameMap.actionDelay,"frostArrow",this,target,volleyFlight106(this,target));
          heroQueueSound106("winter:frost_arrow",GameMap.actionDelay);
-         try { abilityHit(target,Number(policy[1])*int(abilityState.polarCount),1,"FX_S9004_ARC"); }
+         try { abilityHit(target,Number(policy[1])*int(abilityState.polarCount)/(usingGuardForm(1)||usingGuardForm(2)?heroSkillOutputRate104():1),1,"FX_S9004_ARC"); }
          finally { endAbilityAttack(context); }
       }
 

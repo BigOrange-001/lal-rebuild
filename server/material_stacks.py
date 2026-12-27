@@ -18,7 +18,7 @@ _AVATAR_NUMBERS = {
     "lv": (0, 1), "slv": (0, 1), "exp": (0,), "hp": (0,), "ap": (0,), "de_ph": (0,), "de_ma": (0,),
     "phase": (0,), "morph": (0,), "love_exp": (0,), "limit_break": (0,), "pith_max": (0,), "inherit_count": (0,),
 }
-_AVATAR_BLANK = ("equips", "talent", "battle_form", "lock", "locked", "culture_legacy_raw", "culture_roll_raw", "worship_info")
+_AVATAR_BLANK = ("equips", "talent", "battle_form", "unlocked_forms", "lock", "locked", "culture_legacy_raw", "culture_roll_raw", "worship_info")
 
 _BOOK_NUMBERS = {"lv": (0, 1), "slv": (0, 1), "sexp": (0,), "haloLv": (0,), "haloExp": (0,),
                  "rune_lv": (0,), "magic_stage5": (0,), "inherit_count": (0,)}

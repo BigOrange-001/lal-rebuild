@@ -48,12 +48,74 @@ def roster_forms(cfg, groups):
             form['stoneCost'] = list(STONE_COST)
 
 
+def override_row(config, form, sid):
+    overrides = (form or {}).get('skillOverrides', {})
+    row = overrides.get(sid)
+    if overrides and not row:
+        relic = config.get('skill', {}).get(sid) or {}
+        source = relic.get('relic_source_skill')
+        if source in overrides:
+            row = dict(overrides[source], id=sid, abyss_relic_A=relic['abyss_relic_A'],
+                       equipment_source_skill_104=relic['equipment_source_skill_104'])
+            for key in ('manualSummonPolicy', 'manualClonePolicy'):
+                if row.get(key) and row[key].get('skillId') == source:
+                    row[key] = dict(row[key], skillId=sid)
+    return row
+
+
 def form_snapshot(config, form, sid, level=1):
     from native_skill_snapshot import _native_skill_snapshot
-    row = (form or {}).get('skillOverrides', {}).get(sid)
+    row = override_row(config, form, sid)
     if row:
         return _native_skill_snapshot({'skill': {sid: row}}, sid, level)
     return _native_skill_snapshot(config, sid, level)
+
+
+def is_unlocked(card, form):
+    learned = card.get('unlocked_forms')
+    return bool(form and (not form.get('stoneCost') or
+                          (isinstance(learned, list) and form['id'] in learned)))
+
+
+def owned_form(template, card):
+    row = selected_form(template, card.get('battle_form'))
+    return row if is_unlocked(card, row) else selected_form(template, None)
+
+
+def choose_form(profile, card, row, confirm, fail):
+    """Must run inside the same profile transaction as the card selection."""
+    if not is_unlocked(card, row):
+        if confirm is not True:
+            fail('FormLocked', '请先确认消耗天赋石解锁该形态。')
+        stones = profile.get('attrs', {}).get('sp')
+        costs = row['stoneCost']
+        if (not isinstance(stones, list) or len(stones) < len(costs) or
+                any(type(stones[i]) is not int or stones[i] < n for i, n in enumerate(costs))):
+            fail('InsufficientResource', '天赋石不足，前五种天赋石各需50个。')
+        for i, n in enumerate(costs):
+            stones[i] -= n
+        card.setdefault('unlocked_forms', []).append(row['id'])
+    card['battle_form'] = row['id']
+
+
+def battle_rows(config, units):
+    """Keep the runtime lookup private. Two copies can equip the same skill."""
+    result = {}
+    for unit in units:
+        template = config.get('avatar', {}).get(unit.get('aid'), {})
+        form = selected_form(template, unit.get('battle_form'))
+        if not form or not form.get('skillOverrides'):
+            continue
+        for key in ('skill', 'leader_skill', 'skillB'):
+            snapshot = unit.get(key)
+            if not isinstance(snapshot, dict):
+                continue
+            row = override_row(config, form, snapshot.get('skid'))
+            if row:
+                # A fixture can reuse one snapshot for two different units.
+                unit[key] = snapshot.copy()
+                result[id(unit[key])] = (unit[key], row)
+    return result
 
 
 def register_forms(hero, forms):

@@ -1295,7 +1295,7 @@ class GameplayRosterEquipment:
 
     def _mutate(self, p, m, x, *, restore_legacy_slot=False):
         if m == 'user.set_battle_form':
-            from battle_forms import selected_form
+            from battle_forms import selected_form, choose_form
             key = self._id(x.get('id'), 'id')
             if key not in p.get('avatars', {}):
                 self._fail('UnknownHero', '请选择自己拥有的英雄。')
@@ -1304,7 +1304,7 @@ class GameplayRosterEquipment:
             form = selected_form(self.heroes.get(aid, {}), x.get('form'), default=False)
             if not form:
                 self._fail('InvalidSelection', '该英雄没有此战斗形态。')
-            hero['battle_form'] = form['id']
+            choose_form(p, hero, form, x.get('unlock'), self._fail)
             return {'id': key, 'battle_form': form['id']}
         if m == 'user.inventory_lock':
             kind, locked = x.get('kind'), x.get('locked')
@@ -2919,8 +2919,18 @@ class GameplayRosterEquipment:
                 sid = variant_id(source,relic['relic_id'],effect['ancient'])
                 if sid not in self.skills: self._fail('InvalidConfig','遗物技能变体不存在。')
                 skill0 = self._skill(sid,max(1,int(hero.get('slv',1))))
-        from battle_forms import apply_panel as apply_form_panel
-        apply_form_panel(self.heroes[aid], hero.get('battle_form'), stats)
+        from battle_forms import apply_panel as apply_form_panel, owned_form, form_snapshot
+        form = owned_form(self.heroes[aid], hero)
+        if form:
+            apply_form_panel(self.heroes[aid], form['id'], stats)
+            if form.get('skillOverrides'):
+                def with_form(snapshot, level=1):
+                    if not snapshot:
+                        return None
+                    return form_snapshot({'skill': self.skills}, form, snapshot['skid'], level)
+                skill0 = with_form(skill0, hero.get('slv', 1))
+                skill1 = with_form(skill1)
+                skillb = with_form(skillb)
         return {"aid": aid, **stats, "growth_stats_applied": True, "hp_max": stats["hp"], "sign_type": int(tl[0]), "action_type": int(tl[1]), "damage_type": int(tl[2]), "skill": skill0, "leader_skill": skill1, "book_skill": book_skill, "skillB": skillb, "talent": talent_id, "phase": phase, "morph": int(hero.get("morph", 0)), "lv": lv, "slv": int(hero.get("slv", 1)), "culture_schema": hero.get("culture_schema") if weighted_hero else None, "tpl": [int(tl[i]) for i in (0, 1, 2)] + [stats["speed"], stats["range"]]}
 
     def _skill(self, skill_id, level=1):

@@ -52,7 +52,7 @@ def basic_finished(battle, attacker, target, hit, dealt):
         if partner is not None and hit and dealt > 0:
             for unit in (attacker, partner):
                 if unit['hp'] > 0:
-                    battle._injured(unit, int(dealt * .8), 4, source=attacker, fixed_recovery=True)
+                    battle._injured(unit, int(dealt * (1.5 if attacker.get("battle_form") == "spec2" else .8)), 4, source=attacker, fixed_recovery=True)
         try_dawn(battle, attacker)
     assist(battle, attacker, target, hit)
 
@@ -97,12 +97,14 @@ def cast(battle, owner, kind, action):
         owner['_senna_partner'] = min((u for u in allies if u is not owner), key=distance, default=None)
         beam_scale = equipment_mechanic_value(battle._config, owner, 'senna_beam_scale', 1)
         forward = -1 if battle._team_number(owner) == 1 else 1
+        distant = max((u for u in foes if u['line'] == owner['line']),
+                      key=lambda u: abs(u['pos']-owner['pos']), default=None) if owner.get('battle_form') == 'spec1' else None
         for unit in lane:
             if unit is owner or (unit['pos'] - owner['pos']) * forward > 0:
                 battle._injured(unit, int(attack * action[4] * beam_scale), 4, source=owner)
         for unit in foes:
             if unit['line'] == owner['line']:
-                battle.hit(owner, unit, action[5] * beam_scale, 1)
+                battle.hit(owner, unit, action[6 if unit is distant else 5] * beam_scale, 1)
         return True
     if kind != 'senna_dawn' or not ready(owner, battle) or not foes:
         return False

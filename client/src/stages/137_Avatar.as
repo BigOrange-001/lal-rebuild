@@ -883,9 +883,19 @@ package com.meng52.game.module.avatar
             }
             else
             {
-               ally=sixFollowupAlly105(true);
-               if(!ally) return false;
-               blessing.push(ally);
+               if(usingGuardForm(2))
+               {
+                  blessing=abilityCandidates(team,line,pos,GameMapConfig.LINE_POS,-1,true,"front",[this]);
+                  blessing.sort(function(a:Avatar,b:Avatar):Number {return b.getDamage()-a.getDamage() || a.abilityIndex-b.abilityIndex;});
+                  blessing=blessing.slice(0,2);
+                  if(!blessing.length) return false;
+               }
+               else
+               {
+                  ally=sixFollowupAlly105(true);
+                  if(!ally) return false;
+                  blessing.push(ally);
+               }
             }
             var tideHeal:int=int(getDamage()*Number(action[4]));
             for each(ally in blessing)
@@ -893,6 +903,14 @@ package com.meng52.game.module.avatar
                ally.abilityState.sixNamiBless105={source:this,left:3,ratio:Number(action[5]),weak:Number(action[6]),debuff:false};
                if(ally.hp>0) ally.injured(tideHeal,1,DisplayTools.getAttrs(effect),4,this,false,this);
             }
+            return true;
+         }
+         if(kind=="six_morgana_n" && usingGuardForm(1))
+         {
+            ally=rangedPick106(s2Lane(true),"attack");
+            if(!ally) return false;
+            ally.addPurifyCharges(3);
+            rangedShield106(ally,hpMax*action[4]);
             return true;
          }
          var foes:Array=sixStarLane105(Math.abs(sourceSkill.getCastRange()),kind!="six_lee_c");
@@ -968,8 +986,16 @@ package com.meng52.game.module.avatar
                   addBuff("shield",2,int(Number(attack.damage)*Number(action[6])));
                break;
             case "six_morgana_n":
-               if(sixFollowupHit105(target,Number(action[4]),2,effect)) abilityControl(target,"stun",2);
-               sixFollowupHeal105(this,Number(attack.damage));
+               if(usingGuardForm(2))
+               {
+                  for each(foe in rangedFoes106(target,400))
+                     if(sixFollowupHit105(foe,Number(action[4]),2,effect) && foe===target) abilityControl(foe,"stun",1);
+               }
+               else
+               {
+                  if(sixFollowupHit105(target,Number(action[4]),2,effect)) abilityControl(target,"stun",2);
+                  sixFollowupHeal105(this,Number(attack.damage));
+               }
                ally=sixFollowupAlly105(false);
                if(ally) ally.addBuff("purify",2);
                break;
@@ -1100,6 +1126,7 @@ package com.meng52.game.module.avatar
             }
          }
          var aura:Object=attack.sixNamiTicket105;
+         if(aura && Avatar(aura.source).usingGuardForm(1)) return;
          if(!aura)
          {
             aura=abilityState.sixNamiBless105;
@@ -1125,7 +1152,7 @@ package com.meng52.game.module.avatar
          {
             if(!unit || unit===this || unit.hp<=0 || unit.line!=line) continue;
             var aura:Array=unit.sixFollowupPassive105("nami");
-            if(aura) return factor*Number(aura[4]);
+            if(aura && !unit.usingGuardForm(2)) return factor*Number(aura[4]);
          }
          return factor;
       }
@@ -1400,6 +1427,8 @@ package com.meng52.game.module.avatar
 
       private function sixBatchKayleStage105() : int
       {
+         if(sixBatchPassive105("kayle") && usingGuardForm(1)) return 0;
+         if(sixBatchPassive105("kayle") && usingGuardForm(2)) return 2;
          return GameMap.currentMap && sixBatchPassive105("kayle") ?
             Math.min(4,int(GameMap.currentMap.roundNum/(isLeader ? 4 : 5))) : 0;
       }
@@ -1464,8 +1493,16 @@ package com.meng52.game.module.avatar
          if(kind=="six_batch_kayle_c")
          {
             // No dispel flag: this protection lasts through the stated owner turns.
-            abilityState.sixBatchKayleGuard105={until:abilitySerial+(sixBatchKayleStage105()==4 ? 2 : 1),value:Number(action[4])};
-            abilityState.sixBatchKayleHit105=2000;
+            if(usingGuardForm(1))
+            {
+               for each(var protectedHero:Avatar in GameMap.currentMap.getAliveList(team))
+                  if(skinReworkHero(protectedHero)) protectedHero.abilityState.kayleSanctuaryRound=GameMap.currentMap.roundNum;
+            }
+            else
+            {
+               abilityState.sixBatchKayleGuard105={until:abilitySerial+(sixBatchKayleStage105()==4 ? 2 : 1),value:Number(action[4])};
+               abilityState.sixBatchKayleHit105=2000;
+            }
             // Divine Judgment had no visual: the native golden dome (FX_A_1120_GUARD, e019).
             var guardFx:Object=GameMapLayer.gl && !GameMapLayer.isFastest && fightRes && fightRes.parent ? DisplayTools.getAttrs("FX_A_1120_GUARD") : null;
             if(guardFx && guardFx.h)
@@ -1752,7 +1789,7 @@ package com.meng52.game.module.avatar
             {
                var before:int=target.hp;
                if(sixFollowupHit105(target,main,
-                  stage>=3 ? 3 : avatarData.damageType,TIMED_HIT_FX106))
+                  stage>=3 ? 3 : (usingGuardForm(2)?2:avatarData.damageType),TIMED_HIT_FX106))
                {
                   var lost:int=Math.max(0,before-target.hp);
                   total+=lost;
@@ -1832,7 +1869,7 @@ package com.meng52.game.module.avatar
          var host:Avatar = abilityState.rangedLink as Avatar;
          if(refresh || !host || host.hp <= 0 || host.line != line)
          {
-            host = kind == "orianna" ?
+            host = kind == "orianna" || kind == "lulu" && usingGuardForm(2) ?
                abilityCandidates(team,line,pos,3001,1,true,"front",[this])[0] as Avatar :
                rangedPick106(rangedFriends106(true),"attack");
             abilityState.rangedLink = host || this;
@@ -2036,6 +2073,7 @@ package com.meng52.game.module.avatar
                {
                   abilityState.rangedBallShield = Number(action[4]);
                   abilityState.rangedBallDefense = Number(action[5]);
+                  if(usingGuardForm(2)) ally.addBuff("toughup",2,20000);
                }
                else ally.addBuff("toughup",2,20000);
                var normal:Array = skill0 ? skill0.getNativeAction() : null;
@@ -2078,9 +2116,9 @@ package com.meng52.game.module.avatar
                return true;
             case "six_ranged_anivia_n":
                target = front;
-               for each(unit in rangedFoes106(target,250,3))
-                  if(rangedHit106(unit,action[4],2,effect) && unit === target) rangedStatus106(unit,"stun",1);
-               rangedHit106(target,action[5]*(target.buffs["stun"] ? 2 : 1),2,effect);
+               for each(unit in rangedFoes106(target,usingGuardForm(2)?450:250,usingGuardForm(2)?-1:3))
+                  if(rangedHit106(unit,action[4],2,effect) && (unit === target || usingGuardForm(2))) rangedStatus106(unit,"stun",1);
+               rangedHit106(target,action[5]*(target.buffs["stun"] && !usingGuardForm(2) ? 2 : 1),2,effect);
                return true;
             case "six_ranged_anivia_c":
                rangedPush106(front,200);
@@ -2240,8 +2278,9 @@ package com.meng52.game.module.avatar
                rangedShield106(ally,hpMax*action[4]);
                ally.addBuff("strong",2,.30);
                var baseCrit107:int = Math.max(0,ally.getCrit()-(ally.buffs["critup"] ? ally.buffs["critup"].value : 0));
-               ally.addBuff("critup",2,int(baseCrit107*Number(action[5])));
-               rangedState106(ally,"pixSilence107",2,{});
+               if(usingGuardForm(2)) ally.addBuff("steel",2,2);
+               else if(!usingGuardForm(1)) ally.addBuff("critup",2,int(baseCrit107*Number(action[5])));
+               if(!usingGuardForm(1)) rangedState106(ally,"pixSilence107",2,{});
                return true;
             case "six_ranged_lulu_c":
                ally = rangedPick106(rangedFriends106(),"ratio");
@@ -2291,14 +2330,14 @@ package com.meng52.game.module.avatar
                   for each(ally in pair)
                   {
                      volleyField106(context,"gem",ally);
-                     for each(unit in rangedFoes106(ally,320))
+                     for each(unit in rangedFoes106(ally,usingGuardForm(1)?450:320))
                      {
                         if(!rangedHit106(unit,0,2,effect,0,amount*action[4],amount)) continue;
                         rangedStatus106(unit,"stun",1);
                         if(hits.indexOf(unit) >= 0)
                         {
                            rangedStatus106(unit,"stun",2);
-                           rangedStatus106(unit,"sunder",2,.35);
+                           if(!usingGuardForm(1)) rangedStatus106(unit,"sunder",2,.35);
                         }
                         else hits.push(unit);
                      }
@@ -2322,7 +2361,7 @@ package com.meng52.game.module.avatar
                   rangedStatus106(unit,"weak",2,.30);
                }
                ally = rangedPick106(rangedFriends106(true),"attack");
-               if(ally)
+               if(ally && !usingGuardForm(1))
                {
                   rangedReduce106(ally.skill0,1);
                   rangedReduce106(ally.skill1,1);
@@ -2408,13 +2447,18 @@ package com.meng52.game.module.avatar
                return true;
             case "six_ranged_janna_n":
                ally = rangedPick106(rangedFriends106(true),"attack") || this;
-               ally.addPurifyCharges(2);
-               ally.addBuff("fleeup",2,5000);
-               heroFx106("c:wshield",ally);
-               var previousShield:Buff = ally.buffs["shield"] as Buff;
-               rangedShield106(ally,hpMax*action[4]);
-               if(ally.buffs["shield"] && ally.buffs["shield"] !== previousShield)
-                  rangedState106(ally,"rangedEye_"+abilityIndex,2,{shield:ally.buffs["shield"]});
+               var recipients:Array=[ally];
+               if(usingGuardForm(2)) recipients=recipients.concat(abilityCandidates(team,line,pos,3001,1,true,"front",[this,ally]));
+               for each(ally in recipients)
+               {
+                  ally.addPurifyCharges(2);
+                  if(!usingGuardForm(1)) ally.addBuff("fleeup",2,5000);
+                  heroFx106("c:wshield",ally);
+                  var previousShield:Buff = ally.buffs["shield"] as Buff;
+                  rangedShield106(ally,hpMax*action[4]);
+                  if(ally.buffs["shield"] && ally.buffs["shield"] !== previousShield)
+                     rangedState106(ally,"rangedEye_"+abilityIndex,2,{shield:ally.buffs["shield"],boost:usingGuardForm(1)?0:usingGuardForm(2)?.6:.3});
+               }
                flag = front && Math.abs(front.pos-pos) <= 400;
                if(rangedHit106(front,0,2,effect,0,hpMax*action[5]))
                {
@@ -2545,7 +2589,19 @@ package com.meng52.game.module.avatar
             abilityState.rangedTick = round;
             if(kind == "teemo")
                abilityState.rangedMushrooms[line] = Math.min(6,1+int(abilityState.rangedMushrooms[line]));
-            else if(kind == "zilean")
+            else if(kind == "zilean" && usingGuardForm(1))
+            {
+               var clockAllies:Array=rangedFriends106(true);
+               clockAllies.sort(function(a:Avatar,b:Avatar):Number {
+                  return (b.skill0 ? b.skill0.m_cooldownNum : -1)-(a.skill0 ? a.skill0.m_cooldownNum : -1) || a.abilityIndex-b.abilityIndex;
+               });
+               for each(var clockFriend:Avatar in clockAllies.slice(0,2))
+               {
+                  rangedReduce106(clockFriend.skill0,2);
+                  clockFriend.addBuff("hitup",1,3000);
+               }
+            }
+            else if(kind == "zilean" && !usingGuardForm(2))
             {
                var target:Avatar = rangedPick106(rangedFriends106(true),"attack") || this;
                var slot:SkillSet = target.skill0;
@@ -2559,7 +2615,7 @@ package com.meng52.game.module.avatar
 
       private function rangedLethal106() : Boolean
       {
-         if(rangedKind106() == "anivia" && !abilityState.rangedEgg)
+         if(rangedKind106() == "anivia" && !usingGuardForm(1) && !abilityState.rangedEgg)
          {
             heroFx106("d:ncore",this);
             abilityState.rangedEgg = true;
@@ -2750,7 +2806,7 @@ package com.meng52.game.module.avatar
             abilityState.rangedBravado--;
             var defense:Number = getDePh()+getDeMa();
             var response:Object = beginAbilityAttack(this,"response");
-            try {rangedHit106(target,0,2,"FX_A_1093_MAGIC",0,defense*1.25,defense,true);}
+            try {if(!usingGuardForm(2)) rangedHit106(target,0,2,"FX_A_1093_MAGIC",0,defense*1.25,defense,true);}
             finally {endAbilityAttack(response);}
             rangedReduce106(skill0,1);
          }
@@ -2762,6 +2818,14 @@ package com.meng52.game.module.avatar
          {
             var kind:String = owner.rangedKind106();
             if(kind != "orianna" && kind != "lulu" || owner.camilleWild || owner.rangedLink106(kind) !== this) continue;
+            if(kind=="orianna" && owner.usingGuardForm(2)) continue;
+            if(kind=="orianna" && owner.usingGuardForm(1))
+            {
+               var burst:Object=beginAbilityAttack(owner,"response");
+               try {for each(var foe:Avatar in owner.rangedFoes106(this,450)) owner.rangedHit106(foe,1.8,2,"FX_A_1071_MAGIC");}
+               finally {endAbilityAttack(burst);}
+               continue;
+            }
             var victim:Avatar = kind == "orianna" ? owner.rangedFoes106(this,300,1)[0] as Avatar : target;
             if(!victim || victim.hp <= 0) continue;
             var context:Object = beginAbilityAttack(owner,"response");
@@ -2770,6 +2834,8 @@ package com.meng52.game.module.avatar
                if(kind=="lulu") {context.volleyOverride="pix";context.volleySource=this;}
                else heroFx106("c:ebolt",victim);
                if(kind == "orianna") owner.rangedHit106(victim,.95,2,"FX_A_1071_MAGIC");
+               else if(owner.usingGuardForm(1))
+                  for(var bolt:int=0;bolt<3 && victim.hp>0;++bolt) owner.rangedHit106(victim,0,2,"FX_A_1045_MAGIC",0,.75*getDamage()+.05*owner.hpMax);
                else owner.rangedHit106(victim,0,2,"FX_A_1045_MAGIC",0,.55*getDamage()+.03*owner.hpMax);
             }
             finally {endAbilityAttack(context);}
@@ -2869,16 +2935,17 @@ package com.meng52.game.module.avatar
          if(getType() != 1 || isManualSummonUnit || hp <= 0) return;
          for each(var owner:Avatar in rangedFoes106())
          {
-            if(owner.rangedKind106() != "janna" || owner.camilleWild) continue;
+            if(owner.rangedKind106() != "janna" || owner.camilleWild || owner.usingGuardForm(2)) continue;
+            var stormRadius:int=owner.usingGuardForm(1)?550:350;
             for each(var ally:Avatar in owner.rangedFriends106())
             {
                if(ally !== owner && !owner.rangedEye106(ally)) continue;
-               if(Math.abs(pos-ally.pos) > 350 || oldLine == ally.line && Math.abs(oldPos-ally.pos) <= 350) continue;
+               if(Math.abs(pos-ally.pos) > stormRadius || oldLine == ally.line && Math.abs(oldPos-ally.pos) <= stormRadius) continue;
                if(owner.rangedLimit106("rangedTornado_"+abilityIndex,1) && owner.hostileEffectLands(this))
                {
                   owner.heroFx106("c:ywhirl",this,{from:ally});
-                  owner.rangedPush106(this,320);
-                  owner.rangedStatus106(this,"weak",2,.30);
+                  owner.rangedPush106(this,owner.usingGuardForm(1)?650:320);
+                  owner.rangedStatus106(this,"weak",2,owner.usingGuardForm(1)?.6:.30);
                }
                break;
             }
@@ -2897,7 +2964,7 @@ package com.meng52.game.module.avatar
          var shield:Buff = buffs ? buffs["shield"] as Buff : null;
          if(shield && shield.value > 0)
             for(var key:String in abilityState)
-               if(key.indexOf("rangedEye_") == 0 && abilityState[key].shield === shield) {base *= 1.30; break;}
+               if(key.indexOf("rangedEye_") == 0 && abilityState[key].shield === shield) {base *= 1+Number(abilityState[key].boost); break;}
          return abilityState.rangedFrost ? base*(1+.15*abilityState.rangedFrost.stacks) : base;
       }
 
@@ -2912,7 +2979,7 @@ package com.meng52.game.module.avatar
                if(kind == "orianna" && owner.abilityState.rangedLink === this && owner.abilityState.rangedBallDefense)
                   factor += Number(owner.abilityState.rangedBallDefense);
                else if(kind == "taric" && (owner === this || owner.abilityState.rangedLink === this))
-                  base += .45*owner.dePh;
+                  base += (owner.usingGuardForm(2)?1:.45)*owner.dePh;
             }
          if(physical && manualSkillDots)
          {
@@ -3147,14 +3214,21 @@ package com.meng52.game.module.avatar
                }
                if(!primary) return false;
                target = masterPrey106();
-               checkMove(false,200);
+               if(!usingGuardForm(1)) checkMove(false,200);
                addBuff("hitup",1,4500);
                if(target)
                {
                   foes.splice(foes.indexOf(target),1);
                   foes.unshift(target);
                }
-               for each(unit in foes.slice(0,3)) rangedHit106(unit,action[4],1,effect);
+               for each(unit in (usingGuardForm(1)?[target || primary]:foes.slice(0,3))) rangedHit106(unit,action[4],1,effect);
+               if(usingGuardForm(2))
+               {
+                  var pack:Avatar=guardAlly("ratio");
+                  if(pack) rangedHeal106(pack,.35*pack.hpMax);
+                  if(wolf && wolf.hp>0) {wolf.removeAllDebuff();rangedHeal106(wolf,.35*wolf.hpMax);}
+                  return true;
+               }
                if(wolf && wolf.hp > 0)
                {
                   wolf.removeAllDebuff();
@@ -3171,7 +3245,9 @@ package com.meng52.game.module.avatar
                         var expose:String = "masterExposed_"+abilityIndex;
                         mark = Boolean(target.abilityState[expose]);
                         delete target.abilityState[expose];
-                        amount = (target.hpMax-target.hp)*action[6]+(mark ? .06*target.hp : 0);
+                        amount = (target.hpMax-target.hp)*action[6];
+                     if(usingGuardForm(1)) amount=Math.min(amount,wolf.getDamage()*4);
+                     if(mark) amount+=.06*target.hp;
                         if(wolf.rangedHit106(target,action[5],1,effect,amount,-1,-1,mark,mark))
                            wolf.rangedStatus106(target,"sunder",2,.25);
                      }
@@ -3261,7 +3337,7 @@ package com.meng52.game.module.avatar
                   count = 0;
                   for each(target in foes)
                   {
-                     if(Math.abs(target.pos-primary.pos) > 300) continue;
+                     if(Math.abs(target.pos-primary.pos) > 300 || usingGuardForm(2) && target!==primary) continue;
                      if(rangedHit106(target,action[count == 0 ? 4 : 5],1,effect))
                      {
                         abilityMark(target,"masterLucian",2);
@@ -3443,7 +3519,7 @@ package com.meng52.game.module.avatar
          var one:Vector.<Avatar> =new Vector.<Avatar>();
          one.push(target);
          var shot:Object={hit:false};
-         attackAimList(one,-1,skinBondNumber104("lucian_second_shot_ratio",.75),0,"FX_A_1136_PHYSICAL",false,null,-1,1,null,-1,-1,false,shot);
+         attackAimList(one,-1,usingGuardForm(1)?2.2:skinBondNumber104("lucian_second_shot_ratio",.75),0,"FX_A_1136_PHYSICAL",false,null,-1,1,null,-1,-1,false,shot);
          if(shot.hit)
          {
             rangedReduce106(skill0,1);
@@ -3452,7 +3528,7 @@ package com.meng52.game.module.avatar
          if(vigilance && (firstHit || shot.hit) && hp>0 && target.hp>0)
          {
             var attack:Object=beginAbilityAttack(this,"response");
-            try {rangedHit106(target,.95*vigilance,2,"FX_A_1136_PHYSICAL");}
+            try {rangedHit106(target,(usingGuardForm(2)?1.8:.95)*vigilance,2,"FX_A_1136_PHYSICAL");}
             finally {endAbilityAttack(attack);}
          }
       }
@@ -22655,8 +22731,8 @@ package com.meng52.game.module.avatar
             var partner:Avatar=abilityState.sennaHeal as Avatar;
             if(partner && hit && dealt>0)
             {
-               rangedHeal106(this,dealt*.8,true);
-               rangedHeal106(partner,dealt*.8,true);
+               rangedHeal106(this,dealt*(usingGuardForm(2)?1.5:.8),true);
+               rangedHeal106(partner,dealt*(usingGuardForm(2)?1.5:.8),true);
             }
             sennaTryDawn();
          }
@@ -22713,9 +22789,10 @@ package com.meng52.game.module.avatar
             heroFx106("s:beam",null,{lane:line,pos:team==1 ? 0 : GameMapConfig.LINE_POS});
             if(abilityState.sennaPartner) heroFx106("s:bond",abilityState.sennaPartner,{soundHandled:true});
             var beamScale:Number=equipBondNumber104("senna_beam_scale",1);
+            var distant:Avatar=usingGuardForm(1) ? s2Lane(false,"farthest")[0] : null;
             if(!GameMapLayer.isFastest) GameMap.actionDelay += .09;
             resolveAreaImpact106(s2Lane(true).concat(s2Lane()),function(recipient:Avatar):void {
-               if(recipient.team!=team) abilityHit(recipient,Number(action[5])*beamScale,1,"");
+               if(recipient.team!=team) abilityHit(recipient,Number(action[recipient===distant?6:5])*beamScale,1,"");
                else if(recipient===this || (team==1 ? recipient.pos<pos : recipient.pos>pos))
                   rangedHeal106(recipient,attack*action[4]*beamScale);
             });
@@ -25504,6 +25581,7 @@ package com.meng52.game.module.avatar
 
       public function abilityCanCast(kind:String, distance:int, sourceSkill:* = null) : Boolean
       {
+         if(usingGuardForm(1) && (kind=="kayle_n" || kind=="six_morgana_n")) return true;
          if(kind=="guard_rain" || kind=="guard_lantern") return true;
          if(kind=="guard_guide") return abilityCandidates(team,line,pos,GameMapConfig.LINE_POS,1,true,"front",[this]).length>0;
          if(kind=="dec_hunter_p" || kind=="dec_idol_p") return false;
@@ -27671,6 +27749,16 @@ package com.meng52.game.module.avatar
          if(kind == "cat_n" || kind == "cat_c") return executeCatSkin(kind,scale,effect,sourceSkill);
          if(kind == "polar_n" || kind == "polar_c") return executePolarSkin(kind,effect,sourceSkill);
          if(kind == "santa_n" || kind == "santa_echo" || kind == "santa_c") return executeSantaSkin(kind,effect,sourceSkill);
+         if(kind=="kayle_n" && usingGuardForm(1))
+         {
+            var grace:Array=sourceSkill.getNativeAction();
+            var ward:Avatar=rangedPick106(s2Lane(true),"ratio");
+            if(!ward) return false;
+            rangedHeal106(ward,getDamage()*grace[4]+hpMax*grace[5]);
+            ward.addPurifyCharges(1);
+            ward.addBuff("shield",1,hpMax*grace[6],0,-1,this);
+            return true;
+         }
          if(kind.indexOf("guard_")==0) return guardNormal(kind,sourceSkill as SkillSet);
          if(kind == "nurse_n" || kind == "nurse_c") return executeNurseSkin(kind,sourceSkill);
          var secondaryStatMultiplier:Number = 5;
@@ -31003,6 +31091,11 @@ package com.meng52.game.module.avatar
          if(hp <= 0) return 0;
          var count:int = 0;
          while((limit < 0 || count < limit) && stripEarliestGood106()) ++count;
+         if((limit<0 || count<limit) && abilityState.kayleSanctuaryRound!=null && GameMap.currentMap && abilityState.kayleSanctuaryRound==GameMap.currentMap.roundNum)
+         {
+            delete abilityState.kayleSanctuaryRound;
+            ++count;
+         }
          return count;
       }
 
@@ -31973,11 +32066,14 @@ package com.meng52.game.module.avatar
             _loc2_ *= sixFollowupSpeed105();
             if(hpMax && (skillB || abilityState.sixBatchTfMove105)) _loc2_ *= sixBatchSpeed105();
             if(rangedWind106()) _loc2_ *= 1.30;
+            if(buffs && buffs.shield && abilityState)
+               for(var eye:String in abilityState)
+                  if(eye.indexOf("rangedEye_")==0 && abilityState[eye].shield===buffs.shield && abilityState[eye].boost==.6) {_loc2_*=1.8;break;}
             if(hpMax)
                for each(var ballOwner107:Avatar in rangedFriends106())
                   if(ballOwner107.abilityState.rangedLink === this && ballOwner107.abilityState.rangedBallDefense)
                   {
-                     _loc2_ *= 1.30;
+                     _loc2_ *= ballOwner107.usingGuardForm(1)?1.8:ballOwner107.usingGuardForm(2)?1:1.30;
                      break;
                   }
          }
@@ -31993,7 +32089,7 @@ package com.meng52.game.module.avatar
          if(GameMap.currentMap && !initializingFightAttributes && hpMax && abilityState && abilityState.voliInfiniteRange) return GameMapConfig.LINE_POS;
          if(ftPassive106("six_fta_jayce_p")) return abilityState.ftaJayceHammer ? 350 : 600;
          if(this.skillB && sixNextPassive105("graves")) return 500;
-         if(GameMap.currentMap && !initializingFightAttributes && hpMax && skillB && sixBatchKayleStage105()>0) return 3000;
+         if(GameMap.currentMap && !initializingFightAttributes && hpMax && skillB && sixBatchKayleStage105()>0) return usingGuardForm(2)?1800:3000;
          if(isFinite(manualAttackRangeOverride) && manualAttackRangeOverride > 0)
          {
             _loc3_ = int(manualAttackRangeOverride);
@@ -33953,7 +34049,8 @@ package com.meng52.game.module.avatar
                if(!lucianShot && abilityState.masterDoubleShot && rangedKind106()=="lucian")
                {
                   doubleShot=true;
-                  vigilance=int(abilityState.masterVigilance);
+                  vigilance=usingGuardForm(1)?0:int(abilityState.masterVigilance);
+                  if(usingGuardForm(1)) param3=2.2;
                   delete abilityState.masterDoubleShot;
                   delete abilityState.masterVigilance;
                }
@@ -34729,6 +34826,9 @@ package com.meng52.game.module.avatar
 
       public function injured(param1:int, param2:Number = 1, param3:* = null, param4:int = -1, param5:Avatar = null, param6:Boolean = false, param7:Avatar = null, param8:Buff = null, dotKind:String = "", derivedDamage104:Boolean = false, fixedRecovery105:Boolean = false, originalFighterDamageType:int = -1, healReceipt:Object = null, vowShare:Boolean = false) : int
       {
+         if(abilityState && abilityState.kayleSanctuaryRound!=null && GameMap.currentMap &&
+            abilityState.kayleSanctuaryRound==GameMap.currentMap.roundNum &&
+            (param4>=1 && param4<=3 || param4>=6 && param4<=8 || dotKind!="")) return 0;
          var poisonAttack:Object=currentAbilityAttack();
          if(param7 && param7.passiveEffect106()=="evelynn_poison" && !dotKind && param4>=1 && param4<=3 &&
             poisonAttack && poisonAttack.owner===param7 && (poisonAttack.kind=="active" || poisonAttack.kind=="passive") && hasManualDotKind("poison")) param1=int(param1*1.3);

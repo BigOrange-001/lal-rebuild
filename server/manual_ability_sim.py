@@ -449,6 +449,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                     marked=self.marked(owner,target,'hunt')
                     if hit(target,3.2 if marked else 2.2,2) and marked:self.state(target).pop(('mark','hunt',state['index']),None)
             case 'kayle_n':
+                if owner.get('battle_form') == 'spec1':
+                    grace = skill['skills'][0]
+                    ward = self.ranged_low(self.rework_allies(owner))
+                    self.ranged_heal(owner, ward, self._get_damage(owner)*grace[4] + owner['hp_max']*grace[5])
+                    self.add_purify_charges(ward, 1)
+                    self._add_buff(ward, 'shield', 1, owner['hp_max']*grace[6], source=owner)
+                    return True
                 enemies=en(500)
                 if enemies and hit(enemies[0],self.equipment_part(skill,'holy_hit',1.2)*scale,2):ctl(enemies[0],'sunder',2,.2*scale)
                 self.heal(owner,self.ally(owner),self.equipment_part(skill,'holy_heal',.45)*scale)
@@ -1005,6 +1012,14 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self.demon_event(owner,event,source,target)
         return super()._emit_mod_event(owner,event,source,target,amount,overheal,shield_hit=shield_hit)
 
+    def _remove_all_good(self, unit, limit=None):
+        count = super()._remove_all_good(unit, limit)
+        state = self.state(unit)
+        if (limit is None or count < limit) and state.get('kayle_sanctuary_round') == self.round_index:
+            state.pop('kayle_sanctuary_round')
+            count += 1
+        return count
+
     def _tick_slot_cd(self, owner, key):
         super()._tick_slot_cd(owner,key)
         if key=='_skill_cd_leader':self.kaisa_try_hunt(owner)
@@ -1060,6 +1075,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None,
                  fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
         from abyss_equip_passives import DERIVED_ORIGINS
+        if (damage_type in (1,2,3,6,7,8) or dot_kind) and self.state(target).get('kayle_sanctuary_round') == self.round_index:
+            return 0
         relic_hit = getattr(self, '_equip_origin', None) in DERIVED_ORIGINS
         if not relic_hit and source is not None and not dot_kind and self._skill_motion_interrupted(source):
             return 0
@@ -1247,6 +1264,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         double_shot = (not lucian_second and self.ranged_kind(attacker) == 'lucian'
                        and state.pop('master_double_shot', False))
         vigilance = state.pop('master_vigilance', 0) if double_shot else 0
+        if attacker.get('battle_form') == 'spec1': vigilance = 0
         riven = self.six_next_passive(attacker, 'riven')
         riven_targets = self.six_next_radius(attacker, target, 600) if riven else ()
         with self.context(attacker,'basic') as ctx:
@@ -1283,6 +1301,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                     if graves:
                         gap=abs(attacker['pos']-victim['pos'])
                         shot_ratio=graves[4 if gap<=200 else 5 if gap<=350 else 6]*(1+state.get('next_graves_basic',0))
+                    if (double_shot or lucian_second) and attacker.get('battle_form') == 'spec1':
+                        shot_ratio = 2.2
                     self._native_damage(attacker, victim, shot_ratio, 1 if lucian_second else damage_type)
                     if self._ability_last_hit:
                         self._book_attack_effects(attacker,victim,max(0,before-victim['hp']))
@@ -1406,7 +1426,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _get_range(self, unit):
         if voli.infinite_range(self, unit):return self._LINE_POS
         if self.six_next_passive(unit,'graves'):return 500
-        return 3000 if self.six_batch_kayle_stage(unit) else super()._get_range(unit) + 25 * unit.get('_senna_souls', 0)
+        return (1800 if unit.get('battle_form') == 'spec2' else 3000) if self.six_batch_kayle_stage(unit) else super()._get_range(unit) + 25 * unit.get('_senna_souls', 0)
 
     def _get_crit(self, unit):
         from laughing_batman_battle import secondary

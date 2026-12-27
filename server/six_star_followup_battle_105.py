@@ -116,10 +116,10 @@ class SixStarFollowupBattle:
             attack.pop('six_force_crit',None)
             self._add_buff(owner,'purify',1)
             drained=attack.get('hp_damage',0)
-            if drained>0 and owner['hp']>0:
+            if owner.get('battle_form')!='spec2' and drained>0 and owner['hp']>0:
                 attack['six_fiora_overflow']=action[6]
                 try:
-                    self._injured(owner,drained,4,source=owner)
+                    self._injured(owner,int(drained*1.5) if owner.get("battle_form")=="spec1" else drained,4,source=owner)
                 finally:
                     attack.pop('six_fiora_overflow',None)
         elif kind == 'six_fiora_c':

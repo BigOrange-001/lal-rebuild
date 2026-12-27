@@ -203,12 +203,12 @@ def lane_focus(battle, owner, target):
     battle._focus_fire(allies(battle, owner, True), target)
 
 
-def hunter_knock(battle, owner, target):
-    if target['hp'] <= 0:
+def hunter_knock(battle, owner, target, heavy=False):
+    if owner.get('battle_form')=='spec1' or target['hp'] <= 0:
         return
-    battle._check_move(target,False,150,forced=True)
+    battle._check_move(target,False,800 if heavy else 150,forced=True)
     if target['pos'] == (battle._LINE_POS if battle._team_number(target)==1 else 0):
-        battle._native_damage(owner,target,1.8,1)
+        battle._native_damage(owner,target,8 if heavy else 1.8,1)
         if target['hp'] > 0:
             battle.control(owner,target,'stun',1)
 
@@ -250,13 +250,13 @@ def tour_cast(battle, owner, kind, skill):
             return False
         target=lane[0]
         if kind=='dec_hunter_n':
-            for shot in range(3):
+            for shot in range(1 if owner.get('battle_form')=='spec2' else 3):
                 if target['hp']<=0 or owner['hp']<=0:
                     break
                 damage = coefficient(skill,4,.75) * (coefficient(skill,5,1) if shot==2 else 1)
                 battle._native_damage(owner,target,battle._true_skill_coefficient(damage),3)
                 if battle._ability_last_hit and has_passive(owner,'dec_hunter_p'):
-                    hunter_knock(battle,owner,target)
+                    hunter_knock(battle,owner,target,owner.get('battle_form')=='spec2')
             return True
         battle._native_damage(owner,target,battle._true_skill_coefficient(coefficient(skill,4,1)),3)
     if target['hp']>0:

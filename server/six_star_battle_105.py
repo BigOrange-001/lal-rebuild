@@ -72,7 +72,7 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
         if not targets:
             return False
         if kind == 'six_yi_n':
-            for target in targets[:4]:
+            for target in targets[:1 if owner.get('battle_form')=='spec1' else 4]:
                 self._native_damage(owner, target, ratio, 1)
         elif kind == 'six_gangplank_c':
             anchor = targets[0]['pos']
@@ -105,15 +105,23 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
             reach = abs(primary['pos']-owner['pos'])
             for coefficient in action[4:6]:
                 if primary['hp']>0: self._native_damage(owner,primary,coefficient,1)
-            for target in targets:
-                if target is not primary and abs(target['pos']-owner['pos'])<=reach:
-                    self._native_damage(owner,target,ratio/2,1)
+                if owner.get('battle_form')=='spec2':
+                    for target in targets:
+                        if target is not primary and abs(target['pos']-owner['pos'])<=reach:
+                            self._native_damage(owner,target,1.8,1)
+            if owner.get('battle_form') not in ('spec1','spec2'):
+                for target in targets:
+                    if target is not primary and abs(target['pos']-owner['pos'])<=reach:
+                        self._native_damage(owner,target,ratio/2,1)
         elif kind == 'six_caitlyn_n':
             primary = targets[0]
-            self._check_move(owner, False, 500)
+            if owner.get('battle_form')!='spec1': self._check_move(owner, False, 500)
             self._native_damage(owner, primary, ratio, 2)
             if primary['hp'] > 0:
-                state['six_caitlyn_shot'] = dict(target=primary, ratio=action[5], debuff=False)
+                if owner.get('battle_form') == 'spec1':
+                    if self._ability_last_hit: self._native_damage(owner, primary, action[5], 1)
+                elif owner.get('battle_form')!='spec2':
+                    state['six_caitlyn_shot'] = dict(target=primary, ratio=action[5], debuff=False)
         else:
             return False
         return True
@@ -245,7 +253,7 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
                 for _ in range(5 if state.get('six_bloodrage') and owner.get('battle_form')!='spec2' and not self._has_manual_dot_kind(target, 'bleed')
                                else (4 if owner.get('battle_form')=='spec1' else 2) if ctx.get('six_slot') == 'skill' and self.hero(target) else 1):
                     self.six_star_bleed(owner, target, action[4], action[5])
-            elif kind == 'six_talon_p' and ctx['kind'] == 'active' and ctx.get('six_slot') != 'skillB':
+            elif kind == 'six_talon_p' and ctx['kind'] == 'active' and ctx.get('six_slot') != 'skillB' and not (owner.get('battle_form')=='spec1' and ctx.get('six_slot')=='skill'):
                 key = (owner['_owner_token'], 'talon_hits')
                 hits = (self.state(target).get(key, 0)+1) % 2
                 self.state(target)[key] = hits

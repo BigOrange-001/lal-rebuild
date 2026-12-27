@@ -219,7 +219,8 @@ class SixStarRangedBattle(MasterRangedKits):
                 return False
             target = self.ranged_low(self.ranged_foes(owner, radius=450))
             self.ranged_hit(owner, target, values[0])
-            self._check_move(owner, False, 250)
+            if owner.get('battle_form')=='spec1': return True
+            self._check_move(owner,False,450 if owner.get('battle_form')=='spec2' else 250)
             self._cancel_earliest_debuff(owner)
             self._add_buff(owner, 'fleeup', 1, 6500)
         return True
@@ -422,10 +423,11 @@ class SixStarRangedBattle(MasterRangedKits):
                 if entry:
                     self.ranged_firework(target, entry, 4, 1.25)
         else:
-            self._add_buff(owner, 'strong', 2, .35)
-            self._add_buff(owner, 'critup', 2, 3000)
+            if owner.get('battle_form') not in ('spec1','spec2'):
+                self._add_buff(owner, 'strong', 2, .35)
+                self._add_buff(owner, 'critup', 2, 3000)
             if self._hostile_effect_lands(owner, target):
-                self.ranged_state(target, key, 2, debuff=True, owner=owner, layers=1, values=values)
+                self.ranged_state(target, key, 2, debuff=True, owner=owner, layers=3 if owner.get('battle_form')=='spec1' else 1, values=values)
         return True
 
     def _ranged_twitch(self, owner, captain, values):
@@ -702,7 +704,7 @@ class SixStarRangedBattle(MasterRangedKits):
             return
         base, layer = entry['values']
         with self.context(owner, 'response'):
-            for enemy in self.ranged_foes(owner, target, 300):
+            for enemy in self.ranged_foes(owner, target, {'spec1':150,'spec2':450}.get(owner.get('battle_form'),300)):
                 self.ranged_hit(owner, enemy, multiplier*(base+layers*layer), 1)
         if layers == 4:
             self.ranged_cd(owner, NORMAL_CD, 2)
@@ -869,9 +871,9 @@ class SixStarRangedBattle(MasterRangedKits):
         self.ranged_heal(owner, owner, owner['hp_max']*.10)
 
     def ranged_fizz_wound(self, owner, target):
-        ratio = mechanic_value(self._config, owner, 'fizz_trident_dot_ratio', .60)
+        ratio = 2.2 if owner.get('battle_form')=='spec2' else mechanic_value(self._config, owner, 'fizz_trident_dot_ratio', .60)
         self.ranged_dot(owner, target, 'ranged_trident', 'bleed', ratio, 2)
-        self.ranged_state(target, ('ranged_wound', owner['_owner_token']), 2, debuff=True, reduction=.35)
+        self.ranged_state(target, ('ranged_wound', owner['_owner_token']), 2, debuff=True, reduction=.60 if owner.get('battle_form')=='spec2' else .35)
 
     def ranged_on_hit(self, owner, target, kind, ctx):
         if kind == 'tristana' and not ctx.get('ranged_no_firework'):

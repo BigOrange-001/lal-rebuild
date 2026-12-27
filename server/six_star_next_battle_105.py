@@ -90,7 +90,7 @@ class SixStarNextBattle:
             if not targets or not self.dash(owner, targets[0]):
                 return False
             state['next_graves_basic'] = state.get('next_graves_basic',0)+a[5]
-            self._add_manual_battle_stack(owner,'defense',a[4],-1)
+            if a[4]: self._add_manual_battle_stack(owner,'defense',a[4],-1)
             self._basic_attack(owner, targets[0])
         elif kind == 'six_next_shyvana_c':
             targets = self.opponents(owner) if state.get('next_dragon') else foes
@@ -112,7 +112,7 @@ class SixStarNextBattle:
                 self._native_damage(owner, target, a[4+stage], 1)
                 if stage == 2 and target['hp'] > 0:
                     self.control(owner, target, 'stun', 1)
-            if stage == 1:
+            if stage == 1 and a[8]:
                 self._add_buff(owner, 'shield', 2, self._get_damage(owner)*a[8], source=owner)
         elif kind == 'six_next_riven_c':
             self._add_buff(owner, 'strong', 2, a[6], source=owner)
@@ -129,6 +129,7 @@ class SixStarNextBattle:
         elif kind == 'six_next_diana_n':
             shield = owner['hp_max']*a[4]+defenses*a[5]
             self._add_buff(owner, 'shield', 2, shield, source=owner)
+            if owner.get('battle_form') == 'spec2': return True
             hits = 0
             for target in self.six_star_lane(owner, 600):
                 # Diana's damage comes from her defenses, so the target's defense is measured against them.

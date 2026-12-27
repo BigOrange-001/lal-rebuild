@@ -227,14 +227,14 @@ class MasterRangedKits(MasterPromotedKits):
         if not lane:
             return False
         primary, high = lane[0], self.ranged_high(lane)
-        self._check_move(owner, False, 150)
+        if owner.get('battle_form') != 'spec2': self._check_move(owner, False, 150)
         self._add_buff(owner, 'hitup', 1, 4000)
-        self._add_buff(owner, 'shield', 1, owner['hp_max']*values[1], source=owner)
+        if owner.get('battle_form') != 'spec2': self._add_buff(owner, 'shield', 1, owner['hp_max']*values[1], source=owner)
         hit = False
-        for target in [primary] if high is primary else [primary, high]:
+        for target in [primary] if high is primary or owner.get('battle_form')=='spec1' else [primary, high]:
             if self.ranged_hit(owner, target, values[0]):
                 hit = True
-                self.ranged_dispel(target)
+                if owner.get('battle_form')!='spec1': self._remove_all_good(target,2 if owner.get('battle_form')=='spec2' else 1)
                 if self.state(owner).get('master_overdrive'):
                     self.ranged_hit(owner, target, values[2], 3, sure=True)
         if hit:

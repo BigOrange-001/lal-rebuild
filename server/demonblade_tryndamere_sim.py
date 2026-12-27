@@ -203,7 +203,7 @@ class DemonTryndBattleMixin:
         if self._rooted(owner) and abs(front[0]['pos'] - owner['pos']) > self._get_range(owner):
             return False
         demon = self.demon_state(owner)
-        if (demon and owner['hp'] < owner['hp_max'] * action[N_LOW_HP]
+        if (owner.get('battle_form')!='spec1' and demon and owner['hp'] < owner['hp_max'] * action[N_LOW_HP]
                 and demon['rage'] >= action[N_RAGE_NEED]):
             amount = _to_int(owner['hp_max'] * action[N_HEAL_HP] + self._get_damage(owner) * action[N_HEAL_ATK])
             self._injured(owner, amount, 4, source=owner)
@@ -234,7 +234,7 @@ class DemonTryndBattleMixin:
                         self.control(owner, target, 'curse', curse_rounds)
                 if passive is not None and gained < cap:
                     gained += self.demon_gain(owner, passive[P_RAGE_SKILL], cap - gained)
-        if demon is not None:
+        if owner.get('battle_form')!='spec2' and demon is not None:
             demon['force'] = True
         return True
 

@@ -68,6 +68,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 if len(tpl)>3:unit.setdefault('speed',tpl[3])
                 self.state(unit)
                 self.six_fta_init_unit(unit)
+                if passive_effect(unit)=='six_ranged_super_ezreal_p' and unit.get('battle_form')=='spec1':
+                    self.state(unit)['master_charge']=3
                 mundo.init_unit(self, unit)
                 voli.init_unit(self, unit)
                 if self.yasuo_passive(unit):unit['_yasuo_crit_bonus']=self._get_crit(unit)
@@ -891,10 +893,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             targets=self.candidates(owner,3-self._team_number(owner),owner['line'],owner['pos'],self._LINE_POS,3,False,'front')
             if not targets:return False
             primary=targets[0];params=skill['skills'][0]
+            if owner.get('battle_form')=='spec2':
+                targets=targets[:1]
+                self._add_buff(owner,'shield',2,int(.45*owner['hp_max']),source=owner)
             self._add_buff(owner,'hitup',2,float(params[4]));self.dash(owner,primary)
             before=ctx.get('hp_damage',0)
             for target in targets:self.hit(owner,target,float(params[5]),3)
-            self.hit(owner,primary,float(params[6]),3)
+            if owner.get('battle_form')!='spec1': self.hit(owner,primary,float(params[6]),3)
             dealt=ctx.get('hp_damage',0)-before
             if owner['hp']>0:self._injured(owner,_to_int(dealt*float(params[7])*self.hero_output_rate_104(owner)),4,source=owner)
         else:
@@ -1315,9 +1320,11 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 targets=[target]
                 if self.state(attacker).get('ranged_spray'):
                     targets = [target, *(u for u in self.ranged_foes(attacker) if u is not target)]
-                if graves: targets=self.six_star_lane(attacker,500,front=True)
+                if graves:
+                    targets=(self.six_star_lane(attacker,500)[:1] if attacker.get('battle_form')=='spec1'
+                             else self.six_star_lane(attacker,500,front=True))
                 if self.six_next_passive(attacker,'diana'):
-                    targets=self.six_star_lane(attacker,350,forward=True) or targets
+                    targets=self.six_star_lane(attacker,600 if attacker.get("battle_form")=="spec2" else 350,forward=True) or targets
                 for victim in targets:
                     before=victim['hp']
                     shot_ratio = mechanic_value(self._config, attacker, 'lucian_second_shot_ratio', .75) if lucian_second else ratio
@@ -1345,11 +1352,11 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self.ranged_basic_finished(attacker, target, id(target) in ctx['targets'])
         self.six_ftc_basic_attack(attacker)
         self.polar_basic_attack(attacker,target)
-        if len(riven_targets) > 3 and attacker['hp'] > 0:
+        if len(riven_targets) > (1 if attacker.get('battle_form')=='spec2' else 3) and attacker['hp'] > 0:
             with self.context(attacker, 'passive'):
                 for foe in riven_targets:
                     if foe['hp'] > 0:
-                        self.control(attacker, foe, 'stun', 1)
+                        if attacker.get('battle_form')!='spec2': self.control(attacker, foe, 'stun', 1)
                         self._native_damage(attacker, foe, riven[4], 1)
         self._emit_mod_event(attacker,'basic_attack',attacker,target)
         if double_shot:
@@ -1449,6 +1456,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _get_range(self, unit):
         if voli.infinite_range(self, unit):return self._LINE_POS
         if self.six_next_passive(unit,'graves'):return 500
+        if unit.get('battle_form')=='spec2' and passive_effect(unit)=='six_caitlyn_p':return 2000
         return (1800 if unit.get('battle_form') == 'spec2' else 3000) if self.six_batch_kayle_stage(unit) else super()._get_range(unit) + 25 * unit.get('_senna_souls', 0)
 
     def _get_crit(self, unit):

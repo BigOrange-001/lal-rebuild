@@ -93,9 +93,11 @@ def base_unit(config, aid, level=1, slv=1, line=0, pos=0.2, leader=False, team=1
     # Roster projections already carry the final skills (including explicit
     # None). Do not construct deep copies that the overrides discard below.
     supplied = overrides or {}
-    skill = None if "skill" in supplied else _native_skill_snapshot(config, pl[10] if len(pl) > 10 else None, slv)
-    leader_skill = _native_skill_snapshot(config, pl[11] if len(pl) > 11 else None) if leader and "leader_skill" not in supplied else None
-    skill_b = None if "skillB" in supplied else _native_skill_snapshot(config, pl[13] if len(pl) > 13 else None)
+    from battle_forms import selected_form, form_snapshot
+    form = selected_form(avatar, supplied.get('battle_form'))
+    skill = None if "skill" in supplied else form_snapshot(config, form, pl[10] if len(pl) > 10 else None, slv)
+    leader_skill = form_snapshot(config, form, pl[11] if len(pl) > 11 else None) if leader and "leader_skill" not in supplied else None
+    skill_b = None if "skillB" in supplied else form_snapshot(config, form, pl[13] if len(pl) > 13 else None)
     result = {"aid":str(aid),"ap":stats["attack"],"morph":0,"buffs":{},"de_ma":stats["magic_defense"],"de_ph":stats["physical_defense"],"hp":stats["health"],"hp_max":stats["health"],"isme":team==1,"leader":1 if leader else 0,"line":int(line),"lv":level,"new_4attrs":{"hit":0,"flee":0,"crit":0,"tough":0},"pos":native_pos,"slv":int(slv),"tpl":[int(tl[i]) if len(tl)>i else 0 for i in range(3)]+[int(pl[8]) if len(pl)>8 else 0,int(pl[9]) if len(pl)>9 else 0],"talent":None,"skill":skill,"leader_skill":leader_skill,"book_skill":None,"skillB":skill_b,"skill_diff":_to_int(avatar.get("skill_diff", 0)),"modUnitType":avatar.get("modUnitType","hero")}
     for key in ("critRateMultiplier104", "critDamageMultiplier104"):
         if key in avatar:
@@ -117,9 +119,8 @@ def base_unit(config, aid, level=1, slv=1, line=0, pos=0.2, leader=False, team=1
         for key in ("hp","hp_max","ap","de_ma","de_ph","line","pos","new_4attrs","tpl","talent","skill","leader_skill","book_skill","skillB","morph","phase","culture_schema","growth_stats_applied","bonds_104","equipment_bonds_104","equip_passives","relic_contribution"):
             if key in overrides: result[key] = overrides[key]
     result["culture_schema"] = str(result.get("culture_schema") or "")
-    if avatar.get('battleForms'):
-        from battle_forms import selected_form
-        result['battle_form'] = selected_form(avatar, supplied.get('battle_form'))['id']
+    if form:
+        result['battle_form'] = form['id']
     if not result.get('growth_stats_applied'):
         from talent_stats_103 import apply_stat_talent
         talent_id = result.get('talent')
@@ -203,7 +204,10 @@ def serialize_player_team(config, profile, team_num, submitted_team, attributes_
         raw = attributes_fn(projection_profile,iid) if attributes_fn else {}
         overrides={"hp":raw.get("hp"),"hp_max":raw.get("hp_max",raw.get("hp")),"ap":raw.get("ap"),"de_ph":raw.get("de_ph"),"de_ma":raw.get("de_ma"),"tpl":raw.get("tpl"),"talent":raw.get("talent"),"growth_stats_applied":raw.get("growth_stats_applied",False),"morph":raw.get("morph"),"skill":raw.get("skill"),"leader_skill":raw.get("leader_skill") if slot == 0 else None,"book_skill":raw.get("book_skill"),"skillB":raw.get("skillB"),"new_4attrs":{"hit":raw.get("hit",0),"flee":raw.get("flee",0),"crit":raw.get("crit",0),"tough":raw.get("tough",0)}} if attributes_fn else None
         if 'battle_form' in raw or 'battle_form' in instance:
-            overrides = {**(overrides or {}), 'battle_form': raw.get('battle_form', instance.get('battle_form'))}
+            from battle_forms import owned_form
+            owned = owned_form(config.get('avatar', {}).get(aid, {}), instance)
+            if owned:
+                overrides = {**(overrides or {}), 'battle_form': owned['id']}
         result.append(base_unit(config,aid,int(instance.get("lv",1)),int(instance.get("slv",1)),line,max(0.0,min(1.0,pos)),slot==0,1,iid,overrides,
                                 limit_break=instance.get("limit_break") == 1))
         # Read progression from the owned roster, never from submitted tuples.
@@ -338,6 +342,8 @@ class ReferenceBattle:
         # range, ranged-caster classification). Serialized unit dicts are never
         # widened to carry it.
         self._config = config if isinstance(config, dict) else {}
+        from battle_forms import battle_rows
+        self._form_rows = battle_rows(self._config, self.a + self.b)
         simple = self._config.get("system_simple", {}) if isinstance(self._config, dict) else {}
         attack = simple.get("attack", []) if isinstance(simple, dict) else []
         if self._real_damage_rate <= 0:
@@ -1238,7 +1244,7 @@ class ReferenceBattle:
             policies = skill.get("actionTargetPolicies")
             if isinstance(policies, list) and 0 <= index < len(policies):
                 policy = policies[index]
-        priority = self._config.get('skill', {}).get(skill.get('skid'), {}).get('sixStarMasterHeroTarget106') if index is not None and skill else 0
+        priority = self.skill_definition(skill).get('sixStarMasterHeroTarget106') if index is not None and skill else 0
         if priority and all(self._team_number(u) != self._team_number(attacker) for u in alive):
             if policy == 'enemy_lane_lowest_hp_ratio_any':
                 if (self._policy_args(skill, index) or {}).get('laneFilter') != 'all':
@@ -1593,7 +1599,7 @@ class ReferenceBattle:
         if not isinstance(raw, (int, float)) or isinstance(raw, bool) or not math.isfinite(float(raw)):
             return 0
         distance = _to_int(abs(float(raw)))
-        row = self._config.get('skill', {}).get(skill.get('skid'), {})
+        row = self.skill_definition(skill)
         if row.get('fixedCastRange107'):
             return distance
         if 0 < distance <= self._LINE_POS and self._is_ranged_skill_caster(unit):
@@ -1823,8 +1829,14 @@ class ReferenceBattle:
     def _skill_motion_interrupted(self, attacker):
         return False
 
+    def skill_definition(self, skill):
+        pair = self._form_rows.get(id(skill))
+        if pair and pair[0] is skill:
+            return pair[1]
+        return self._config.get('skill', {}).get((skill or {}).get('skid'), {})
+
     def _six_star_setting(self, skill, name):
-        return self._config.get('skill', {}).get(skill.get('skid'), {}).get('sixStar'+name+'105')
+        return self.skill_definition(skill).get('sixStar'+name+'105')
 
     @staticmethod
     def _six_locked_targets(context, fallback):
@@ -1899,7 +1911,7 @@ class ReferenceBattle:
             self._reline(attacker, attacker['line'], edge)
         manual_seen=any(isinstance(a,list) and a and a[0]=='manual_ability' for a in actions)
         settled=False
-        row = self._config.get('skill',{}).get(skill.get('skid'),{})
+        row = self.skill_definition(skill)
         first = 0
         if row.get('adjustedCast107') and hasattr(self,'six_star_lane'):
             from hero_adjustment_battle_107 import execute
@@ -1966,7 +1978,7 @@ class ReferenceBattle:
             targets = [primary, *others[:2]]
         pierce = 0
         if action[-1] == 'FX_STEEL_LANE_WAVE':
-            pierce = self._config.get('skill', {}).get(skill.get('skid'), {}).get('steelWavePierce107', 0)
+            pierce = self.skill_definition(skill).get('steelWavePierce107', 0)
             if pierce:
                 # Each wave crosses the living formation, independent of taunt and hit rolls.
                 direction = -1 if self._team_number(attacker) == 1 else 1
@@ -2087,7 +2099,7 @@ class ReferenceBattle:
             targets = [u for u in enemies if u['hp']>0 and u['line']==attacker['line']]
         elif self._six_star_setting(skill,'Advance'):
             targets = self._skill_targets(attacker, enemies, pl, skill=skill, index=0)
-        elif self._config.get("skill", {}).get(skill.get("skid"), {}).get("sixStarMasterHeroTarget106"):
+        elif self.skill_definition(skill).get("sixStarMasterHeroTarget106"):
             targets = self._skill_targets(attacker, enemies, pl, skill=skill, index=index)
         else:
             targets = self._skill_targets(attacker, enemies, pl)
@@ -2193,7 +2205,7 @@ class ReferenceBattle:
             raise ValueError("poison action needs a coefficient, type, dot and rounds")
         pl = skill.get("pl") or []
         magnitude = _to_int(float(action[3]) * self._ap_with_talent(attacker))
-        if self._config.get("skill", {}).get(skill.get("skid"), {}).get("sixStarMasterHeroTarget106"):
+        if self.skill_definition(skill).get("sixStarMasterHeroTarget106"):
             targets = self._skill_targets(attacker, enemies, pl, skill=skill, index=index)
         else:
             targets = self._six_locked_targets(context,self._skill_targets(attacker,enemies,pl))
@@ -2537,7 +2549,7 @@ class ReferenceBattle:
 
     def _act_dispel_good(self, attacker, enemies, allies, skill, action, index, context):
         """Use the action's target cap separately from the per-target buff limit."""
-        row = self._config.get("skill", {}).get(skill.get("skid"), {})
+        row = self.skill_definition(skill)
         base_count = row.get("equipment_base_action_count_104")
         limit = 1 if base_count is not None and index >= base_count else None
         policies = skill.get("actionTargetPolicies") or []

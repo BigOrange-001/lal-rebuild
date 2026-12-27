@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import copy
-from battle_forms import selected_form
+from battle_forms import selected_form, is_unlocked, owned_form
 from mod_policy import hero_available, runtime
 from inventory_locks import lock_preset_assets
 from squad_roster import ensure_captain, active_squad, equipment_rows, legacy_squad_equips, mirror_equipment, normalize_team
@@ -91,7 +91,7 @@ def mutate(roster, profile, method, params):
             'schema': 2, 'name': _name(roster, params.get('name', (saved[index] or {}).get('name', '')), slot),
             'team': candidate['team'], 'team_num': team_num,
             # Record even an implicit default, so switching back restores it.
-            'battle_forms': {hid: selected_form(template, card.get('battle_form'))['id']
+            'battle_forms': {hid: owned_form(template, card)['id']
                              for hid, card, template in _form_cards(roster, candidate)},
             **mirror_equipment(candidate),
             'dn_bindings': {key: node[1] for key, node in dn.items()},
@@ -163,7 +163,7 @@ def mutate(roster, profile, method, params):
         if isinstance(forms, dict):
             for hid, card, template in _form_cards(roster, profile):
                 form = selected_form(template, forms.get(hid), default=False)
-                if form:
+                if is_unlocked(card, form):
                     card['battle_form'] = form['id']
         lock_preset_assets(profile, {'team': team, 'squad_equips': squads,
                                      'dn_bindings': {key: node[1] for key, node in dn.items()}})

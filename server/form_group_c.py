@@ -86,7 +86,12 @@ def configure(cfg, hero, forms):
         return _patch(form_skill(cfg, hero, forms[n], 10), text, values, **params)
 
     def passive(n, text, values=(), **params):
-        return _patch(form_skill(cfg, hero, forms[n], 13), text, values, **params)
+        row = form_skill(cfg, hero, forms[n], 13)
+        # Passives are instantiated at level one, independently of the active skill.
+        fixed = {(i, j) for i, j, _ in values}
+        if fixed and row.get('skillUp'):
+            row['skillUp'] = [g for g in row['skillUp'] if tuple(g[:2]) not in fixed]
+        return _patch(row, text, values, **params)
 
     card = int(hero['id'].split('_')[1])
     if card == 1137:
@@ -110,9 +115,14 @@ def configure(cfg, hero, forms):
         row = normal(1, '驱散全场生命比例最低的敌方英雄的全部增益，造成{rank:1:1}魔法伤害并眩晕2回合，附加中毒1回合，每回合造成{rank:2:3}攻击力的毒伤。', [(1, 1, 8)])
         row.update(sixStarMasterHeroTarget106=1, actionTargetMaxTargets=[1]*3)
         normal(2, '锁定全场生命比例最低的3名敌方英雄，不足时由召唤物补足，各造成{rank:0:1}魔法伤害并眩晕1回合，附加中毒1回合，每回合造成{rank:1:3}攻击力的毒伤。', [(1, 3, 1)], keep=[1, 2])
-        passive(2, '受到弱化时净化本路友军，回复100%攻击力的生命，附加150%攻击力的护盾并提高45%力量，持续1回合。同时对敌人施加中毒1回合，每跳造成26.6%攻击力加目标5%最大生命的伤害，中毒期间所受伤害提高29.9%。', [(0, 1, 1), (2, 1, 1.5), (3, 1, .45)])
+        row = passive(2, '受到弱化时净化本路友军，回复100%攻击力的生命，附加150%攻击力的护盾并提高45%力量，持续1回合。同时对敌人施加中毒1回合，每跳造成{rank:4:3}攻击力加目标5%最大生命的伤害，中毒期间所受伤害提高29.9%。', [(0, 1, 1), (2, 1, 1.5), (3, 1, .45)])
+        row['sixStarExactHeal105'] = True
+        row['actionTargetPolicies'] = ['ally_lane_all'] * 4 + [None]
+        row['actionTargetMaxTargets'] = [-1] * 4 + [9]
+        row['skill'][0].insert(2, 0)
+        row['skill'][2][0] = 'caster_ap_shield'
     elif card == 1310:
-        for n, damage, pierce, desc in ((1, 1.7, 0, ''), (2, .7, 9/7, '每穿过一名敌人，后续伤害增加本次基础伤害的9/7。')):
+        for n, damage, pierce, desc in ((1, 1.7, 0, ''), (2, .7, 9/7, '每穿过一名敌人，后续伤害额外增加{linear:45}攻击力的物理伤害。')):
             row = normal(n, '向本路全体敌人连续发动3次冲击，每次造成{rank:0:1}攻击力的物理伤害。'+desc, [(i, 1, damage) for i in range(3)])
             row['steelWavePierce107'] = pierce
     elif card == 1082:
@@ -147,14 +157,16 @@ def configure(cfg, hero, forms):
         normal(1, '部署1座继承自身300%属性的炮台，上限4座。对当前目标造成{rank:1:1}魔法伤害并沉默1回合，随后本路己方炮台协同发射140%炮台攻击力的激光。', [(0, 1, 3)])
         passive(1, '除微型炮台外，施放主动技能后，若场上己方炮台至少1座且未满4座，额外部署1座继承120%属性的炮台，存续2次行动。')
         normal(2, '部署1座继承自身100%属性的炮台，存续4次行动，上限4座。对当前目标造成{rank:1:1}魔法伤害，随后本路己方炮台协同发射180%炮台攻击力的激光。', [(0, 1, 1), (0, 3, 4)], keep=[0, 1])
-        passive(2, '施放主动技能后，若场上己方炮台至少1座且未满4座，额外部署1座继承100%属性的炮台，存续4次行动，射程1000，不移动，每回合回复30%最大生命。', [(0, 12, 1), (0, 13, 4)])
+        passive(2, '施放主动技能后，若场上己方炮台至少1座且未满4座，额外部署1座继承100%属性的炮台，存续4次行动，射程1000，不移动，每回合回复30%最大生命。', [(0, 12, 1), (0, 13, 4), (0, 14, 4)])
     elif card == 1027:
         normal(1, '打击本路最前排及后方最近共最多2名敌人，各造成{rank:0:4}魔法伤害。每命中一名敌方英雄获得1层超凡邪力，直接击败敌人额外获得2层。', [(0, 4, 4.5)])
         passive(1, '每层超凡邪力永久提高180暴击，参与击败敌方英雄额外获得3层。开战及每过2个自身回合降下扭曲空间，对敌方前中排320范围敌人造成400%魔法伤害并眩晕1回合。')
         passive(2, '每层超凡邪力永久提高30%攻击力与500暴击，参与击败敌方英雄额外获得3层。不再降下扭曲空间。')
     elif card == 1036:
         normal(1, '对当前目标造成{linear:200}魔法伤害，外加目标当前生命35%的魔法伤害，额外伤害上限为自身攻击力的900%。两项合成一次攻击。')
-        normal(2, '对当前目标造成{scale:0.0:197.1463647151}魔法伤害，命中后眩晕2回合并施加60%虚弱2回合。')
+        row = normal(2, '对当前目标造成{scale:0.0:197.1463647151}魔法伤害，命中后眩晕2回合并施加60%虚弱2回合。')
+        row['manualEffectMultiplier'] = 1
+        row['rankSettingGrowth104'].pop('manualEffectMultiplier', None)
         passive(2, '受到伤害损失生命且生命低于35%时，获得净化并免疫伤害1回合，跳过下次行动。', cd=3)
     elif card == 1040:
         row = normal(1, '对当前目标造成{rank:0:1}魔法伤害，召唤1株攻击继承160%、生命与双抗继承{rank:1:1}的植物，射程850，不能疗愈。普通技能与队长技能合计上限3株，超出时替换最早的植物。', keep=[0, 2])

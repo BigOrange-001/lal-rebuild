@@ -281,9 +281,9 @@ class WinterSkinTests(unittest.TestCase):
         for family in (1218,1137):
             owner=base_unit(self.cfg,f'A_{family}_5',50,10,0,.5,True,1)
             if family==1137:
-                from native_skill_snapshot import _native_skill_snapshot
-                variant=self.cfg['system_simple']['bond_skill_variants_104']['A_1137_5']['b055']
-                owner['leader_skill']=_native_skill_snapshot(self.cfg,variant['leader_skill'],1)
+                bindings=self.cfg['system_simple']['bond_skill_variants_104']['A_1137_5']
+                self.assertNotIn('b055',bindings)
+                self.assertNotIn('b055|b062',bindings)
             enemy=base_unit(self.cfg,'A_1001_6',50,10,0,.5,True,2)
             b=SkillCompleteBattle([owner],[enemy],config=self.cfg)
             owner,enemy=b.a[0],b.b[0]
@@ -299,8 +299,8 @@ class WinterSkinTests(unittest.TestCase):
             else:
                 enemy['hp']=1
                 self.assertTrue(b._apply_native_skill(owner,b.b,'leader_skill'))
-                self.assertEqual(len(b.a),2)
-                self.assertEqual(b.a[-1]['hp_max'],int(enemy['_dec_entry']['hp_max']*1.5))
+                self.assertEqual(len(b.a),1)
+                self.assertIsNotNone(b._buff(owner,'shield'))
 
     def test_focus_command_preserves_front_target(self):
         from winter_skin_battle_106 import lane_focus

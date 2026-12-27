@@ -552,6 +552,8 @@ class SixStarRangedBattle(MasterRangedKits):
         return bool(target and self.ranged_fangs(owner, target, values))
 
     def ranged_fangs(self, owner, target, values):
+        if form_c(owner) == 2 and abs(target['pos'] - owner['pos']) > 500:
+            return False
         bound = self.ranged_ground(owner, target) is not None or bool(self._buff(target, 'stun'))
         hp_before = target['hp']
         landed = False

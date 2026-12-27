@@ -212,7 +212,10 @@ class SixStarFtbBattle:
             return False
         passive = self.six_ftb_passive(owner, 'amumu')
         hits = 0
-        for target in self.six_star_lane(owner, 250 if form_c(owner)==2 else 300):
+        targets = self.six_star_lane(owner, 250 if form_c(owner) == 2 else 300)
+        if not targets:
+            return False
+        for target in targets:
             if self.six_ftb_magic_hit(owner, target, action[4]):
                 hits += 1
                 if action[5]: self.control(owner, target, 'weak', 2, percent_debuff(action[5]))

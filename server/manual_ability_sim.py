@@ -550,7 +550,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 elif form_c(owner)==2:
                     if hit(target,scale,2):
                         ctl(target,'stun',2)
-                        ctl(target,'weak',2,.6)
+                        ctl(target,'weak',2,1.5)
                 else:
                     coef=scale+min(ap,target['hp']*self.equipment_part(skill,'current_hp',.04)*scale)/max(1,ap)
                     if hit(target,coef,2):ctl(target,'stun',1)

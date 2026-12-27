@@ -1,6 +1,6 @@
 from pathlib import Path
 from gateway import load_game_config
-from battle_engine import base_unit,_native_skill_snapshot
+from battle_engine import base_unit
 from manual_ability_sim import SkillCompleteBattle
 from december_skills_106 import variants
 from unittest import TestCase
@@ -56,12 +56,12 @@ class DecemberSkillsTests(TestCase):
         self.assertTrue(b._apply_native_skill(owner,b.b,'leader_skill'))
         self.assertNotIn('zed_marks', b.state(target))
 
-    def test_bonded_morde_summons_on_lethal_hit(self):
-        b = self.battle(1137)
+    def test_soul_form_morde_summons_on_lethal_hit(self):
+        knight = base_unit(self.cfg, 'A_1137_6', 50, 10, 0, .5, True, 1, overrides={'battle_form':'spec1'})
+        enemy = base_unit(self.cfg, 'A_1001_6', 50, 10, 0, .5, True, 2)
+        b = SkillCompleteBattle([knight], [enemy], config=self.cfg)
         owner, target = b.a[0], b.b[0]
-        self.assertNotEqual(owner['skill']['skills'][0][0], 'manual_ability')
-        sid = variants(self.cfg,1137,11,True)[0]['id']
-        owner['leader_skill'] = _native_skill_snapshot(self.cfg,sid,1)
+        self.assertEqual(owner['skill']['skills'][0][1], 'dec_morde_n')
         owner['new_4attrs']['hit'] = 100000
         target.update(hp=1)
         self.assertTrue(b._apply_native_skill(owner,b.b,'leader_skill'))

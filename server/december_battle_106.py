@@ -8,8 +8,6 @@ from copy import deepcopy
 BUILD_FIELDS = ('skill', 'skillB', 'slv', 'range', 'speed', 'tpl')
 
 
-
-
 def coefficient(skill, index, fallback):
     """Older serialized skills may predate the bond operands."""
     action = skill['skills'][0]
@@ -156,10 +154,6 @@ def raise_ghost(battle, victim, killer=None):
             return
     scale = 1.5 if permanent else .8
     unit = battle._spawn_summon(owner, victim['aid'], scale, 3, level=victim['lv'], position_anchor=victim)
-
-
-
-
     if not unit:
         return
     if permanent:

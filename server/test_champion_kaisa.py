@@ -380,6 +380,7 @@ function makeSkill(id, info, w, c) {{
   const s = Object.create(methods);
   s.skillSetData = {{id, warmup: w, cooldown: c, hpType: 0}};
   s.avatar = {{avatarData: {{id: {KAISA!r}}}}};
+  s.formDefinition = () => GlobalData.$mConfig_skill[id];
   s.getInfo = () => info;
   return s;
 }}

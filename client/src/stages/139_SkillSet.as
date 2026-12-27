@@ -2227,7 +2227,7 @@ package com.meng52.game.module.skill
                      if(appliedShield && appliedShield !== priorShield && appliedShield.value > 0)
                      {
                         queueDirectActionEffect(String(_loc20_[_loc20_.length - 1]),avatar);
-                        pendingShieldFollowupTarget = Avatar.skillEffect106(this) == "jax_counter" && avatar.formB(1) ? null : _loc1_;
+                        pendingShieldFollowupTarget = Avatar.skillEffect106(this) == "jax_counter" && avatar.hasSpecialization(1) ? null : _loc1_;
                         pendingShieldFollowupBuff = appliedShield;
                         pendingShieldFollowupDamage = Number(_loc20_[3]);
                         pendingShieldFollowupEffect = String(_loc20_[_loc20_.length - 1]);
@@ -3760,7 +3760,7 @@ package com.meng52.game.module.skill
          }
          _loc1_ = new Vector.<Avatar>();
          _loc1_.push(pendingShieldFollowupTarget);
-         var formJaxB:Boolean=Avatar.skillEffect106(this) == "jax_counter" && avatar.formB(2);
+         var formJaxB:Boolean=Avatar.skillEffect106(this) == "jax_counter" && avatar.hasSpecialization(2);
          if(Avatar.skillEffect106(this) == "jax_counter")
             for each(var closeEnemy:Avatar in GameMap.currentMap.getAliveList(avatar.otherTeam))
                if(closeEnemy.line == pendingShieldFollowupTarget.line && Math.abs(closeEnemy.pos-pendingShieldFollowupTarget.pos) <= 300)
@@ -3952,7 +3952,7 @@ package com.meng52.game.module.skill
             GameMapTools.gameTrace("炮台召唤参数无效",skillSetData.id);
             return;
          }
-         if(!(avatar.battleForm && avatar.battleForm.id == "spec2") && boundedSummons && boundedSummons.length > 0 && boundedSummons[0] && boundedSummons[0].hp > 0)
+         if(!avatar.hasSpecialization(2) && boundedSummons && boundedSummons.length > 0 && boundedSummons[0] && boundedSummons[0].hp > 0)
          {
             GameMapTools.gameTrace("该英雄已有存活炮台，跳过重复召唤",skillSetData.id);
             return;

@@ -32351,6 +32351,7 @@ package com.meng52.game.module.avatar
          if(GameMap.currentMap && !initializingFightAttributes && hpMax && abilityState && abilityState.voliInfiniteRange) return GameMapConfig.LINE_POS;
          if(ftPassive106("six_fta_jayce_p")) return abilityState.ftaJayceHammer ? 350 : hasSpecialization(1) ? 900 : 600;
          if(skillB && hasSpecialization(2) && passiveEffect106()=="six_caitlyn_p") return 2000;
+         if(skillB && hasSpecialization(2) && sixNextPassive105("diana")) return 600;
          if(this.skillB && sixNextPassive105("graves")) return 500;
          if(GameMap.currentMap && !initializingFightAttributes && hpMax && skillB && sixBatchKayleStage105()>0) return hasSpecialization(2)?1800:3000;
          if(isFinite(manualAttackRangeOverride) && manualAttackRangeOverride > 0)

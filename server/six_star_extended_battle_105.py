@@ -1,5 +1,6 @@
 """Combat rules for the latest six-star balance batch."""
 
+from form_group_c import form_c
 from battle_engine import _DEBUFFS
 from new_skin_bonds_104 import mechanic_value
 from six_star_followup_battle_105 import percent_debuff
@@ -57,7 +58,7 @@ class SixStarExtendedBattle:
             origin = ctx.get('batch_shaco_origin') if ctx else None
             if origin is None:
                 return False
-            unit = self._spawn_summon(owner, 'A_2019_5', action[4], 3, skill_level=1)
+            unit = self._spawn_summon(owner, 'A_2019_5', action[4], 5 if form_c(owner)==1 else 3, skill_level=1)
             if unit:
                 self.state(unit)['box_curse'] = True
                 unit['line'], unit['pos'] = origin
@@ -90,7 +91,7 @@ class SixStarExtendedBattle:
         if kind == 'six_batch_tf_n':
             targets = sorted(self.opponents(owner), key=lambda unit: (
                 unit['line'] != owner['line'], abs(unit['pos']-owner['pos']),
-                self.state(unit)['index']))[:4]
+                self.state(unit)['index']))[:1 if form_c(owner)==1 else 4]
             for foe in targets:
                 if self.six_followup_hit(owner, foe, action[4], 2):
                     self.control(owner, foe, 'weak', 2, percent_debuff(action[5]))
@@ -136,7 +137,7 @@ class SixStarExtendedBattle:
                     self.six_followup_hit(owner, foe, action[5], 1)
         elif kind == 'six_batch_ziggs_n':
             primary = targets[0]
-            neighbors = self.six_batch_near(owner, primary, 400)
+            neighbors = [] if form_c(owner)==1 else self.six_batch_near(owner, primary, 600 if form_c(owner)==2 else 400)
             if self.six_followup_hit(owner, primary, action[4], 2):
                 self.control(owner, primary, 'weak', 2, percent_debuff(action[6]))
                 self.control(owner, primary, 'sunder', 2, percent_debuff(action[7]))
@@ -169,7 +170,7 @@ class SixStarExtendedBattle:
             lissandra = self.six_batch_passive(observer, 'lissandra')
             if lissandra and same_lane:
                 with self.context(observer, 'passive'):
-                    for foe in self.six_batch_near(observer, unit, 300):
+                    for foe in self.six_batch_near(observer, unit, 600 if form_c(observer)==1 else 300):
                         self.six_followup_hit(observer, foe, lissandra[4], 2)
             self.six_batch_vayne_event(observer, 'death', unit)
 
@@ -213,7 +214,7 @@ class SixStarExtendedBattle:
             amount = int(round(amount*(1-guard[1]), 8))
         syndra = self.six_batch_passive(source, 'syndra')
         if syndra:
-            amount = int(amount*(1+(self.round_index//10)*syndra[4]))
+            amount = int(amount*(1+(self.round_index//(5 if form_c(source)==2 else 10))*syndra[4]))
         return amount
 
     def six_batch_after_damage(self, owner, target, taken):
@@ -221,19 +222,20 @@ class SixStarExtendedBattle:
             return
         ziggs = self.six_batch_passive(owner, 'ziggs')
         state = self.state(target)
-        if ziggs and target['hp'] > 0:
+        if ziggs and ziggs[4] and target['hp'] > 0:
             state['batch_ziggs_wound'] = dict(until=state['serial']+2, value=ziggs[4], debuff=True)
         twisted_fate = self.six_batch_passive(owner, 'tf')
         ctx = self._context(owner)
         if not twisted_fate or ctx and ctx.get('batch_tf_proc'):
             return
         key = ('batch_tf_hits', self.state(owner)['index'])
-        state[key] = (state.get(key, 0)+1) % 4
+        state[key] = (state.get(key, 0)+1) % (2 if form_c(owner)==1 else 4)
         if state[key] != 0 or target['hp'] <= 0:
             return
         for name in STEALABLE:
             buff = self._buff(target, name)
             if buff:
+                if form_c(owner)==2: return
                 self._remove_buff(target, name)
                 self._add_buff(owner, name, buff.round, buff.value, source=owner)
                 return

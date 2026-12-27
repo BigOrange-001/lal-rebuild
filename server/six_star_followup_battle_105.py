@@ -1,5 +1,6 @@
 """Follow-up battle actions shared by the six-star reference simulation."""
 
+from form_group_c import form_c
 from new_skin_bonds_104 import mechanic_value
 
 
@@ -156,7 +157,8 @@ class SixStarFollowupBattle:
         grey=state.pop('six_tahm_grey',0)
         if grey and owner['hp']>0:
             factor,=self.six_followup_passive(owner,'tahm')
-            factor=mechanic_value(self._config,owner,'tahm_grey_heal_ratio',factor)
+            bond=mechanic_value(self._config,owner,'tahm_grey_heal_ratio',0)
+            factor=(.9 if form_c(owner)==2 else bond) if bond else factor
             self._injured(owner,int(grey*factor),4,source=owner)
         link=state.get('six_morgana_links')
         if link:

@@ -36,6 +36,9 @@ def emit(battle,owner,event,source=None,target=None,amount=0,overheal=0):
     if 'otherHpBelow' in gate and (other is None or max(0,other.get('hp',0))/max(1,other.get('hp_max',1))>gate['otherHpBelow']):return False
     if gate.get('otherHpNotFull105') and (other is None or other['hp'] >= other['hp_max']):return False
     if gate.get('otherRequiredBuff') and (other is None or not has_buff(battle,other,gate['otherRequiredBuff'])):return False
+    if gate.get('masterOwnTurret106') and owner.get('battle_form') == 'spec1':
+        ctx = battle._context(owner) if hasattr(battle,'_context') else None
+        if ctx and ctx.get('skill') is owner.get('skill'):return False
     if gate.get('masterOwnTurret106') and not any(
         u.get('_six_star_turret') and u.get('hp',0)>0 and u.get('line')==owner.get('line')
         and u.get('summon_owner_token')==owner.get('_owner_token') for u in owner['_team']

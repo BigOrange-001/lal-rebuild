@@ -1,12 +1,13 @@
 """Battle mechanics shared by the December six-star skill definitions."""
+from form_group_c import form_c
 from skill_effects import passive_effect
 from copy import deepcopy
 
 # Setup information follows the victim. Ownership, current buffs and captain
 # abilities belong to the new summon and are initialized by the battle engine.
-BUILD_FIELDS = ('skill', 'skillB', 'talent', 'slv', 'range', 'speed', 'phase',
-                'limit_break', 'morph', 'culture_schema', 'tpl', 'bonds_104',
-                'equipment_bonds_104', 'equip_passives', 'relic_contribution', 'battle_form')
+BUILD_FIELDS = ('skill', 'skillB', 'slv', 'range', 'speed', 'tpl')
+
+
 
 
 def coefficient(skill, index, fallback):
@@ -22,11 +23,15 @@ def cast(battle, owner, kind, skill):
     if kind == 'dec_zed_n':
         if not lane:
             return False
-        shadow = battle._spawn_summon(owner, 'A_2904004_6', .5, 6, spawn_distance=0)
-        shadow.update(skill=None, book_skill=None, leader_skill=None, skillB=deepcopy(owner['skillB']))
-        shadow['pos'] = owner['pos']
-        battle.state(shadow)['zed_owner'] = owner
-        battle._check_move(owner, False, 400)
+        shadow = None
+        if not owner.get('morde_ghost'):
+            shadow = battle._spawn_summon(owner, 'A_2904004_6', 1 if form_c(owner)==2 else .5,
+                                          (6, 2, 8)[form_c(owner)], spawn_distance=0)
+        if shadow:
+            shadow.update(skill=None, book_skill=None, leader_skill=None, skillB=deepcopy(owner['skillB']))
+            shadow['pos'] = owner['pos']
+            battle.state(shadow)['zed_owner'] = owner
+        if form_c(owner)!=1: battle._check_move(owner, False, 400)
         for shooter in [owner] + shadows(battle, owner):
             targets = [u for u in battle.opponents(owner) if u['line'] == owner['line']]
             if not targets or shooter['line'] != owner['line']:
@@ -37,8 +42,8 @@ def cast(battle, owner, kind, skill):
                 battle._native_damage(shooter, target, damage, 1)
                 if battle._ability_last_hit:
                     state = battle.state(target)
-                    state['zed_marks'] = min(15, state.get('zed_marks', 0) + 1)
-                for secondary in targets:
+                    state['zed_marks'] = min(15, state.get('zed_marks', 0) + (2 if form_c(owner)==1 else 1))
+                for secondary in [] if form_c(owner)==1 else targets:
                     if secondary is not target and secondary['hp'] > 0:
                         battle._native_damage(shooter, secondary, damage * coefficient(skill,5,.5), 1)
         return True
@@ -62,7 +67,10 @@ def cast(battle, owner, kind, skill):
         if not heroes:
             return False
         target = min(heroes, key=ratio)
-        battle.state(target)['morde_claim'] = (owner, battle.state(target)['serial'] + 3)
+        state = battle.state(target)
+        claim = state.get('morde_claim')
+        if not claim or state['serial'] > claim[1] or claim[0] is owner:
+            state['morde_claim'] = (owner, state['serial'] + 3)
         battle._native_damage(owner, target, battle._true_skill_coefficient(coefficient(skill,4,5)), 3)
         return True
     return False
@@ -96,9 +104,9 @@ def rescue(battle, owner):
 def after_damage(battle, source, target, lost, kind, ctx):
     if not source or battle._team_number(source) == battle._team_number(target):
         return
-    if lost and passive_effect(source) == 'six_next_baron_p' and battle._buff(target, 'curse'):
+    if lost and passive_effect(source) == 'six_next_baron_p' and form_c(source)!=2 and not source.get('morde_ghost') and battle._buff(target, 'curse'):
         battle.state(source).setdefault('baron_entry_hp',source['hp_max'])
-        steal = min(target['hp_max']-1, target['hp_max']//20)
+        steal = min(target['hp_max']-1, target['hp_max']//(10 if form_c(source)==1 else 20))
         target['hp_max'] -= steal
         target['hp'] = min(target['hp'], target['hp_max'])
         source['hp_max'] += steal
@@ -126,22 +134,62 @@ def after_damage(battle, source, target, lost, kind, ctx):
                                              dot['amount'],0,dot['left'],source,7 if dot['kind']=='burn' else 6,False)
 
 
-def raise_ghost(battle, victim):
-    claim = battle.state(victim).pop('morde_claim', None)
-    if not claim or battle.state(victim)['serial'] > claim[1]:
+def raise_ghost(battle, victim, killer=None):
+    """A live claim takes priority over the killer. Ghosts may never chain."""
+    state = battle.state(victim)
+    if state.get('death_handled') or not battle.hero(victim) or '_dec_entry' not in victim:
         return
-    owner = claim[0]
-    unit = battle._spawn_summon(owner, victim['aid'], 1.5, 1, level=victim['lv'], position_anchor=victim)
+    claim = state.pop('morde_claim', None)
+    if killer and killer.get('morde_ghost'):
+        return
+    permanent = bool(claim and state['serial'] <= claim[1])
+    owner = claim[0] if permanent else killer
+    if not permanent:
+        if (not owner or owner['hp'] <= 0 or not battle.hero(owner)
+                or passive_effect(owner) != 'dec_morde_p'
+                or battle._team_number(owner)==battle._team_number(victim)
+                or battle._buff(owner, 'camille_wild')):
+            return
+        token = owner.get('_owner_token')
+        if any(u.get('morde_ghost') == 'short' and u['hp'] > 0 and
+               u.get('summon_owner_token') == token for u in owner['_team']):
+            return
+    scale = 1.5 if permanent else .8
+    unit = battle._spawn_summon(owner, victim['aid'], scale, 3, level=victim['lv'], position_anchor=victim)
+
+
+
+
     if not unit:
         return
-    battle._remove_buff(unit, 'summon')
+    if permanent:
+        battle._remove_buff(unit, 'summon')
+    # Copy starting stats only. A form, its ability actions, relic, items and
+    # leadership do not become new run-time modifiers on the victim's body.
+    from native_skill_snapshot import _native_skill_snapshot
+    unit.pop('battle_form', None)
+    pl = battle._config['avatar'][victim['aid']]['pl']
+    unit.update(morde_ghost='permanent' if permanent else 'short',
+                skill=_native_skill_snapshot(battle._config, pl[10], victim['slv']),
+                skillB=_native_skill_snapshot(battle._config, pl[13], 1))
+    for slot in ('skill', 'skillB'):
+        effects = (unit.get(slot) or {}).get('skills', [])
+        # Keep mixed skills intact. Individual summon steps cannot spawn, but
+        # curses/damage, e.g. White Snake's second and third steps, still land.
+        if effects and all(a[0] in ('summon', 'summon_turret') or
+                           a[:2] in (['mod_step','summon'], ['manual_ability','six_ranged_azir_n'],
+                                     ['manual_ability','six_reaction_zyra_p'],
+                                     ['manual_ability','six_next_leblanc_p']) for a in effects):
+            unit[slot] = None
     for key, value in victim['_dec_entry'].items():
+        if key in ('skill', 'skillB'):
+            continue
         if key in BUILD_FIELDS:
             unit[key] = deepcopy(value)
         elif key in ('hit','flee','crit','tough'):
-            unit['new_4attrs'][key] = int(value*1.5)
+            unit['new_4attrs'][key] = int(value*scale)
         else:
-            unit[key] = int(value*1.5)
+            unit[key] = int(value*scale)
     unit.update(hp=unit['hp_max'], leader=False, leader_skill=None, book_skill=None)
     friends = [u for u in owner['_team'] if u is not unit and u['hp']>0 and u['line']==victim['line']]
     foes = [u for u in battle.opponents(owner) if u is not victim and u['line']==victim['line']]

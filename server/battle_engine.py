@@ -3293,6 +3293,12 @@ class ReferenceBattle:
                 clone['leader_skill'] = clone['book_skill'] = clone['skillB'] = None
                 if plant_skill:
                     self._configure_reaction_plant(clone, plant_skill, anchor)
+                    if attacker.get('battle_form') == 'spec1':
+                        clone.update(skill=None, manual_attack_range=850, ap=2*clone['ap'])
+                    elif attacker.get('battle_form') == 'spec2':
+                        clone.update(hp=2*clone['hp_max'], hp_max=2*clone['hp_max'],
+                                     de_ph=2*clone['de_ph'], de_ma=2*clone['de_ma'])
+                        clone['skill']['skills'][0][4] *= 2
                 elif sand:
                     clone['skill'] = None
                     clone['range'] = 175
@@ -3427,6 +3433,8 @@ class ReferenceBattle:
                       extra_multiplier=1, skill_level=None, position_anchor=None,
                       action_type=None, sand_hp_ratio=8, spawn_distance=None):
         """Create a live-panel snapshot; never use template growth as inherited stats."""
+        if owner.get('morde_ghost'):
+            return None
         if aid == 'A_2001_4':
             count = sum(u.get('aid') == aid and u.get('hp',0)>0 and
                         u.get('summon_owner_token') == owner.get('_owner_token') for u in owner['_team'])
@@ -3533,7 +3541,7 @@ class ReferenceBattle:
             if int(unit.get("hp", 0)) <= 0 or not unit.get("_turret"):
                 continue
             if six_star:
-                if unit.get('_six_turret_cast')==(attacker.get('_owner_token'),skill['skid']):
+                if attacker.get('battle_form') != 'spec2' and unit.get('_six_turret_cast')==(attacker.get('_owner_token'),skill['skid']):
                     return
             elif not unit.get('_six_star_turret'):
                 return

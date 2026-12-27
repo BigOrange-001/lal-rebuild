@@ -5,6 +5,7 @@ the underlying ReferenceBattle remains an offline model, not the AIR runtime.
 """
 from __future__ import annotations
 
+from form_group_c import form_c
 import baobao_battle as baobao
 import champion_rakan_battle as rakan
 import corporate_mundo_battle as mundo
@@ -269,10 +270,11 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return not self.candidates(target,self._team_number(target),target['line'],target['pos'],300,-1,True,excluded=[target])
 
     def summon(self, owner, aid, count, ratio, turns, key, focus=None, clone=False):
+        if owner.get('morde_ghost'): return
         ctx=self._context(owner)
         if (clone and key == 'wukong' and ctx and
                 self.six_star_row(ctx.get('skill')).get('sixStarClone105')):
-            ratio = self.equipment_part(ctx['skill'], 'wukong_clone_panel', .55)
+            ratio = self.equipment_part(ctx['skill'], 'wukong_clone_panel', (.55, 1.10, 1.50)[form_c(owner)])
         else:
             ratio *= ctx['effect_factor'] if ctx else 1
         state=self.state(owner)
@@ -286,7 +288,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             unit.update(speed=220,range=MIN_ATTACK_RANGE,manualActionTypeOverride=1)
             unit['pos']=self._get_final_pos(team,unit['line'],owner['pos']+(-1 if team==1 else 1)*(125+100*i))
             if clone:
-                self._add_buff(unit,'taunt',1,0)
+                if key != 'wukong' or form_c(owner)!=1:
+                    self._add_buff(unit,'taunt',2 if key=='wukong' and form_c(owner)==2 else 1,0)
                 if key == 'wukong':
                     self.state(unit)['master_monkey_owner'] = owner
             if focus:unit['_ability_focus']=focus
@@ -460,8 +463,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 landed = self.ranged_hit(owner,enemies[0],self.equipment_part(skill,'wukong_hit',1.80)*rank,1)
                 if landed:
                     ctl(enemies[0],'sunder',2,.25*scale)
-                self.summon(owner,owner['aid'],1,.35*scale,2,'wukong',clone=True)
-                self._check_move(owner,False,200)
+                self.summon(owner,owner['aid'],1,.35*scale,4 if form_c(owner)==1 else 2,'wukong',clone=True)
+                if form_c(owner)!=2:self._check_move(owner,False,200)
             case 'wukong_c':
                 enemies=en(700)
                 if not enemies or not self.dash(owner,enemies[0]):return False
@@ -471,13 +474,16 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                         if hit(target,1.3,1,2.6) and i==0:ctl(target,'stun',1)
                 buff('steel',2,.4*defense)
             case 'gangplank_n':
-                marked=owner['hp']/owner['hp_max']<.5;enemies=en(600)
+                marked=owner['hp']/owner['hp_max']<(.5,0,.75)[form_c(owner)];enemies=en(600)
                 if not enemies:return False
                 rank = skill.get('nativeSettings104', {}).get('manualFixedScale104', 1)
                 self.ranged_hit(owner,enemies[0],1.90*rank,1)
                 if marked:
                     self._remove_all_debuff(owner)
-                    self.heal(owner,owner,self.equipment_part(skill,'orange_heal_ap',.4)*scale)
+                    if form_c(owner)==2:
+                        self.ranged_heal(owner,owner,self._get_damage(owner)*self.equipment_part(skill,'orange_heal_ap',1.5)+.15*owner['hp_max'])
+                    else:
+                        self.heal(owner,owner,self.equipment_part(skill,'orange_heal_ap',.4)*scale)
             case 'gangplank_c':
                 enemies=en(800)
                 if not enemies:return False
@@ -515,8 +521,16 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 enemies=en(600)
                 if not enemies:return False
                 target=enemies[0];ap=self._get_damage(owner)
-                coef=scale+min(ap,target['hp']*self.equipment_part(skill,'current_hp',.04)*scale)/max(1,ap)
-                if hit(target,coef,2):ctl(target,'stun',1)
+                if form_c(owner)==1:
+                    rank=skill.get('nativeSettings104',{}).get('manualFixedScale104',1)
+                    self.ranged_hit(owner,target,4*rank+min(9,target['hp']*self.equipment_part(skill,'current_hp',.35)/max(1,ap)),2)
+                elif form_c(owner)==2:
+                    if hit(target,scale,2):
+                        ctl(target,'stun',2)
+                        ctl(target,'weak',2,.6)
+                else:
+                    coef=scale+min(ap,target['hp']*self.equipment_part(skill,'current_hp',.04)*scale)/max(1,ap)
+                    if hit(target,coef,2):ctl(target,'stun',1)
             case 'elise_c':
                 enemies=en(650,hero=True,order='ratio')
                 if not enemies or not self.dash(owner,enemies[0]):return False
@@ -714,10 +728,12 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if kind!='santa_c':
             state=self.state(owner)
             count=int(kind=='santa_n')+int(state.get('santa_kills',0))
+            if kind=='santa_n' and form_c(owner)==1: count=3
             for _ in range(count):
                 targets=self.candidates(owner,3-self._team_number(owner),owner['line'],owner['pos'],self._LINE_POS,-1)
                 if not targets or owner.get('hp',0)<=0:break
-                target=targets[int(self.rng.get_random(len(targets)))%len(targets)]
+                target=self.ranged_low(u for u in targets if self.hero(u)) if form_c(owner)==2 else None
+                if not target: target=targets[int(self.rng.get_random(len(targets)))%len(targets)]
                 self.hit(owner,target,float(skill['skills'][0][4]),2)
                 state['santa_stacks']=state.get('santa_stacks',0)+1
         else:
@@ -781,12 +797,15 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             state['nurse_busy']=False
             if target.get('hp',0)<=0:pending.clear()
 
-    def queue_santa_kill(self,owner):
+    def queue_santa_kill(self,owner,victim=None):
         actions=(owner.get('skillB') or {}).get('skills') or []
         if owner.get('hp',0)<=0 or not actions or actions[0][0]!='santa_kill':return
         state=self.state(owner)
         state['santa_stacks']=state.get('santa_stacks',0)+int(actions[0][1])
-        state['santa_kills']=state.get('santa_kills',0)+int(actions[0][2])
+        bonus = int(actions[0][2])
+        if form_c(owner)==1: bonus=0
+        if form_c(owner)==2: bonus=3 if victim and self.hero(victim) else 0
+        state['santa_kills']=state.get('santa_kills',0)+bonus
 
     def execute_polar_skin(self,owner,kind,skill):
         if kind=='polar_n':
@@ -1005,6 +1024,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                                             rounds, source, damage_type, stack)
 
     def _resolve_lethal(self, target):
+        if target.get('morde_ghost'): return
         if target.get('hp', 0) <= 0:
             december.rescue(self, target)
             if target['hp'] <= 0 and not self.rework_lethal(target):
@@ -1106,10 +1126,10 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             self.six_reaction_mf_dealt(source, target, receipt.get('actual', 0)+receipt.get('shield_absorbed', 0))
         self.six_next_after_damage(source,target,damage_type,lost,taken,dot_kind,ctx)
         self.six_ftb_after_damage(source, target, damage_type, lost, taken, dot_kind, ctx, derived=derived)
-        if target.get('hp',0)<=0:self.death(target)
+        if target.get('hp',0)<=0:self.death(target, source)
         if before>0 and target.get('hp',0)<=0 and source_can_trigger and self._team_number(source)!=self._team_number(target):
             self.queue_cat_skin_kill(source)
-            self.queue_santa_kill(source)
+            self.queue_santa_kill(source,target)
         if lost:
             rakan.after_damage(self, target, before)
         return dealt
@@ -1496,13 +1516,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             if target['hp']>0 and all(u is not target for u in targets):targets=([target]+targets)[:4]
             for victim in targets:self.hit(owner,victim,bomb['coefficient'],2)
 
-    def death(self, unit):
+    def death(self, unit, killer=None):
         if self.rework_state(unit).get('skin_removed'):
             return
         if self.state(unit).get('fiddle_drain') or self.state(unit).get('fiddle_ghost'):
             winter.interrupt(self, unit)
             self.state(unit).pop('fiddle_ghost', None)
-        december.raise_ghost(self, unit)
+        december.raise_ghost(self, unit, killer)
         self.promoted_clone_end(unit)
         self.ranged_death(unit)
         self.six_ftc_event(unit, 'death')

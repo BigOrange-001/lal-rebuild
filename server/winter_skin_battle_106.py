@@ -1,4 +1,5 @@
 """December spectral Fiddlesticks, DJ Sona and Annie battle rules."""
+from form_group_c import form_c
 from battle_engine import _DEBUFFS
 from december_battle_106 import coefficient
 from new_skin_bonds_104 import mechanic_value
@@ -133,7 +134,10 @@ def event(battle, owner, name, target, overflow):
         elif name == 'turn_end' and state.get('fiddle_drain') and owner['hp'] > 0:
             damage, recovery = state['fiddle_drain']
             total = 0
-            for unit in battle.opponents(owner):
+            enemies=battle.opponents(owner)
+            if form_c(owner)==1:
+                enemies=sorted((u for u in enemies if battle.hero(u)), key=lambda u:u['hp']/u['hp_max'])[:1]
+            for unit in enemies:
                 if owner['hp'] <= 0 or not state.get('fiddle_drain'):
                     break
                 before = unit['hp']
@@ -159,7 +163,7 @@ def event(battle, owner, name, target, overflow):
                     if unit['hp'] >= unit['hp_max']:
                         battle.add_purify_charges(unit, 1)
                     else:
-                        battle._injured(unit, overflow//2, 4, source=owner, fixed_recovery=True)
+                        battle._injured(unit, int(overflow*(.9 if form_c(owner)==2 else .5)), 4, source=owner, fixed_recovery=True)
             finally:
                 del state['fiddle_sharing']
     elif name == 'basic_attack' and has_passive(owner, 'dec_dj_p') and target and not getattr(battle, '_dj_focus', False):

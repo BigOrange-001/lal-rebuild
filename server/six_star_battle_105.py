@@ -1,4 +1,5 @@
 """Stateful six-star actions in the reference simulator."""
+from form_group_c import form_c
 from combat_math import damage_before_final
 from six_star_ftb_battle_106 import SixStarFtbBattle
 from six_star_extended_battle_105 import SixStarExtendedBattle
@@ -37,8 +38,10 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
         if kind == 'six_adjust_karthus_n':
             foes = self.six_star_lane(owner, self._get_cast_range(owner, skill), front=True)
             if not foes: return False
-            group = [foes[0], *self.six_next_radius(owner,foes[0],200,3,(foes[0],))]
-            factor = self.equipment_part(skill,'isolated_hit',2) if len(group)==1 else 1
+            radius = (200, 100, 450)[form_c(owner)]
+            group = [foes[0], *self.six_next_radius(owner,foes[0],radius,4 if form_c(owner)==2 else 3,(foes[0],))]
+            factor = self.equipment_part(skill,'isolated_hit',3 if form_c(owner)==1 else 2) if len(group)==1 and form_c(owner)!=2 else 1
+            if form_c(owner)==1: group=group[:1]
             for foe in group: self._native_damage(owner,foe,ratio*factor,2)
             return True
         if kind == 'six_yi_c':
@@ -119,7 +122,7 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
         ctx['six_slot'] = slot
         if slot == 'skill' and self.six_batch_passive(owner, 'gabriel'):
             count = len(self.six_followup_allies(owner, exclude_self=True))
-            ctx['gabriel_cooldown'] = max(0, ctx['skill']['pl'][1] - count)
+            ctx['gabriel_cooldown'] = max(0, ctx['skill']['pl'][1] - count*self.six_batch_passive(owner, "gabriel")[4])
         if self.six_star_row(ctx.get('skill')).get('sixStarBatchShacoBox105'):
             ctx['batch_shaco_origin'] = (owner['line'], owner['pos'])
         if slot != 'skillB' and self.state(owner).pop('six_fire', False):
@@ -216,7 +219,7 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
                     ctx['six_katarina_recasts'] = ctx.get('six_katarina_recasts',0)+1
                 else:
                     self.six_star_katarina_recast(owner)
-        elif event == 'basic_attack' and kind == 'six_wukong_p':
+        elif event == 'basic_attack' and kind == 'six_wukong_p' and form_c(owner)!=2:
             for clone in state.get('summons_wukong', []):
                 if clone['hp'] <= 0:
                     continue

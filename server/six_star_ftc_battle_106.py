@@ -1,4 +1,5 @@
 """Six-star Zac, Nunu, Rammus and Poppy combat mechanics."""
+from form_group_c import form_c
 from battle_engine import _to_int
 from six_star_followup_battle_105 import percent_debuff
 
@@ -124,12 +125,12 @@ class SixStarFtcBattle:
         if not self.dash(owner, target):
             return False
         shield = self._buff_value(target, 'shield')
-        if shield > 0:
+        if form_c(owner)!=1 and shield > 0:
             self._remove_buff(target, 'shield')
             self._emit_mod_event(target, 'shield_break', owner, target)
             self._fixed_true_damage(owner, target, shield * action[7])
             self._add_buff(owner, 'shield', 2, shield * action[7], source=owner)
-        if self.six_ftc_summoned(target):
+        if form_c(owner)!=2 and self.six_ftc_summoned(target):
             self.six_ftc_hit_target(owner, target, action[6], 3)
         else:
             self.six_ftc_hit_target(owner, target, action[4], 2)
@@ -160,7 +161,7 @@ class SixStarFtcBattle:
             passive = self.six_ftc_passive(owner, 'nunu')
             if passive and owner['line'] == target['line']:
                 state = self.state(owner)
-                state['ftc_nunu_sated'] = min(4, state.get('ftc_nunu_sated', 0) + 1)
+                state['ftc_nunu_sated'] = min(4, state.get('ftc_nunu_sated', 0) + (3 if event=='death' and form_c(owner)==1 else 1))
                 with self.context(owner, 'passive'):
                     self.six_next_heal(owner, owner['hp_max'] * passive[4])
                 self._event('nunu_sated', owner, target, stacks=state['ftc_nunu_sated'])
@@ -229,6 +230,7 @@ class SixStarFtcBattle:
         if ctx['kind'] != 'basic' and damage_type != 1:
             return
         if passive := self.six_ftc_passive(target, 'rammus'):
+            if not passive[6]: return
             defense = self._get_de_ph(target)
             with self.context(target, 'response', skill=target['skillB']):
                 self._native_damage(target, source, 1, 2, raw_override=defense * passive[7 if critical > 1 else 6],

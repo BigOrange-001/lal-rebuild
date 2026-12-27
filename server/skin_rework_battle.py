@@ -1,4 +1,5 @@
 """Battle rules for the eight six-star skin updates."""
+from form_group_c import form_c
 from six_star_ranged_battle_106 import CAPTAIN_CD, NORMAL_CD
 
 
@@ -315,7 +316,7 @@ class SkinReworkBattle:
     def rework_ekko(self, owner, slot, v):
         state = self.rework_state(owner)
         if slot == 0:
-            targets = self.rework_front(owner, 600, 2)
+            targets = self.rework_front(owner, 600, 1 if form_c(owner)==1 else 2)
             phase = state.pop('ekko_phase', 0)
             if phase and targets:
                 self.dash(owner, targets[0])
@@ -355,11 +356,11 @@ class SkinReworkBattle:
         state = self.rework_state(owner)
         damage, shield = owner['skillB']['skills'][0][4:]
         self.rework_hit(owner, target, damage, sure=True)
-        self.ranged_status(owner, target, 'weak', 1, .15)
+        self.ranged_status(owner, target, 'weak', 1, .50 if form_c(owner)==2 else .15)
         self.ranged_shield(owner, owner, shield*self._get_damage(owner))
-        self._add_buff(owner, 'fleeup', 1, 2500)
+        self._add_buff(owner, 'fleeup', 1, 15000 if form_c(owner)==2 else 2500)
         action = getattr(self, '_skin_action', 0)
-        if state.get('ekko_retreat') != action:
+        if form_c(owner)!=1 and state.get('ekko_retreat') != action:
             state['ekko_retreat'] = action
             self._check_move(owner, False, 350)
         state['ekko_bursts'] = (state.get('ekko_bursts', 0)+1) % 3
@@ -560,9 +561,9 @@ class SkinReworkBattle:
             self.rework_focus(unit)
         elif abs(unit['pos']-old_pos) >= 300:
             for ally in self.rework_allies(unit):
-                if self.rework_kind(ally) == 1209:
+                if self.rework_kind(ally) == 1209 and form_c(ally)!=1:
                     state = self.rework_state(ally)
-                    state['teemo_darts'] = min(3, state.get('teemo_darts', 0)+1)
+                    state['teemo_darts'] = min(6 if form_c(ally)==2 else 3, state.get('teemo_darts', 0)+(2 if form_c(ally)==2 else 1))
 
     def rework_crit_damage(self, owner):
         return 1.18 if any(self.rework_kind(u) == 1210 and self._buff_value(u,'shield') > 0
@@ -626,10 +627,10 @@ class SkinReworkBattle:
             state['ekko_lost'] = state.get('ekko_lost', 0)+amount
         elif event == 'dodge' and source and source['hp'] > 0:
             for ally in self.rework_allies(owner):
-                if self.rework_kind(ally) == 1209 and self.ranged_limit(ally, 'skin_teemo_counter', 3):
+                if self.rework_kind(ally) == 1209 and form_c(ally)!=2 and self.ranged_limit(ally, 'skin_teemo_counter', 3):
                     hit, heal = ally['skillB']['skills'][0][4:]
                     with self.context(ally, 'reaction'):
-                        for _ in range(2):
+                        for _ in range(1 if form_c(ally)==1 else 2):
                             self.rework_hit(ally, source, hit, sure=True)
                         self.ranged_heal(ally, owner, self._get_damage(ally)*heal)
         elif event == 'hit' and target and target['hp'] > 0 and self._buff(target, 'stun'):

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 120 120" width="110" height="110">
+<title>萨科 · 惊吓乐园</title>
+<defs>
+ <clipPath id="tile"><rect width="100" height="100" rx="5"/></clipPath>
+ <radialGradient id="sky" cx="46%" cy="52%" r="64%"><stop stop-color="#fac243"/><stop offset=".45" stop-color="#a1580e"/><stop offset="1" stop-color="#441413"/></radialGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#fffff0"/><stop offset=".3" stop-color="#fac243"/><stop offset=".42" stop-color="#fffff0"/><stop offset=".43" stop-color="#fac243"/><stop offset=".65" stop-color="#a1580e"/><stop offset=".93" stop-color="#fac243"/><stop offset="1" stop-color="#fffff0"/></linearGradient>
+</defs>
+<g clip-path="url(#tile)">
+<rect width="100" height="100" fill="url(#sky)"/>
+<g transform="rotate(115 50 50)">
+ <path fill="#fac243" opacity=".62" d="M-24 82L40 44L-16 93M20 115L56 66L31 122M108 23L62 44L123 1M34 40L18 -23L6 -3M76 60L109 77L126 94Z"/>
+ <circle cx="50" cy="50" r="42" stroke="#fffff0" stroke-width="1.2" fill="none" opacity=".62"/>
+</g>
+<g transform="translate(50,51) rotate(-13) scale(0.95 0.95) translate(-50 -50)"><path d="M7 22L51 6L95 22L90 79L51 95L10 79Z M15 34L46 48L46 79L40 48Z M53 46L83 32L61 48L60 79Z M30 20L55 29L71 23L53 40Z" fill-rule="evenodd" fill="url(#metal)" stroke="#441413" stroke-width="5.4" stroke-linejoin="round"/><path d="M7 22L51 6L95 22L90 79L51 95L10 79Z M15 34L46 48L46 79L40 48Z M53 46L83 32L61 48L60 79Z M30 20L55 29L71 23L53 40Z" fill-rule="evenodd" fill="none" stroke="#fffff0" stroke-width="1.4" stroke-linejoin="round"/></g><g transform="translate(70,67) rotate(15) scale(0.52 0.52) translate(-50 -50)"><path d="M49 0L61 35L98 35L67 55L79 95L49 71L19 95L31 55L2 35L37 35Z" fill-rule="evenodd" fill="url(#metal)" stroke="#441413" stroke-width="5.4" stroke-linejoin="round"/><path d="M49 0L61 35L98 35L67 55L79 95L49 71L19 95L31 55L2 35L37 35Z" fill-rule="evenodd" fill="none" stroke="#fffff0" stroke-width="1.4" stroke-linejoin="round"/></g>
+<path fill="#fff" d="M14 7L16 15L25 17L16 19L14 27L12 19L4 17L12 15Z M86 69L88 81L97 84L88 85L86 96L84 86L71 84L84 81Z M77 5L79 11L85 12L79 14L77 20L76 14L72 12L76 11Z"/>
+<rect x="1" y="1" width="98" height="98" rx="5" stroke="#441413" stroke-width="2" fill="none"/>
+</g></svg>

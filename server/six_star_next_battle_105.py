@@ -127,17 +127,21 @@ class SixStarNextBattle:
                 return False
             self._add_buff(owner, 'purify', 1, 1)
         elif kind == 'six_next_diana_n':
+            guard = owner.get('battle_form') == 'spec2'
+            targets = [] if guard else self.six_star_lane(owner, abs(skill['pl'][2]))
+            if not guard and not targets:
+                return False
             shield = owner['hp_max']*a[4]+defenses*a[5]
             self._add_buff(owner, 'shield', 2, shield, source=owner)
-            if owner.get('battle_form') == 'spec2': return True
+            if guard: return True
             hits = 0
-            for target in self.six_star_lane(owner, 600):
+            for target in targets:
                 # Diana's damage comes from her defenses, so the target's defense is measured against them.
                 self.six_next_raw(owner, target, shield*a[6], 2, defenses)
                 hits += bool(self._ability_last_hit)
             if hits >= 3:
                 self.six_next_stack_shield(owner, 'next_diana_shield', shield)
-            return bool(foes)
+            return True
         elif kind == 'six_next_diana_c':
             if not foes:
                 return False

@@ -338,6 +338,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return value*float(row.get('equipment_parts_104',{}).get(part,1))
 
     def execute(self, owner, kind, scale, skill):
+        if kind.startswith('guard_'):
+            from form_group_a import cast
+            return cast(self, owner, kind, skill)
         if kind in ('skin2_1204_0', 'skin2_1204_1'):
             return winter.apple_cast(self, owner, kind, skill)
         if kind.startswith(('dec_dj_', 'dec_fiddle_', 'dec_idol_', 'dec_hunter_')) or kind in ('skin2_1221_0', 'skin2_1221_1'):

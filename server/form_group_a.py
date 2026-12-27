@@ -3,6 +3,7 @@
 Normal-skill magnitudes in the proposal are the level-ten values. Keep the
 ordinary linear rank path (including item upgrades) in both combat engines.
 """
+from copy import deepcopy
 from battle_forms import form_skill
 
 
@@ -19,6 +20,19 @@ def magnitude(row, index, maximum, action=0):
     fields = ranks.setdefault('magnitudes', [])
     fields[:] = [g for g in fields if g[:2] != [action, [index]]]
     fields.append([action, [index], maximum / 2, maximum])
+
+
+def sequence(row, *indices):
+    """Project normal action order and its parallel target/rank/equipment arrays."""
+    for key in ('skill', 'actionTargetPolicies', 'actionTargetLocks', 'actionTargetGroups',
+                'actionTargetPolicyArgs', 'actionTargetMaxTargets'):
+        if row.get(key):
+            row[key] = [deepcopy(row[key][i]) for i in indices]
+    for key in ('skillUp', 'skillUpPaths'):
+        row[key] = [[j, *up[1:]] for j, i in enumerate(indices) for up in row.get(key, []) if up[0] == i]
+    row.pop('rankGrowth104', None)
+    row['formActionIndices'] = list(indices)
+    return row
 
 
 def configure(cfg, hero, forms):
@@ -42,6 +56,17 @@ def configure(cfg, hero, forms):
                 raise ValueError((family, row['name'], old, description))
             description = description.replace(old, new)
         row['formInfo'] = description.replace('\n', '')
+        return row
+
+    def normal(spec, kind, rates, text, **kwargs):
+        row = edit(spec, info=text, **kwargs)
+        row.update(skill=[['manual_ability', 'guard_' + kind, 1, 'FX60_MAGIC']],
+                   skillUp=[], skillUpPaths=[], actionTargetPolicies=['ally_self'],
+                   actionTargetMaxTargets=[1], actionTargetLocks=[None],
+                   actionTargetGroups=[None], actionTargetPolicyArgs=[None])
+        row.pop('rankGrowth104', None)
+        for i, rate in enumerate(rates, 4):
+            magnitude(row, i, rate)
         return row
 
     if family == 1201:
@@ -106,3 +131,183 @@ def configure(cfg, hero, forms):
         ]:
             row = edit(spec, 13, fixed={7: damage, 8: 0, 10: tick})
             row['formInfo'] = row['formInfo'].split('对累计输出')[0] + replacement + '穿戴小丑面具时，护盾提高至30%最大生命。'
+    elif family == 1001:
+        normal(1, 'spin', [2, .3236617383], '突进至本路最前方敌人，旋转3次，每次对周围400范围内的敌人造成{rank:0:4}物理伤害。沉默首个目标1回合，自身获得最大生命{rank:0:5}的护盾2回合。')
+        row = edit(2, values={(2, 1): .55, (5, 1): 1.3, (7, 1): 1.3},
+                   info='对前排造成{rank:0:1}物理伤害，自身获得最大生命{rank:1:1}的护盾2回合。为全队生命比例最低的英雄净化并治疗2次，每次回复恢复基数的{rank:3:1}。')
+        sequence(row, 1, 2, 4, 5, 6, 7)
+        row['actionTargetLocks'][0] = None
+        row['actionTargetPolicies'][0] = 'enemy_lane_frontmost'
+    elif family == 1002:
+        for spec, mode, limit, target, damage in [(1, 'enemy_lane_highest_attack_hero', 1, '攻击最高的敌人', 5),
+                                                  (2, 'enemy_lane_all', -1, '所有敌人', 1.5)]:
+            row = edit(spec, values={1: damage}, replace=[('最多3名敌人', target)])
+            row['actionTargetPolicies'] = [mode, mode]
+            row['actionTargetMaxTargets'] = [limit, limit]
+            if spec == 1:
+                row['pl'][0] = 0
+            else:
+                row['formInfo'] = row['formInfo'].replace('普攻与寒冰箭命中叠加霜寒', '普攻叠加1层霜寒，寒冰箭命中叠加2层')
+                edit(2, 13, info='寒冰箭命中叠加2层霜寒，不再对眩晕目标追加伤害。')['modEffectSequence'] = 0
+    elif family == 1004:
+        normal(1, 'guide', [1], '为本路攻击最高的队友回复恢复基数{rank:0:4}的生命，净化1层，并提高其10000命中和60%力量，持续1回合。')
+        normal(2, 'rain', [1.75], '为本路生命比例最低的两名友方英雄各回复恢复基数{rank:0:4}的生命，仅第一名获得净化和垂星救赎的额外低血治疗。')
+    elif family == 1006:
+        row = sequence(edit(1, prep=0, info='为本路所有友军提高100%力量，持续1回合。'), 2)
+        row.update(actionTargetPolicies=['ally_lane_all'], actionTargetPolicyArgs=[None], skillUp=[])
+        row['skill'][0][1] = 1
+        sequence(edit(2, values={1: 1.5, (1, 1): 2}, info='为本路所有友军回复{rank:0:1}攻击力的生命，并提供{rank:1:1}攻击力的护盾1回合。'), 0, 1)
+    elif family == 1013:
+        row = edit(1, replace=[('最远敌人拉至面前，眩晕1', '最近敌人击退700距离，眩晕2')])
+        row['actionTargetPolicies'][0] = 'enemy_lane_frontmost'
+        row['skill'][0][:4] = ['push', 0, 1, 700]
+        row['skill'][1][3] = 2
+        normal(2, 'conduct', [.2800653069, .3734204086, .15], '对本路最前方敌人施加{rank:0:4}虚弱与{rank:0:5}破甲1回合，并附加导电2回合。期间目标每次被本路友军命中，额外承受布里茨最大生命{rank:0:6}的魔法伤害，不可暴击。')
+    elif family == 1015:
+        row = edit(1, cd=1, values={(4, 1): 6.5}, replace=[('、{rank:4:1}', '魔法伤害，最后对本路攻击最高的敌人造成{rank:4:1}')])
+        row['actionTargetPolicies'][4] = 'enemy_lane_highest_attack_hero'
+        row['actionTargetLocks'][4] = None
+        edit(1, 13, info='影刃突袭冷却降低，闪避时不再反击和回血。')['modEffectSequence'] = 0
+        edit(2, replace=[('与5000闪避1回合', '，本路所有友军获得20000闪避1回合')])
+        edit(2, 13, fixed={5: 3.5})
+    elif family == 1020:
+        row = edit(1, prep=0, values={(3, 1): 5}, info='突进至本路前排敌人面前并造成{rank:1:1}魔法伤害。自身双抗提高{rank:3:1}，并获得最大生命{rank:2:1}的护盾，持续2回合。')
+        row['skill'][2] = ['hp_shield', .2, 2, 'FX60_SHIELD']
+        row['actionTargetLocks'][2] = None
+        row['actionTargetPolicies'][2] = 'ally_self'
+        magnitude(row, 1, .4, 2)
+        normal(2, 'sun', [4, 3], '突进至本路前排敌人面前，对目标和周围400范围的敌人造成{rank:0:4}魔法伤害并眩晕1回合。自身双抗提高{rank:0:5}，持续2回合。')
+        edit(2, 13, info='被自身施加眩晕的敌人在本路受击时，额外承受蕾欧娜6%最大生命的魔伤，不可暴击。')['modEffectSequence'] = 0
+    elif family == 1022:
+        sequence(edit(1, values={(1, 1): 3.3}, info='对本路1200范围所有敌人造成{rank:0:1}魔法伤害，回程造成{rank:1:1}真实伤害。'), 0, 1)
+        row = edit(2, values={1: 2.5}, info='对本路1200范围所有敌人造成{rank:0:1}魔法伤害，为本路所有友方各回复实际伤害总量90%的生命，为其中生命比例最低者净化1层。')
+        row.update(skill=[row['skill'][0], ['heal_damage_sum', .9, [0], 'FX60_HEAL'], ['purify', 1, 'FX60_PURIFY']],
+                   actionTargetPolicies=['enemy_lane_all_in_radius','ally_lane_all','ally_lane_lowest_hp_ratio_any'],
+                   actionTargetPolicyArgs=[{'radius': 1200}, {'effectRange': 3000}, {'effectRange': 3000}],
+                   actionTargetMaxTargets=[-1, -1, 1], skillUp=[[0,1,2.5/18]], formActionIndices=[0,2,2])
+    elif family == 1029:
+        row = edit(1, values={2: 2}, replace=[('全图', '本路')])
+        row['actionTargetPolicyArgs'][0] = None
+        edit(1, 13, info='灼烧持续至自然结束，不再引爆。')
+        row = sequence(edit(2, values={2: 1.5}, info='对全场攻击最高的敌方英雄施加2层灼烧，各持续5次目标行动，每层每次造成{rank:0:2}攻击力的真实伤害。施放后永久增加{flat:2:2}点闪避，最多99层。灼烧期间受疗降低40%。'), 0, 0, 1)
+        row['actionTargetPolicies'][:2] = ['enemy_global_highest_attack_hero'] * 2
+        row['actionTargetMaxTargets'][:2] = [1, 1]
+    elif family == 1030:
+        row = edit(1, values={7: 7.5-2.5224905776}, replace=[('192%', '375%至750%')])
+        row['skill'][0][2][0] = 2.25
+        row['skillUpPaths'][0][2] = .25
+        edit(1, 13, fixed={4: .35})
+        normal(2, 'double', [1.4], '对当前目标连续射击4次，每次造成{rank:0:4}物理伤害。')
+    elif family == 1032:
+        normal(1, 'lantern', [5], '为本路生命比例最低的友方提供2层净化，并施加锤石双抗之和{rank:0:4}的护盾，持续2回合。', cd=1)
+        row = sequence(edit(2, cd=1, values={1: 4.5}, replace=[('并号令射程内友军对其集火一次', ''), ('{rank:3:2}', '{rank:2:2}')]), 0, 2, 3)
+        edit(2, 13, fixed={4: .35})
+    elif family == 1060:
+        normal(1, 'lens', [4], '对本路当前生命最低的敌人连续造成2次{rank:0:4}魔法伤害。首段命中移除护盾，次段命中眩晕1回合。')
+        sequence(edit(2, info='对本路前排造成{rank:0:1}魔法伤害并眩晕1回合。'), 0, 1)
+        edit(2, 13, fixed={4: 6}, replace=[('3次', '2次')])
+    elif family == 1078:
+        edit(1, values={1: 3.5, (1,1): 4}, info='对本路前排敌人依次造成{rank:0:1}和{rank:1:1}物理伤害，本路内不受距离限制。')
+        edit(1, 13, replace=[('普攻沿用大招的弹射规则，额外弹射2次；', '')])
+        row = sequence(edit(2, info='对本路前排敌人造成{rank:0:1}物理伤害。回程为本路所有友方提供{rank:1:1}攻击护盾及40%力量，持续1回合。'), 0, 1, 1)
+        row['skill'][1:] = [['caster_ap_shield',1.25,1,'FX60_SHIELD'],['strong',.4,1,'FX60_STRONG']]
+        row['actionTargetPolicies'][1:] = ['ally_lane_all','ally_lane_all']
+        row['actionTargetMaxTargets'][1:] = [-1, -1]
+        row['actionTargetPolicyArgs'][1:] = [None, None]
+        row['skillUp'] = [g for g in row['skillUp'] if g[0] == 0]
+        magnitude(row, 1, 2.5, 1)
+    elif family == 1212:
+        edit(1, values={12: 4}, fixed={14: 1})
+        edit(2, values={12: 1})
+        row = edit(2, 13, fixed={5: 2}, replace=[('本路友军', '全队存活英雄')])
+        for action in row['skill']:
+            action[2] = 'all_heroes'
+    elif family == 1804:
+        row = sequence(edit(1, info='为本路所有友方各回复{rank:0:5}攻击力加自身{rank:0:6}最大生命的生命，提供2层净化并提高60%力量1回合。'), 0, 1, 2)
+        row['skillUp'] = []
+        row['skill'][1][7] = 2
+        row['skill'][2][7] = .6
+        for action in row['skill']:
+            action[4] = 3000
+        magnitude(row, 5, 3)
+        magnitude(row, 6, .2)
+        row = sequence(edit(2, info='对本路生命比例最低的敌人造成两段各{rank:0:5}攻击力的真实伤害，将其击退650距离并眩晕1回合。'), 3, 4, 5, 6)
+        for action in row['skill'][1:]:
+            action[3] = 0
+        row['skill'][2][10] = 650
+        magnitude(row, 5, 3)
+        magnitude(row, 5, 3, 1)
+
+
+def cast(battle, owner, kind, skill):
+    """Only use the custom cast path when an action list cannot express a swap."""
+    v = skill['skills'][0]
+    if kind in ('guard_guide', 'guard_rain', 'guard_lantern'):
+        allies = battle.rework_allies(owner)
+        if kind == 'guard_guide':
+            allies = sorted((u for u in allies if u is not owner and battle.hero(u)),
+                            key=battle._get_damage, reverse=True)[:1]
+        else:
+            allies = sorted((u for u in allies if kind == 'guard_lantern' or battle.hero(u)),
+                            key=lambda u:u['hp']/u['hp_max'])[:2]
+        if not allies:
+            return False
+        first = allies[0]
+        if kind == 'guard_lantern':
+            battle.add_purify_charges(first, 2)
+            battle.ranged_shield(owner, first, v[4]*(battle._get_de_ph(owner)+battle._get_de_ma(owner)))
+        else:
+            for target in allies:
+                withhold = target is not first
+                if withhold:
+                    battle.state(owner)['soraka_secondary'] = True
+                try:
+                    battle._injured(target, battle._heal_channel_value(owner, v[4]), 4, source=owner)
+                finally:
+                    battle.state(owner).pop('soraka_secondary', None)
+            battle.add_purify_charges(first, 1)
+            if kind == 'guard_guide':
+                battle._add_buff(first, 'hitup', 1, 10000, source=owner)
+                battle._add_buff(first, 'strong', 1, .6, source=owner)
+        return True
+    lane = battle.six_star_lane(owner, front=True)
+    if not lane:
+        return False
+    first = lane[0]
+    if kind == 'guard_conduct':
+        battle.ranged_status(owner, first, 'weak', 1, v[4])
+        battle.ranged_status(owner, first, 'sunder', 1, v[5])
+        battle._context(owner)['master_blitz_target'] = first
+    elif kind in ('guard_sun', 'guard_spin'):
+        battle.dash(owner, first)
+        if battle._skill_motion_interrupted(owner):
+            return True
+        sun = kind == 'guard_sun'
+        for _ in range(1 if sun else 3):
+            for target in battle.ranged_foes(owner, first if sun else owner, 400):
+                battle._native_damage(owner, target, v[4], 2 if sun else 1)
+                if battle._ability_last_hit and target['hp'] > 0:
+                    if sun:
+                        battle.control(owner, target, 'stun', 1)
+                    elif target is first and not _:
+                        battle.control(owner, target, 'silence', 1)
+        if sun:
+            battle._add_buff(owner, 'steel', 2, v[5], source=owner)
+        else:
+            battle.ranged_shield(owner, owner, v[5]*owner['hp_max'])
+    elif kind in ('guard_lens', 'guard_double'):
+        lens = kind == 'guard_lens'
+        if lens:
+            first = min(lane, key=lambda u: u['hp'])
+        for i in range(2 if lens else 4):
+            if min(owner['hp'], first['hp']) <= 0:
+                break
+            battle._native_damage(owner, first, v[4], 2 if lens else 1)
+            if lens and battle._ability_last_hit:
+                if i:
+                    battle.control(owner, first, 'stun', 1)
+                else:
+                    battle._remove_buff(first, 'shield')
+    else:
+        raise ValueError(kind)
+    return True

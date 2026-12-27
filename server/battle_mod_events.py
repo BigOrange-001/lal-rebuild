@@ -13,6 +13,7 @@ def has_buff(battle,unit,kind):
 def emit(battle,owner,event,source=None,target=None,amount=0,overheal=0):
     if owner is None:return False
     skill=owner.get('skillB') or {};gate=skill.get('modCondition') or {}
+    if owner.get('_ability', {}).get('soraka_secondary'):return False
     if not skill.get('modEffectSequence') or gate.get('kind')!='event' or (gate.get('event')!=event and not (gate.get('reviewDashResponse104') and event=='dodge')):return False
     if owner.get('hp',0)<=0 and event!='death':return False
     depth=getattr(battle,'_mod_event_depth',0)

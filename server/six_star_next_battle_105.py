@@ -298,7 +298,7 @@ class SixStarNextBattle:
             return
         if passive := self.six_next_passive(owner, 'maokai'):
             self.six_next_heal(owner, owner['hp_max']*passive[4])
-        if passive := self.six_next_passive(owner, 'sivir'):
+        if owner.get('battle_form') != 'spec1' and (passive := self.six_next_passive(owner, 'sivir')):
             captain = owner.get('leader_skill')
             if captain is None:
                 avatar = self._config.get('avatar', {}).get(owner['aid'], {})
@@ -331,7 +331,7 @@ class SixStarNextBattle:
             state = self.state(ally)
             if state.get('next_lux_round') != self.round_index:
                 state.update(next_lux_round=self.round_index, next_lux_count=0)
-            if state['next_lux_count'] >= 3:
+            if state['next_lux_count'] >= (2 if ally.get('battle_form') == 'spec2' else 3):
                 continue
             state['next_lux_count'] += 1
             for friend in self.candidates(ally, self._team_number(ally), ally['line'],

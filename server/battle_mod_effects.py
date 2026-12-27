@@ -51,6 +51,9 @@ def targets(owner,enemies,allies,action,anchors,reach):
                 and not u.get('summoned') and not u.get('summon_owner')]
         best = min(pool, key=lambda u: (u['hp'] / max(1, u['hp_max']), abs(u['pos'] - owner['pos'])), default=None)
         return [best] if best is not None else []
+    if selector == 'all_heroes':
+        return [u for u in allies if u.get('hp', 0)>0 and str(u.get('aid','')).startswith('A_1')
+                and not u.get('summoned') and not u.get('summon_owner')]
     if selector in ('self','ally_radius','all_allies'):
         pool=[u for u in allies if u.get('hp',0)>0]
     else:pool=[u for u in enemies if u.get('hp',0)>0]

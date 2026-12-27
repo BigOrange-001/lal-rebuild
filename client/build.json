@@ -170,7 +170,7 @@
       "index": 28,
       "class": "com.meng52.game.ui.screen.PanelCenterMain",
       "source": "client/src/stages/028_PanelCenterMain.as",
-      "source_sha256": "c628628862e2bede41e31347bfb895ed223c95649c38611c4a11fbaf5642ce16"
+      "source_sha256": "a8092eeb8cb4ab4e6a9639d22abf345f31130523fda94f835d27c909e8857c9b"
     },
     {
       "index": 29,
@@ -879,7 +879,7 @@
       "index": 146,
       "class": "com.meng52.game.ui.element.LOL_DetailAvatar",
       "source": "client/src/stages/143_LOL_DetailAvatar.as",
-      "source_sha256": "9b424617c14923e59107a63b80fdaad31d732d54dbb7baf5237ef1aefbc71473"
+      "source_sha256": "10f68de3fe65ddefa90fc3840ff04a087359d37eea1bae1060627464b248034e"
     },
     {
       "index": 147,
@@ -1088,7 +1088,7 @@
       "index": 180,
       "source": "client/src/stages/180_PanelPVEembattle.as",
       "class": "com.meng52.game.ui.panel.PanelPVEembattle",
-      "source_sha256": "f0b28ba61412ce34b89ea9c9410535b1b19348ba7c9c4433e38d89d3b5804ce3"
+      "source_sha256": "1be56cae9b5abfcf59f5de63b624e5e506076e8fc1f988094f9a33c393df3b99"
     },
     {
       "index": 181,

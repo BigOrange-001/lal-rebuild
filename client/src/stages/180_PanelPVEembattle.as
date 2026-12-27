@@ -342,7 +342,7 @@ package com.meng52.game.ui.panel
       private function openBattlePresets() : void
       {
          var modal:Object = GlobalFunction.uiModal(GlobalData.$mGameClassObject as Sprite,"载入阵容预设",548,526);
-         GlobalFunction.uiText("载入将同步三队、装备和德诺阵，并重置站位",18,0x634024,"center",494,32,modal.box,27,66);
+         GlobalFunction.uiText("载入将同步三队、形态、装备和德诺阵，并重置站位",18,0x634024,"center",494,32,modal.box,27,66);
          var saved:Array = GlobalData.$userData.attrs.team_presets as Array;
          for(var i:int = 0; i < 8; i++)
          {
@@ -364,7 +364,8 @@ package com.meng52.game.ui.panel
 
       private function loadBattlePreset(slot:int) : void
       {
-         if(SendAndSelect.checkRepeat("user.team_preset_load","") || SendAndSelect.checkRepeat("user.fix_team","") ||
+         if(SendAndSelect.checkRepeat("user.team_preset_load","") || SendAndSelect.checkRepeat("user.set_battle_form","") ||
+            SendAndSelect.checkRepeat("user.fix_team","") ||
             SendAndSelect.checkRepeat("user.equip_dress","")) return;
          var owner:PanelPVEembattle = this;
          SendAndSelect.sendAndSelectService("user.team_preset_load",{"slot":slot},function(reply:Object):void

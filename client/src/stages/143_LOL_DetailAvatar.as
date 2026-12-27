@@ -521,7 +521,7 @@ package com.meng52.game.ui.element
          if(mDestinyBox) setChildIndex(mDestinyBox,numChildren-1);
       }
 
-      private static function formIcon(row:Object, size:int) : Sprite
+      public static function battleFormIcon(row:Object, size:int) : Sprite
       {
          var icon:Sprite = new Sprite();
          var frame:Image = GlobalFunction.createImage("all0004");
@@ -548,7 +548,7 @@ package com.meng52.game.ui.element
          var entry:Sprite = new Sprite();
          entry.x = x;
          entry.y = y;
-         entry.addChild(formIcon(hero.battleForm,55));
+         entry.addChild(battleFormIcon(hero.battleForm,55));
          var width:int = Math.min(118,Math.max(55,rightEdge-x));
          if(width >= 99)
          {
@@ -588,7 +588,9 @@ package com.meng52.game.ui.element
          var id:String = hero.id;
          var panel:PanelBase = battleFormPanel(rows,String(hero.battleForm.id),function(requested:String):void
          {
-            if(SendAndSelect.checkRepeat("user.set_battle_form","")) return;
+            if(SendAndSelect.checkRepeat("user.set_battle_form","") ||
+               SendAndSelect.checkRepeat("user.team_preset_load","") ||
+               SendAndSelect.checkRepeat("user.team_preset_save","")) return;
             SendAndSelect.sendAndSelectService("user.set_battle_form",{id:id,form:requested,receipt_only:true},function(reply:Object):void
             {
                if(!GlobalFunction.didApplyProfileStateSync(reply)) return;
@@ -640,7 +642,7 @@ package com.meng52.game.ui.element
             card.x = 28;
             card.y = y;
             panel.addChild(card);
-            var icon:Sprite = formIcon(row,72);
+            var icon:Sprite = battleFormIcon(row,72);
             icon.x = 52;
             icon.y = y + int((height-112)/2);
             panel.addChild(icon);

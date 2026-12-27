@@ -70,6 +70,38 @@ class ProfileDeltaTests(unittest.TestCase):
             self.revision = patch['revision']
         self.assertEqual(self.rpc(legacy=True)[0]['profile']['avatars'][iid]['battle_form'], 'ascendant')
 
+    def test_presets_restore_saved_form_and_sync_even_when_team_is_unchanged(self):
+        from empyrean_varus import AID
+        from gameplay_common import grant_reward
+
+        def seed(p):
+            grant_reward(p, dict(heroes=[dict(aid=AID, num=1)]), self.backend.config, allow_skin=True)
+            iid = next(k for k in p['avatars'] if k.split('|')[0] == AID)
+            p['team'] = [[None]*6, [None]*6, [iid]+[None]*5]
+            p['attrs']['team_num'] = 2
+            return p, {}
+        self.store.atomic_update(self.auth['uid'], seed)
+        sync, _ = self.rpc()
+        self.revision = sync['revision']
+        iid = sync['profile']['team'][2][0]
+
+        def call(method, **params):
+            patch, receipt = self.rpc(method, receipt_only=True, **params)
+            self.revision = patch['revision']
+            self.assertNotIn('avatars', receipt)
+            return patch, receipt
+
+        for slot, form in enumerate(('ascendant', 'instant', 'hunt'), 1):
+            if slot > 1:
+                call('set_battle_form', id=iid, form=form)
+            _, result = call('team_preset_save', slot=slot, battle_forms={iid: 'forged'})
+            self.assertEqual(result['attrs']['team_presets'][slot-1]['battle_forms'], {iid: form})
+
+        for slot, form in ((2, 'instant'), (1, 'ascendant'), (3, 'hunt')):
+            patch, _ = call('team_preset_load', slot=slot)
+            self.assertEqual(patch['patches']['avatars']['rows'][iid]['battle_form'], form)
+        self.assertEqual(self.rpc(legacy=True)[0]['profile']['avatars'][iid]['battle_form'], 'hunt')
+
     def test_feeding_receipts_only_include_target_and_consumption(self):
         def seed(p):
             p["gold"] = 1000000

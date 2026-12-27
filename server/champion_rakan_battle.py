@@ -40,8 +40,8 @@ def incoming_damage(battle, unit, amount, damage_type, dot_kind):
         if charm:
             amount = to_int(amount * (1 + charm))
     if damage_type in (1, 2, 3) and not dot_kind:
-        state = battle.state(unit)
-        if state.get('rakan_guard_until', 0) > state['serial']:
+        state = unit.get('_ability', {})
+        if state.get('rakan_guard_until', 0) > state.get('serial', 0):
             amount = to_int(amount * .4)
         action = kit_action(unit, 'skillB', 'plumage')
         if action and free_to_act(battle, unit):

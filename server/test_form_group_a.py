@@ -1,0 +1,191 @@
+"""Combat checks for guardian and role-change forms, through the live skill dispatcher."""
+
+import json
+import math
+import re
+import unittest
+from pathlib import Path
+
+from battle_engine import base_unit
+from battle_forms import form_snapshot
+from gateway import load_game_config
+from manual_ability_sim import SkillCompleteBattle
+
+
+class GuardianFormTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        cls.cfg = load_game_config(root / 'config/reconstruction/full-config.json')['cfg']
+        cards = json.loads(Path(__file__).with_name('roster_forms.json').read_text('utf-8'))
+        cls.cards = [aid for aid, row in cards.items() if row[0] == 'a']
+
+    def battle(self, aid, spec=1, level=10):
+        def unit(side, lane=0):
+            return base_unit(self.cfg, 'A_1002_6', 50, 10, lane, .5, False, side)
+
+        if isinstance(aid, int):
+            aid = f'A_{aid}_6'
+        captain = base_unit(self.cfg, aid, 99, level, 0, .5, True, 1,
+                            overrides={'battle_form': f'spec{spec}'})
+        battle = SkillCompleteBattle([captain, unit(1), unit(1), unit(1, 1)],
+                                     [unit(2), unit(2), unit(2), unit(2, 1)], config=self.cfg)
+        for index, enemy in enumerate(battle.b):
+            enemy.update(pos=1000 - index * 30, hp=5000000, hp_max=5000000)
+        for index, ally in enumerate(battle.a):
+            ally.update(pos=1050 + index * 30, hp=51000 - index * 1000,
+                        hp_max=150000, ap=1000 * (index + 1))
+        self.assertEqual(battle.a[0]['battle_form'], f'spec{spec}')
+        return battle, battle.a[0]
+
+    def cast(self, battle, captain, leader=False):
+        slot, cd = ('leader_skill', '_skill_cd_leader') if leader else ('skill', '_skill_cd')
+        captain[cd] = -1
+        self.assertTrue(battle._use_skill_slot(captain, battle.b, slot, cd))
+
+    def test_personal_tooltip_values_at_both_rank_extremes(self):
+        self.assertEqual(len(self.cards), 46)
+        for aid in self.cards:
+            balanced, first, second = self.cfg['avatar'][aid]['battleForms']
+            self.assertFalse(balanced.get('skillOverrides'))
+            for form in first, second:
+                self.assertTrue(form['skillOverrides'])
+                for sid, row in form['skillOverrides'].items():
+                    self.assertIsNot(row, self.cfg['skill'][sid])
+                    self.assertTrue(row['formInfo'])
+                    for level in (1, 10):
+                        with self.subTest(aid=aid, form=form['id'], sid=sid, level=level):
+                            snapshot = form_snapshot(self.cfg, form, sid, level)
+                            for act, path in re.findall(r'\{(?:flat|rank):(\d+):([\d.]+)\}', row['formInfo']):
+                                value = snapshot['skills'][int(act)]
+                                for key in path.split('.'):
+                                    value = value[int(key)]
+                                self.assertTrue(math.isfinite(value))
+
+    def test_all_specializations_cast_with_auto_attacks_and_run_turns(self):
+        for aid in self.cards:
+            for spec in (1, 2):
+                with self.subTest(aid=aid, spec=spec):
+                    battle, captain = self.battle(aid, spec)
+                    self.cast(battle, captain)
+                    battle._basic_attack(captain, battle.b[0])
+                    # Senna's captain action is gated by previous shots.
+                    captain['_senna_shots'] = 99
+                    self.cast(battle, captain, leader=True)
+                    battle.max_rounds = 8
+                    battle.run()
+
+    def test_garen_protects_against_direct_damage_only_and_will_is_separate(self):
+        battle, captain = self.battle(1201)
+        ally = battle.garen_partner(captain)
+        deficit = captain['hp_max'] - captain['hp']
+        self.assertEqual(battle.garen_damage(ally, 1000, battle.b[0], direct=False), 1000)
+        self.assertEqual(captain['hp_max'], 150000)
+        self.assertEqual(battle.garen_damage(ally, 1000, battle.b[0], direct=True), 100)
+        self.assertEqual(captain['hp_max'] - captain['hp'], deficit + 540)
+        battle, captain = self.battle(1201, 2)
+        self.cast(battle, captain)
+        self.assertNotIn('shield', captain.get('_buffs', {}))
+        self.assertEqual(battle.garen_partner(captain)['_buffs']['shield'].value, 15000)
+
+    def test_kayle_support_and_fixed_range(self):
+        battle, captain = self.battle(1120)
+        self.cast(battle, captain)
+        patient = battle.a[2]
+        self.assertEqual(patient['hp'], 73300)
+        self.assertEqual(patient['_buffs']['shield'].value, 52500)
+        self.assertEqual(battle._purify_layers(patient), 1)
+        self.cast(battle, captain, leader=True)
+        remote = battle.a[3]
+        battle._injured(remote, 1000, 3, source=battle.b[0])
+        self.assertEqual(remote['hp'], 48000)
+        battle.round_index += 1
+        battle._injured(remote, 1000, 3, source=battle.b[0])
+        self.assertEqual(remote['hp'], 47000)
+        battle, captain = self.battle(1120, 2)
+        for turn in (1, 10):
+            battle.round_index = turn
+            self.assertEqual(battle._get_range(captain), 1800)
+            self.assertEqual(battle.six_batch_kayle_stage(captain), 2)
+
+    def test_nurse_and_new_year_annie_cover_other_lanes_without_counter(self):
+        for aid, spec, healing in [(1208, 2, 3000), (1221, 1, 37500)]:
+            battle, captain = self.battle(aid, spec)
+            if aid == 1221:
+                battle._add_buff(captain, 'weak', 1, 1, source=battle.b[0])
+            else:
+                self.cast(battle, captain)
+            for index, ally in enumerate(battle.a):
+                self.assertEqual(ally['hp'], 51000 - index * 1000 + healing)
+                shield = ally['_buffs']['shield']
+                self.assertEqual((shield.value, shield.round), (37500, 2))
+            for enemy in battle.b:
+                self.assertEqual(enemy['hp'], 5000000)
+                self.assertFalse(enemy.get('_buffs'))
+                self.assertFalse(enemy.get('_manual_dots'))
+
+    def test_single_target_stun_and_repel_lock(self):
+        for aid, duration in [(1221, 1), (1013, 2)]:
+            battle, captain = self.battle(aid, 2 if aid == 1221 else 1)
+            self.cast(battle, captain)
+            self.assertEqual(battle.b[0]['_buffs']['stun'].round, duration)
+            for enemy in battle.b[1:]:
+                self.assertNotIn('stun', enemy.get('_buffs', {}))
+                self.assertEqual(enemy['hp'], 5000000)
+            if aid == 1013:
+                self.assertNotEqual(battle.b[0]['pos'], 1000)
+                key = ('master_conductive', battle.state(captain)['index'])
+                self.assertIn(key, battle.state(battle.b[0]))
+
+    def test_lane_and_global_policies_and_polar_opening(self):
+        for aid, spec in [(1002, 1), (1029, 2)]:
+            battle, captain = self.battle(aid, spec)
+            battle.b[2]['ap'] = 9000
+            battle.b[3]['ap'] = 12000
+            self.cast(battle, captain)
+            if aid == 1002:
+                self.assertEqual([u['hp'] < 5000000 for u in battle.b], [False, False, True, False])
+            else:
+                self.assertEqual([len(u.get('_manual_dots', [])) for u in battle.b], [0, 0, 0, 2])
+        battle, captain = self.battle(1202)
+        self.assertEqual(battle.state(captain)['polar_count'], 4)
+        battle, captain = self.battle(1202, 2)
+        self.cast(battle, captain)
+        self.assertEqual([u['hp'] < 5000000 for u in battle.b], [True, False, False, False])
+
+    def test_dj_aura_is_lane_only_and_trades_away_focus(self):
+        from winter_skin_battle_106 import aura
+
+        damage = []
+        for spec, expected in [(1, 5000), (2, 7000)]:
+            battle, captain = self.battle(1228, spec)
+            captain['new_4attrs'] = dict(hit=10000, flee=0, crit=0, tough=0)
+            self.assertEqual(aura(battle, battle.a[1], 'hit'), expected)
+            self.assertEqual(aura(battle, battle.a[3], 'hit'), 0)
+            self.assertEqual(aura(battle, captain, 'hit'), 0)
+            battle._basic_attack(captain, battle.b[0])
+            damage.append(5000000 - battle.b[0]['hp'])
+        self.assertGreater(damage[0], damage[1])
+
+    def test_rakan_partner_protection_expires_and_excludes_dots(self):
+        from champion_rakan_battle import incoming_damage
+
+        battle, captain = self.battle(1810, 2)
+        self.cast(battle, captain)
+        self.assertEqual([incoming_damage(battle, u, 1000, 1, None) for u in battle.a],
+                         [300, 1000, 400, 1000])
+        partner = battle.a[2]
+        self.assertEqual(incoming_damage(battle, partner, 1000, 1, 'burn'), 1000)
+        battle.state(partner)['serial'] += 1
+        self.assertEqual(incoming_damage(battle, partner, 1000, 1, None), 1000)
+
+    def test_summon_replacement_is_per_form(self):
+        for spec, alive in [(1, [600000]), (2, [150000, 150000])]:
+            battle, captain = self.battle(1212, spec)
+            self.cast(battle, captain)
+            self.cast(battle, captain)
+            self.assertEqual([u['hp_max'] for u in battle.a[4:] if u['hp'] > 0], alive)
+
+
+if __name__ == '__main__':
+    unittest.main()

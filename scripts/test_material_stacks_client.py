@@ -30,7 +30,8 @@ def js_function(source, name):
     params = ', '.join(part.split(':')[0].strip() for part in signature.group(1).split(',') if part.strip())
     body = method_body(source, name)
     body = re.sub(r'([\w.\[\]"]+) is (Array|Date)\b', r'(\1 instanceof \2)', body)
-    body = re.sub(r'for each\(var (\w+)\s*:\s*\w+ in ([^)]*)\)', r'for (var \1 of \2)', body)
+    # method_body already removes the ActionScript declaration types.
+    body = re.sub(r'for each\(var (\w+) in ([^)]*)\)', r'for (var \1 of \2)', body)
     return f'function {name}({params}) {{{body}}}\n'
 
 
@@ -39,6 +40,7 @@ def avatar_cases():
     for key, value in (("lv", 2), ("lv", 0), ("lv", 1.0), ("lv", "1"), ("lv", True), ("lv", None), ("exp", 5),
                        ("slv", 2), ("hp", 1), ("limit_break", 1), ("pith_max", 2), ("inherit_count", 1),
                        ("equips", ["eq1"]), ("equips", []), ("talent", "T_01_01"), ("talent", ""),
+                       ("battle_form", "hunt"), ("battle_form", ""),
                        ("lock", True), ("lock", False), ("lock", 1), ("lock", 0), ("locked", True),
                        ("culture_legacy_raw", {"hp": 1}), ("culture_legacy_raw", {}), ("worship_info", [1]),
                        ("culture_schema", "weighted-v2"), ("star", 5), ("power", 123), ("type", 1),

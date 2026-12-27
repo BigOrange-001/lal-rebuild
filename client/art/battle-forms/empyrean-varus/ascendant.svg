@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-18 -18 220 220" width="220" height="220">
+  <title>至高天 · 虹光弓</title>
+  <defs>
+    <radialGradient id="sky" cy=".43" r=".66">
+      <stop stop-color="#f577fc"/><stop offset=".38" stop-color="#6a24be"/>
+      <stop offset=".72" stop-color="#29115e"/><stop offset="1" stop-color="#080b27"/>
+    </radialGradient>
+    <linearGradient id="edge" x2=".74" y2="1">
+      <stop stop-color="#ff914e"/><stop offset=".17" stop-color="#fff88b"/>
+      <stop offset=".36" stop-color="#ff87de"/><stop offset=".65" stop-color="#cc38ff"/>
+      <stop offset=".85" stop-color="#7866ff"/><stop offset="1" stop-color="#61fafa"/>
+    </linearGradient>
+    <linearGradient id="blade" x2=".25" y2="1">
+      <stop stop-color="#ffffff"/><stop offset=".35" stop-color="#88ffff"/>
+      <stop offset=".65" stop-color="#40bcff"/><stop offset="1" stop-color="#7645ff"/>
+    </linearGradient>
+    <radialGradient id="fire">
+      <stop stop-color="white"/><stop offset=".26" stop-color="#ffbbfd"/>
+      <stop offset=".57" stop-color="#ff31d7" stop-opacity=".8"/><stop offset="1" stop-color="#ff20c6" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="tile"><rect width="184" height="184" rx="8"/></clipPath>
+    <g id="wing">
+      <!-- The bowstring meets the tail of the drawn arrow. -->
+      <path d="M8 38L92 171" fill="none" stroke="#c537f4" stroke-width="7"/>
+      <path d="M8 38L92 171" fill="none" stroke="#ffdbf7" stroke-width="2.6"/>
+      <path d="M92 121C70 96 29 110 13 76L28 80Q8 57 5 24Q19 41 36 46L31 25Q46 51 66 55L59 65L92 93Z" fill="#14132d" stroke="#0a0718" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M5 22Q31 51 56 52L49 61L86 91Q23 79 5 22" fill="url(#edge)"/>
+      <path d="M10 33Q19 62 67 81L47 63L50 56Q24 49 10 33" fill="#471763"/>
+      <path d="M14 37L49 59L45 63L58 75L27 57Z" fill="#240f42"/>
+      <path d="M12 70Q25 86 61 79L89 100L92 124Q77 105 52 101Q24 98 12 70" fill="url(#blade)"/>
+      <path d="M23 82Q35 91 57 86L80 102L52 95Q35 95 23 82" fill="#1a1140"/>
+      <path d="M21 79Q37 87 60 78L86 99L58 84Q37 90 21 79" fill="#edfaff"/>
+      <path d="M53 100L40 112L65 104L83 115L77 103Z" fill="#74229e" stroke="#160b2e" stroke-width="3"/>
+      <path d="M53 100L40 112L61 101Z" fill="#ff83ff"/>
+    </g>
+    <path id="spark" d="M0 -13L2 -2L10 0L2 2L0 13L-2 2L-10 0L-2 -2Z"/>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="184" height="184" fill="url(#sky)"/>
+    <path d="M0 5L77 73L56 0L94 59L134 0L113 73L184 0L126 95L184 179L105 113L99 184H78L83 113L0 175L51 91Z" fill="#c649ff" opacity=".27"/>
+    <path d="M0 153Q93 122 184 154L184 160Q93 125 0 157M28 184Q92 131 156 184Q92 144 28 184" fill="#bd46ff" opacity=".43"/>
+    <circle cx="92" cy="75" r="55" fill="none" stroke="#ff91fd" stroke-width="2" opacity=".7"/>
+    <path d="M80 179L84 67H100L104 179L92 169Z" fill="#0d0e36" stroke="#bd63ff" stroke-width="3"/>
+    <path d="M89 69H95L92 172Z" fill="#96ffff"/>
+    <use xlink:href="#wing"/><use xlink:href="#wing" transform="translate(184 0) scale(-1 1)"/>
+    <path d="M92 4L124 77L102 65L101 90L119 80L92 141L65 80L83 90L82 65L60 77Z" fill="#160b3c" stroke="#160929" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M92 0L124 77L92 52L60 77Z" fill="url(#blade)"/>
+    <path d="M92 0V52L60 77Z" fill="#e0ffff"/>
+    <path d="M92 17L99 50L92 44L80 55Z" fill="#57afff"/>
+    <path d="M92 51L106 76L92 123L78 76Z" fill="#c448fc"/>
+    <path d="M92 135L66 84L92 103L118 84Z" fill="url(#edge)"/>
+    <circle cx="92" cy="81" r="41" fill="url(#fire)"/>
+    <path d="M92 43L98 74L125 81L98 87L92 115L86 87L59 81L86 74Z" fill="white"/>
+    <g fill="#fffacf">
+      <use xlink:href="#spark" x="51" y="21"/><use xlink:href="#spark" x="147" y="132"/>
+      <use xlink:href="#spark" transform="translate(19 125) scale(.63)"/>
+    </g>
+    <path d="M15 170L33 136L31 153ZM154 37L142 13L155 23ZM132 179L124 149L139 166Z" fill="url(#edge)"/>
+  </g>
+</svg>

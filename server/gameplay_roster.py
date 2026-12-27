@@ -82,7 +82,7 @@ class GameplayRosterEquipment:
         "user.equip_rune_up",
         "user.set_defensive_squad", "user.get_newzone_ranks",
         "user.team_preset_save", "user.team_preset_load", "user.team_preset_delete",
-        "user.inventory_lock", "user.team_preset_rename",
+        "user.inventory_lock", "user.team_preset_rename", "user.set_battle_form",
         "user.avatar_quick_level_max", "user.avatar_quick_skill_max", "user.equip_rise_max",
     }
     CURRENCY = {"gold", "coin", "score", "medal", "mark"}
@@ -225,7 +225,7 @@ class GameplayRosterEquipment:
             # These callbacks consume the committed state_sync and only need
             # the operation result. Keep the original response for old clients.
             if params.get('receipt_only') is True and method in (
-                'user.inventory_lock', 'user.avatar_limit_break', 'user.equip_dress',
+                'user.inventory_lock', 'user.avatar_limit_break', 'user.equip_dress', 'user.set_battle_form',
                 'user.team_preset_save', 'user.team_preset_load', 'user.team_preset_delete', 'user.team_preset_rename'):
                 return profile, result
             return profile, {**profile, **result}
@@ -1294,6 +1294,18 @@ class GameplayRosterEquipment:
                 "mark": p.get("mark", 0), "coin": p.get("coin", 0)}
 
     def _mutate(self, p, m, x, *, restore_legacy_slot=False):
+        if m == 'user.set_battle_form':
+            from battle_forms import selected_form
+            key = self._id(x.get('id'), 'id')
+            if key not in p.get('avatars', {}):
+                self._fail('UnknownHero', '请选择自己拥有的英雄。')
+            _, hero = self._hero(p, key)
+            aid = hero.get('aid', key).split('|')[0]
+            form = selected_form(self.heroes.get(aid, {}), x.get('form'), default=False)
+            if not form:
+                self._fail('InvalidSelection', '该英雄没有此战斗形态。')
+            hero['battle_form'] = form['id']
+            return {'id': key, 'battle_form': form['id']}
         if m == 'user.inventory_lock':
             kind, locked = x.get('kind'), x.get('locked')
             fields = {'hero': ('avatars', 'UnknownHero'),
@@ -2907,6 +2919,8 @@ class GameplayRosterEquipment:
                 sid = variant_id(source,relic['relic_id'],effect['ancient'])
                 if sid not in self.skills: self._fail('InvalidConfig','遗物技能变体不存在。')
                 skill0 = self._skill(sid,max(1,int(hero.get('slv',1))))
+        from battle_forms import apply_panel as apply_form_panel
+        apply_form_panel(self.heroes[aid], hero.get('battle_form'), stats)
         return {"aid": aid, **stats, "growth_stats_applied": True, "hp_max": stats["hp"], "sign_type": int(tl[0]), "action_type": int(tl[1]), "damage_type": int(tl[2]), "skill": skill0, "leader_skill": skill1, "book_skill": book_skill, "skillB": skillb, "talent": talent_id, "phase": phase, "morph": int(hero.get("morph", 0)), "lv": lv, "slv": int(hero.get("slv", 1)), "culture_schema": hero.get("culture_schema") if weighted_hero else None, "tpl": [int(tl[i]) for i in (0, 1, 2)] + [stats["speed"], stats["range"]]}
 
     def _skill(self, skill_id, level=1):

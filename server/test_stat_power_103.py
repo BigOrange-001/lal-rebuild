@@ -80,6 +80,8 @@ function Avatar(id,data=null){
  avatarData:{id:aid,hp0:p[0],hp1:p[1],ap0:p[2],ap1:p[3],d10:p[4],d11:p[5],d20:p[6],d21:p[7],speed:p[8],range:p[9],skill0:p[10],skill1:p[11]},
  skill0:Skill(p[10],row.slv||1),skill1:Skill(p[11],1,true),skillB:Skill(p[13]),skill2:null,
  talent:t?{my_HaloData:{dataObj:t,plType:t.pl[0],plNum:t.pl[1],plUse:t.pl[2],getStar:()=>int(tid.split('_').at(-1))}}:null},input.avatarMethods);
+ unit.battleForm=null;
+ unit.selectBattleForm(row.battle_form);
  if(unit.talent)attach(unit.talent,input.talentMethods);
  return unit;
 }
@@ -123,6 +125,7 @@ class StatPower103Tests(unittest.TestCase):
             'ftbFleeStat106':'base','ftbPhysicalDefense106':'base','ftcPassive106':'kind',
             'ftcFlee106':'base','ftcAttack106':'base','ftcPhysicalDefense106':'base','ftcMagicDefense106':'base',
             'applyAbyssRelic104':'stat,value','abyssRelicPowerRate104':'',
+            'battleFormOptions':'','selectBattleForm':'key','formStat':'key,value',
             'skinReworkKind':'','empyreanDefense':'value,magic','djAura106':'key',
             'laughingBatmanAction':'skill,ability','laughingBatmanSecondary':'value',
             'skin2Initialize':'','s2Family':'','sixNextPassive105':'name','sixStarPassive105':'','demonAttack105':'value','demonPassive105':'','skillEffect106':'slot','passiveEffect106':'','getBondRows104':'','bondPanel104':'stat,value','updateBondSkills104':'','getEquipmentBondRows104':'','equipmentSkillId104':'source','equipmentOutputRate104':'',
@@ -195,6 +198,17 @@ class StatPower103Tests(unittest.TestCase):
             units.append(unit)
         self.assertEqual(GameplayCompetition(None, doc)._team_power(units), __import__('power_balance_104').normalize_team_power(sum(r['basePower'] for r in native['units'])))
         self.assertEqual(roster._destiny_team_bonuses(profile), {key:native['dn'][key] for key in ('hp','ap','de_ph','de_ma')})
+
+    def test_battle_form_after_talent_equipment_and_bonds(self):
+        profile = self.profile()
+        hero = profile['avatars'].pop('A_1137_6|1')
+        hero['aid'] = 'A_1807_6'
+        profile['avatars']['A_1807_6|1'] = hero
+        profile['team'][0][0] = 'A_1807_6|1'
+        for form in (None, 'instant', 'hunt'):
+            hero['battle_form'] = form
+            with self.subTest(form=form):
+                self.compare(profile)
 
     def test_equipped_panel_and_cached_battle_match_all_three_stat_talents(self):
         for talent in ('T_01_06','T_02_06','T_04_06'):

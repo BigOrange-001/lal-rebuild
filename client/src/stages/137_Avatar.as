@@ -24275,6 +24275,36 @@ package com.meng52.game.module.avatar
          return best;
       }
 
+      // Only the ID is stored on a card. Values and mechanics come from its
+      // definition, including when the card was reconstructed from a replay.
+      public var battleForm:Object;
+
+      public function battleFormOptions() : Array
+      {
+         var row:Object = GlobalData.$mConfig_avatar && avatarData ? GlobalData.$mConfig_avatar[avatarData.id] : null;
+         return row ? row.battleForms as Array : null;
+      }
+
+      public function selectBattleForm(key:String) : void
+      {
+         var rows:Array = battleFormOptions();
+         battleForm = rows && rows.length ? rows[0] : null;
+         if(!battleForm || !key) return;
+         for each(var row:Object in rows)
+            if(row.id == key) { battleForm = row; break; }
+      }
+
+      public function battleFormEffect(key:String) : Object
+      {
+         return battleForm && battleForm.effects ? battleForm.effects[key] : null;
+      }
+
+      private function formStat(key:String, value:int) : int
+      {
+         if(!battleForm || !battleForm.stats || !battleForm.stats[key]) return value;
+         return int(value * (1 + Number(battleForm.stats[key])));
+      }
+
       private function empyreanPassive():Boolean
       {
          return !camilleWild && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="empyrean_judgment";
@@ -24300,6 +24330,32 @@ package com.meng52.game.module.avatar
          if(marks.length) target.heroFxStop106("x:mark"+marks.length);
          marks.push(this);
          target.heroFx106("x:mark"+marks.length,target,{soundHandled:true});
+         var hunt:Object = battleFormEffect("empyrean_judgment");
+         if(marks.length != 3 || !hunt || !hunt.focus || line != target.line ||
+            abilityState.empyreanFocusRound == rangedRound106()) return;
+         var best:Avatar = null;
+         for each(var ally:Avatar in abilityCandidates(team,line,pos,GameMapConfig.LINE_POS,-1,true,"nearest",[this]))
+         {
+            if(!best || ally.getDamage() > best.getDamage() ||
+               ally.getDamage() == best.getDamage() && ally.abilityIndex < best.abilityIndex) best = ally;
+         }
+         if(!best || Math.abs(best.pos-target.pos) > best.getRange() && best.passiveEffect106() != "dec_idol_p") return;
+         abilityState.empyreanFocusRound = rangedRound106();
+         target.skinReworkFocus();
+         best.respondFocus106(target);
+      }
+
+      private function empyreanAllyDamage(source:Avatar, amount:int) : int
+      {
+         if(!source || source.getType() != 1 || source.isManualSummonUnit) return amount;
+         var rate:Number = 0;
+         for each(var archer:Avatar in abilityState.empyreanMarks)
+         {
+            if(archer === source || archer.team != source.team) continue;
+            var hunt:Object = archer.battleFormEffect("empyrean_judgment");
+            if(hunt && hunt.allyDamage) rate += Number(hunt.allyDamage);
+         }
+         return int(Math.min(2147483647,amount * (1 + rate)));
       }
 
       private function empyreanDefense(value:int,magic:Boolean):int
@@ -24368,9 +24424,11 @@ package com.meng52.game.module.avatar
                   var scale:Number=victim===target ? 1 : .5;
                   if(ftHit106(victim,scale,2,"",before*.2*scale))
                   {
+                     // Capture this arrow before the third mark can trigger allied focus.
+                     var dealt:int = Math.max(0,before-victim.hp);
                      empyreanMark(victim);
-                     applyBookAttackEffects(victim,Math.max(0,before-victim.hp));
-                     total+=Math.max(0,before-victim.hp);
+                     applyBookAttackEffects(victim,dealt);
+                     total+=dealt;
                   }
                });
             }
@@ -24425,8 +24483,14 @@ package com.meng52.game.module.avatar
          if(!empyreanCan(kind)) return false;
          if(kind=="empyrean_pierce")
          {
-            abilityState.empyreanChannel=Number(skill.skills[0][4]);
             addPurifyCharges(int(skinBondNumber104("varus_pierce_purify",1)));
+            var arrow:Object = battleFormEffect(kind);
+            if(arrow && arrow.instant)
+            {
+               empyreanPierce(Number(arrow.first),Number(arrow.following));
+               return true;
+            }
+            abilityState.empyreanChannel=Number(skill.skills[0][4])*(arrow && arrow.scale ? Number(arrow.scale) : 1);
             heroFx106("x:charge",this,{soundKey:"empyrean:draw"});
             return true;
          }
@@ -24439,7 +24503,7 @@ package com.meng52.game.module.avatar
          return true;
       }
 
-      private function empyreanPierce(power:Number):void
+      private function empyreanPierce(power:Number, following:Number):void
       {
          var lane:Array=empyreanLane();
          var end:int=team==1 ? 0 : GameMapConfig.LINE_POS;
@@ -24456,7 +24520,7 @@ package com.meng52.game.module.avatar
             var victim:Avatar=lane[i];
             if(victim.hp<=0) continue;
             GameMap.actionDelay=launch+flight*Math.abs(victim.pos-start)/distance;
-            if(ftHit106(victim,power*(i==0 ? 1 : .5),1,TIMED_HIT_FX106) && victim.hp>0)
+            if(ftHit106(victim,i==0 ? power : following,1,TIMED_HIT_FX106) && victim.hp>0)
             {
                var marks:Array=victim.abilityState.empyreanMarks as Array;
                if(marks && marks.length)
@@ -24480,7 +24544,7 @@ package com.meng52.game.module.avatar
          {
             var power:Number=Number(abilityState.empyreanChannel);
             empyreanInterrupt();
-            empyreanPierce(power);
+            empyreanPierce(power,power*.5);
          }
          var casts:Array=abilityState.empyreanChains as Array;
          if(!casts) return;
@@ -29703,6 +29767,7 @@ package com.meng52.game.module.avatar
             id = avatarData.id + "-" + index;
             index += 1;
          }
+         selectBattleForm(param1 && !(param1 is Array) && param1.battle_form ? String(param1.battle_form) : null);
          initHalo(param1);
          initSkills();
          if(m_avatarRes && (previousLimitBreak != limitBreak || previousMorph != morph))
@@ -29759,6 +29824,7 @@ package com.meng52.game.module.avatar
          _loc1_.bonds_104 = [];
          for each(var bond104:Object in getBondRows104()) _loc1_.bonds_104.push(String(bond104.id));
          _loc1_.aid = avatarData.id;
+         if(battleForm) _loc1_.battle_form = battleForm.id;
          if(mData && mData.instance_id) _loc1_.instance_id = String(mData.instance_id);
          _loc1_.ap = ap;
          _loc1_.morph = morph;
@@ -31174,6 +31240,7 @@ package com.meng52.game.module.avatar
          _loc4_ = Tools.toInt(_loc4_ * (1 + ownGrowthValue("hp") / 100));
          _loc4_ = Tools.toInt(bondPanel104("hp",_loc4_));
          if(param3) _loc4_ = applyAbyssRelic104("hp",_loc4_);
+         _loc4_ = formStat("hp",_loc4_);
          return Math.max(_loc4_,0);
       }
 
@@ -31285,6 +31352,7 @@ package com.meng52.game.module.avatar
          _loc6_ = Tools.toInt(_loc6_ * (1 + ownGrowthValue("attack") / 100));
          _loc6_ = Tools.toInt(bondPanel104("ap",_loc6_));
          if(param3) _loc6_ = applyAbyssRelic104("ap",_loc6_);
+         _loc6_ = formStat("ap",_loc6_);
          }
          var _loc4_:Number = 1;
          if(buffs)
@@ -31411,6 +31479,7 @@ package com.meng52.game.module.avatar
          _loc4_ = Tools.toInt(_loc4_ * (1 + ownGrowthValue("defense") / 100));
          _loc4_ = Tools.toInt(bondPanel104("de_ph",_loc4_));
          if(param3) _loc4_ = applyAbyssRelic104("de_ph",_loc4_);
+         _loc4_ = formStat("de_ph",_loc4_);
          }
          var _loc5_:Number = 1;
          if(buffs)
@@ -31511,6 +31580,7 @@ package com.meng52.game.module.avatar
          _loc4_ = Tools.toInt(_loc4_ * (1 + ownGrowthValue("defense") / 100));
          _loc4_ = Tools.toInt(bondPanel104("de_ma",_loc4_));
          if(param3) _loc4_ = applyAbyssRelic104("de_ma",_loc4_);
+         _loc4_ = formStat("de_ma",_loc4_);
          }
          var _loc5_:Number = 1;
          if(buffs)
@@ -31661,6 +31731,7 @@ package com.meng52.game.module.avatar
          if(!hpMax) _loc3_ = Tools.toInt(_loc3_ * (1 + getBookCombatBonus("hit")));
          if(!hpMax) _loc3_ = Tools.toInt(bondPanel104("hit",_loc3_));
          if(!hpMax) _loc3_ = applyAbyssRelic104("hit",_loc3_);
+         if(!hpMax) _loc3_ = formStat("hit",_loc3_);
          if(hpMax && abilityState.sixBatchKayleHit105) _loc3_+=int(abilityState.sixBatchKayleHit105);
          if(hpMax && abilityState.champKaisaHit106) _loc3_+=int(abilityState.champKaisaHit106);
          if(buffs)
@@ -31710,6 +31781,7 @@ package com.meng52.game.module.avatar
          if(!hpMax) _loc2_ = Tools.toInt(_loc2_ * (1 + getBookCombatBonus("flee")));
          if(!hpMax) _loc2_ = Tools.toInt(bondPanel104("flee",_loc2_));
          if(!hpMax) _loc2_ = applyAbyssRelic104("flee",_loc2_);
+         if(!hpMax) _loc2_ = formStat("flee",_loc2_);
          if(buffs)
          {
             _loc1_ = buffs["fleeup"] as Buff;
@@ -31755,6 +31827,7 @@ package com.meng52.game.module.avatar
          if(!hpMax) _loc2_ = Tools.toInt(_loc2_ * (1 + getBookCombatBonus("crit")));
          if(!hpMax) _loc2_ = Tools.toInt(bondPanel104("crit",_loc2_));
          if(!hpMax) _loc2_ = applyAbyssRelic104("crit",_loc2_);
+         if(!hpMax) _loc2_ = formStat("crit",_loc2_);
          if(abilityState && abilityState.sixPolarTurns105)
             _loc2_ += int(_loc2_*int(abilityState.sixPolarTurns105)*Number(abilityState.sixPolarGrowth105));
          if(hpMax && abilityState && abilityState.champKaisaCrit106) _loc2_ += int(abilityState.champKaisaCrit106);
@@ -31804,6 +31877,7 @@ package com.meng52.game.module.avatar
          if(!hpMax) _loc2_ = Tools.toInt(_loc2_ * (1 + getBookCombatBonus("tough")));
          if(!hpMax) _loc2_ = Tools.toInt(bondPanel104("tough",_loc2_));
          if(!hpMax) _loc2_ = applyAbyssRelic104("tough",_loc2_);
+         if(!hpMax) _loc2_ = formStat("tough",_loc2_);
          if(buffs)
          {
             _loc1_ = buffs["toughup"] as Buff;
@@ -34338,6 +34412,8 @@ package com.meng52.game.module.avatar
             poisonAttack && poisonAttack.owner===param7 && (poisonAttack.kind=="active" || poisonAttack.kind=="passive") && hasManualDotKind("poison")) param1=int(param1*1.3);
          var relicRaw:int = param1;
          var relicDerived:Boolean = abyssDerived104();
+         if(!relicDerived && !vowShare && !dotKind && (param4 == 1 || param4 == 2) && abilityState.empyreanMarks)
+            param1 = empyreanAllyDamage(param7 || param5,param1);
          if(!relicDerived && param7 && !dotKind && param7.ftCastInterrupted106()) return 0;
          if(!relicDerived && param7 && param7.team!=team && param4>=1 && param4!=4 && param4!=5 && buffs.curse &&
             currentAbilityAttack() && currentAbilityAttack().owner===param7 && currentAbilityAttack().baronCaptain)

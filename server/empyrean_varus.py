@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from skin_acquisition_104 import register_orange_skin
+from battle_forms import PANEL_STATS, register_forms
 
 
 AID = 'A_1807_6'
@@ -64,6 +65,24 @@ def apply_empyrean_varus(document):
         love=template['love'], stat_profile=template['stat_profile'],
         ranged_skill=True, voiceDisabled104=True, tipTerms105=dict(TIP_TERMS),
     )
+    hunt = ('每层至高裁决印记使其他友方英雄对目标造成的物理和魔法伤害提高8%。'
+            '叠满3层时，本路攻击力最高的另一名友方英雄立即对其集火，每个全局回合限1次。')
+    burst = ('随后引爆命中目标的全部至高裁决印记，每层造成目标此时已损生命值12%的真实伤害。'
+             '暗裔裂界激活时额外获得1层净化。穿戴虚空吊坠时，每层引爆伤害提高至已损生命值的15%。')
+    register_forms(hero, [
+        dict(id='ascendant', name='至高天', icon='MOD_EMPYREAN_VARUS_FORM_ASCENDANT',
+             description='生命上限、攻击力、物防、法防、命中、闪避、暴击和韧性均提高10%。该加成独立计算。',
+             stats=dict.fromkeys(PANEL_STATS, .10)),
+        dict(id='instant', name='瞬灭', icon='MOD_EMPYREAN_VARUS_FORM_INSTANT', terms=['裂界贯星'],
+             description='裂界贯星无需引导，立即贯穿本路。对首个目标造成200%攻击力的物理伤害，对后续目标各造成150%攻击力的物理伤害，仍会引爆命中目标的全部印记。',
+             effects={'empyrean_pierce': dict(instant=True, first=2.0, following=1.5)},
+             skillInfo={'empyrean_pierce': '获得1层净化，无需引导，立即射出一箭贯穿本路。对首个目标造成200%攻击力的物理伤害，对后续目标各造成150%攻击力的物理伤害。' + burst}),
+        dict(id='hunt', name='共猎', icon='MOD_EMPYREAN_VARUS_FORM_HUNT', terms=['裂界贯星', '至高裁决印记'],
+             description=hunt + '裂界贯星的箭矢伤害减半，印记引爆伤害不变。',
+             effects={'empyrean_pierce': dict(scale=.5), 'empyrean_judgment': dict(allyDamage=.08, focus=True)},
+             skillInfo={'empyrean_pierce': '获得1层净化并原地引导1回合。期间双防提高50%，暂停普攻与集火，仍可施放万界罪链。眩晕会打断引导。下个自身回合开始时射出一箭贯穿本路。对首个目标造成{first}攻击力的物理伤害，对后续目标各造成{following}攻击力的物理伤害。' + burst,
+                        'empyrean_judgment': cfg['skill'][passive]['info'].replace('\n', '') + '暗裔裂界激活时，虹烬觉醒延长至3回合。' + hunt}),
+    ])
     avatars[AID] = hero
 
     register_orange_skin(cfg, hero)

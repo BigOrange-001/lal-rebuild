@@ -35,8 +35,11 @@ for(let slot=0;slot<8;slot++){let preview=[];for(let n=0;n<5;n++){let id=`s${slo
 GlobalData.$userData.avatars[id]={aid:'A_1001_3'};preview.push({id,aid:'A_1001_3',name:'英雄',leader:n===0});}
 GlobalData.$userData.attrs.team_presets.push({preview,as_equips:[['eq',null]],dn_bindings:{1:'dnHero'}});}
 delete GlobalData.$userData.avatars.s1h3;
+GlobalData.$userData.avatars.s0h0.battle_form='hunt';
+GlobalData.$userData.attrs.team_presets[0].battle_forms={s0h0:'instant',s0h1:'retired'};
+const LOL_DetailAvatar={battleFormIcon:(form,size)=>({badge:form.id,size})};
 const GlobalFunction={uiText:(text,size,color,align,w,h,parent,x,y)=>parent.addChild(new LOL_TextField(text,w,h)),
-uiButton:()=>({addEventListener(){}}),createScale9Image:(id,width,height)=>({id,width,height}),createImage:id=>({id}),getAvatarCfg:()=>({res:'A_1001_3',name:'英雄'}),getAvatarIcon:aid=>({icon:aid})};
+uiButton:()=>({addEventListener(){}}),createScale9Image:(id,width,height)=>({id,width,height}),createImage:id=>({id}),getAvatarCfg:()=>({res:'A_1001_3',name:'英雄',battleForms:[{id:'hunt'},{id:'instant'}]}),getAvatarIcon:aid=>({icon:aid})};
 const unit={mPresetFooter:{},mPresetSquads:Array(8).fill(0),selectPresetSquad(){},mPresetRows:new Sprite(),mPresetBusy:false,mPresetNotice:'ready',onPresetCommand(){}};
 '''
         script += method('presetText', 'parent,text,x,y,w,h,size=18,color=16777215')
@@ -45,11 +48,13 @@ const unit={mPresetFooter:{},mPresetSquads:Array(8).fill(0),selectPresetSquad(){
         script += '''unit.renderTeamPresets();let all=[];function walk(n){all.push(n);for(let c of n.children||[])walk(c);}walk(unit.mPresetRows);
 console.log(JSON.stringify({rows:unit.mPresetRows.children.filter(c=>c instanceof Sprite&&!(c instanceof LOL_TextField)).length,
 icons:all.filter(c=>c.icon).length,captains:all.filter(c=>c.id==='UI_tag_leader_0_0000').length,
+badges:all.filter(c=>c.badge).map(c=>c.badge),
 missing:all.filter(c=>c.text==='英雄（缺失）').length,buttons:all.filter(c=>c instanceof LOL_Scale9Button).map(c=>c.name)}));'''
         actual = self.run_js(script)
         self.assertEqual(actual['rows'], 8)
         self.assertEqual(actual['icons'], 40)
         self.assertEqual(actual['captains'], 8)
+        self.assertEqual(actual['badges'], ['instant'])
         self.assertEqual(actual['missing'], 1)
         self.assertEqual(actual['buttons'], [f'{op}:{slot}' for slot in range(1, 9) for op in ('rename', 'save', 'load', 'delete')])
 

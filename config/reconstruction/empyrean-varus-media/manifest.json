@@ -1,5 +1,5 @@
 {
-  "digest": "71f16f3e8a1e2d5c640694050cf3fdaabf3b1b1935ff7fb49ea91981e65ba3ba",
+  "digest": "363b00725db2cfb63da05a7dd02bcb9db97ef1f819102a2aa0f789e79fd08a7a",
   "assets": [
     {
       "alias": "MOD_EMPYREAN_VARUS_6",
@@ -12,7 +12,7 @@
       "role": "portrait",
       "packageId": "builtin.empyrean-varus",
       "version": "1.0.6",
-      "contentDigest": "71f16f3e8a1e2d5c640694050cf3fdaabf3b1b1935ff7fb49ea91981e65ba3ba"
+      "contentDigest": "363b00725db2cfb63da05a7dd02bcb9db97ef1f819102a2aa0f789e79fd08a7a"
     },
     {
       "alias": "MOD_EMPYREAN_VARUS_6_icon0000",
@@ -31,7 +31,46 @@
         112,
         128
       ],
-      "contentDigest": "71f16f3e8a1e2d5c640694050cf3fdaabf3b1b1935ff7fb49ea91981e65ba3ba"
+      "contentDigest": "363b00725db2cfb63da05a7dd02bcb9db97ef1f819102a2aa0f789e79fd08a7a"
+    },
+    {
+      "alias": "MOD_EMPYREAN_VARUS_FORM_ASCENDANT",
+      "kind": "image",
+      "path": "forms/ascendant.png",
+      "sha256": "058588bf3714c2087dfff3c3f64d990db70920240f6a16ad32d473975c379e74",
+      "bytes": 17522,
+      "width": 110,
+      "height": 110,
+      "role": "battleForm",
+      "packageId": "builtin.empyrean-varus",
+      "version": "1.0.6",
+      "contentDigest": "363b00725db2cfb63da05a7dd02bcb9db97ef1f819102a2aa0f789e79fd08a7a"
+    },
+    {
+      "alias": "MOD_EMPYREAN_VARUS_FORM_INSTANT",
+      "kind": "image",
+      "path": "forms/instant.png",
+      "sha256": "30183a39669bfee09a653a4a98369afd20a5f32c9cce5f8f6b531e40417614f5",
+      "bytes": 18638,
+      "width": 110,
+      "height": 110,
+      "role": "battleForm",
+      "packageId": "builtin.empyrean-varus",
+      "version": "1.0.6",
+      "contentDigest": "363b00725db2cfb63da05a7dd02bcb9db97ef1f819102a2aa0f789e79fd08a7a"
+    },
+    {
+      "alias": "MOD_EMPYREAN_VARUS_FORM_HUNT",
+      "kind": "image",
+      "path": "forms/hunt.png",
+      "sha256": "755b28ac79a133dfcd07bf76884e7e0f7762185b16af529b19fe122e0461964e",
+      "bytes": 18922,
+      "width": 110,
+      "height": 110,
+      "role": "battleForm",
+      "packageId": "builtin.empyrean-varus",
+      "version": "1.0.6",
+      "contentDigest": "363b00725db2cfb63da05a7dd02bcb9db97ef1f819102a2aa0f789e79fd08a7a"
     }
   ]
 }

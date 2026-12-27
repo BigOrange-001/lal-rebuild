@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from battle_forms import selected_form
 from mod_policy import hero_available, runtime
 from inventory_locks import lock_preset_assets
 from squad_roster import ensure_captain, active_squad, equipment_rows, legacy_squad_equips, mirror_equipment, normalize_team
@@ -34,6 +35,18 @@ def _validate_assignments(roster, profile, team, team_num, squads, dn):
     profile['squad_equips'] = [equipment_rows([]) for _ in range(3)]
     for index, rows in enumerate(squads):
         roster._mutate(profile, 'user.equip_dress', {'data': rows, 'squad_index': index})
+
+
+def _form_cards(roster, profile):
+    # Use validated assignments, including supports and the current destiny
+    # bindings. A missing captain can move a card to a different slot.
+    ids = [hid for row in profile['team'] for hid in row if hid]
+    ids.extend(node[1] for node in profile['attrs']['dn'].values() if node[1])
+    for hid in ids:
+        card = profile['avatars'][hid]
+        template = roster.heroes.get(card.get('aid', hid).split('|')[0], {})
+        if template.get('battleForms'):
+            yield hid, card, template
 
 
 def _preview(roster, profile, team):
@@ -77,6 +90,9 @@ def mutate(roster, profile, method, params):
         saved[index] = {
             'schema': 2, 'name': _name(roster, params.get('name', (saved[index] or {}).get('name', '')), slot),
             'team': candidate['team'], 'team_num': team_num,
+            # Record even an implicit default, so switching back restores it.
+            'battle_forms': {hid: selected_form(template, card.get('battle_form'))['id']
+                             for hid, card, template in _form_cards(roster, candidate)},
             **mirror_equipment(candidate),
             'dn_bindings': {key: node[1] for key, node in dn.items()},
             'preview': previews[0], 'preview_squads': previews, 'saved_at': roster.store.clock.now(),
@@ -142,6 +158,13 @@ def mutate(roster, profile, method, params):
         if not team[team_num][0]:
             team_num = next(i for i, row in enumerate(team) if row[0])
         _validate_assignments(roster, profile, team, team_num, squads, dn)
+        # Older snapshots and retired form IDs leave the card as it is.
+        forms = preset.get('battle_forms')
+        if isinstance(forms, dict):
+            for hid, card, template in _form_cards(roster, profile):
+                form = selected_form(template, forms.get(hid), default=False)
+                if form:
+                    card['battle_form'] = form['id']
         lock_preset_assets(profile, {'team': team, 'squad_equips': squads,
                                      'dn_bindings': {key: node[1] for key, node in dn.items()}})
     else:

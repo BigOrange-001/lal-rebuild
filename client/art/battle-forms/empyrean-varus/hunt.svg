@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-18 -18 220 220" width="220" height="220">
+  <title>共猎 · 三箭裁决</title>
+  <defs>
+    <radialGradient id="sky" cy=".53" r=".68">
+      <stop stop-color="#842bd0"/><stop offset=".33" stop-color="#25165c"/>
+      <stop offset=".53" stop-color="#195490"/><stop offset=".66" stop-color="#173472"/>
+      <stop offset=".9" stop-color="#0a0b2b"/>
+    </radialGradient>
+    <linearGradient id="ice" x1=".28" y1="0" x2=".6" y2="1">
+      <stop stop-color="#a748ff"/><stop offset=".24" stop-color="#5168fb"/>
+      <stop offset=".53" stop-color="#15eae5"/><stop offset=".78" stop-color="#75fffe"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="shadow" x1=".5" x2=".5" y2="1">
+      <stop stop-color="#24215c"/><stop offset=".45" stop-color="#4333bd"/>
+      <stop offset=".72" stop-color="#0cb7fa"/><stop offset="1" stop-color="#84ffff"/>
+    </linearGradient>
+    <linearGradient id="prism" x1="0" x2="1" y2=".35">
+      <stop stop-color="#5fedff"/><stop offset=".32" stop-color="#5391ff"/>
+      <stop offset=".47" stop-color="#f999ff"/><stop offset=".71" stop-color="#ff69bc"/>
+      <stop offset="1" stop-color="#ffd68d"/>
+    </linearGradient>
+    <radialGradient id="flare">
+      <stop stop-color="white"/><stop offset=".27" stop-color="#ffdaff"/>
+      <stop offset=".55" stop-color="#ff36d4"/><stop offset="1" stop-color="#a327f2" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="tile"><rect width="184" height="184" rx="8"/></clipPath>
+    <g id="arrow">
+      <path d="M-22 -114L-11 -49H11L22 -114" fill="#37dcff" opacity=".38"/>
+      <path d="M-10 -110L-5 -45H5L10 -110" fill="url(#ice)"/>
+      <path d="M-2 -111L0 -42L3 -111" fill="#eaffff"/>
+      <path d="M-34 -78L0 -60L34 -78L17 -48L23 -51L0 -22L-23 -51L-17 -48Z" fill="#11102e" stroke="#0a0624" stroke-linejoin="round" stroke-width="8"/>
+      <path d="M-36 -81L0 -60L36 -81L0 -22Z" fill="url(#ice)"/>
+      <path d="M0 -60L36 -81L0 -22Z" fill="url(#shadow)"/>
+      <path d="M-26 -69L0 -53L26 -69L0 -37Z" fill="#181148"/>
+      <path d="M-18 -62L0 -52L17 -61L0 -43Z" fill="url(#prism)"/>
+      <path d="M-36 -81L-6 -39L0 -22ZM36 -81L3 -33L0 -22Z" fill="#dfffff"/>
+      <path d="M-3 -34L0 -47L3 -34L0 -22Z" fill="white"/>
+    </g>
+    <g id="arc">
+      <path d="M-51 -46Q-72 -15 -57 21L-50 22Q-66 -9 -51 -46" fill="url(#prism)"/>
+      <path d="M-37 -44Q-56 -17 -48 14Q-64 -19 -37 -44" fill="#7cfffe"/>
+      <path d="M-82 -45L-53 -31L-68 -14Z" fill="url(#prism)" stroke="#0f0b36" stroke-width="4"/>
+      <path d="M-80 -43L-53 -31L-69 -29Z" fill="#e7ffff"/>
+    </g>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="184" height="184" fill="url(#sky)"/>
+    <g transform="translate(92 97)">
+      <path d="M-94 -95L-19 -31L-30 -91L0 -22L59 -100L38 -45L98 -64L48 -23L94 1L28 -4L34 32L65 89L9 51L0 123L-9 51L-68 94L-26 16L-101 28L-39 -9L-97 -4L-53 -35Z" fill="#256cdb" opacity=".42"/>
+      <circle r="71" fill="none" stroke="#389bff" stroke-width="2"/>
+      <circle r="51" fill="#1e1050" stroke="#100d35" stroke-width="12"/>
+      <circle r="43" fill="none" stroke="#7175f8" stroke-width="4"/>
+      <use xlink:href="#arc"/><use xlink:href="#arc" transform="rotate(120)"/><use xlink:href="#arc" transform="rotate(240)"/>
+      <use xlink:href="#arrow"/><use xlink:href="#arrow" transform="rotate(120)"/><use xlink:href="#arrow" transform="rotate(240)"/>
+      <path d="M0 -24L23 0L0 32L-23 0Z" fill="#741599" stroke="#190832" stroke-width="5"/>
+      <circle r="35" fill="url(#flare)"/>
+      <path d="M0 -19L16 0L0 23L-16 0Z" fill="#fff8c8"/>
+      <path d="M0 -17L8 0L0 16L-8 0Z" fill="#ff66a9"/>
+      <path d="M0 -16L3 -3L35 0L3 3L0 18L-3 3L-35 0L-3 -3Z" fill="white"/>
+      <path d="M-71 -90L-68 -78L-58 -75L-69 -73L-72 -61L-73 -73L-85 -76L-74 -78ZM77 -38L79 -28L90 -25L79 -23L76 -13L75 -24L64 -26L75 -28Z" fill="#c7ffff"/>
+    </g>
+  </g>
+</svg>

@@ -57,6 +57,34 @@ class TeamPresetTests(unittest.TestCase):
         self.change(lambda p: p['team'][0].reverse())
         self.assertEqual(self.store.profile_raw(self.uid)['attrs']['team_presets'][0]['team'][0][0], 'h0')
 
+    def test_forms_follow_accepted_assignments_not_the_inventory(self):
+        for i in range(10):
+            aid = f'A_{1001+i}_3'
+            self.roster.heroes[aid] = dict(self.roster.heroes.get(aid, {}),
+                                          battleForms=[dict(id=key) for key in ('base', 'burst', 'hunt')])
+        self.change(lambda p: p['avatars']['h1'].update(battle_form='hunt'))
+        saved = self.call('save', 1)['attrs']['team_presets'][0]
+        forms = saved['battle_forms']
+        self.assertEqual(set(forms), {f'h{i}' for i in range(10) if i != 7})
+        self.assertEqual(forms['h1'], 'hunt')
+
+        def modify(p):
+            for hero in p['avatars'].values():
+                hero['battle_form'] = 'burst'
+            del p['avatars']['h0']
+            choices = p['attrs']['team_presets'][0]['battle_forms']
+            choices['h7'] = 'hunt'  # An unrelated card cannot be changed by a preset.
+            choices['h2'] = 'retired'
+        self.change(modify)
+        loaded = self.call('load', 1)
+        self.assertEqual(loaded['team'][0][0], 'h1')
+        for hid, hero in loaded['avatars'].items():
+            self.assertEqual(hero['battle_form'], {'h1':'hunt', 'h2':'burst', 'h7':'burst'}.get(hid, 'base'))
+        self.change(lambda p: p['attrs']['team_presets'][0].pop('battle_forms'))
+        self.change(lambda p: p['avatars']['h1'].update(battle_form='burst'))
+        self.assertEqual(self.call('load', 1, action='older')['avatars']['h1']['battle_form'], 'burst')
+        self.assertEqual(self.call('save', 1, action='overwrite')['attrs']['team_presets'][0]['battle_forms']['h1'], 'burst')
+
     def test_restore_all_assignments_preserves_growth_and_new_dn_nodes(self):
         first = self.call('save', 1)
         original_team = copy.deepcopy(first['attrs']['team_presets'][0]['team'])

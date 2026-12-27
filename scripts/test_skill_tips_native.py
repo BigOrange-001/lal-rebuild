@@ -137,7 +137,7 @@ const texts = Object.entries(rows).map(([sid,row]) => {
  return text;
 });
 assert.ok(texts[0].includes('当前生命值80%') && texts[0].includes('150%最大生命'), texts[0]);
-assert.ok(texts[1].includes('不可净化'), texts[1]);
+assert.ok(texts[1].includes('不可驱散或净化'), texts[1]);
 assert.ok(texts[2].includes('[净化：'), texts[2]);
 assert.ok(texts[3].includes('当前生命值80%'), texts[3]);
 '''.replace('DATA', json.dumps(data))
@@ -196,10 +196,10 @@ for (const [sid, lv, skills] of casesToCheck) {
         rows = {sid: cfg['skill'][sid] for sid in (normal, captain, passive)}
         cases = [(sid, lv, _native_skill_snapshot(cfg, sid, lv)['skills'])
                  for sid in rows for lv in (1, 10)]
-        data = json.dumps([AID, hero['tipTerms105'], rows, cases, normal, captain, passive])
+        data = json.dumps([AID, hero['tipTerms105'], rows, cases, normal, captain, passive, hero['battleForms']])
         native = (ROOT / 'client/src/stages/139_SkillSet.as').read_text('utf-8')
         script = FIXTURE.replace('/*METHODS*/', translate()) + '''
-const [aid,terms,rows,casesToCheck,q,r,p]=DATA;
+const [aid,terms,rows,casesToCheck,q,r,p,forms]=DATA;
 GlobalData.$mConfig_avatar[aid]={tipTerms105:terms};
 Object.assign(GlobalData.$mConfig_skill,rows);
 for(const [sid,lv,skills] of casesToCheck){
@@ -212,11 +212,29 @@ for(const [sid,lv,skills] of casesToCheck){
  assert.ok(!text.includes('{rank:') && !row.info.includes('{rank:'));
  assert.ok(html.includes('<font color="#d17aff">至高裁决印记</font>'));
  assert.ok(methods.tipLineCount105(text)<=methods.TIP_LINE_BUDGET105, text);
- if(sid===q) assert.ok(text.includes((lv===1?'400%':'800%')+'攻击力的物理伤害'));
+ if(sid===q) assert.ok(text.includes((lv===1?'900%':'1800%')+'攻击力的物理伤害'));
  if(sid===r) assert.ok(text.includes('\\n(可跨路)'));
  if(sid===p) assert.ok(text.includes('\\n\\n[至高裁决印记：') && html.includes('<font color="#67f8ff">虹烬觉醒</font>'));
 }
-'''.replace('DATA', data).replace('RANK_BODY', translated(native, 'getLevelInfo'))
+const conciseInfo104 = s=>s;
+for(const form of forms) for(const [sid,lv,skills] of casesToCheck){
+ const row=rows[sid], panel=skill(sid,row.info,row.pl[0],row.pl[1],aid);
+ Object.assign(panel,{lv,skills,isSuper:false});
+ panel.avatar.battleForm=form;
+ panel.avatar.battleFormEffect=k=>form.effects?.[k];
+ panel.getRawInfo104=function(){with(this){RANK_BODY}};
+ panel.getInfo=function(){with(this){FORM_BODY}};
+ const text=panel.getInfoDetails();
+ assert.ok(!text.includes('{first}') && !text.includes('{following}'),text);
+ assert.ok(methods.tipLineCount105(text)<=methods.TIP_LINE_BUDGET105,text);
+ if(sid===q && form.id==='instant') {
+    assert.ok(text.includes('200%') && text.includes('150%') && !text.includes('引导1回合'),text);
+    assert.ok(text.includes('12%') && text.includes('15%'),text);
+ }
+ if(sid===q && form.id==='hunt') assert.ok(text.includes(lv===1?'450%':'900%'),text);
+ if(sid===p && form.id==='hunt') assert.ok(text.includes('8%') && text.includes('集火'),text);
+}
+'''.replace('DATA', data).replace('RANK_BODY', translated(native, 'getLevelInfo')).replace('FORM_BODY', translated(native, 'getInfo'))
         run = subprocess.run(['node'], input=script, text=True, encoding='utf-8', capture_output=True)
         self.assertEqual(run.returncode, 0, run.stderr)
 

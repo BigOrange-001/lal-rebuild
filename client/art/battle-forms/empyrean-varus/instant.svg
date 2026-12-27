@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 -18 220 220" width="220" height="220">
+  <title>瞬灭 · 裂界贯星</title>
+  <defs>
+    <linearGradient id="sky" x1=".18" y1="0" x2=".87" y2="1">
+      <stop stop-color="#0e0a2c"/><stop offset=".26" stop-color="#39135e"/>
+      <stop offset=".52" stop-color="#d71caa"/><stop offset=".74" stop-color="#410e57"/>
+      <stop offset="1" stop-color="#100e32"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#7841ff"/><stop offset=".29" stop-color="#fc2bfe"/>
+      <stop offset=".6" stop-color="#ff7887"/><stop offset="1" stop-color="#fff775"/>
+    </linearGradient>
+    <linearGradient id="hot" x1="0" y1="1" x2=".88" y2="0">
+      <stop stop-color="#a720fb"/><stop offset=".38" stop-color="#fb308f"/>
+      <stop offset=".77" stop-color="#ffac49"/><stop offset="1" stop-color="#fffbc5"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".2" y1="1" x2=".83" y2="0">
+      <stop stop-color="#6956fc"/><stop offset=".55" stop-color="#4cffff"/>
+      <stop offset="1" stop-color="#f9ffff"/>
+    </linearGradient>
+    <radialGradient id="wake">
+      <stop stop-color="#fff9ab"/><stop offset=".25" stop-color="#ff992b"/>
+      <stop offset=".65" stop-color="#ff307f" stop-opacity=".6"/><stop offset="1" stop-color="#fb35ad" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="tile"><rect width="184" height="184" rx="8"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="184" height="184" fill="url(#sky)"/>
+    <path d="M-4 54L123 6L12 68L31 46ZM-5 102L102 29L-9 89M60 191L176 73L72 195M125 198L193 91L184 84Z" fill="#9d34ca" opacity=".55"/>
+    <path d="M-12 80L123 14L-16 96M-9 117L113 42L0 137M56 189L145 92L85 179M117 187L181 90L147 153L185 116L116 186" fill="url(#tail)"/>
+    <path d="M-11 120L111 41L-4 125M16 182L143 62L37 183M91 185L167 92L144 129" fill="#fa48c9"/>
+    <path d="M-10 143L126 48L133 69L6 198L18 166L-17 166" fill="url(#hot)"/>
+    <circle cx="128" cy="55" r="104" fill="url(#wake)"/>
+    <!-- Black barbs surround a split, incandescent arrowhead. -->
+    <path d="M4 170L83 80L21 99L70 63L49 57L178 7L128 135L122 112L79 160L99 105Z" fill="#190e39" stroke="#280b38" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M18 96L84 55L74 50L182 3L131 127L125 111L80 157L103 97L49 114L81 81Z" fill="url(#hot)"/>
+    <path d="M182 3L50 72L74 53Z" fill="#fff3ae"/>
+    <path d="M180 7L120 104L84 149L110 81Z" fill="#bd2279"/>
+    <path d="M37 92L93 54L89 53L159 23L119 86L91 135L114 75Z" fill="#300c40"/>
+    <path d="M170 14L89 68L60 77L114 49L111 46Z" fill="#700f5c"/>
+    <path d="M117 86L137 53L125 93L95 133Z" fill="#711682"/>
+    <path d="M-10 159L87 79L52 84L155 32L106 129L108 100L21 194L39 159L-8 181Z" fill="url(#tail)"/>
+    <path d="M-4 167L102 75L76 79L165 20L101 114L109 89L6 187L70 112Z" fill="#fff5a4"/>
+    <path d="M-2 177L111 72L102 70L166 19L116 84L116 76Z" fill="#fff"/>
+    <path d="M170 17L181 4L133 126L137 102Z" fill="url(#rim)"/>
+    <path d="M8 121L43 96L32 111ZM95 164L119 127L114 146ZM2 49L54 20L38 38ZM147 174L160 143L164 158Z" stroke="#1d0c3c" stroke-width="3" fill="url(#rim)"/>
+    <path d="M0 83L82 37L0 78M54 184L92 133L49 184M117 184L162 121L124 183" fill="#ffb6e6"/>
+    <path d="M140 0L144 39L184 47L145 48L133 102L136 52L88 40L136 39Z" fill="#fff9ca"/>
+    <path d="M137 29L146 47L132 59Z" fill="white"/>
+    <path d="M56 3L59 15L71 18L58 20L55 31L54 20L44 17L54 15ZM167 87L169 96L179 98L168 100L165 109L164 100L155 98L165 96Z" fill="#fff4e1"/>
+  </g>
+</svg>

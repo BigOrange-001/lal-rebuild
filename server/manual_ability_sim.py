@@ -1044,6 +1044,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         # Relic white damage bypasses native modifiers, but its settled damage
         # still reaches the regular bookkeeping and post-hit reactions below.
         if not relic_hit and not (receipt and 'vow_share' in receipt):
+            if source and damage_type in (1, 2) and not dot_kind and state.get('empyrean_marks'):
+                amount = empyrean.ally_damage(self, state['empyrean_marks'], source, amount)
             if (source and self._team_number(source)!=self._team_number(target) and damage_type in (1,2,3,6,7,8)
                     and self._buff(target,'curse') and (ctx or {}).get('baron_captain')):
                 amount *= 2

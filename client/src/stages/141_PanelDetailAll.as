@@ -944,6 +944,15 @@ package com.meng52.game.ui.panel
             txtSkillDescPassive.y = skillThreeTimingY;
             _uiMain.addChild(txtSkillDescPassive);
          }
+         if(_avatar && _lockImg)
+            LOL_DetailAvatar.addBattleFormEntry(_uiMain,_avatar,_iconBg.x+80,_iconBg.y-60,mFoster.x,refreshBattleForm);
+      }
+
+      private function refreshBattleForm(id:String, saved:Object) : void
+      {
+         if(!stage || !_avatar || _avatar.id != id) return;
+         data(new Avatar(id,saved));
+         update();
       }
 
       private function maze_Touch(param1:TouchEvent) : void

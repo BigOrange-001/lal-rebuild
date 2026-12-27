@@ -11,6 +11,7 @@ package com.meng52.game.ui.screen
    import com.meng52.game.module.guide.GuideMaster;
    import com.meng52.game.ui.effect.DisplayTools;
    import com.meng52.game.ui.element.LOL_Button;
+   import com.meng52.game.ui.element.LOL_DetailAvatar;
    import com.meng52.game.ui.element.LOL_TeamSet;
    import com.meng52.game.ui.element.LOL_Scale9Button;
    import com.meng52.game.ui.element.LOL_TextField;
@@ -764,7 +765,7 @@ package com.meng52.game.ui.screen
 
       private function presetPending() : Boolean
       {
-         var methods:Array = ["user.fix_team","user.equip_dress","user.team_preset_save","user.team_preset_load","user.team_preset_delete","user.team_preset_rename"];
+         var methods:Array = ["user.fix_team","user.equip_dress","user.set_battle_form","user.team_preset_save","user.team_preset_load","user.team_preset_delete","user.team_preset_rename"];
          for each(var method:String in methods)
          {
             if(SendAndSelect.checkRepeat(method,"")) return true;
@@ -782,7 +783,7 @@ package com.meng52.game.ui.screen
          }
          mPresetGeneration++;
          mPresetBusy = false;
-         mPresetNotice = "上下滑动查看 8 套预设，载入会同步三队和德诺阵。";
+         mPresetNotice = "上下滑动查看 8 套预设，保存三队、形态、装备和德诺阵。";
          mPresetPopup = new Sprite();
          var panelFrame:* = GlobalFunction.createScale9Image("UI_bg_9slice_1_0000",600,690,new Rectangle(83,94,88,100));
          panelFrame.touchable = false;mPresetPopup.addChild(panelFrame);
@@ -917,6 +918,20 @@ package com.meng52.game.ui.screen
                   icon.y = 83;
                   icon.alpha = owned ? 1 : 0.35;
                   row.addChild(icon);
+                  // Show the choice saved in this slot, even if the card has since changed.
+                  if(cfg && cfg.battleForms && preset.battle_forms && preset.battle_forms[hero.id])
+                  {
+                     for each(var form:Object in cfg.battleForms)
+                     {
+                        if(form.id != preset.battle_forms[hero.id]) continue;
+                        var badge:Sprite = LOL_DetailAvatar.battleFormIcon(form,29);
+                        badge.x = x+68;
+                        badge.y = 112;
+                        badge.alpha = icon.alpha;
+                        row.addChild(badge);
+                        break;
+                     }
+                  }
                   name = owned && cfg ? String(cfg.name) : String(hero.name)+"（缺失）";
                   if(j == 0)
                   {
@@ -1003,7 +1018,7 @@ package com.meng52.game.ui.screen
          var frame:* = GlobalFunction.createScale9Image("UI_bg_9slice_1_0000",508,270,new Rectangle(83,94,88,100));
          frame.x = 46;frame.y = 210;frame.touchable = false;mPresetConfirm.addChild(frame);
          presetText(mPresetConfirm,(removing ? "清空" : "覆盖")+"阵容 "+slot+"？",80,237,440,42,28,0xFFD684).hAlign = "center";
-         var detail:String = removing ? "将移除这套预设记录。\n英雄、装备与当前上阵阵容不受影响。" : "将用当前英雄、装备和德诺阵覆盖此槽位。\n原预设将被替换。";
+         var detail:String = removing ? "将移除这套预设记录。\n英雄、装备与当前上阵阵容不受影响。" : "将保存当前英雄、战斗形态、装备和德诺阵。\n原预设将被替换。";
          presetText(mPresetConfirm,detail,78,292,444,64,18,0xE1D9CB).hAlign = "center";
          var cancel:LOL_Scale9Button = new LOL_Scale9Button("取消",168,46,"UI_btn_normalFun_0000");
          cancel.x = 106;cancel.y = 388;cancel.addEventListener("triggered",function(event:Event):void { owner.clearPresetConfirmation(); });

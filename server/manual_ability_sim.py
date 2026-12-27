@@ -327,7 +327,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return result
 
     def equipment_part(self, skill, part, value):
-        row=self._config.get('skill',{}).get(skill.get('skid'),{})
+        row=self.skill_definition(skill)
         return value*float(row.get('equipment_parts_104',{}).get(part,1))
 
     def execute(self, owner, kind, scale, skill):
@@ -383,7 +383,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if kind not in KINDS:raise ValueError(f'Unsupported client manual ability: {kind}')
         state=self.state(owner);serial=state['serial']
         ctx=self._context(owner);damage=ctx['damage_factor'];effect=ctx['effect_factor']
-        row=self._config['skill'].get(skill.get('skid'),{})
+        row=self.skill_definition(skill)
         defense=self._factor(skill.get('nativeSettings104',{}).get('manualDefenseBuffMultiplier',row.get('manualDefenseBuffMultiplier')))
         secondary_scale = 5
         en=lambda distance,center=None,maximum=1,hero=False,order='nearest',excluded=(),forward=False:self.enemies(owner,distance,center,maximum,hero,order,excluded,forward)
@@ -733,7 +733,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if owner.get('hp',0)<=0:return False
         allies=[u for u in (self.a if self._team_number(owner)==1 else self.b) if u.get('hp',0)>0]
         if not allies:return False
-        row=self._config.get('skill',{}).get(skill.get('skid'),{})
+        row=self.skill_definition(skill)
         rate=self._factor(skill.get('nativeSettings104',{}).get('manualEffectMultiplier',row.get('manualEffectMultiplier')))
         if kind=='nurse_n':
             for target in allies:self._add_buff(target,'purify',1)
@@ -1400,7 +1400,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     @contextmanager
     def manual_skill_context(self, attacker, skill):
-        row=self._config.get('skill',{}).get(skill.get('skid'),{})
+        row=self.skill_definition(skill)
         settings=skill.get('nativeSettings104',{})
         ctx=self._context(attacker)
         previous=(ctx['damage_factor'],ctx['effect_factor'])

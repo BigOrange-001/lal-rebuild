@@ -286,6 +286,14 @@ def build_static_config(path):
  polish_sections(document['cfg']['system_simple'], ('bonds_104', 'equipment_bonds_104'))
  from panel_balance_106 import apply_action_types
  apply_action_types(document["cfg"])
+ from battle_forms import roster_forms
+ import importlib.util
+ groups = {}
+ for group in ('a', 'b', 'c'):
+  module = 'form_group_' + group
+  if importlib.util.find_spec(module):
+   groups[group] = importlib.import_module(module).configure
+ roster_forms(document['cfg'], groups)
  return document
 
 

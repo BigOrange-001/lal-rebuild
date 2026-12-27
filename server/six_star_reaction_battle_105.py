@@ -84,7 +84,7 @@ class SixStarReactionBattle:
             return
         roster = self.b if self._team_number(target)==1 else self.a
         for observer in roster:
-            passive = self.six_reaction_passive(observer, 'annie')
+            passive = self.six_reaction_passive(observer, 'annie') if observer.get('battle_form') != 'spec1' else None
             if not passive or observer['hp'] <= 0:
                 continue
             self._remove_buff(target, 'burn')

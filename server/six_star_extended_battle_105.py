@@ -26,6 +26,10 @@ class SixStarExtendedBattle:
 
     def six_batch_kayle_stage(self, owner):
         if self.six_batch_passive(owner, 'kayle'):
+            if owner.get('battle_form') == 'spec1':
+                return 0
+            if owner.get('battle_form') == 'spec2':
+                return 2
             return min(4, self.round_index // (4 if owner.get('leader') else 5))
         return 0
 
@@ -51,6 +55,11 @@ class SixStarExtendedBattle:
         state = self.state(owner)
         ctx = self._context(owner)
         if kind == 'six_batch_kayle_c':
+            if owner.get('battle_form') == 'spec1':
+                for ally in self.rework_allies(owner, lane=False):
+                    if self.hero(ally):
+                        self.state(ally)['kayle_sanctuary_round'] = self.round_index
+                return True
             state['batch_kayle_guard'] = (state['serial'] + (2 if self.six_batch_kayle_stage(owner) == 4 else 1), action[4])
             state['batch_kayle_hit'] = 2000
             return True
@@ -265,7 +274,7 @@ class SixStarExtendedBattle:
         main = self._true_skill_coefficient(action[5]) if stage >= 3 else action[4]
         for target in targets:
             before = target['hp']
-            if self.six_followup_hit(owner, target, main, 3 if stage >= 3 else damage_type):
+            if self.six_followup_hit(owner, target, main, 3 if stage >= 3 else (2 if owner.get('battle_form') == 'spec2' else damage_type)):
                 self._book_attack_effects(owner, target, max(0, before-target['hp']))
         if stage >= 3:
             splash = self._true_skill_coefficient(action[6])

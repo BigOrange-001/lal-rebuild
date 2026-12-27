@@ -41,9 +41,9 @@ class MasterPromotedKits(MasterSkinKits):
         if target['hp'] > 0 and (active or basic):
             if (basic and skill_effect(owner.get('skill')) == 'ashe_frost' or slot == 'skill' and effect == 'ashe_frost'):
                 key = ('master_frost', state['index'])
-                victim[key] = victim.get(key, 0)+1
-                if victim[key] == 3:
-                    del victim[key]
+                victim[key] = victim.get(key, 0)+(2 if slot == 'skill' and owner.get('battle_form') == 'spec2' else 1)
+                if victim[key] >= 3:
+                    victim[key] -= 3
                     self.ranged_status(owner, target, 'stun', 1)
             elif effect in ('ryze_flux', 'ryze_overload'):
                 if slot == 'skillB' and effect == 'ryze_flux':
@@ -83,7 +83,7 @@ class MasterPromotedKits(MasterSkinKits):
                 caster = entry['owner']
                 if (caster['hp'] > 0 and self._team_number(caster) == self._team_number(owner)
                         and (label != 'master_sunlight' or self._buff(target, 'stun'))):
-                    self.promoted_hero_hit(caster, target, 0, raw=.06*caster['hp_max'], sure=True)
+                    self.promoted_hero_hit(caster, target, 0, raw=(caster['skill']['skills'][0][6] if label == 'master_conductive' and caster.get('battle_form') == 'spec2' else .06)*caster['hp_max'], sure=True)
 
     def promoted_finished(self, owner, slot, skill, ctx):
         if slot not in ('skill', 'leader_skill') or owner['hp'] <= 0:
@@ -101,7 +101,11 @@ class MasterPromotedKits(MasterSkinKits):
                     break
                 self._basic_attack(ally, target)
         elif effect in ('jax_counter', 'akali_dodge') and slot == 'skill':
-            self._add_buff(owner, 'fleeup', 1, 5000)
+            if effect == 'akali_dodge' and owner.get('battle_form') == 'spec2':
+                for ally in self.rework_allies(owner):
+                    self._add_buff(ally, 'fleeup', 1, 20000, source=owner)
+            else:
+                self._add_buff(owner, 'fleeup', 1, 5000)
         elif effect == 'xin_guard' and slot == 'leader_skill':
             self.ranged_state(owner, 'master_duel_guard', 2, reduction=.55*self.captain_magnitude(skill))
         elif effect == 'blitz_conductive' and slot == 'skill':
@@ -115,9 +119,11 @@ class MasterPromotedKits(MasterSkinKits):
                     self.promoted_hero_hit(turret, first, (.75, 1.4, 1.8)[form_c(owner)]*self.captain_magnitude(skill))
         if passive == 'six_shen_p':
             for ally in self.ranged_allies(owner):
-                if abs(ally['pos']-owner['pos']) <= 350:
-                    self._add_buff(ally, 'fleeup', 1, 9000)
-                    self.ranged_state(ally, ('master_shen_zone', state['index']), 1, owner=owner)
+                extended = owner.get('battle_form') == 'spec2'
+                if abs(ally['pos']-owner['pos']) <= (650 if extended else 350):
+                    self._add_buff(ally, 'fleeup', 2 if extended else 1, 25000 if extended else 9000)
+                    if owner.get('battle_form') != 'spec1':
+                        self.ranged_state(ally, ('master_shen_zone', state['index']), 2 if extended else 1, owner=owner)
 
     def promoted_basic(self, owner, target, landed):
         passive = passive_effect(owner)

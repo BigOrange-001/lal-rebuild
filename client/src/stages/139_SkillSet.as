@@ -954,7 +954,7 @@ package com.meng52.game.module.skill
          {
             if(!modConditionReady()) return false;
             var firstMod:Array = skills[0];
-            if(firstMod[2] == "self" || firstMod[2] == "all_allies" || firstMod[2] == "ally_radius") return true;
+            if(firstMod[2] == "self" || firstMod[2] == "all_heroes" || firstMod[2] == "all_allies" || firstMod[2] == "ally_radius") return true;
             return modSelectTargets(firstMod).length > 0;
          }
          var actions:Array = [];
@@ -1079,7 +1079,7 @@ package com.meng52.game.module.skill
          if(selector == "self") return avatar.hp > 0 ? [avatar] : [];
          if(selector == "enemy_radius" && !anchor) return result;
          var lowestAlly:Boolean = selector == "ally_lane_lowest_hp_other_hero";
-         var allied:Boolean = selector == "all_allies" || selector == "ally_radius" || lowestAlly;
+         var allied:Boolean = selector == "all_heroes" || selector == "all_allies" || selector == "ally_radius" || lowestAlly;
          var source:Vector.<Avatar> = GameMap.currentMap.getAliveList(allied ? avatar.team : avatar.otherTeam) as Vector.<Avatar>;
          var centerLine:int = anchor ? int(anchor.line) : avatar.line;
          var centerPos:int = anchor ? int(anchor.pos) : avatar.pos;
@@ -1089,6 +1089,7 @@ package com.meng52.game.module.skill
          for each(unit in source)
          {
             if(!unit || unit.hp <= 0) continue;
+            if(selector=="all_heroes") { if(unit.getType()==1 && !unit.isManualSummonUnit) result.push(unit); continue; }
             if(selector == "all_allies" || selector == "all_enemies") { result.push(unit); continue; }
             if(selector == "lane_all") { if(unit.line == avatar.line && Math.abs(unit.pos-avatar.pos) <= Math.abs(skillSetData.range)) result.push(unit); continue; }
             if(selector == "lane_front" || selector == "lane_lowest_hp" || lowestAlly)

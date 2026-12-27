@@ -298,6 +298,12 @@ class SkinReworkBattle:
                 if self.rework_hit(owner, target, v[0]):
                     self.ranged_status(owner, target, 'weak', 2, .25)
                     self.ranged_status(owner, target, 'sunder', 2, .25)
+                    if owner.get('battle_form') == 'spec1':
+                        self.ranged_status(owner, target, 'stun', 1)
+            if owner.get('battle_form') == 'spec2':
+                allies = self.rework_allies(owner, lane=False)
+                for ally in sorted(allies, key=lambda u: u['hp']/u['hp_max'])[:2]:
+                    self.ranged_shield(owner, ally, v[2] * owner['hp_max'])
             for target in [u for u in stunned if u['hp'] > 0][:2]:
                 self.rework_hit(owner, target, v[1], sure=True, critical=True)
             return
@@ -441,8 +447,9 @@ class SkinReworkBattle:
             if guard and (covered or not self._buff(guard, 'stun')):
                 share = int(amount * guard['skillB']['skills'][0][4] + .5)
                 if share:
-                    self._injured(guard, share, 8, source=source, derived=True,
-                                  receipt={'vow_share': share})
+                    taken = int(share * .6) if guard.get('battle_form') == 'spec1' else share
+                    self._injured(guard, taken, 8, source=source, derived=True,
+                                  receipt={'vow_share': taken})
                     self.garen_will(guard, 1)
                     amount -= share
         if self.rework_kind(target) == 1201:
@@ -452,8 +459,8 @@ class SkinReworkBattle:
             amount = int(amount * (100 - reduction) / 100)
         return amount
 
-    def garen_shields(self, owner, rate):
-        for ally in (owner, self.garen_partner(owner)):
+    def garen_shields(self, owner, rate, ally_only=False):
+        for ally in (None if ally_only else owner, self.garen_partner(owner)):
             if ally is not None:
                 self.ranged_shield(owner, ally, owner['hp_max'] * rate)
 
@@ -467,9 +474,10 @@ class SkinReworkBattle:
     def rework_garen(self, owner, slot, v, foes):
         if slot == 0:
             for index, target in enumerate(self.rework_front(owner, 400)):
-                if self.rework_hit(owner, target, v[0], 1) and index == 0:
+                if self.rework_hit(owner, target, v[0], 1) and index == 0 and owner.get('battle_form') != 'spec1':
                     self.ranged_status(owner, target, 'silence', 1)
-            self.garen_shields(owner, v[1] + v[2] * self.rework_state(owner).get('garen_charge', 0))
+            self.garen_shields(owner, v[1] + v[2] * self.rework_state(owner).get('garen_charge', 0),
+                               ally_only=owner.get('battle_form') == 'spec2')
             return True
         target, marked = self.garen_verdict_target(owner, foes)
         if target is None:
@@ -582,7 +590,7 @@ class SkinReworkBattle:
         return amount
 
     def rework_lethal(self, target):
-        if self.rework_kind(target) != 1216:
+        if self.rework_kind(target) != 1216 or target.get('battle_form') == 'spec1':
             return False
         state = self.rework_state(target)
         if state.get('anivia_used'):
@@ -637,7 +645,7 @@ class SkinReworkBattle:
             if (self._context(owner) or {}).get('skin_ice_assist'):
                 return
             for ally in self.rework_allies(owner, lane=False):
-                if ally is not owner and self.rework_kind(ally) == 1216 and not self.rework_state(ally).get('anivia_egg') and self.ranged_limit(ally, 'skin_anivia_follow', 4):
+                if ally is not owner and self.rework_kind(ally) == 1216 and ally.get('battle_form') != 'spec2' and not self.rework_state(ally).get('anivia_egg') and self.ranged_limit(ally, 'skin_anivia_follow', 4):
                     with self.context(ally, 'reaction') as ctx:
                         ctx['skin_ice_assist'] = True
                         self.rework_hit(ally, target, ally['skillB']['skills'][0][4])

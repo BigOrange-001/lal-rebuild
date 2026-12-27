@@ -40,6 +40,10 @@ class SixStarFollowupBattle:
                 if target is None:
                     return False
                 targets = [target]
+                if owner.get('battle_form') == 'spec2':
+                    targets = sorted((u for u in self.six_followup_allies(owner, True) if self.hero(u)),
+                                     key=self._get_damage, reverse=True)[:2]
+                    if not targets: return False
             else:
                 targets = [u for u in self.ranged_roster(owner) if u['hp'] > 0]
             heal = int(self._get_damage(owner)*action[4])
@@ -49,6 +53,11 @@ class SixStarFollowupBattle:
                 self._injured(ally, heal, 4, source=owner)
             return True
 
+        if kind == 'six_morgana_n' and owner.get('battle_form') == 'spec1':
+            ally = self.ranged_high(self.six_followup_allies(owner))
+            self.add_purify_charges(ally, 3)
+            self.ranged_shield(owner, ally, owner['hp_max']*action[4])
+            return True
         foes = self.six_star_lane(owner,abs(skill['pl'][2]),front=kind!='six_lee_c')
         if not foes:
             return False
@@ -129,11 +138,16 @@ class SixStarFollowupBattle:
                 if amount:
                     self._add_buff(owner,'shield',2,amount)
         elif kind == 'six_morgana_n':
-            if hit(owner,target,action[4],2):
-                self.control(owner,target,'stun',2)
-            dealt=attack.get('hp_damage',0)
-            if dealt>0:
-                self._injured(owner,dealt,4,source=owner)
+            if owner.get('battle_form') == 'spec2':
+                for foe in self.ranged_foes(owner, target, 400):
+                    if hit(owner, foe, action[4], 2) and foe is target:
+                        self.control(owner, foe, 'stun', 1)
+            else:
+                if hit(owner,target,action[4],2):
+                    self.control(owner,target,'stun',2)
+                dealt=attack.get('hp_damage',0)
+                if dealt>0:
+                    self._injured(owner,dealt,4,source=owner)
             ally=max(self.six_followup_allies(owner),key=self._get_damage,default=None)
             if ally is not None:
                 self._add_buff(ally,'purify',2)
@@ -225,6 +239,7 @@ class SixStarFollowupBattle:
                 if target['hp'] > 0:
                     self.control(owner, target, 'silence', 1)
         aura=ctx.get('six_nami_ticket')
+        if aura and aura['source'].get('battle_form') == 'spec1': return
         if aura is None:
             aura=self.state(owner).get('six_nami_bless')
             if not aura or aura['left']<=0:
@@ -244,6 +259,6 @@ class SixStarFollowupBattle:
         effect=1
         for ally in self.six_followup_allies(unit,True):
             passive=self.six_followup_passive(ally,'nami')
-            if passive:
+            if passive and ally.get('battle_form') != 'spec2':
                 return effect*passive[0]
         return effect

@@ -87,12 +87,21 @@ class MasterRangedKits(MasterPromotedKits):
         foes = self.ranged_foes(owner)
         if not foes:
             return False
-        self._check_move(owner, False, 200)
+        if owner.get('battle_form') != 'spec1':
+            self._check_move(owner, False, 200)
         self._add_buff(owner, 'hitup', 1, 4500)
         if prey is not None:
             foes = [prey, *(target for target in foes if target is not prey)]
-        for target in foes[:3]:
+        shots = [prey or self.six_star_lane(owner, front=True)[0]] if owner.get('battle_form')=='spec1' else foes[:3]
+        for target in shots:
             self.ranged_hit(owner, target, values[0], 1)
+        if owner.get('battle_form')=='spec2':
+            friend = self.ranged_low(self.ranged_allies(owner, exclude=True))
+            if friend: self.ranged_heal(owner, friend, friend['hp_max']*.35)
+            if wolf and wolf['hp']>0:
+                self._remove_all_debuff(wolf)
+                self.ranged_heal(owner, wolf, wolf['hp_max']*.35)
+            return True
         if wolf and wolf['hp'] > 0:
             self._remove_all_debuff(wolf)
             self.ranged_heal(owner, wolf, .25*wolf['hp_max'])
@@ -103,6 +112,8 @@ class MasterRangedKits(MasterPromotedKits):
                     if self.dash(wolf, front):
                         exposed = self.state(target).pop(('master_exposed', state['index']), None)
                         bonus = (target['hp_max']-target['hp'])*values[2]
+                        if owner.get('battle_form')=='spec1':
+                            bonus = min(bonus, 4*self._get_damage(wolf))
                         if exposed:
                             bonus += .06*target['hp']
                         if self.ranged_hit(wolf, target, values[1], 1, bonus=bonus, critical=bool(exposed), sure=bool(exposed)):
@@ -187,7 +198,7 @@ class MasterRangedKits(MasterPromotedKits):
                 self._check_move(owner, False, 200)
             self._add_buff(owner, 'critup', 1, 3500)
             targets = [primary, *[u for u in lane[1:] if abs(u['pos']-primary['pos']) <= 300][:2]]
-            for i, target in enumerate(targets):
+            for i, target in enumerate(targets[:1] if owner.get('battle_form')=='spec2' else targets):
                 if self.ranged_hit(owner, target, values[bool(i)], 1):
                     self.mark(owner, target, 'master_lucian', 2)
                     self.ranged_status(owner, target, 'sunder', 2, .25)
@@ -321,7 +332,7 @@ class MasterRangedKits(MasterPromotedKits):
                 self.ranged_cd(owner, field, 1)
         if vigilance and (first_hit or second_hit) and target['hp'] > 0 and owner['hp'] > 0:
             with self.context(owner, 'response'):
-                self.ranged_hit(owner, target, .95 * vigilance)
+                self.ranged_hit(owner, target, (1.8 if owner.get('battle_form')=='spec2' else .95) * vigilance)
 
     def master_event(self, owner, event, source, target, amount, overheal):
         self.promoted_event(owner,event,source,target,amount,overheal)

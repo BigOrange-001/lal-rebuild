@@ -8,6 +8,7 @@ from __future__ import annotations
 from form_group_c import form_c
 import baobao_battle as baobao
 import champion_rakan_battle as rakan
+import champion_trio_battle as summit
 import corporate_mundo_battle as mundo
 import empyrean_varus_battle as empyrean
 import rune_wars_volibear_battle as voli
@@ -60,7 +61,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             for unit in roster:
                 # Combat-only Kai'Sa counters never survive a fresh battle.
                 for key in tuple(unit):
-                    if key.startswith(('_vow_', '_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_', '_mundo_', '_voli_', '_rakan_')):unit.pop(key,None)
+                    if key.startswith(('_vow_', '_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_', '_mundo_', '_voli_', '_rakan_', '_summit_')):unit.pop(key,None)
                 for key in tuple(unit.get('_buffs',{})):
                     if key.startswith(('yasuoShield104_', rakan.SHIELD_PREFIX)):unit['_buffs'].pop(key,None)
                 unit['_team']=roster
@@ -262,6 +263,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if kind in mundo.CC_KINDS:
             target = self.garen_control_target(target, owner, kind)
             if target is None:return
+        if summit.immune(self, target, kind):return
         if mundo.intercept_control(self, target, kind):return
         if voli.intercept_control(self, target, kind):return
         if self.six_batch_kayle_immune(target, kind):return
@@ -373,6 +375,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if kind.startswith('champion_kaisa_'):
             from champion_kaisa_battle import execute
             return execute(self, owner, kind.removeprefix('champion_kaisa_'), skill['skills'][0])
+        if kind.startswith('summit_'):
+            return summit.execute(self, owner, kind[7:], skill['skills'][0])
         if kind.startswith('champion_rakan_'):
             return rakan.execute(self, owner, kind.removeprefix('champion_rakan_'), skill['skills'][0])
         if kind.startswith('skin_rework_'):
@@ -728,6 +732,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if count>=1 and owner.get('hp',0)>0:self._add_buff(owner,'purify',0,count)
 
     def _get_hit(self,owner):
+        panel = (self._context(owner) or {}).get('summit_panel')
+        if panel:return panel['hit']
         from laughing_batman_battle import secondary
         state = self.state(owner)
         value = (self._hit_before_master_reduction(owner) + int(state.get('polar_cast_hit', 0))
@@ -949,6 +955,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if self.state(unit).get('fta_trynd_undying') and kind=='stun': return
         if self.state(unit).get('annie_until', 0) > self.state(unit)['serial'] and kind in winter._DEBUFFS:return
         if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
+        if summit.immune(self, unit, kind):return
         if mundo.intercept_control(self, unit, kind):return
         if voli.intercept_control(self, unit, kind):return
         if kind in ('shield', rakan.SHIELD) and voli.blocks_shield(self, unit):return
@@ -1118,6 +1125,12 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             return 0
         ctx = self._context(source) if source else None
         state = self.state(target)
+        counter = None
+        if (target.get('_summit_guard') and amount > 0 and damage_type in (1, 2, 3)
+                and not (relic_hit or derived or dot_kind or receipt and 'vow_share' in receipt)):
+            counter = summit.guard(self, target, source, ctx)
+            if counter:
+                amount = _to_int(amount*(1-counter[6]))
         if (not dot_kind and ctx and ctx['kind'] in ('active','passive') and passive_effect(source) == 'evelynn_poison'
                 and source.get('skillB') and damage_type in (1,2,3) and self._has_manual_dot_kind(target,'poison')):
             amount *= 1.6 if source.get('battle_form') == 'spec1' else 1.3
@@ -1190,6 +1203,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             self.six_reaction_mf_dealt(source, target, receipt.get('actual', 0)+receipt.get('shield_absorbed', 0))
         self.six_next_after_damage(source,target,damage_type,lost,taken,dot_kind,ctx)
         self.six_ftb_after_damage(source, target, damage_type, lost, taken, dot_kind, ctx, derived=derived)
+        if counter or (lost and source_can_trigger and damage_type in (1, 2, 3) and not derived and not dot_kind):
+            summit.after_damage(self, source, target, ctx, before, lost, taken, counter)
         if target.get('hp',0)<=0:self.death(target, source)
         if before>0 and target.get('hp',0)<=0 and source_can_trigger and self._team_number(source)!=self._team_number(target):
             self.queue_cat_skin_kill(source)
@@ -1212,6 +1227,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 multiplier = (raw + no_crit_raw) / max(1, attack_power)
             return super()._native_damage(attacker,target,multiplier*share,damage_type)
         ctx=self._context(attacker)
+        if ctx and 'summit_panel' in ctx:
+            raw_override = ctx['summit_panel']['ap'] * multiplier
+            defense_base = ctx['summit_panel']['base']
         multiplier, no_crit_raw = self.promoted_direct(attacker, target, multiplier, damage_type, ctx, no_crit_raw)
         no_crit = bool(no_crit or (ctx and ctx.get('no_crit')))
         if ctx is not None:
@@ -1453,6 +1471,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 rakan.try_aid(self, unit)
             elif not context or context['kind'] != 'reaction':
                 rakan.grant_feather(self, unit)
+        if result and cross_lane and unit['line'] != previous[0]:
+            summit.departed(self, unit, *previous, forced=forced)
         if result and active_movement and cross_lane and self._intercept_skill_move(unit, line):
             return False
         return result
@@ -1471,6 +1491,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return (1800 if unit.get('battle_form') == 'spec2' else 3000) if self.six_batch_kayle_stage(unit) else super()._get_range(unit) + 25 * unit.get('_senna_souls', 0)
 
     def _get_crit(self, unit):
+        panel = (self._context(unit) or {}).get('summit_panel')
+        if panel:return panel['crit']
         from laughing_batman_battle import secondary
         value=super()._get_crit(unit) + 200 * unit.get('_senna_souls', 0)
         yasuo = self.six_batch_passive(unit, 'yasuo')
@@ -1486,7 +1508,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def _get_tough(self, unit):
         from laughing_batman_battle import secondary
-        return secondary(self, unit, super()._get_tough(unit) + winter.aura(self, unit, 'tough'))
+        p = summit.kit(unit, 'relief')
+        bonus = p[5] if p and not self._buff(unit, 'camille_wild') else 0
+        return secondary(self, unit, super()._get_tough(unit) + winter.aura(self, unit, 'tough') + bonus)
 
     def _status_immune(self, target):
         state = self.state(target)
@@ -1606,6 +1630,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         state=self.state(unit)
         if state.get('death_handled'):return
         state['death_handled']=True
+        summit.departed(self, unit, unit['line'], unit['pos'], death=True)
         for key,entry in list(state.items()):
             if not isinstance(key,tuple):continue
             if key[0]=='bomb':
@@ -1620,7 +1645,12 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                     self.state(targets[0])[key]=entry
                     self._status_received(targets[0],'poison')
 
+    def _on_round_start(self):
+        super()._on_round_start()
+        summit.round_start(self)
+
     def turn_start(self, owner):
+        summit.pre_action(self, owner)
         state=self.state(owner);state['serial']+=1;serial=state['serial']
         if state.get('empyrean_channel') or state.get('empyrean_chains'):
             empyrean.turn_start(self, owner)
@@ -1735,6 +1765,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if not enemies:return False
         summoned=self._buff(attacker,'summon') is not None
         global_cast = (kit_action(attacker, 'skill', 'engage') or kaisa_action(attacker, 'skill', 'seeker')
+                       or skill_effect(attacker.get('skill')) == 'summit_tour'
                        or uses_ability(attacker, 'grenade'))
         lane_empty = not any(unit['line'] == attacker['line'] for unit in enemies)
         if lane_empty and attacker.get('leader') and attacker['aid'] == baobao.HERO:

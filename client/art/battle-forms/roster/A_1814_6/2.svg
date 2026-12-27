@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="-10 -10 120 120" stroke-linejoin="round" stroke-linecap="round">
+  <title>冠军-乐芙兰 · 镜中盛典</title>
+  <defs>
+    <radialGradient id="sky" cx=".48" cy=".48" r=".57"><stop stop-color="#ec84ff"/><stop offset=".42" stop-color="#9a48ff"/><stop offset=".72" stop-color="#4e208f"/><stop offset="1" stop-color="#150e37"/></radialGradient>
+    <linearGradient id="blade" x1=".1" y1="0" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset=".3" stop-color="#ffdefd"/><stop offset=".6" stop-color="#ec84ff"/><stop offset="1" stop-color="#4e208f"/></linearGradient>
+    <linearGradient id="gold" x1=".2" y1="0" x2=".6" y2="1"><stop stop-color="#fffce6"/><stop offset=".38" stop-color="#ffde68"/><stop offset=".8" stop-color="#d96810"/><stop offset="1" stop-color="#fff399"/></linearGradient>
+    <linearGradient id="jewel" x1=".2" y1="0" x2=".84" y2=".95"><stop stop-color="#ffdefd"/><stop offset=".38" stop-color="#ec84ff"/><stop offset=".64" stop-color="#9a48ff"/><stop offset="1" stop-color="#150e37"/></linearGradient>
+    <clipPath id="panel"><rect width="100" height="100" rx="7"/></clipPath>
+  </defs>
+  <g clip-path="url(#panel)">
+    <rect width="100" height="100" fill="url(#sky)"/>
+    <g transform="rotate(-23 50 50)">
+      <path d="M-19 61L35 44L-6 20L51 36L98 -9L74 29L115 20L67 50L104 88L54 67L4 108L21 76L-5 81L29 56Z" fill="#ec84ff" opacity=".44"/>
+      <path d="M-8 82L47 48L14 82L33 71L-8 109ZM61 12L70 -4L102 -7L66 26L76 11ZM111 61L77 63L105 72Z" fill="#ffdefd" opacity=".59"/>
+      <circle cx="50" cy="50" r="43" fill="none" stroke="#ffdefd" stroke-width="1.4" opacity=".62"/>
+    </g>
+    <g stroke="#160f28" stroke-width="3.4">
+      <g transform="translate(20 49) rotate(-17) scale(.64 .82) translate(-50 -50)"><path d="M50 9L73 26L76 55L65 73L50 87L35 73L24 55L27 26Z" fill="url(#gold)"/>
+      <path d="M50 17L67 30L70 51L63 67L50 79L37 67L30 51L33 30Z" fill="url(#jewel)" stroke-width="2.5"/>
+      <path d="M51 19L36 31L32 50L37 61L45 40L66 31Z" stroke="none" fill="#fff" opacity=".66"/></g>
+      <g transform="translate(80 49) rotate(17) scale(.64 .82) translate(-50 -50)"><path d="M50 9L73 26L76 55L65 73L50 87L35 73L24 55L27 26Z" fill="url(#gold)"/>
+      <path d="M50 17L67 30L70 51L63 67L50 79L37 67L30 51L33 30Z" fill="url(#jewel)" stroke-width="2.5"/>
+      <path d="M51 19L36 31L32 50L37 61L45 40L66 31Z" stroke="none" fill="#fff" opacity=".66"/></g>
+      <path d="M50 9L73 26L76 55L65 73L50 87L35 73L24 55L27 26Z" fill="url(#gold)"/>
+      <path d="M50 17L67 30L70 51L63 67L50 79L37 67L30 51L33 30Z" fill="url(#jewel)" stroke-width="2.5"/>
+      <path d="M51 19L36 31L32 50L37 61L45 40L66 31Z" stroke="none" fill="#fff" opacity=".66"/>
+      <g transform="translate(50 51) scale(.66) translate(-50 -50)"><path d="M19 23Q30 40 49 34Q67 40 81 23L77 48L67 61L50 72L33 61L23 48Z" fill="#150e37"/>
+      <path d="M25 32Q39 45 49 36Q61 45 75 32L64 50L50 68L36 50Z" fill="url(#blade)" stroke="none"/>
+      <path d="M29 44L46 50L43 56Q34 55 29 44ZM71 44L54 50L57 56Q66 55 71 44Z" fill="#150e37" stroke="none"/></g>
+      <path d="M50 15L58 29L50 43L42 29Z" stroke-width="2.4" fill="#fff"/>
+    </g>
+    <path d="M0 -10L2 -2L8 0L2 2L0 10L-2 2L-8 0L-2 -2Z" fill="#fff" transform="translate(12 18) scale(0.68)"/><path d="M0 -10L2 -2L8 0L2 2L0 10L-2 2L-8 0L-2 -2Z" fill="#fff" transform="translate(88 83) scale(0.9)"/><path d="M0 -10L2 -2L8 0L2 2L0 10L-2 2L-8 0L-2 -2Z" fill="#fff" transform="translate(19 79) scale(0.32)"/>
+  </g>
+</svg>

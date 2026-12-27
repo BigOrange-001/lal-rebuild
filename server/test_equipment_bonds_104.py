@@ -50,7 +50,9 @@ class EquipmentBonds104Tests(unittest.TestCase):
     def test_complete_catalogue_two_ordinary_distinct_slots_and_exclusive_coverage(self):
         definitions=self.cfg['system_simple']['equipment_bonds_104']
         eligible={a for a in self.cfg['avatar'] if a.endswith('_6') and a.rsplit('_',1)[0] in {f for b in self.cfg['system_simple']['bonds_104'] for f in b['families']}}
-        eligible.discard('A_1811_6')  # Yone has team bonds; equipment affinities are pending.
+        # This baseline disables six_star_balance_105, hence also the 1.0.7 equipment pass.
+        if not self.cfg['system_simple'].get('hero_adjustments_107'):
+            eligible.difference_update({'A_1810_6', 'A_1811_6', 'A_1812_6', 'A_1813_6', 'A_1814_6'})
         self.assertEqual(set(definitions),eligible | {"A_1803_5"});self.assertEqual(len(eligible),134);self.assertIn("A_1140_6",eligible)
         exclusive=set(self.cfg['system_simple']['equipment_roll_policy']['exclusive_ids'])
         found=set();counts=Counter()

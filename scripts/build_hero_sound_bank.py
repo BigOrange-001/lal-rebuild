@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 import december_sound_106
+import champion_trio_sound
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "config/reconstruction/hero-sound"
@@ -114,6 +115,7 @@ def main():
     parser.add_argument("--lame", default=shutil.which("lame") or "lame")
     parser.add_argument("--ffmpeg", help="Use ffmpeg with libmp3lame instead of the LAME CLI")
     parser.add_argument("--december-only", action="store_true", help="Keep the shipped pre-December MP3s byte-for-byte")
+    parser.add_argument("--summit-only", action="store_true", help="Rebuild only the three Summit champions")
     args = parser.parse_args()
     index, payload = {}, bytearray()
     encoder = ([args.ffmpeg, "-loglevel", "error", "-i", "pipe:0", "-c:a", "libmp3lame",
@@ -135,11 +137,13 @@ def main():
     legacy = read_score()
     if legacy.keys() & december_sound_106.SCORE.keys():
         raise ValueError("duplicate cue across scores")
-    if args.december_only:
+    if args.summit_only or args.december_only:
         bank = DEST.read_bytes()
         size = int.from_bytes(bank[:4], "big")
         entries = json.loads(bank[4:4+size])
-        for key in legacy:
+        for key in (entries if args.summit_only else legacy):
+            if key.startswith('z:'):
+                continue
             offset, length = entries[key]
             start = 4 + size + offset
             clip = bank[start:start+length]
@@ -150,14 +154,16 @@ def main():
         with np.load(DESIGN/"profiles.npz", allow_pickle=False) as profiles:
             for key, layers in legacy.items():
                 encode(key, render(key, layers, profiles))
-    for key in december_sound_106.SCORE:
+    for key in (() if args.summit_only else december_sound_106.SCORE):
         encode(key, december_sound_106.render(key, RATE))
     recordings = DESIGN / "recordings"
-    for key in json.loads((recordings / "events.json").read_text("utf-8")):
+    for key in (() if args.summit_only else json.loads((recordings / "events.json").read_text("utf-8"))):
         if key in index:
             raise ValueError("duplicate sampled cue " + key)
         clip = (recordings / (key.replace(":", "_") + ".mp3")).read_bytes()
         append(key, clip)
+    for key in champion_trio_sound.CUES:
+        encode("z:" + key, champion_trio_sound.render(key, RATE))
     header = json.dumps(index,separators=(",",":")).encode()
     DEST.write_bytes(struct.pack(">I",len(header))+header+payload)
     print(f"{len(index)} cues, {DEST.stat().st_size} bytes")

@@ -1,0 +1,212 @@
+// Ink, silver, ice and the same narrow gold edge on all three kits.
+      private static function summitLife(k:String) : Number
+      {
+         if(k=="orbit" || k=="shackle" || k.indexOf("shade")==0) return -1;
+         if(k=="repeat" || k=="encore" || k=="mirror" || k=="alarm") return .62;
+         if(k=="chain" || k=="tour" || k=="snap" || k=="relief") return .48;
+         return .31;
+      }
+
+      private static function summitPaint(id:String) : flash.display.BitmapData
+      {
+         if(id=="glow") return heroFxPaintE106("glow");
+         var shp:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shp.graphics;
+         if(id=="blade")
+         {
+            g.lineStyle(1.9,0x121935);
+            g.beginFill(0x506397);
+            g.moveTo(4,64);g.lineTo(32,59);g.lineTo(19,48);g.lineTo(46,55);g.lineTo(124,64);
+            g.lineTo(46,73);g.lineTo(19,80);g.lineTo(32,69);g.lineTo(4,64);g.endFill();
+            g.lineStyle();g.beginFill(0xE1FFFF);
+            g.moveTo(28,53);g.lineTo(47,57);g.lineTo(121,64);g.lineTo(39,64);g.endFill();
+            g.beginFill(0x86E5FF);g.moveTo(41,65);g.lineTo(116,65);g.lineTo(47,70);g.endFill();
+            g.lineStyle(1.7,0xFFE19C);g.beginFill(0x15559E);
+            g.moveTo(17,64);g.lineTo(37,59);g.lineTo(49,64);g.lineTo(37,69);g.lineTo(17,64);g.endFill();
+            g.lineStyle(1.9,0x80FFFF);g.moveTo(30,64);g.lineTo(40,64);
+         }
+         else if(id=="stroke")
+         {
+            g.beginFill(0x0D1B3E);g.moveTo(3,95);g.curveTo(26,28,124,36);
+            g.curveTo(70,37,42,60);g.lineTo(58,55);g.curveTo(25,69,3,95);g.endFill();
+            g.beginFill(0x5CDAFF);g.moveTo(7,96);g.curveTo(45,37,124,36);
+            g.curveTo(61,43,26,86);g.lineTo(34,72);g.endFill();
+            g.lineStyle(2,0xF9FFFF);g.moveTo(23,80);g.curveTo(60,43,115,38);
+            g.lineStyle(1.3,0xFFDF98);g.moveTo(31,48);g.curveTo(62,31,106,33);
+         }
+         else if(id=="link")
+         {
+            g.lineStyle(14,0x182249);g.drawRoundRect(9,39,110,50,39);
+            g.lineStyle(9,0x9688F3);g.drawRoundRect(9,39,110,50,39);
+            g.lineStyle(3.5,0xEAFFFF);g.drawRoundRect(8,36,110,50,38);
+            g.lineStyle(4,0xFFE8AA);g.moveTo(36,88);g.lineTo(75,88);
+         }
+         else if(id=="echo")
+         {
+            g.lineStyle(1.8,0xAFFBFF);g.beginFill(0x253067);
+            g.moveTo(10,112);g.curveTo(38,95,45,57);g.lineTo(35,62);g.lineTo(46,42);
+            g.lineTo(39,12);g.lineTo(54,26);g.lineTo(64,5);g.lineTo(74,26);g.lineTo(89,12);
+            g.lineTo(82,42);g.lineTo(93,62);g.lineTo(83,57);g.curveTo(90,95,118,112);
+            g.lineTo(84,100);g.lineTo(64,123);g.lineTo(44,100);g.endFill();
+            g.lineStyle();g.beginFill(0xA4D6FF);g.moveTo(45,42);g.lineTo(64,30);g.lineTo(81,52);
+            g.lineTo(73,49);g.lineTo(64,64);g.lineTo(53,55);g.lineTo(51,61);g.endFill();
+            g.beginFill(0x141936);g.moveTo(51,48);g.lineTo(63,51);g.lineTo(57,53);g.endFill();
+            g.moveTo(76,48);g.lineTo(65,51);g.lineTo(71,53);g.endFill();
+            g.lineStyle(2.3,0x84F0FF);g.moveTo(35,70);g.lineTo(64,78);g.lineTo(93,70);
+            g.lineStyle(1.5,0xFFDC83);g.moveTo(64,79);g.lineTo(64,110);
+         }
+         else if(id=="crest")
+         {
+            g.lineStyle(2,0xFFF7D4);g.beginFill(0xDFA354);
+            g.moveTo(8,39);g.lineTo(39,55);g.lineTo(64,18);g.lineTo(89,55);g.lineTo(120,39);
+            g.lineTo(100,90);g.lineTo(28,90);g.lineTo(8,39);g.endFill();
+            g.beginFill(0x16275E);g.moveTo(64,41);g.lineTo(79,64);g.lineTo(64,84);g.lineTo(49,64);g.endFill();
+            g.lineStyle(5,0xFFE699);g.moveTo(30,99);g.lineTo(98,99);
+         }
+         else if(id=="ring")
+         {
+            g.lineStyle(2,0xFFFFFF);g.drawCircle(64,64,55);
+            g.lineStyle(1.5,0xFFFFFF,.7);g.drawCircle(64,64,49);
+            g.lineStyle(3,0xFFFFFF);g.moveTo(60,8);g.lineTo(64,21);g.lineTo(68,8);
+            g.moveTo(60,120);g.lineTo(64,107);g.lineTo(68,120);
+         }
+         else
+         {
+            g.beginFill(0xFFFFFF);g.moveTo(64,2);g.curveTo(69,59,118,64);g.curveTo(69,69,64,126);
+            g.curveTo(59,69,10,64);g.curveTo(59,59,64,2);g.endFill();
+         }
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
+         bmp.draw(shp);
+         return bmp;
+      }
+
+      private static function summitSprites(k:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array,p:Object) : void
+      {
+         var ice:uint=0x5DF3FF;
+         var gold:uint=0xFFDA80;
+         var lilac:uint=0xB294FF;
+         var i:int;
+         var a:Number;
+         var x:Number;
+         var y:Number;
+         var life:Number=summitLife(k);
+         if(life<0)
+         {
+            if(k=="orbit")
+            {
+               for(i=0;i<6;i++)
+               {
+                  a=t*2.6+i*Math.PI/3;
+                  x=tx+Math.cos(a)*50;
+                  y=ty+Math.sin(a)*15-9;
+                  hfxPut106(out,"blade",x,y,.25,.34,a+1.1,.42+.15*Math.sin(a),0xFFFFFF,false);
+               }
+               hfxPut106(out,"ring",tx,ty-9,.93,.93,t,.32,ice,true,.32);
+            }
+            else if(k=="shackle")
+            {
+               for(i=0;i<8;i++)
+               {
+                  a=t*1.7+i*.785398;
+                  hfxPut106(out,"link",tx+Math.cos(a)*33,ty+Math.sin(a)*9,.23,.19,-.32*Math.cos(a),.53,0xFFFFFF,false);
+               }
+            }
+            else
+            {
+               y=ty-22+Math.sin(t*3)*4;
+               hfxPut106(out,"ring",tx,ty,.62,.62,t,.45,lilac,true,.30);
+               hfxPut106(out,"glow",tx,y,.54,.9,0,.33,lilac);
+               hfxPut106(out,"echo",tx,y,.49,.55,.03*Math.cos(t*3),.57,0xFFFFFF,false);
+               hfxPut106(out,"star",tx,y+5,.12,.19,t,.57,ice);
+            }
+            return;
+         }
+         var q:Number=hfxClamp106(t/life);
+         var f:Number=hfxOut106(q);
+         var fade:Number=Math.min(1,(1-q)*3.1);
+         var heading:Number=Math.atan2(ty-sy,tx-sx);
+         var center:Number;
+         var accent:uint=ice;
+         var spread:Number=1;
+         if(k=="duel" || k=="pierce" || k=="crown")
+         {
+            var step:int=p ? int(p.step) : 0;
+            a=heading+(k=="pierce" ? 0 : (step%2==0 ? -.78 : .78)+.24*step);
+            x=tx+Math.cos(a)*(f-.68)*120;
+            y=ty+Math.sin(a)*(f-.68)*120;
+            hfxPut106(out,"glow",tx,ty,1.66,.16,a,.82*fade,ice);
+            hfxPut106(out,"blade",x,y,1.08,.65,a,fade,0xFFFFFF,false);
+            hfxPut106(out,"stroke",tx,ty,1.4,.95,a+.32,fade,0xFFFFFF,false);
+            if(k=="crown" && step==3)
+            {
+               hfxPut106(out,"crest",tx,ty-27-f*30,.45,.45,0,fade,0xFFFFFF,false);
+               hfxPut106(out,"ring",tx,ty,1.2*f,1.2*f,t,fade,gold);
+            }
+            accent=k=="duel" ? ice : gold;
+         }
+         else if(k=="blades" || k=="encore" || k=="repeat")
+         {
+            var n:int=k=="blades" ? 3 : 6;
+            for(i=0;i<n;i++)
+            {
+               a=i*2*Math.PI/n+(k=="repeat" ? -.8 : .8)*f;
+               center=14+97*(1-f);
+               x=tx+Math.cos(a)*center;
+               y=ty+Math.sin(a)*center*.76;
+               hfxPut106(out,"glow",x,y,.75,.21,a,.54*fade,k=="repeat" ? gold : ice);
+               hfxPut106(out,"blade",x,y,.62,.65,a+Math.PI,fade,0xFFFFFF,false);
+            }
+            if(k!="blades") hfxPut106(out,"crest",tx,ty-57+17*f,.32,.32,0,fade,0xFFFFFF,false);
+            hfxPut106(out,"ring",tx,ty,.22+1.15*f,.22+1.15*f,-t*4,.88*fade,k=="repeat" ? gold : ice,true,.42);
+            spread=1.6;
+         }
+         else if(k=="chain" || k=="snap")
+         {
+            var length:Number=Math.sqrt((tx-sx)*(tx-sx)+(ty-sy)*(ty-sy));
+            var count:int=Math.max(3,Math.min(29,int(length/18)));
+            var pull:Boolean=k=="snap";
+            for(i=0;i<count;i++)
+            {
+               var u:Number=(i+.5)/count;
+               if(u>Math.min(1,f*1.6) && !pull) break;
+               var bend:Number=18*Math.sin(Math.PI*u)*(1-f);
+               x=sx+(tx-sx)*u-Math.sin(heading)*bend;
+               y=sy+(ty-sy)*u+Math.cos(heading)*bend;
+               if(pull){x+=(tx-x)*f;y+=(ty-y)*f;}
+               hfxPut106(out,"link",x,y,Math.min(.38,length/count/98),i%2 ? .10 : .22,heading,fade,0xFFFFFF,false);
+            }
+            hfxPut106(out,"ring",tx,ty,pull ? 1.04-.9*f : .86*f,pull ? 1.04-.9*f : .86*f,t*4,fade,lilac);
+            if(pull) hfxPut106(out,"star",tx,ty,.36,.96,.19,fade,gold);
+            accent=lilac;
+         }
+         else if(k=="tour" || k=="finale" || k=="counter" || k=="return")
+         {
+            var magic:Boolean=k=="tour" || k=="finale";
+            accent=magic ? lilac : ice;
+            for(i=0;i<8;i++)
+            {
+               var v:Number=hfxOut106(Math.max(0,q*1.45-i*.048));
+               x=sx+(tx-sx)*v;
+               y=sy+(ty-sy)*v-(k=="return" ? -22 : 33)*Math.sin(v*Math.PI);
+               hfxPut106(out,"glow",x,y,.52,.29,heading,fade*(1-i/9)*.78,accent);
+               if(i==0) hfxPut106(out,magic ? "star" : "blade",x,y,.51,.44,heading,fade,0xFFFFFF,magic);
+            }
+         }
+         else
+         {
+            accent=k=="mirror" ? lilac : gold;
+            if(k=="alarm") hfxPut106(out,"crest",tx,ty-48-f*15,.41,.41,0,fade,0xFFFFFF,false);
+            for(i=0;i<3;i++)
+               hfxPut106(out,"stroke",tx,ty-.15*f,1.2*f,1.2*f,t*3+i*2.0944,.9*fade,0xFFFFFF,false);
+            hfxPut106(out,"ring",tx,ty,1.36*f,1.36*f,-t*5,fade,accent,true,.46);
+            spread=1.24;
+         }
+         hfxPut106(out,"glow",tx,ty,.8,.68,0,.72*fade,accent);
+         for(i=0;i<10;i++)
+         {
+            a=i*2.39996;
+            center=spread*(15+f*(23+(i*13)%38));
+            hfxPut106(out,"star",tx+Math.cos(a)*center,ty+Math.sin(a)*center*.72-16*q,
+               .082,.10+.14*(1-q),a+.6*q,fade*(1-q*.57),i%3 ? accent : gold);
+         }
+      }

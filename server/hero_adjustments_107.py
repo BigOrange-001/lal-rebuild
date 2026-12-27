@@ -188,7 +188,6 @@ def apply_affinities(cfg):
         ('mundo_zaun_107','祖安狂人',{1808:'hp defense',1112:'hp',1099:'crit hit'}),
         ('volibear_thunder_107','雷霆神威',{1809:'defense',1226:'ap'}),
         ('volibear_freljord_107','凛冬古神',{1809:'hp defense',1049:'hp defense',1081:'ap'}),
-        ('rakan_champion_107','冠军荣耀',{1810:'flee tough',1805:'ap hp',1806:'ap hp'}),
         ('rakan_stage_107','璀璨登场',{1810:'hp defense',1207:'ap',1228:'hit crit flee tough'}),
     ]
     for bid, name, members in definitions:
@@ -200,6 +199,9 @@ def apply_affinities(cfg):
         1809:[('E_1033_6','ap'),('E_4016_6','defense')],
         1810:[('E_4007_6','hp'),('E_5008_6','flee')],
         1811:[('E_1003_6','ap'),('E_3008_6','crit')],
+        1812:[('E_1001_6','ap'),('E_3002_6','hp')],
+        1813:[('E_1017_6','ap'),('E_5009_6','tough')],
+        1814:[('E_1002_6','ap'),('E_5005_6','hit')],
     }
     for family, entries in bindings.items():
         rows = []
@@ -208,5 +210,5 @@ def apply_affinities(cfg):
             rows.append(dict(equipment=eid, name=name, **equipment_stats(name, stat)))
         simple['equipment_bonds_104'][f'A_{family}_6'] = rows
     cfg['equipment_bonds_104']['heroes'] = len(simple['equipment_bonds_104'])
-    cfg['equipment_bonds_104']['stats'] += 8
+    cfg['equipment_bonds_104']['stats'] += sum(map(len, bindings.values()))
     validate_bindings(cfg)

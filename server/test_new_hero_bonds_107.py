@@ -66,14 +66,14 @@ class NewHeroBondsTests(unittest.TestCase):
         self.assertEqual(pl[9], 700)
         self.assertTrue(batman['ranged_skill'])
 
-    def test_ten_bonds_and_champion_pair_cover_each_new_hero_twice(self):
+    def test_ten_bonds_and_champion_summit_cover_each_new_hero_twice(self):
         bonds = self.cfg['system_simple']['bonds_104']
         by_id = {b['id']: b for b in bonds}
         for bid in NEW_BOND_IDS:
             self.assertIn(bid, by_id)
         for aid in ('A_1144_6', 'A_1225_6', 'A_1807_6', 'A_1806_6', 'A_1805_6', 'A_1804_6'):
             fam = aid[:-2]
-            count = sum(fam in by_id[bid]['families'] for bid in (*NEW_BOND_IDS, 'champion_twins_106'))
+            count = sum(fam in by_id[bid]['families'] for bid in (*NEW_BOND_IDS, 'champion_summit_107'))
             self.assertEqual(count, 2, aid)
 
         p, ids = self._profile(['A_1144_6', 'A_1136_6', 'A_1223_6', 'A_1139_6'])
@@ -347,7 +347,7 @@ class NewHeroBondsTests(unittest.TestCase):
         self.assertIn('暗裔裂界激活时', self.cfg['skill']['S_98618070_6']['info'])
         self.assertIn('穿戴虚空吊坠时', self.cfg['skill']['S_98618070_6']['info'])
         self.assertIn('穿戴王者战衣时', self.cfg['skill']['S_98618053_6']['info'])
-        self.assertIn('极境双冠激活时', self.cfg['skill']['S_98618063_6']['info'])
+        self.assertIn('登峰造极境激活时', self.cfg['skill']['S_98618063_6']['info'])
         self.assertIn('穿戴影刃战靴时', self.cfg['skill']['S_98618063_6']['info'])
 
     def test_batman_shield_at_opening_and_refresh(self):

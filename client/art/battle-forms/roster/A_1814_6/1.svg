@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="-10 -10 120 120" stroke-linejoin="round" stroke-linecap="round">
+  <title>冠军-乐芙兰 · 独幕巡演</title>
+  <defs>
+    <radialGradient id="sky" cx=".48" cy=".48" r=".57"><stop stop-color="#ff9e26"/><stop offset=".42" stop-color="#fa342c"/><stop offset=".72" stop-color="#911440"/><stop offset="1" stop-color="#200d24"/></radialGradient>
+    <linearGradient id="blade" x1=".1" y1="0" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset=".3" stop-color="#ffef8c"/><stop offset=".6" stop-color="#ff9e26"/><stop offset="1" stop-color="#911440"/></linearGradient>
+    <linearGradient id="gold" x1=".2" y1="0" x2=".6" y2="1"><stop stop-color="#fffce6"/><stop offset=".38" stop-color="#ffde68"/><stop offset=".8" stop-color="#d96810"/><stop offset="1" stop-color="#fff399"/></linearGradient>
+    <linearGradient id="jewel" x1=".2" y1="0" x2=".84" y2=".95"><stop stop-color="#ffef8c"/><stop offset=".38" stop-color="#ff9e26"/><stop offset=".64" stop-color="#fa342c"/><stop offset="1" stop-color="#200d24"/></linearGradient>
+    <clipPath id="panel"><rect width="100" height="100" rx="7"/></clipPath>
+  </defs>
+  <g clip-path="url(#panel)">
+    <rect width="100" height="100" fill="url(#sky)"/>
+    <g transform="rotate(45 50 50)">
+      <path d="M-19 61L35 44L-6 20L51 36L98 -9L74 29L115 20L67 50L104 88L54 67L4 108L21 76L-5 81L29 56Z" fill="#ff9e26" opacity=".44"/>
+      <path d="M-8 82L47 48L14 82L33 71L-8 109ZM61 12L70 -4L102 -7L66 26L76 11ZM111 61L77 63L105 72Z" fill="#ffef8c" opacity=".59"/>
+      <circle cx="50" cy="50" r="43" fill="none" stroke="#ffef8c" stroke-width="1.4" opacity=".62"/>
+    </g>
+    <g stroke="#160f28" stroke-width="3.4">
+      <path d="M-4 -3L38 -4Q44 21 17 47L8 92L-4 89ZM104 -3L62 -4Q56 21 83 47L92 92L104 89Z" fill="url(#jewel)"/>
+      <path d="M-3 23L18 56L48 71L28 80L48 91Q5 83 -3 23ZM103 23L82 56L52 71L72 80L52 91Q95 83 103 23Z" fill="url(#gold)"/>
+      <path d="M50 5L57 37L87 46L59 55L50 87L41 55L13 46L43 37Z" fill="white"/>
+      <path d="M50 21L61 46L50 69L39 46Z" fill="url(#gold)" stroke-width="2.2"/>
+    </g>
+    <path d="M0 -10L2 -2L8 0L2 2L0 10L-2 2L-8 0L-2 -2Z" fill="#fff" transform="translate(12 18) scale(0.68)"/><path d="M0 -10L2 -2L8 0L2 2L0 10L-2 2L-8 0L-2 -2Z" fill="#fff" transform="translate(88 83) scale(0.9)"/><path d="M0 -10L2 -2L8 0L2 2L0 10L-2 2L-8 0L-2 -2Z" fill="#fff" transform="translate(19 79) scale(0.32)"/>
+  </g>
+</svg>

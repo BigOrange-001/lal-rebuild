@@ -2742,6 +2742,12 @@ class GameplayRosterEquipment:
             talent_row = self.talents.get(bound_talent, {})
             from talent_stats_103 import apply_stat_talent
             apply_stat_talent(base_stats, talent_row)
+            # PanelDetailDN reads the bound Avatar's getters, including its
+            # own unlocked form, before flooring the node's contribution.
+            from battle_forms import apply_panel, owned_form
+            form = owned_form(hero_row, bound)
+            if form:
+                apply_panel(hero_row, form['id'], base_stats)
             attribute = str(config[5])
             targets = base_stats.keys() if attribute == "all" else (attribute,)
             for stat in targets:

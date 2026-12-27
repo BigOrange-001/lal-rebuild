@@ -117,6 +117,7 @@ package com.meng52.game.module.avatar
             var selected:int = roster.attrs && roster.attrs.team_num != null ? int(roster.attrs.team_num) : 0;
             var lineup:Array = bondLineup104 != null ? bondLineup104 : roster.team[selected] as Array;
             if(!lineup || lineup.indexOf(id)<0) return result;
+            var fielded104:Array = [];
             var ids:Array = lineup.concat();
             var dn:Object = roster.attrs ? roster.attrs.dn : null;
             if(dn) for(var node:String in dn)
@@ -130,7 +131,11 @@ package com.meng52.game.module.avatar
                if(hero)
                {
                   var candidateAid:String = String(hero.aid != null ? hero.aid : iid).split("|")[0];
-                  if(GlobalData.modChannelAllowed(candidateAid,"usage.destiny")) aids.push(candidateAid);
+                  if(GlobalData.modChannelAllowed(candidateAid,"usage.destiny"))
+                  {
+                     aids.push(candidateAid);
+                     if(lineup.indexOf(iid)>=0 && fielded104.indexOf(candidateAid)<0) fielded104.push(candidateAid);
+                  }
                }
             }
          }
@@ -147,12 +152,15 @@ package com.meng52.game.module.avatar
             {
                var matched:Boolean = true;
                var selfMatched:Boolean = false;
+               var onField:int = 0;
                for each(var member:String in bond.families)
                {
                   var needed:String = member+"_"+(level==4 && int(bond.minimum_quality[member])==5 ? 5 : level);
                   if(needed==aid) selfMatched=true;
                   if(aids.indexOf(needed)<0) matched=false;
+                  if(fielded104.indexOf(needed)>=0) onField++;
                }
+               if(bond.lineup_required && onField!=int(bond.lineup_required)) matched=false;
                if(matched && selfMatched) { result.push(bond); break; }
             }
          }
@@ -324,7 +332,8 @@ package com.meng52.game.module.avatar
                body += "\n\n"+effects.join("；\n");
             }
             var enabled:Boolean = active.indexOf(bond)>=0;
-            var info:String = "组合："+names.join("、")+body;
+            var requirement:String = bond.lineup_required ? "\n任意5人上阵，余下1人置于已启用的全局命运位。" : "";
+            var info:String = "组合："+names.join("、")+requirement+body;
             entries.push({txt:String(bond.name),isOK:enabled,info:info});
          }
          var all:Object = GlobalData.$mConfig_simple.equipment_bonds_104;
@@ -7048,6 +7057,7 @@ package com.meng52.game.module.avatar
          if(!target || target.hp <= 0) return;
          if(vowControlKind(kind)) target = target.vowControlTarget(this,kind);
          if(!target) return;
+         if(target.summitImmune(kind)) return;
          if(target.mundoInterceptControl(kind)) return;
          if(target.voliInterceptControl(kind)) return;
          if(target.sixBatchKayleImmune105(kind)) return;
@@ -7199,6 +7209,7 @@ package com.meng52.game.module.avatar
       {
          if(abilityState.deathHandled) return;
          abilityState.deathHandled = true;
+         summitDeparture(line,pos,false,true);
          ftDeath106();
          sixBatchDeath105(null);
          for(var key:String in abilityState)
@@ -9260,6 +9271,7 @@ package com.meng52.game.module.avatar
       private function heroFxClaim106(event:String, kind:String, target:Avatar = null, extra:Object = null) : Boolean
       {
          if(!kind) return false;
+         if(event=="native" && kind=="FX_SUMMIT") return true;
          if(heroFxClaimW106(event,kind,target,extra)) return true;
          if(heroFxClaimM106(event,kind,target,extra)) return true;
          if(heroFxClaimF106(event,kind,target,extra)) return true;
@@ -9302,6 +9314,7 @@ package com.meng52.game.module.avatar
          if(group=="s") return local=="dawn" || local=="ward" ? .82 : local=="shot" ? .26 : .54;
          if(group=="u") return mundoLife(local);
          if(group=="r") return voliLife(local);
+         if(group=="z") return summitLife(local);
          if(group=="p") return rakanLife(local,p);
          if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
@@ -9324,6 +9337,7 @@ package com.meng52.game.module.avatar
          else if(group=="s") sennaSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="u") mundoSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="r") voliSprites(local,t,sx,sy,tx,ty,out);
+         else if(group=="z") summitSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="p") rakanSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
@@ -9347,6 +9361,7 @@ package com.meng52.game.module.avatar
          if(group=="s") return sennaPaint(local);
          if(group=="u") return mundoPaint(local);
          if(group=="r") return voliPaint(local);
+         if(group=="z") return summitPaint(local);
          if(group=="p") return rakanPaint(local);
          if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);
@@ -22827,6 +22842,692 @@ package com.meng52.game.module.avatar
             }
          }
       }
+// The six-star champions share the normal action, hit and lane pipelines.
+      private function summitAction(skill:SkillSet, name:String) : Array
+      {
+         var a:Array = skill && skill.skills && skill.skills.length ? skill.skills[0] as Array : null;
+         return a && a[0]=="manual_ability" && a[1]=="summit_"+name ? a : null;
+      }
+
+      private function summitLine(count:int = -1) : Array
+      {
+         return abilityCandidates(otherTeam,line,pos,3001,count,false,"front");
+      }
+
+      private function summitSolo() : Boolean
+      {
+         return abilityCandidates(team,line,pos,3001,1,true,"nearest",[this]).length==0;
+      }
+
+      private function summitHero() : Boolean
+      {
+         return getType()==1 && !isManualSummonUnit;
+      }
+
+      private function summitCan(kind:String) : Boolean
+      {
+         if(hp<=0 || camilleWild || !GameMap.currentMap) return false;
+         if(kind=="tour" || kind=="chains")
+         {
+            for each(var foe:Avatar in abilityAllEnemies()) if(foe.summitHero()) return true;
+            return false;
+         }
+         return (kind=="duel" || kind=="crown" || kind=="blades" || kind=="encore") && summitLine(1).length>0;
+      }
+
+      private function summitImmune(kind:String) : Boolean
+      {
+         return abilityState && int(abilityState.summitImmune)>rangedRound106() &&
+            (kind=="stun" || kind=="charm" || kind=="silence" || kind=="root");
+      }
+
+      private function summitPreAction() : void
+      {
+         var a:Array = summitAction(skillB,"solo");
+         var turn:int = rangedRound106();
+         if(!a || camilleWild || hp<=0 || turn<int(abilityState.summitReady) ||
+            !(buffs.stun || buffs.charm || buffs.silence || buffs.root || abilityState.root) || !summitSolo()) return;
+         for each(var k:String in ["stun","charm","silence","root"]) removeBuff(k);
+         delete abilityState.root;
+         abilityState.summitImmune = Math.max(int(abilityState.summitImmune),turn+int(a[5]));
+         abilityState.summitReady = turn+int(a[4]);
+         heroFx106("z:cleanse",this);
+      }
+
+      private function summitAlarm(victim:Avatar, before:int, a:Array) : void
+      {
+         if(!victim.summitHero() || victim.line!=line || victim.hp<=0 ||
+            before<=victim.hpMax*Number(a[6]) || victim.hp>victim.hpMax*Number(a[6]) ||
+            rangedRound106()<int(abilityState.summitAlarm) || !summitSolo()) return;
+         var groups:Object = {};
+         for each(var foe:Avatar in abilityAllEnemies()) if(foe.summitHero())
+         {
+            if(!groups[foe.line]) groups[foe.line]=[];
+            groups[foe.line].push(foe);
+         }
+         if(!groups[line] || groups[line].length!=1) return;
+         var chosen:int=-1;
+         for(var key:String in groups)
+         {
+            var lane:int=int(key);
+            if(lane==line || groups[lane].length<2) continue;
+            if(chosen<0 || groups[lane].length>groups[chosen].length ||
+               groups[lane].length==groups[chosen].length &&
+               (Math.abs(lane-line)<Math.abs(chosen-line) ||
+                Math.abs(lane-line)==Math.abs(chosen-line) && lane<chosen)) chosen=lane;
+         }
+         if(chosen<0) return;
+         var helper:Avatar=abilityCandidates(otherTeam,chosen,pos,3001,1,true,"front")[0] as Avatar;
+         if(!helper) return;
+         helper.reline(line,helper.pos,0,0,0,true);
+         if(helper.line!=line) return;
+         abilityState.summitAlarm=rangedRound106()+int(a[7]);
+         addPurifyCharges(int(skinBondNumber104("summit_purify")));
+         heroFx106("z:alarm",helper);
+      }
+
+      private function summitCounter(source:Avatar, context:Object) : Array
+      {
+         if(!source || !context || context.owner!==source || (context.kind!="active" && context.kind!="basic") ||
+            source.team==team || source.line!=line || !source.summitHero() || camilleWild || hp<=0 ||
+            int(abilityState.summitGuard)<=rangedRound106()) return null;
+         var a:Array=summitAction(skillB,"relief");
+         if(!a) return null;
+         if(!abilityState.summitSeen) abilityState.summitSeen={};
+         var seen:Object=abilityState.summitSeen;
+         if(seen[source.abilityIndex]===rangedRound106()) return null;
+         seen[source.abilityIndex]=rangedRound106();
+         return a;
+      }
+
+      private function summitAfter(source:Avatar, before:int, taken:Number, counter:Array) : void
+      {
+         if(!source || source.team==team || source.hp<=0) return;
+         var lost:int=Math.max(0,before-Math.max(0,hp));
+         var outer:Object=currentAbilityAttack();
+         if(lost && !source.camilleWild)
+         {
+            var p:Array=source.summitAction(source.skillB,"relief");
+            if(p)
+            {
+               var bonus:Number=outer && outer.owner===source && outer.summitDrain ? Number(outer.summitDrain) : 0;
+               source.rangedHeal106(source,lost*(Number(p[4])+bonus),true);
+            }
+            p=source.summitAction(source.skillB,"solo");
+            if(p) source.summitAlarm(this,before,p);
+         }
+         if(!counter || hp<=0 || taken<=0 || source.hp<=0) return;
+         var wave:Object=abilityState.summitEncore;
+         if(wave) wave.counts[source.abilityIndex]=int(wave.counts[source.abilityIndex])+1;
+         var ctx:Object=beginAbilityAttack(this,"response");
+         try
+         {
+            heroFx106("z:counter",source);
+            abilityHit(source,Number(counter[7]),1,"FX_SUMMIT");
+         }
+         finally { endAbilityAttack(ctx); }
+      }
+
+      private function summitRelief() : void
+      {
+         var a:Array=summitAction(skill0,"blades");
+         if(!a || abilityState.summitRelief===rangedRound106()) return;
+         abilityState.summitRelief=rangedRound106();
+         removeAllDebuff();
+         clearManualSkillDots(false);
+         for(var key:String in abilityState)
+         {
+            var v:* = abilityState[key];
+            if(v && typeof v=="object" && v.hasOwnProperty("debuff") && v.debuff) delete abilityState[key];
+         }
+         var ctx:Object=beginAbilityAttack(this,"active");
+         ctx.summitDrain=skinBondNumber104("summit_drain");
+         try
+         {
+            heroFx106("z:relief",this);
+            summitBlades(a);
+         }
+         finally { endAbilityAttack(ctx); }
+      }
+
+      private function summitDeparture(old:int, oldPos:int, forced:Boolean, died:Boolean=false) : void
+      {
+         if(!summitHero() || !GameMap.currentMap) return;
+         if(died)
+         {
+            if(abilityState.summitLinks) for each(var link:Object in abilityState.summitLinks) link.target.heroFxStop106("z:shackle");
+            if(abilityState.summitGuard) heroFxStop106("z:orbit");
+            if(abilityState.summitImages) for(var lane:String in abilityState.summitImages) heroFxStop106("z:shade"+lane);
+            delete abilityState.summitImages;
+            delete abilityState.summitLinks;
+            delete abilityState.summitEncore;
+            delete abilityState.summitImmune;
+            delete abilityState.summitGuard;
+         }
+         else summitDismiss(line);
+         var friends:Array=[];
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team)) friends.push(ally);
+         for each(var owner:Avatar in friends)
+         {
+            if(!owner || owner.hp<=0 || owner.camilleWild || !owner.summitHero()) continue;
+            if(owner!==this && owner.line==old && owner.summitAction(owner.skillB,"relief"))
+               owner.summitRelief();
+            if(forced || died || hp<=0 || !owner.summitAction(owner.skillB,"mirrors")) continue;
+            var extra:int=owner!==this && ["A_1810_6","A_1806_6","A_1805_6","A_1812_6","A_1813_6","A_1814_6"].indexOf(String(avatarData.id))>=0 ?
+               int(owner.skinBondNumber104("summit_image")) : 0;
+            var copy:Object=owner.summitImage(owner.line==old ? line : old,owner.line==old ? pos : oldPos,extra);
+            if(copy && owner!==this) owner.summitFinale(copy);
+         }
+      }
+
+      private function summitDismiss(lane:int) : void
+      {
+         if(!abilityState.summitImages || !abilityState.summitImages[lane]) return;
+         delete abilityState.summitImages[lane];
+         heroFxStop106("z:shade"+lane);
+      }
+
+      private function summitImage(lane:int, place:int, extra:int=0) : Object
+      {
+         var a:Array=summitAction(skillB,"mirrors");
+         if(!a || lane==line || hp<=0) return null;
+         if(!abilityState.summitImages) abilityState.summitImages={};
+         var images:Object=abilityState.summitImages;
+         var expires:int=rangedRound106()+int(a[4])+extra;
+         var copy:Object=images[lane];
+         if(copy && int(copy.expires)>rangedRound106())
+         {
+            copy.expires=Math.max(int(copy.expires),expires);
+            return copy;
+         }
+         place=GameMap.currentMap.getFinalPos(team,lane,place);
+         var panel:Object=getSummonPanelSnapshot();
+         panel.ap=getDamage();
+         panel.base=ap;
+         copy={line:lane,pos:place,panel:panel,expires:expires,last:-1};
+         images[lane]=copy;
+         heroFx106("z:mirror",this,{lane:lane,pos:place});
+         heroFx106("z:shade"+lane,this,{lane:lane,pos:place,soundHandled:true});
+         return copy;
+      }
+
+      private function summitWeak(lane:int, remote:Boolean=false) : Avatar
+      {
+         var best:Avatar=null;
+         for each(var foe:Avatar in abilityAllEnemies())
+         {
+            if(!foe.summitHero() || (foe.line!=lane)!=remote) continue;
+            if(!best || foe.hp/foe.hpMax<best.hp/best.hpMax ||
+               foe.hp/foe.hpMax==best.hp/best.hpMax && foe.abilityIndex<best.abilityIndex) best=foe;
+         }
+         return best;
+      }
+
+      private function summitMagic(target:Avatar, ratio:Number, copy:Object, fx:String, audible:Boolean=true) : Boolean
+      {
+         if(!target || target.hp<=0 || hp<=0) return false;
+         var opt:Object={hitLane:target.line,hitPos:target.pos,hitOffset:target.offset,soundHandled:!audible};
+         if(copy)
+         {
+            opt.fixedLaunch=true;
+            opt.launchLane=copy.line;
+            opt.launchPos=copy.pos;
+            opt.launchOffset=0;
+         }
+         heroFx106("z:"+fx,target,opt);
+         if(!copy) return abilityHit(target,ratio,2,"FX_SUMMIT");
+         var ctx:Object=beginAbilityAttack(this,"mirror");
+         ctx.summitPanel=copy.panel;
+         try
+         {
+            return ftHit106(target,ratio,2,"FX_SUMMIT",0,ratio*heroSkillOutputRate104()*copy.panel.ap,copy.panel.base);
+         }
+         finally { endAbilityAttack(ctx); }
+         return false;
+      }
+
+      private function summitFinale(copy:Object) : void
+      {
+         if(!copy || copy.last===rangedRound106() || hp<=0) return;
+         copy.last=rangedRound106();
+         var target:Avatar=summitWeak(copy.line);
+         var row:Object=GlobalData.$mConfig_skill["S_98618142_6"];
+         var passive:Array=summitAction(skillB,"mirrors");
+         if(target && row)
+         {
+            var rate:Number=passive && passive.length>5 ? Number(passive[5]) : Number(row.skill[0][4]);
+            summitMagic(target,rate*(2-target.hp/target.hpMax),copy,"finale");
+         }
+      }
+
+      private function summitOrigins() : Array
+      {
+         var result:Array=[];
+         if(!abilityState.summitImages) return result;
+         for each(var copy:Object in abilityState.summitImages)
+            if(copy && copy.expires>rangedRound106()) result.push(copy);
+         result.sortOn("line",Array.NUMERIC);
+         return result;
+      }
+
+      private function summitChainTarget(origin:Object, used:Array) : Avatar
+      {
+         var best:Avatar=null;
+         var score:Number=Number.MAX_VALUE;
+         for each(var foe:Avatar in abilityAllEnemies())
+         {
+            if(!foe.summitHero()) continue;
+            var d:Number=(used.indexOf(foe)>=0 ? 1000000 : 0)+Math.abs(origin.line-foe.line)*10000+Math.abs(origin.pos-foe.pos);
+            if(!best || d<score || d==score && foe.abilityIndex<best.abilityIndex) { best=foe; score=d; }
+         }
+         return best;
+      }
+
+      private function summitChains(a:Array) : Boolean
+      {
+         var origins:Array=summitOrigins();
+         origins.unshift(null);
+         var used:Array=[];
+         if(!abilityState.summitLinks) abilityState.summitLinks=[];
+         var links:Array=abilityState.summitLinks;
+         for each(var old:Object in links) used.push(old.target);
+         var planned:Array=[];
+         for each(var copy:Object in origins)
+         {
+            var enemy:Avatar=summitChainTarget(copy || this,used);
+            if(!enemy) break;
+            used.push(enemy);
+            planned.push({copy:copy,target:enemy,ratio:a[5],stun:a[6],due:rangedRound106()+1});
+         }
+         var batch:Object=beginParallelVisualBatch();
+         try
+         {
+            var audible:Boolean=true;
+            for each(var link:Object in planned)
+            {
+               setParallelVisualWave(batch,0);
+               if(summitMagic(link.target,a[4],link.copy,"chain",audible) && link.target.hp>0)
+               {
+                  links.push(link);
+                  link.target.heroFx106("z:shackle",link.target,{soundHandled:true});
+               }
+               audible=false;
+            }
+         }
+         finally { endParallelVisualBatch(batch); }
+         return planned.length>0;
+      }
+
+      public function summitRoundStart() : void
+      {
+         if(hp<=0 || !abilityState) return;
+         var turn:int=rangedRound106();
+         if(abilityState.summitGuard && int(abilityState.summitGuard)<=turn)
+         {
+            heroFxStop106("z:orbit");
+            delete abilityState.summitGuard;
+         }
+         var ctx:Object;
+         var batch:Object;
+         var wave:Object=abilityState.summitEncore;
+         if(wave && turn>=wave.due)
+         {
+            delete abilityState.summitEncore;
+            ctx=beginAbilityAttack(this,"active");
+            ctx.manualDamageMultiplier=wave.factor;
+            try { summitWave(summitLine(),wave.ratio,"repeat",wave); }
+            finally { endAbilityAttack(ctx); }
+         }
+         var links:Array=abilityState.summitLinks as Array;
+         if(links && links.length)
+         {
+            var remaining:Array=[];
+            abilityState.summitLinks=remaining;
+            batch=beginParallelVisualBatch();
+            try
+            {
+               var audible:Boolean=true;
+               for each(var link:Object in links)
+               {
+                  if(link.due>turn) {remaining.push(link);continue;}
+                  setParallelVisualWave(batch,0);
+                  link.target.heroFxStop106("z:shackle");
+                  if(link.target.hp<=0 || hp<=0) continue;
+                  ctx=beginAbilityAttack(this,"active");
+                  try
+                  {
+                     if(summitMagic(link.target,link.ratio,link.copy,"snap",audible) && link.target.hp>0)
+                        abilityControl(link.target,"stun",link.stun);
+                     audible=false;
+                  }
+                  finally {endAbilityAttack(ctx);}
+               }
+            }
+            finally {endParallelVisualBatch(batch);}
+         }
+         if(abilityState.summitImages)
+         {
+            for(var lane:String in abilityState.summitImages)
+               if(int(lane)==line || abilityState.summitImages[lane].expires<=turn) summitDismiss(int(lane));
+            for each(var copy:Object in summitOrigins()) summitFinale(copy);
+         }
+      }
+
+      private function summitWave(targets:Array, ratio:Number, fx:String, wave:Object=null) : void
+      {
+         var batch:Object=beginParallelVisualBatch();
+         var first:Boolean=true;
+         try
+         {
+            for each(var target:Avatar in targets)
+            {
+               if(hp<=0 || target.hp<=0) continue;
+               setParallelVisualWave(batch,0);
+               var extra:Number=wave ? int(wave.counts[target.abilityIndex])*Number(wave.bonus) : 0;
+               heroFx106("z:"+fx,target,{soundHandled:!first});
+               first=false;
+               abilityHit(target,ratio+extra,1,"FX_SUMMIT");
+            }
+         }
+         finally {endParallelVisualBatch(batch);}
+      }
+
+      private function summitGuard(rounds:int) : void
+      {
+         if(hp<=0) return;
+         abilityState.summitGuard=rangedRound106()+rounds;
+         heroFx106("z:orbit",this,{soundHandled:true});
+      }
+
+      private function summitBlades(a:Array) : void
+      {
+         summitWave(summitLine(3),a[4],"blades");
+         var target:Avatar=summitLine(1)[0] as Avatar;
+         if(target && hp>0)
+         {
+            heroFx106("z:return",target);
+            abilityHit(target,a[4],1,"FX_SUMMIT");
+         }
+         summitGuard(a[5]);
+      }
+
+      private function summitCast(kind:String, skill:SkillSet) : Boolean
+      {
+         var a:Array=summitAction(skill,kind);
+         if(!a || !summitCan(kind)) return false;
+         var target:Avatar;
+         if(kind=="duel")
+         {
+            summitWave(summitLine(a.length>9 ? int(a[9]) : 2),a[4],"duel");
+            if(hp<=0) return true;
+            addBuff("shield",a[8],Tools.toInt(hpMax*a[5]),0,-1,this);
+            target=summitLine(1)[0] as Avatar;
+            if(target)
+            {
+               heroFx106("z:pierce",target);
+               if(abilityHit(target,a[6],summitSolo() ? 3 : 1,"FX_SUMMIT")) rangedHeal106(this,hpMax*a[7]);
+            }
+         }
+         else if(kind=="crown")
+         {
+            addBuff("strong",a[5],a[4],0,-1,this);
+            abilityState.summitImmune=rangedRound106()+int(a[5]);
+            var batch:Object=beginParallelVisualBatch();
+            try
+            {
+               for(var i:int=0;i<int(a[6]) && hp>0;i++)
+               {
+                  target=summitLine(1)[0] as Avatar;
+                  if(!target) break;
+                  setParallelVisualWave(batch,i,.135);
+                  heroFx106("z:crown",target,{p:{step:i},soundHandled:i>0});
+                  if(abilityHit(target,a[7],1,"FX_SUMMIT") && i==int(a[6])-1 && target.hp>0)
+                     target.injured(Tools.toInt((target.hpMax-target.hp)*a[8]),1,null,3,this,false,this);
+               }
+            }
+            finally {endParallelVisualBatch(batch);}
+         }
+         else if(kind=="blades") summitBlades(a);
+         else if(kind=="encore")
+         {
+            addBuff("taunt",a[4]);
+            summitGuard(a[5]);
+            var attack:Object=currentAbilityAttack();
+            abilityState.summitEncore={due:rangedRound106()+int(a[5]),counts:{},ratio:a[6],bonus:a[7],
+               factor:attack ? attack.manualDamageMultiplier : 1};
+            summitWave(summitLine(),a[6],"encore");
+         }
+         else if(kind=="tour")
+         {
+            target=summitWeak(line,true);
+            var proxy:Object=null;
+            if(!target) target=summitWeak(line);
+            else if(summitSolo()) proxy=summitImage(target.line,pos);
+            else
+            {
+               reline(target.line,pos);
+               if(line!=target.line || ftCastInterrupted106()) return false;
+            }
+            if(!target) return false;
+            summitMagic(target,a[4],proxy,"tour");
+            for each(var image:Object in summitOrigins()) summitFinale(image);
+         }
+         else if(kind=="chains") return summitChains(a);
+         else return false;
+         return true;
+      }
+// Ink, silver, ice and the same narrow gold edge on all three kits.
+      private static function summitLife(k:String) : Number
+      {
+         if(k=="orbit" || k=="shackle" || k.indexOf("shade")==0) return -1;
+         if(k=="repeat" || k=="encore" || k=="mirror" || k=="alarm") return .62;
+         if(k=="chain" || k=="tour" || k=="snap" || k=="relief") return .48;
+         return .31;
+      }
+
+      private static function summitPaint(id:String) : flash.display.BitmapData
+      {
+         if(id=="glow") return heroFxPaintE106("glow");
+         var shp:flash.display.Shape=new flash.display.Shape();
+         var g:flash.display.Graphics=shp.graphics;
+         if(id=="blade")
+         {
+            g.lineStyle(1.9,0x121935);
+            g.beginFill(0x506397);
+            g.moveTo(4,64);g.lineTo(32,59);g.lineTo(19,48);g.lineTo(46,55);g.lineTo(124,64);
+            g.lineTo(46,73);g.lineTo(19,80);g.lineTo(32,69);g.lineTo(4,64);g.endFill();
+            g.lineStyle();g.beginFill(0xE1FFFF);
+            g.moveTo(28,53);g.lineTo(47,57);g.lineTo(121,64);g.lineTo(39,64);g.endFill();
+            g.beginFill(0x86E5FF);g.moveTo(41,65);g.lineTo(116,65);g.lineTo(47,70);g.endFill();
+            g.lineStyle(1.7,0xFFE19C);g.beginFill(0x15559E);
+            g.moveTo(17,64);g.lineTo(37,59);g.lineTo(49,64);g.lineTo(37,69);g.lineTo(17,64);g.endFill();
+            g.lineStyle(1.9,0x80FFFF);g.moveTo(30,64);g.lineTo(40,64);
+         }
+         else if(id=="stroke")
+         {
+            g.beginFill(0x0D1B3E);g.moveTo(3,95);g.curveTo(26,28,124,36);
+            g.curveTo(70,37,42,60);g.lineTo(58,55);g.curveTo(25,69,3,95);g.endFill();
+            g.beginFill(0x5CDAFF);g.moveTo(7,96);g.curveTo(45,37,124,36);
+            g.curveTo(61,43,26,86);g.lineTo(34,72);g.endFill();
+            g.lineStyle(2,0xF9FFFF);g.moveTo(23,80);g.curveTo(60,43,115,38);
+            g.lineStyle(1.3,0xFFDF98);g.moveTo(31,48);g.curveTo(62,31,106,33);
+         }
+         else if(id=="link")
+         {
+            g.lineStyle(14,0x182249);g.drawRoundRect(9,39,110,50,39);
+            g.lineStyle(9,0x9688F3);g.drawRoundRect(9,39,110,50,39);
+            g.lineStyle(3.5,0xEAFFFF);g.drawRoundRect(8,36,110,50,38);
+            g.lineStyle(4,0xFFE8AA);g.moveTo(36,88);g.lineTo(75,88);
+         }
+         else if(id=="echo")
+         {
+            g.lineStyle(1.8,0xAFFBFF);g.beginFill(0x253067);
+            g.moveTo(10,112);g.curveTo(38,95,45,57);g.lineTo(35,62);g.lineTo(46,42);
+            g.lineTo(39,12);g.lineTo(54,26);g.lineTo(64,5);g.lineTo(74,26);g.lineTo(89,12);
+            g.lineTo(82,42);g.lineTo(93,62);g.lineTo(83,57);g.curveTo(90,95,118,112);
+            g.lineTo(84,100);g.lineTo(64,123);g.lineTo(44,100);g.endFill();
+            g.lineStyle();g.beginFill(0xA4D6FF);g.moveTo(45,42);g.lineTo(64,30);g.lineTo(81,52);
+            g.lineTo(73,49);g.lineTo(64,64);g.lineTo(53,55);g.lineTo(51,61);g.endFill();
+            g.beginFill(0x141936);g.moveTo(51,48);g.lineTo(63,51);g.lineTo(57,53);g.endFill();
+            g.moveTo(76,48);g.lineTo(65,51);g.lineTo(71,53);g.endFill();
+            g.lineStyle(2.3,0x84F0FF);g.moveTo(35,70);g.lineTo(64,78);g.lineTo(93,70);
+            g.lineStyle(1.5,0xFFDC83);g.moveTo(64,79);g.lineTo(64,110);
+         }
+         else if(id=="crest")
+         {
+            g.lineStyle(2,0xFFF7D4);g.beginFill(0xDFA354);
+            g.moveTo(8,39);g.lineTo(39,55);g.lineTo(64,18);g.lineTo(89,55);g.lineTo(120,39);
+            g.lineTo(100,90);g.lineTo(28,90);g.lineTo(8,39);g.endFill();
+            g.beginFill(0x16275E);g.moveTo(64,41);g.lineTo(79,64);g.lineTo(64,84);g.lineTo(49,64);g.endFill();
+            g.lineStyle(5,0xFFE699);g.moveTo(30,99);g.lineTo(98,99);
+         }
+         else if(id=="ring")
+         {
+            g.lineStyle(2,0xFFFFFF);g.drawCircle(64,64,55);
+            g.lineStyle(1.5,0xFFFFFF,.7);g.drawCircle(64,64,49);
+            g.lineStyle(3,0xFFFFFF);g.moveTo(60,8);g.lineTo(64,21);g.lineTo(68,8);
+            g.moveTo(60,120);g.lineTo(64,107);g.lineTo(68,120);
+         }
+         else
+         {
+            g.beginFill(0xFFFFFF);g.moveTo(64,2);g.curveTo(69,59,118,64);g.curveTo(69,69,64,126);
+            g.curveTo(59,69,10,64);g.curveTo(59,59,64,2);g.endFill();
+         }
+         var bmp:flash.display.BitmapData=new flash.display.BitmapData(128,128,true,0);
+         bmp.draw(shp);
+         return bmp;
+      }
+
+      private static function summitSprites(k:String,t:Number,sx:Number,sy:Number,tx:Number,ty:Number,out:Array,p:Object) : void
+      {
+         var ice:uint=0x5DF3FF;
+         var gold:uint=0xFFDA80;
+         var lilac:uint=0xB294FF;
+         var i:int;
+         var a:Number;
+         var x:Number;
+         var y:Number;
+         var life:Number=summitLife(k);
+         if(life<0)
+         {
+            if(k=="orbit")
+            {
+               for(i=0;i<6;i++)
+               {
+                  a=t*2.6+i*Math.PI/3;
+                  x=tx+Math.cos(a)*50;
+                  y=ty+Math.sin(a)*15-9;
+                  hfxPut106(out,"blade",x,y,.25,.34,a+1.1,.42+.15*Math.sin(a),0xFFFFFF,false);
+               }
+               hfxPut106(out,"ring",tx,ty-9,.93,.93,t,.32,ice,true,.32);
+            }
+            else if(k=="shackle")
+            {
+               for(i=0;i<8;i++)
+               {
+                  a=t*1.7+i*.785398;
+                  hfxPut106(out,"link",tx+Math.cos(a)*33,ty+Math.sin(a)*9,.23,.19,-.32*Math.cos(a),.53,0xFFFFFF,false);
+               }
+            }
+            else
+            {
+               y=ty-22+Math.sin(t*3)*4;
+               hfxPut106(out,"ring",tx,ty,.62,.62,t,.45,lilac,true,.30);
+               hfxPut106(out,"glow",tx,y,.54,.9,0,.33,lilac);
+               hfxPut106(out,"echo",tx,y,.49,.55,.03*Math.cos(t*3),.57,0xFFFFFF,false);
+               hfxPut106(out,"star",tx,y+5,.12,.19,t,.57,ice);
+            }
+            return;
+         }
+         var q:Number=hfxClamp106(t/life);
+         var f:Number=hfxOut106(q);
+         var fade:Number=Math.min(1,(1-q)*3.1);
+         var heading:Number=Math.atan2(ty-sy,tx-sx);
+         var center:Number;
+         var accent:uint=ice;
+         var spread:Number=1;
+         if(k=="duel" || k=="pierce" || k=="crown")
+         {
+            var step:int=p ? int(p.step) : 0;
+            a=heading+(k=="pierce" ? 0 : (step%2==0 ? -.78 : .78)+.24*step);
+            x=tx+Math.cos(a)*(f-.68)*120;
+            y=ty+Math.sin(a)*(f-.68)*120;
+            hfxPut106(out,"glow",tx,ty,1.66,.16,a,.82*fade,ice);
+            hfxPut106(out,"blade",x,y,1.08,.65,a,fade,0xFFFFFF,false);
+            hfxPut106(out,"stroke",tx,ty,1.4,.95,a+.32,fade,0xFFFFFF,false);
+            if(k=="crown" && step==3)
+            {
+               hfxPut106(out,"crest",tx,ty-27-f*30,.45,.45,0,fade,0xFFFFFF,false);
+               hfxPut106(out,"ring",tx,ty,1.2*f,1.2*f,t,fade,gold);
+            }
+            accent=k=="duel" ? ice : gold;
+         }
+         else if(k=="blades" || k=="encore" || k=="repeat")
+         {
+            var n:int=k=="blades" ? 3 : 6;
+            for(i=0;i<n;i++)
+            {
+               a=i*2*Math.PI/n+(k=="repeat" ? -.8 : .8)*f;
+               center=14+97*(1-f);
+               x=tx+Math.cos(a)*center;
+               y=ty+Math.sin(a)*center*.76;
+               hfxPut106(out,"glow",x,y,.75,.21,a,.54*fade,k=="repeat" ? gold : ice);
+               hfxPut106(out,"blade",x,y,.62,.65,a+Math.PI,fade,0xFFFFFF,false);
+            }
+            if(k!="blades") hfxPut106(out,"crest",tx,ty-57+17*f,.32,.32,0,fade,0xFFFFFF,false);
+            hfxPut106(out,"ring",tx,ty,.22+1.15*f,.22+1.15*f,-t*4,.88*fade,k=="repeat" ? gold : ice,true,.42);
+            spread=1.6;
+         }
+         else if(k=="chain" || k=="snap")
+         {
+            var length:Number=Math.sqrt((tx-sx)*(tx-sx)+(ty-sy)*(ty-sy));
+            var count:int=Math.max(3,Math.min(29,int(length/18)));
+            var pull:Boolean=k=="snap";
+            for(i=0;i<count;i++)
+            {
+               var u:Number=(i+.5)/count;
+               if(u>Math.min(1,f*1.6) && !pull) break;
+               var bend:Number=18*Math.sin(Math.PI*u)*(1-f);
+               x=sx+(tx-sx)*u-Math.sin(heading)*bend;
+               y=sy+(ty-sy)*u+Math.cos(heading)*bend;
+               if(pull){x+=(tx-x)*f;y+=(ty-y)*f;}
+               hfxPut106(out,"link",x,y,Math.min(.38,length/count/98),i%2 ? .10 : .22,heading,fade,0xFFFFFF,false);
+            }
+            hfxPut106(out,"ring",tx,ty,pull ? 1.04-.9*f : .86*f,pull ? 1.04-.9*f : .86*f,t*4,fade,lilac);
+            if(pull) hfxPut106(out,"star",tx,ty,.36,.96,.19,fade,gold);
+            accent=lilac;
+         }
+         else if(k=="tour" || k=="finale" || k=="counter" || k=="return")
+         {
+            var magic:Boolean=k=="tour" || k=="finale";
+            accent=magic ? lilac : ice;
+            for(i=0;i<8;i++)
+            {
+               var v:Number=hfxOut106(Math.max(0,q*1.45-i*.048));
+               x=sx+(tx-sx)*v;
+               y=sy+(ty-sy)*v-(k=="return" ? -22 : 33)*Math.sin(v*Math.PI);
+               hfxPut106(out,"glow",x,y,.52,.29,heading,fade*(1-i/9)*.78,accent);
+               if(i==0) hfxPut106(out,magic ? "star" : "blade",x,y,.51,.44,heading,fade,0xFFFFFF,magic);
+            }
+         }
+         else
+         {
+            accent=k=="mirror" ? lilac : gold;
+            if(k=="alarm") hfxPut106(out,"crest",tx,ty-48-f*15,.41,.41,0,fade,0xFFFFFF,false);
+            for(i=0;i<3;i++)
+               hfxPut106(out,"stroke",tx,ty-.15*f,1.2*f,1.2*f,t*3+i*2.0944,.9*fade,0xFFFFFF,false);
+            hfxPut106(out,"ring",tx,ty,1.36*f,1.36*f,-t*5,fade,accent,true,.46);
+            spread=1.24;
+         }
+         hfxPut106(out,"glow",tx,ty,.8,.68,0,.72*fade,accent);
+         for(i=0;i<10;i++)
+         {
+            a=i*2.39996;
+            center=spread*(15+f*(23+(i*13)%38));
+            hfxPut106(out,"star",tx+Math.cos(a)*center,ty+Math.sin(a)*center*.72-16*q,
+               .082,.10+.14*(1-q),a+.6*q,fade*(1-q*.57),i%3 ? accent : gold);
+         }
+      }
       // END HERO CODE FX 106
 
       // The native Champion Camille kit uses the authored unit definitions.
@@ -25814,6 +26515,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("empyrean_")==0) return empyreanCan(kind);
          if(kind.indexOf("corporate_mundo_")==0) return mundoCanCast(kind);
          if(kind.indexOf("rune_wars_volibear_")==0) return voliCanCast(kind);
+         if(kind.indexOf("summit_")==0) return summitCan(kind.substr(7));
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaCanCast106(kind.substr(15));
          if(kind.indexOf("champion_rakan_")==0) return rakanCastTarget(kind.substr(15))!=null;
          if(hp <= 0 || !GameMap.currentMap) return false;
@@ -27979,6 +28681,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("empyrean_")==0) return empyreanCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("corporate_mundo_")==0) return mundoCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("rune_wars_volibear_")==0) return voliCast(kind,sourceSkill as SkillSet);
+         if(kind.indexOf("summit_")==0) return summitCast(kind.substr(7),sourceSkill as SkillSet);
          if(kind.indexOf("champion_kaisa_")==0) return champKaisaExecute106(kind.substr(15),sourceSkill as SkillSet);
          if(kind.indexOf("champion_rakan_")==0) return rakanExecute(kind.substr(15),sourceSkill as SkillSet);
          if(kind.indexOf("skin_rework_")==0) return skinReworkCast(kind,sourceSkill as SkillSet);
@@ -30867,6 +31570,7 @@ package com.meng52.game.module.avatar
             }
          }
          var isShield:Boolean=param1=="shield" || param1==RAKAN_SHIELD;
+         if(summitImmune(param1)) return;
          if(abilityState.ftaUndying && param1=="stun") return;
          if(mundoInterceptControl(param1)) return;
          if(voliInterceptControl(param1)) return;
@@ -32391,6 +33095,8 @@ package com.meng52.game.module.avatar
 
       public function getHit() : int
       {
+         var summitContext:Object=hpMax && abilityState && abilityState.summitImages ? currentAbilityAttack() : null;
+         if(summitContext && summitContext.owner===this && summitContext.summitPanel) return int(summitContext.summitPanel.hit);
          var _loc2_:* = null;
          var _loc4_:int = 0;
          var _loc1_:Buff = null;
@@ -32487,6 +33193,8 @@ package com.meng52.game.module.avatar
 
       public function getCrit() : int
       {
+         var summitContext:Object=hpMax && abilityState && abilityState.summitImages ? currentAbilityAttack() : null;
+         if(summitContext && summitContext.owner===this && summitContext.summitPanel) return int(summitContext.summitPanel.crit);
          var _loc3_:* = null;
          var _loc4_:int = 0;
          var _loc1_:Buff = null;
@@ -32535,7 +33243,7 @@ package com.meng52.game.module.avatar
          return laughingBatmanSecondary(_loc2_ + yasuoCritBonus104 + (initializingFightAttributes ? 0 : teamTalentFlat("team_crit") + ftaCrit106()+djAura106(1)+200*int(abilityState.sennaSouls)+int(abilityState.lucianSennaCrit107)));
       }
 
-      public function getTough() : int
+      public function getTough(includeCombat:Boolean = true) : int
       {
          var _loc3_:* = null;
          var _loc4_:int = 0;
@@ -32575,6 +33283,9 @@ package com.meng52.game.module.avatar
                _loc2_ += _loc1_.value;
             }
          }
+         // A combat passive does not change saved roster power after initFightAttr.
+         if(hpMax && skillB && !initializingFightAttributes && passiveEffect106()=="summit_relief" && includeCombat && !camilleWild)
+            _loc2_+=int(skillB.skills[0][5]);
          return laughingBatmanSecondary(_loc2_ + (initializingFightAttributes ? 0 : teamTalentFlat("team_tough")+djAura106(2)));
       }
 
@@ -32937,7 +33648,7 @@ package com.meng52.game.module.avatar
          {
             param2 = lv;
          }
-         var _loc5_:Number = Math.pow(Math.max(0,getHpMax(param2,-1,param3) * Number(_loc6_[1]) + getDamage(param2,-1,param3) * Number(_loc6_[2]) + getDePh(param2,-1,param3) * Number(_loc6_[3]) + getDeMa(param2,-1,param3) * Number(_loc6_[4])),2) * (1 + _loc10_ + _loc9_ + _loc4_ + _loc8_ + abyssRelicPowerRate104()) * (POWER_SPEED_RANGE + getSpeed(param3) + getRange(param3)) * (1 + Math.pow(Math.max(0,getHit() + getFlee() + getCrit() + getTough()),1 / _loc6_[10]) * _loc6_[9]) * POWER_RATE;
+         var _loc5_:Number = Math.pow(Math.max(0,getHpMax(param2,-1,param3) * Number(_loc6_[1]) + getDamage(param2,-1,param3) * Number(_loc6_[2]) + getDePh(param2,-1,param3) * Number(_loc6_[3]) + getDeMa(param2,-1,param3) * Number(_loc6_[4])),2) * (1 + _loc10_ + _loc9_ + _loc4_ + _loc8_ + abyssRelicPowerRate104()) * (POWER_SPEED_RANGE + getSpeed(param3) + getRange(param3)) * (1 + Math.pow(Math.max(0,getHit() + getFlee() + getCrit() + getTough(false)),1 / _loc6_[10]) * _loc6_[9]) * POWER_RATE;
          _loc5_ = Number(Math.floor(Number(_loc5_.toFixed(5))).toString(10)) + _loc5_ * _loc7_;
          return Number(Math.floor(Number(_loc5_.toFixed(5))).toString(10));
       }
@@ -33220,7 +33931,7 @@ package com.meng52.game.module.avatar
          var baobaoGlobal:Boolean = isLeader && baobaoAction(skill1,"baobao_gift")!=null;
          var rakanGlobal:Boolean=isLeader && rakanAction(skill1,"quickness")!=null;
          var skinGlobal:Boolean = isLeader && (skinReworkKind() == 1211 || skinReworkKind() == 1216 || skinReworkKind() == 1097);
-         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker") || laughingBatmanAction(skill0,"grenade") || rakanGlobal || baobaoGlobal || skinGlobal);
+         var camilleGlobal:Boolean=!camilleWild && Boolean(camilleAction(skill0,"rain") || camilleAction(skill0,"engage") || champKaisaAction(skill0,"seeker") || summitAction(skill0,"tour") || laughingBatmanAction(skill0,"grenade") || rakanGlobal || baobaoGlobal || skinGlobal);
          if(_currentMap.isEnd() || (_currentMap.winnerList[line] != 0 && !camilleGlobal && !abilityState.empyreanChains && !abilityState.empyreanChannel && !abilityState.nextRequiem &&
             !abilityState.nextStorm && (!skillB || skillB.getCastRange() <= GameMapConfig.LINE_POS)))
          {
@@ -33274,6 +33985,7 @@ package com.meng52.game.module.avatar
          laughingBatmanShield();
          if(skillB) baobaoGuard();
          emitModEvent("turn_start",this,this);
+         summitPreAction();
          ftaRenekPreControl106();
          if(!camilleWild) ftbPreControl106();
          var openingPassive:Array=skillB && skillB.skills ? sixStarPassive105() : null;
@@ -33971,6 +34683,7 @@ package com.meng52.game.module.avatar
             champKaisaRelined106(_loc6_,param1,false);
             if(fighterMove && !ftcBeforeMove106(param1,false,false,true)) ftInterruptMove106();
          }
+         if(_loc6_!=line) summitDeparture(_loc6_,rangedOldPos,forced);
          if(_loc6_!=line || rangedOldPos!=pos)
          {
             if(forced) rakanAid();
@@ -35115,6 +35828,9 @@ package com.meng52.game.module.avatar
          if(!relicDerived && !vowShare && !dotKind && (param4 == 1 || param4 == 2) && abilityState.empyreanMarks)
             param1 = empyreanAllyDamage(param7 || param5,param1);
          if(!relicDerived && param7 && !dotKind && param7.ftCastInterrupted106()) return 0;
+         var summitDirect:Boolean=!relicDerived && !derivedDamage104 && !dotKind && !vowShare && param4>=1 && param4<=3;
+         var summitResponse:Array=summitDirect && param1>0 && abilityState.summitGuard ? summitCounter(param7,poisonAttack) : null;
+         if(summitResponse) param1=Tools.toInt(param1*(1-Number(summitResponse[6])));
          if(!relicDerived && param7 && param7.team!=team && param4>=1 && param4!=4 && param4!=5 && buffs.curse &&
             currentAbilityAttack() && currentAbilityAttack().owner===param7 && currentAbilityAttack().baronCaptain)
             param1=int(Math.min(2147483647,Number(param1)*2));
@@ -35666,6 +36382,8 @@ package com.meng52.game.module.avatar
             }
          }
          if(param4 != 4) abilityRecordDamage(param7,param4,abilityHpBefore,abilityDamageTaken);
+         if(summitDirect && param7 && (summitResponse || param7.skillB))
+            summitAfter(param7,abilityHpBefore,abilityDamageTaken+statisticsShield104,summitResponse);
          if(!camilleWild && modActualDamage>0 && sixFollowupPassive105("tahm"))
             abilityState.sixTahmGrey105=Number(abilityState.sixTahmGrey105 || 0)+modActualDamage;
          var catContext:Object = currentAbilityAttack();

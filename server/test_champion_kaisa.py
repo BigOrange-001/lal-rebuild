@@ -188,8 +188,8 @@ class ChampionKaisaTests(unittest.TestCase):
                 self.assertIsNone(battle._buff(foe, 'stun'))
 
     def test_camille_cross_lane_synergy_conducts_stun_protects_both_lanes_and_honors_bond(self):
-        kaisa = self.unit(KAISA, 1, 2, .80, bonds=('champion_twins_106',))
-        camille = self.unit(CAMILLE, 1, 0, .80, leader=True, bonds=('champion_twins_106',))
+        kaisa = self.unit(KAISA, 1, 2, .80, bonds=('champion_summit_107',))
+        camille = self.unit(CAMILLE, 1, 0, .80, leader=True, bonds=('champion_summit_107',))
         rear_ally = self.unit('A_1001_5', 1, 0, .92)
         kaisa.update(hp=200000, hp_max=200000, ap=10000)
         camille.update(hp=60000, hp_max=100000, ap=8000)
@@ -218,7 +218,7 @@ class ChampionKaisaTests(unittest.TestCase):
         self.assertGreater(battle._purify_layers(camille), 0)
         self.assertGreater(battle._buff_value(camille, 'shield'), 0)
         self.assertGreater(camille['hp'], 60000)
-        # Rear ally in vacated lane 0 gets shield and 3-turn steel (extended by champion_twins_106 bond!).
+        # Rear ally in vacated lane 0 gets shield and 3-turn steel (extended by champion_summit_107 bond!).
         self.assertGreater(battle._buff_value(rear_ally, 'shield'), 0)
         self.assertEqual(battle._buff(rear_ally, 'steel').round, 3)
         # Carry was already stunned by Camille (2 turns), so beacon detonation conducts 1-turn stun to support!
@@ -238,7 +238,7 @@ class ChampionKaisaTests(unittest.TestCase):
         self.assertEqual(kaisa['_champ_kaisa']['escort_count'], 3)
         self.assertEqual(battle._buff_value(mover, 'shield'), 0)
 
-    def test_champion_twins_bond_gives_camille_more_health_for_her_shield(self):
+    def test_champion_pair_no_longer_activates_stats_without_rest_of_team(self):
         ids = [f'{KAISA}|1', f'{CAMILLE}|2']
         profile = {
             'avatars': {
@@ -251,7 +251,7 @@ class ChampionKaisaTests(unittest.TestCase):
             'as_equips': [[] for _ in range(6)],
         }
         active = profile_bonds(self.cfg, profile, ids[0])
-        self.assertEqual([b['id'] for b in active], ['champion_twins_106'])
+        self.assertEqual(active, [])
 
         solo_profile = dict(profile, team=[[ids[1]] + [None] * 5])
         roster = GameplayRosterEquipment(None, self.doc)
@@ -262,7 +262,7 @@ class ChampionKaisaTests(unittest.TestCase):
         with patch('battle_forms.apply_panel'):
             base = roster.battle_attributes(solo_profile, ids[1])['hp_max']
         self.assertEqual(solo_camille['hp_max'], int(base * 1.1))
-        self.assertEqual(bonded_camille['hp_max'], int(int(round(base * 1.28, 5)) * 1.1))
+        self.assertEqual(bonded_camille['hp_max'], solo_camille['hp_max'])
 
     def test_apex_solo_lane_guard_gather_no_crit_hp_and_guard_damage_share(self):
         kaisa = self.unit(KAISA, 1, 0, .80, leader=True)

@@ -37,7 +37,7 @@ def candidates(cfg, profile, lineup=None):
             and channel_enabled(cfg, str(profile['avatars'][iid].get('aid', iid)).split('|')[0], 'usage.destiny')]
 
 
-def active_bonds(cfg, aid, aids):
+def active_bonds(cfg, aid, aids, *, fielded=()):
     from mod_policy import channel_enabled
     if not channel_enabled(cfg, aid, 'usage.destiny'):
         return []
@@ -54,6 +54,10 @@ def active_bonds(cfg, aid, aids):
         for level in levels:
             required = [f'{member}_{5 if level == 4 and bond["minimum_quality"][member] == 5 else level}'
                         for member in bond['families']]
+            if bond.get('lineup_required'):
+                active = set(fielded).intersection(required)
+                if aid not in active or len(active) != bond['lineup_required']:
+                    continue
             if aid in required and all(member in aids for member in required):
                 result.append(bond)
                 break
@@ -69,7 +73,9 @@ def profile_bonds(cfg, profile, iid, *, hero_only=False):
         return []
     lineup = profile['team'][position[0]]
     aid = str(profile['avatars'][iid].get('aid', iid)).split('|')[0]
-    return active_bonds(cfg, aid, candidates(cfg, profile, lineup))
+    fielded = [str(profile['avatars'][i].get('aid', i)).split('|')[0]
+               for i in lineup if isinstance(i, str) and i in profile['avatars']]
+    return active_bonds(cfg, aid, candidates(cfg, profile, lineup), fielded=fielded)
 
 
 def apply_stats(stats, aid, bonds):

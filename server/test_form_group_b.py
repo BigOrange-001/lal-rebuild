@@ -43,7 +43,7 @@ class DamageFormsTests(unittest.TestCase):
         self.assertTrue(battle._apply_native_skill(unit, battle.opponents(unit), slot))
 
     def test_all_skills_have_valid_graded_text_and_private_actions(self):
-        self.assertEqual(len(CARDS), 46)
+        self.assertEqual(len(CARDS), 49)
         for aid in CARDS:
             hero = self.cfg['avatar'][aid]
             balanced, first, second = hero['battleForms']
@@ -62,7 +62,7 @@ class DamageFormsTests(unittest.TestCase):
                                 self.assertAlmostEqual(steps[a][column],
                                                        row['skill'][a][column]+(rank-1)*step)
 
-    def test_all_92_can_cast_as_members_and_captains(self):
+    def test_all_specializations_can_cast_as_members_and_captains(self):
         for aid in CARDS:
             for spec in (1, 2):
                 for leader in (False, True):

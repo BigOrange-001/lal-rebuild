@@ -97,6 +97,10 @@ def builtin_asset(cfg, content_digest, path):
     custom = rakan_asset(cfg, content_digest, path)
     if custom is not None:
         return custom
+    from champion_trio import builtin_asset as trio_asset
+    custom = trio_asset(cfg, content_digest, path)
+    if custom is not None:
+        return custom
     from rune_wars_volibear import builtin_asset as volibear_asset
     custom = volibear_asset(cfg, content_digest, path)
     if custom is not None:

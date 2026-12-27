@@ -19,6 +19,8 @@ MEDIA = Path(__file__).resolve().parents[1] / 'config/reconstruction/roster-form
 # Tooltips for a companion skill can also describe the altered mechanic.
 # Empty values suppress a retired term without changing another card's glossary.
 FORM_NOTES = {
+    'A_1813_6': ({}, {'飞刃护体': '受到本路敌方英雄的普攻或主动技能伤害时，减免该次伤害的50%，并还击对方，造成360%攻击物伤。每名敌方英雄每回合限1次。'}),
+    'A_1814_6': ({}, {'谢幕礼': '对本路生命比例最低的敌方英雄造成320%攻击魔伤。目标每损失1%最大生命，本次伤害提高1%。'}),
     'A_1120_6': ({'登神长阶': ''}, {'登神长阶': ''}),
     'A_1094_6': ({'风暴之眼': '为本路最高攻友军施加护盾。'},
                  {'风暴之眼': '护盾存在期间提高60%攻击力和80%移速。'}),

@@ -216,6 +216,8 @@ def build_static_config(path):
  register_orange_skin(document['cfg'], document['cfg']['avatar'][YONE_AID])
  from champion_rakan import apply_champion_rakan
  apply_champion_rakan(document)
+ from champion_trio import apply_champion_trio
+ apply_champion_trio(document)
  from new_skin_bonds_104 import apply_new_skin_bonds_104
  apply_new_skin_bonds_104(document)
  from yone_bonds_105 import apply_yone_bonds_105

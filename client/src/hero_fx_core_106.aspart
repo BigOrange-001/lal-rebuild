@@ -34,6 +34,7 @@
       private function heroFxClaim106(event:String, kind:String, target:Avatar = null, extra:Object = null) : Boolean
       {
          if(!kind) return false;
+         if(event=="native" && kind=="FX_SUMMIT") return true;
          if(heroFxClaimW106(event,kind,target,extra)) return true;
          if(heroFxClaimM106(event,kind,target,extra)) return true;
          if(heroFxClaimF106(event,kind,target,extra)) return true;
@@ -76,6 +77,7 @@
          if(group=="s") return local=="dawn" || local=="ward" ? .82 : local=="shot" ? .26 : .54;
          if(group=="u") return mundoLife(local);
          if(group=="r") return voliLife(local);
+         if(group=="z") return summitLife(local);
          if(group=="p") return rakanLife(local,p);
          if(group=="j") return heroFxLifeJ106(local);
          if(group=="w") return heroFxLifeW106(local);
@@ -98,6 +100,7 @@
          else if(group=="s") sennaSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="u") mundoSprites(local,t,sx,sy,tx,ty,out);
          else if(group=="r") voliSprites(local,t,sx,sy,tx,ty,out);
+         else if(group=="z") summitSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="p") rakanSprites(local,t,sx,sy,tx,ty,out,p);
          else if(group=="j") heroFxSpritesJ106(local,t,sx,sy,tx,ty,seed,out);
          else if(group=="w") heroFxSpritesW106(local,t,sx,sy,tx,ty,seed,out);
@@ -121,6 +124,7 @@
          if(group=="s") return sennaPaint(local);
          if(group=="u") return mundoPaint(local);
          if(group=="r") return voliPaint(local);
+         if(group=="z") return summitPaint(local);
          if(group=="p") return rakanPaint(local);
          if(group=="j") return heroFxPaintJ106(local);
          if(group=="w") return heroFxPaintW106(local);

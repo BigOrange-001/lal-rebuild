@@ -133,7 +133,7 @@ class StatPower103Tests(unittest.TestCase):
             'getHpMax':'param1=-1,param2=-1,param3=false','getDamage':'param1=-1,param2=-1,param3=false',
             'getDePh':'param1=-1,param2=-1,param3=false','getDeMa':'param1=-1,param2=-1,param3=false',
             'getPhysicalDefense':'param1,param2,param3,ignoreSunder','getMagicDefense':'param1,param2,param3,ignoreSunder',
-            'getSpeed':'param1=false','getRange':'param1=false','getHit':'','getFlee':'','getCrit':'','getTough':'',
+            'getSpeed':'param1=false','getRange':'param1=false','getHit':'','getFlee':'','getCrit':'','getTough':'includeCombat=true',
             'getStar':'','getType':'','getPhaseList':'','getPhaseLv':'','getSymp':'',
             'isWeightedCultivation':'','getCultivationGainFromSlope':'param1,param2',
             'applyOwnedGuildResearch':'param1,param2','getBookCombatBonus':'stat','ownGrowthValue':'effect',

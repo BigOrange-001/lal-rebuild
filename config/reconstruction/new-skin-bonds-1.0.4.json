@@ -110,22 +110,25 @@
       }
     },
     {
-      "id": "champion_twins_106",
-      "name": "极境双冠",
+      "id": "champion_summit_107",
+      "name": "登峰造极境",
       "relation": "skin",
-      "families": [
-        "A_1806",
-        "A_1805"
-      ],
+      "lineup_required": 5,
+      "families": ["A_1810", "A_1806", "A_1805", "A_1812", "A_1813", "A_1814"],
       "benefits": {
+        "A_1810": {"stats": {"flee": 0.5, "tough": 0.5}},
         "A_1806": {
+          "stats": {"ap": 0.2, "hp": 0.2},
           "mechanics": {
             "champ_kaisa_escort_cap": 3,
             "champ_kaisa_escort_steel_turns": 3
           },
           "info": "折翼同频每回合换路响应上限增至3次，原分路双防延长至3回合。"
         },
-        "A_1805": {"stats": {"hp": 0.28}}
+        "A_1805": {"stats": {"hp": 0.536, "ap": 0.2}},
+        "A_1812": {"mechanics": {"summit_purify": 1}, "info": "敌方援兵抵达时，获得1层净化。"},
+        "A_1813": {"mechanics": {"summit_drain": 0.1}, "info": "临危受命触发时，本次踏刃登场的吸血提高10个百分点。"},
+        "A_1814": {"mechanics": {"summit_image": 1}, "info": "其他友方冠军主动换路时产生的分身多停留1回合。"}
       }
     },
     {

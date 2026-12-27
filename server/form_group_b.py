@@ -60,7 +60,25 @@ def configure(cfg, hero, forms):
     def passive(spec, text, *overrides, **options):
         return skill(spec, text, *overrides, slot=13, **options)
 
-    if card == 1026:
+    if card == 1812:
+        follow = ('获得自身{rank:0:5}最大生命的护盾，持续2回合。再对最前方的敌人造成{rank:0:6}攻击物伤，'
+                  '命中后回复自身{rank:0:7}最大生命。独守时，第二次伤害改为真伤。')
+        skill(1, '对本路最前方的敌人造成{rank:0:4}攻击物伤，' + follow, {6: 6.4, 9: 1})
+        skill(2, '对本路最前方的2名敌人各造成{rank:0:4}攻击物伤，' + follow, {5: .28, 6: 2.4, 7: .2})
+    elif card == 1813:
+        blades = '对本路最前方的3名敌人各造成{rank:0:4}攻击物伤，再对最前方的敌人造成一次等量伤害。获得飞刃护体，持续'
+        skill(1, blades + '1回合。', {4: 4.5, 5: 1})
+        skill(2, blades + '2回合。', {4: 1.8})
+        passive(2, cfg['skill'][hero['pl'][13]]['info'], {6: .5, 7: 3.6})
+    elif card == 1814:
+        tour = cfg['skill'][hero['pl'][10]]['rankInfoTemplate']
+        mirrors = ('友方英雄（含自身）主动换路时，在原路留下分身。若乐芙兰仍在原路，改在新分路留下分身。'
+                   '分身继承召唤时乐芙兰100%的面板属性，持续')
+        skill(1, tour, {4: 7.2})
+        passive(1, mirrors + '1回合。', {4: 1})
+        skill(2, tour, {4: 3.0})
+        passive(2, mirrors + '3回合。', {4: 3, 5: 3.2})
+    elif card == 1026:
         first = skill(1, '对当前目标造成{rank:0:1}物理伤害，突进后再造成{rank:2:1}物理伤害。若第二段出手前目标生命低于一半，该段改为{rankSum:2:1:4}物理伤害。',
                       {1: 3.5}, None, {1: 6, 4: 3}, prep=0)
         _truncate(first, 3)

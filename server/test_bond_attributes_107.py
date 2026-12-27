@@ -29,6 +29,11 @@ class BondAttributesTests(unittest.TestCase):
             self.assertEqual(set(bond['families']), set(bond['benefits']))
             for family, benefit in bond['benefits'].items():
                 self.assertNotIn('flat_by_quality', benefit)
+                if bond['id'] == 'champion_summit_107':
+                    expected = {'A_1810': rates(3, 'flee', 'tough'), 'A_1806': rates(3, 'ap', 'hp'),
+                                'A_1805': {'ap': .20, 'hp': .536}}
+                    self.assertEqual(benefit.get('stats'), expected.get(family))
+                    continue
                 if set(benefit) == {'stats'}:
                     self.check_budget(len(bond['families']), benefit['stats'])
                 if not bond['id'].removeprefix('b').isdigit():

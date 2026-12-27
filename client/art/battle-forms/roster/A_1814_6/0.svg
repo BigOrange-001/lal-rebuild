@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="-10 -10 120 120" stroke-linejoin="round" stroke-linecap="round">
+  <title>冠军-乐芙兰 · 冠军魅影</title>
+  <defs>
+    <radialGradient id="sky" cx=".48" cy=".48" r=".57"><stop stop-color="#ffcf42"/><stop offset=".42" stop-color="#ef750d"/><stop offset=".72" stop-color="#812708"/><stop offset="1" stop-color="#231023"/></radialGradient>
+    <linearGradient id="blade" x1=".1" y1="0" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset=".3" stop-color="#fffbcb"/><stop offset=".6" stop-color="#ffcf42"/><stop offset="1" stop-color="#812708"/></linearGradient>
+    <linearGradient id="gold" x1=".2" y1="0" x2=".6" y2="1"><stop stop-color="#fffce6"/><stop offset=".38" stop-color="#ffde68"/><stop offset=".8" stop-color="#d96810"/><stop offset="1" stop-color="#fff399"/></linearGradient>
+    <linearGradient id="jewel" x1=".2" y1="0" x2=".84" y2=".95"><stop stop-color="#fffbcb"/><stop offset=".38" stop-color="#ffcf42"/><stop offset=".64" stop-color="#ef750d"/><stop offset="1" stop-color="#231023"/></linearGradient>
+    <clipPath id="panel"><rect width="100" height="100" rx="7"/></clipPath>
+  </defs>
+  <g clip-path="url(#panel)">
+    <rect width="100" height="100" fill="url(#sky)"/>
+    <g transform="rotate(19 50 50)">
+      <path d="M-19 61L35 44L-6 20L51 36L98 -9L74 29L115 20L67 50L104 88L54 67L4 108L21 76L-5 81L29 56Z" fill="#ffcf42" opacity=".44"/>
+      <path d="M-8 82L47 48L14 82L33 71L-8 109ZM61 12L70 -4L102 -7L66 26L76 11ZM111 61L77 63L105 72Z" fill="#fffbcb" opacity=".59"/>
+      <circle cx="50" cy="50" r="43" fill="none" stroke="#fffbcb" stroke-width="1.4" opacity=".62"/>
+    </g>
+    <g stroke="#160f28" stroke-width="3.4">
+      <path d="M7 13L29 27L50 6L71 27L93 13L79 55L51 91L23 58Z" fill="url(#gold)"/>
+      <path d="M10 20L39 44L50 82L61 44L90 20L70 62L50 85L30 62Z" fill="#812708" stroke="none"/>
+      <path d="M19 23Q30 40 49 34Q67 40 81 23L77 48L67 61L50 72L33 61L23 48Z" fill="#231023"/>
+      <path d="M25 32Q39 45 49 36Q61 45 75 32L64 50L50 68L36 50Z" fill="url(#blade)" stroke="none"/>
+      <path d="M29 44L46 50L43 56Q34 55 29 44ZM71 44L54 50L57 56Q66 55 71 44Z" fill="#231023" stroke="none"/>
+      <path d="M50 12L64 30L50 49L36 30Z" fill="url(#gold)"/>
+      <path d="M50 18L59 30L50 41L41 30Z" fill="#16cfff" stroke-width="2"/>
+    </g>
+    <path d="M0 -10L2 -2L8 0L2 2L0 10L-2 2L-8 0L-2 -2Z" fill="#fff" transform="translate(12 18) scale(0.68)"/><path d="M0 -10L2 -2L8 0L2 2L0 10L-2 2L-8 0L-2 -2Z" fill="#fff" transform="translate(88 83) scale(0.9)"/><path d="M0 -10L2 -2L8 0L2 2L0 10L-2 2L-8 0L-2 -2Z" fill="#fff" transform="translate(19 79) scale(0.32)"/>
+  </g>
+</svg>

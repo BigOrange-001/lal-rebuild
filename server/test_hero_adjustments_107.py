@@ -115,7 +115,7 @@ class HeroAdjustmentTests(TestCase):
         expected = {
             'mundo_corporate_107': (1808,1225), 'mundo_zaun_107': (1808,1112,1099),
             'volibear_thunder_107': (1809,1226), 'volibear_freljord_107': (1809,1049,1081),
-            'rakan_champion_107': (1810,1805,1806), 'rakan_stage_107': (1810,1207,1228),
+            'rakan_stage_107': (1810,1207,1228),
         }
         for bid, members in expected.items():
             roster = [f'A_{n}_6' for n in members]

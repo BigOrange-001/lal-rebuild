@@ -62,6 +62,11 @@ def roll_tower_encounter(cfg,stage,rng,*,pools=None):
         stage['recommended_power_original_104'] = {'0': actual}
         stage['recommended_power'] = normalize_team_power(actual)
         stage['recommended_power_by_diff'] = {'0': stage['recommended_power']}
+    # Previews are converted with the static tables. A live roll replaces
+    # those rows entirely, so convert its fresh fit at the displayed power.
+    from pve_enemy_defense import SCHEMA as DEFENSE_SCHEMA, rebalance_enemy_rows
+    if cfg.get('pve_enemy_defense') == DEFENSE_SCHEMA:
+        rebalance_enemy_rows(stats, stage['recommended_power'])
     return stage
 
 def _extend_tower(cfg,stages):

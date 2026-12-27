@@ -50,6 +50,7 @@ def configure(cfg, hero, forms):
             magnitude(row, i, value, a)
         for i, value in (fixed or {}).items():
             row['skill'][0][i] = value
+            row['skillUp'] = [g for g in (row.get('skillUp') or []) if g[:2] != [0, i]]
         description = info or row.get('rankInfoTemplate') or row['info']
         for old, new in replace:
             if old not in description:
@@ -237,6 +238,33 @@ def configure(cfg, hero, forms):
         row['skill'][2][10] = 650
         magnitude(row, 5, 3)
         magnitude(row, 5, 3, 1)
+    elif family == 1018:
+        edit(1, values={4: 1}, info='强化下一次普攻，命中时对目标及身后450范围内的敌人各额外造成慎最大生命{rank:0:4}的物理伤害。')
+        edit(1, 13, replace=[('，每次闪避敌方普攻为慎补充1次魂刃强化普攻', '')])
+        edit(2, values={4: .2})
+        edit(2, 13, replace=[('剑阵1回合', '剑阵2回合'), ('350范围', '650范围'), ('9000闪避', '25000闪避')])
+    elif family == 1085:
+        edit(1, values={4: 3, 5: .3}, info='将本路前排敌人击退800距离，造成{rank:0:4}攻击加自身最大生命{rank:0:5}的魔法伤害并眩晕2回合。自身双抗提高{rank:0:6}，持续2回合。')
+        edit(2, info='原地嘲讽本路敌人并提高自身{rank:0:6}双抗，持续2回合。')
+        edit(2, 13, fixed={4: .15, 5: 1.2}, replace=[('每承受3次', '每承受2次')])
+    elif family == 1106:
+        edit(1, info='突进至本路前排，对周围250范围最多3名敌人造成{rank:0:4}攻击魔法伤害，并施加{rank:0:5}衰弱2回合。')
+        row = edit(1, 13, fixed={6: .3})
+        row['formInfo'] += '醉拳额外伤害不超过古拉加斯最大生命的60%。'
+        edit(2, values={4: 3}, fixed={5: .5}, info='投出酒桶，将本路最近的敌人击退600距离。对落点周围400范围所有敌人造成{rank:0:4}攻击魔法伤害并施加50%衰弱2回合。')
+    elif family == 1108:
+        edit(1, values={5: 5, 6: .2}, replace=[('250码', '600码'), ('{rank:0:5}攻击物理伤害并眩晕1', '{rank:0:5}攻击加自身{rank:0:6}最大生命的物理伤害并眩晕2')])
+        row = edit(1, 13)
+        row['formInfo'] = row['formInfo'].split('在场时')[0]
+        edit(2, values={4: .4}, info='为自己及本路攻击最高的队友各提供波比最大生命{rank:0:4}的护盾，持续2回合。')
+    elif family == 1112:
+        edit(1, values={4: 0, 5: .45}, fixed={6: .15}, info='消耗15%当前生命，将本路最远敌人向前拉近700码撞向前排，对二者各造成扎克最大生命{rank:0:5}的魔法伤害。')
+        edit(2, values={6: 0}, info='将本路最远敌人向前拉近300码撞向前排，对二者各造成{rank:0:4}攻击加自身{rank:0:5}最大生命的魔法伤害。')
+        edit(2, 13, replace=[('每团回复{rank:0:4}最大生命', '每团回复{rank:0:4}最大生命，并为本路生命比例最低的队友回复扎克最大生命12%的生命')])
+    elif family == 1205:
+        edit(1, replace=[('突进至本路前排敌人旁，造成', '对本路前排敌人造成'), ('击退400并衰弱', '并衰弱')])
+        edit(1, 13, fixed={4: .08}, info='每次普攻时回复自身最大生命的8%，并为周围500范围生命比例最低的队友回复茂凯最大生命20%的生命。')
+        edit(2, 13, fixed={4: .25}, info='每次普攻对目标和周围350范围的敌人各额外造成茂凯最大生命25%的魔法伤害。')
 
 
 def cast(battle, owner, kind, skill):

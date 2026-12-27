@@ -118,9 +118,11 @@ class MasterPromotedKits(MasterSkinKits):
                     self.promoted_hero_hit(turret, first, .75*self.captain_magnitude(skill))
         if passive == 'six_shen_p':
             for ally in self.ranged_allies(owner):
-                if abs(ally['pos']-owner['pos']) <= 350:
-                    self._add_buff(ally, 'fleeup', 1, 9000)
-                    self.ranged_state(ally, ('master_shen_zone', state['index']), 1, owner=owner)
+                extended = owner.get('battle_form') == 'spec2'
+                if abs(ally['pos']-owner['pos']) <= (650 if extended else 350):
+                    self._add_buff(ally, 'fleeup', 2 if extended else 1, 25000 if extended else 9000)
+                    if owner.get('battle_form') != 'spec1':
+                        self.ranged_state(ally, ('master_shen_zone', state['index']), 2 if extended else 1, owner=owner)
 
     def promoted_basic(self, owner, target, landed):
         passive = passive_effect(owner)

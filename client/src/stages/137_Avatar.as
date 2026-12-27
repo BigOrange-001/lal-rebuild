@@ -3582,10 +3582,10 @@ package com.meng52.game.module.avatar
          if(passive == "six_shen_p")
          {
             for each(friend in rangedFriends106())
-               if(Math.abs(friend.pos-pos) <= 350)
+               if(Math.abs(friend.pos-pos) <= (usingGuardForm(2)?650:350))
                {
-                  friend.addBuff("fleeup",1,9000);
-                  rangedState106(friend,"masterShenZone_"+abilityIndex,1,{owner:this});
+                  friend.addBuff("fleeup",usingGuardForm(2)?2:1,usingGuardForm(2)?25000:9000);
+                  if(!usingGuardForm(1)) rangedState106(friend,"masterShenZone_"+abilityIndex,usingGuardForm(2)?2:1,{owner:this});
                }
          }
       }
@@ -4786,6 +4786,21 @@ package com.meng52.game.module.avatar
                });
                return true;
             case "six_ftb_alistar_n":
+               if(usingGuardForm(2))
+               {
+                  addBuff("taunt",2);
+                  addBuff("steel",2,Number(action[6]));
+                  return true;
+               }
+               if(usingGuardForm(1))
+               {
+                  primary=sixStarLane105(reach,true)[0];
+                  if(!primary) return false;
+                  primary.checkMove(false,800,this,-1,true);
+                  if(ftbMagicHit106(primary,Number(action[4]),"FX_FT_ALISTAR_SMASH",hpMax*Number(action[5]))) abilityControl(primary,"stun",2);
+                  addBuff("steel",2,Number(action[6]));
+                  return true;
+               }
                primary = ftbCharge106(reach);
                if(!primary) return false;
                primary.checkMove(false,150,this,-1,true);
@@ -4806,10 +4821,21 @@ package com.meng52.game.module.avatar
                abilityState.ftbAlistarWill106 = {until:abilitySerial+2,reduction:Number(action[4]),trample:Number(action[6]),debuff:false};
                return true;
             case "six_ftb_gragas_n":
+               if(usingGuardForm(2))
+               {
+                  primary=abilityEnemies(reach)[0];
+                  if(!primary) return false;
+                  primary.checkMove(false,600,this,-1,true);
+                  for each(target in rangedFoes106(primary,400))
+                     if(ftbMagicHit106(target,Number(action[4]),"FX_FT_GRAGAS_SLAM")) rangedStatus106(target,"weak",2,.5);
+                  ftbDrink106();
+                  return true;
+               }
                primary = ftbCharge106(reach);
                if(!primary) return false;
                resolveAreaImpact106(ftGroup106(primary,250),function(target:Avatar):void {
                   if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_GRAGAS_SLAM") || target.hp <= 0) return;
+                  if(usingGuardForm(1)) { rangedStatus106(target,"weak",2,Number(action[5])); return; }
                   var start:int = target.pos;
                   target.checkMove(false,150,this,-1,true);
                   if(target === primary && target.pos != start)
@@ -4863,7 +4889,7 @@ package com.meng52.game.module.avatar
          if(brew)
          {
             delete abilityState.ftbGragasBrew106;
-            return target.hp*Number(brew.ratio);
+            return usingGuardForm(1) ? Math.min(hpMax*.6,target.hp*Number(brew.ratio)) : target.hp*Number(brew.ratio);
          }
          var will:Object = ftbStatus106("ftbAlistarWill106");
          if(will && sixStarLane105(300,false,true).indexOf(target) >= 0) return hpMax*Number(will.trample);
@@ -4939,7 +4965,7 @@ package com.meng52.game.module.avatar
          var alistar:Array = ftPassive106("six_ftb_alistar_p");
          if(alistar)
          {
-            abilityState.ftbAlistarHits106 = (int(abilityState.ftbAlistarHits106)+1)%3;
+            abilityState.ftbAlistarHits106 = (int(abilityState.ftbAlistarHits106)+1)%(usingGuardForm(2)?2:3);
             if(int(abilityState.ftbAlistarHits106) == 0) ftbRoar106(alistar);
          }
       }
@@ -5019,11 +5045,11 @@ package com.meng52.game.module.avatar
          queueVitalBar104();
          var front:Avatar=foes[0] as Avatar;
          var rear:Avatar=foes[foes.length-1] as Avatar;
-         var distance:int=Math.min(300,Math.abs(rear.pos-front.pos));
+         var distance:int=Math.min(usingGuardForm(1)?700:300,Math.abs(rear.pos-front.pos));
          fxPulse104("ft_zac_stretch",rear);
          if(distance>0) rear.checkMove(true,distance,front,-1,true);
-         if(ftcZacStrike106(front,action,"FX_FT_ZAC_SPLAT") && rear!==front) abilityControl(front,"stun",1);
-         if(rear!==front && ftcZacStrike106(rear,action,"FX_FT_ZAC_SPLAT")) abilityControl(rear,"stun",1);
+         if(ftcZacStrike106(front,action,"FX_FT_ZAC_SPLAT") && rear!==front && !usingGuardForm(1) && !usingGuardForm(2)) abilityControl(front,"stun",1);
+         if(rear!==front && ftcZacStrike106(rear,action,"FX_FT_ZAC_SPLAT") && !usingGuardForm(1) && !usingGuardForm(2)) abilityControl(rear,"stun",1);
          return true;
       }
 
@@ -5229,18 +5255,24 @@ package com.meng52.game.module.avatar
 
       private function ftcPoppyCharge106(target:Avatar, action:Array, effect:String) : Boolean
       {
+         if(usingGuardForm(2))
+         {
+            rangedShield106(this,hpMax*action[4]);
+            rangedShield106(guardAlly("attack"),hpMax*action[4]);
+            return true;
+         }
          if(!abilityDash(target)) return false;
          if(!ftcStrike106(target,action[4],1,"FX_FT_POPPY_CHARGE") || target.hp<=0) return true;
          var behind:Array=[];
          for each(var foe:Avatar in ftcLane106())
             if(foe!==target && (foe.pos-target.pos)*(target.team==1 ? 1 : -1)>=0) behind.push(foe);
-         target.checkMove(false,250,this,-1,true);
+         target.checkMove(false,usingGuardForm(1)?600:250,this,-1,true);
          var collision:Boolean=target.pos==(target.team==1 ? GameMapConfig.LINE_POS : 0);
          for each(foe in behind) if(Math.abs(foe.pos-target.pos)<=200) collision=true;
          if(collision)
          {
-            ftcStrike106(target,action[5],1,"FX_FT_POPPY_WALL");
-            abilityControl(target,"stun",1);
+            ftcStrike106(target,action[5],1,"FX_FT_POPPY_WALL",usingGuardForm(1)?action[6]:0);
+            abilityControl(target,"stun",usingGuardForm(1)?2:1);
          }
          return true;
       }
@@ -5269,7 +5301,7 @@ package com.meng52.game.module.avatar
          for each(var owner:Avatar in abilityCandidates(otherTeam,destinationLane,pos,GameMapConfig.LINE_POS,-1))
          {
             var action:Array=owner.ftcPassive106("poppy");
-            if(!action) continue;
+            if(!action || owner.usingGuardForm(1)) continue;
             if(owner.abilityState.ftcPoppyRound!==currentRound)
             {
                owner.abilityState.ftcPoppyRound=currentRound;
@@ -5303,6 +5335,8 @@ package com.meng52.game.module.avatar
             {
                if(int(abilityState.ftcZacMucus) > 0 && !abilityState.ftcZacClump) fxPulse104("ft_zac_absorb");
                sixNextHeal105(hpMax*Number(action[4])*int(abilityState.ftcZacMucus));
+               if(usingGuardForm(2)) for(var goo:int=0;goo<int(abilityState.ftcZacMucus);++goo)
+                  rangedHeal106(guardAlly("ratio"),hpMax*.12);
                delete abilityState.ftcZacMucus;
                if(abilityState.ftcZacClump)
                {
@@ -5710,7 +5744,7 @@ package com.meng52.game.module.avatar
                return true;
             case "six_next_maokai_n":
                foes=sixStarLane105(1500,true);
-               if(!foes.length || !abilityDash(foes[0])) return false;
+               if(!foes.length || !usingGuardForm(1) && !abilityDash(foes[0])) return false;
                primary=foes[0];
                foes=abilityCandidates(otherTeam,primary.line,primary.pos,300,-1);
                sixStarHit105(primary,Number(a[4]),2,effect);
@@ -5720,7 +5754,7 @@ package com.meng52.game.module.avatar
                   sixNextRaw105(target,hpMax*Number(a[5]),2,effect,-1,true);
                   if(target.hp>0)
                   {
-                     target.checkMove(false,400,this,-1,true);
+                     if(!usingGuardForm(1)) target.checkMove(false,400,this,-1,true);
                      abilityControl(target,"weak",2,Number(a[6])/(1-Number(a[6])));
                   }
                }
@@ -5851,7 +5885,18 @@ package com.meng52.game.module.avatar
             if(passive) sixNextMirror105(mirrorOwner,passive);
          }
          if(event!="basic_attack" || !target) return;
-         if((passive=sixNextPassive105("maokai"))) sixNextHeal105(hpMax*Number(passive[4]));
+         if((passive=sixNextPassive105("maokai")))
+         {
+            if(usingGuardForm(2))
+            {
+               for each(var rooted:Avatar in rangedFoes106(target,350)) sixNextRaw105(rooted,hpMax*Number(passive[4]),2,"FX60_MAGIC",-1,true);
+            }
+            else
+            {
+               sixNextHeal105(hpMax*Number(passive[4]));
+               if(usingGuardForm(1)) rangedHeal106(guardAlly("ratio",500),hpMax*.2);
+            }
+         }
          if(!usingGuardForm(1) && (passive=sixNextPassive105("sivir")))
          {
             var captain:SkillSet=skill1;
@@ -6278,7 +6323,7 @@ package com.meng52.game.module.avatar
          }
          if(kind=="six_shen_n")
          {
-            abilityState.sixShen105={charges:3,ratio:ratio,debuff:false};
+            abilityState.sixShen105={charges:usingGuardForm(1)?1:3,ratio:ratio,debuff:false};
             return true;
          }
          if(kind=="six_caitlyn_c")
@@ -6639,6 +6684,10 @@ package com.meng52.game.module.avatar
                // Percentage-HP bonus damage (Fiora/Shen) cannot crit unless explicitly declared.
                target.injured(bonus,1,DisplayTools.getAttrs("FX60_SLASH"),
                   bonusType,this,false,this,null,"",bonusType==3 && !fiora);
+                  if(attack.sixShenStrike105 && usingGuardForm(1))
+                     for each(var behind:Avatar in rangedFoes106(target,450))
+                        if(behind!==target && (behind.pos-target.pos)*(target.team==1?1:-1)>=0)
+                           behind.injured(int(countDamage(this,behind,int(hpMax*Number(attack.sixShenStrike105)),1,1)[0]),1,DisplayTools.getAttrs("FX60_SLASH"),1,this,false,this);
             }
             finally { delete attack.sixDerived105; }
          }
@@ -27998,6 +28047,11 @@ package com.meng52.game.module.avatar
             } finally { abilityState.veigarCastHit = oldHit104; }
          }
          return true;
+      }
+
+      private function guardAlly(order:String, radius:int=3000) : Avatar
+      {
+         return rangedPick106(abilityCandidates(team,line,pos,radius,-1,true,"front",[this]),order);
       }
 
       private function guardNormal(kind:String, skill:SkillSet) : Boolean

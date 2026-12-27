@@ -47,7 +47,7 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
             state['highlander'] = dict(until=state['serial']+2, left=0, extra=action[5], debuff=False)
             return True
         if kind == 'six_shen_n':
-            state['six_shen'] = dict(charges=3, ratio=ratio, debuff=False)
+            state['six_shen'] = dict(charges=1 if owner.get('battle_form') == 'spec1' else 3, ratio=ratio, debuff=False)
             return True
         if kind == 'six_caitlyn_c':
             target = min(self.opponents(owner), key=lambda u:(
@@ -302,6 +302,11 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
             ctx['six_derived'] = True
             try:
                 self._injured(target, amount, damage_type, source=attacker, derived=derived)
+                if ctx.get('six_shen_strike') and shen and attacker.get('battle_form') == 'spec1':
+                    for enemy in self.ranged_foes(attacker, target, 450):
+                        if (enemy is not target and (enemy['pos']-target['pos']) *
+                                (1 if self._team_number(target) == 1 else -1) >= 0):
+                            self.six_next_raw(attacker, enemy, attacker['hp_max']*shen['ratio'], 1, no_crit=True)
             finally:
                 ctx.pop('six_derived', None)
 

@@ -78,11 +78,11 @@ class SixStarFtcBattle:
     def _ftc_zac_stretch(self, owner, foes, action):
         owner['hp'] = max(1, owner['hp'] - _to_int(owner['hp'] * action[6]))
         front, rear = foes[0], foes[-1]
-        distance = min(300, abs(rear['pos'] - front['pos']))
+        distance = min(700 if owner.get('battle_form') == 'spec1' else 300, abs(rear['pos'] - front['pos']))
         if distance > 0:
             self._check_move(rear, True, distance, forced=True)
         for target in ([front, rear] if rear is not front else [front]):
-            if self._ftc_zac_strike(owner, target, action[4], action[5]) and rear is not front:
+            if self._ftc_zac_strike(owner, target, action[4], action[5]) and rear is not front and owner.get('battle_form') not in ('spec1','spec2'):
                 self.control(owner, target, 'stun', 1)
         return True
 
@@ -249,17 +249,23 @@ class SixStarFtcBattle:
                                                 defense_base=defense)
 
     def _ftc_poppy_charge(self, owner, target, action):
+        if owner.get('battle_form') == 'spec2':
+            ally = self.ranged_high([u for u in self.ranged_allies(owner) if u is not owner and self.hero(u)])
+            self.ranged_shield(owner, owner, owner['hp_max']*action[4])
+            if ally: self.ranged_shield(owner, ally, owner['hp_max']*action[4])
+            return True
         if not self.dash(owner, target):
             return False
         if self.six_ftc_hit_target(owner, target, action[4], 1) and target['hp'] > 0:
             rear = [unit for unit in self.six_star_lane(owner, front=True)
                     if unit is not target and (unit['pos'] - target['pos']) *
                     (1 if self._team_number(target) == 1 else -1) >= 0]
-            self._check_move(target, False, 250, forced=True)
+            self._check_move(target, False, 600 if owner.get('battle_form') == 'spec1' else 250, forced=True)
             edge = self._LINE_POS if self._team_number(target) == 1 else 0
             if target['pos'] == edge or any(abs(u['pos'] - target['pos']) <= 200 for u in rear):
-                self.six_ftc_hit_target(owner, target, action[5], 1)
-                self.control(owner, target, 'stun', 1)
+                power = owner.get('battle_form') == 'spec1'
+                self.six_ftc_hit_target(owner, target, action[5], 1, hp_ratio=action[6] if power else 0)
+                self.control(owner, target, 'stun', 2 if power else 1)
         return True
 
     def _ftc_poppy_hammer(self, owner, targets, action):
@@ -279,7 +285,7 @@ class SixStarFtcBattle:
             return False
         for owner in self.six_ftc_opponents(mover):
             passive = self.six_ftc_passive(owner, 'poppy')
-            if not passive or owner['line'] != lane:
+            if not passive or owner.get('battle_form') == 'spec1' or owner['line'] != lane:
                 continue
             state = self.state(owner)
             round_index, used = state.get('ftc_poppy_intercepts', (-1, 0))
@@ -302,6 +308,10 @@ class SixStarFtcBattle:
             with self.context(owner, 'passive', skill=owner['skillB']):
                 mucus = state.pop('ftc_zac_mucus', 0)
                 self.six_next_heal(owner, owner['hp_max'] * passive[4] * mucus)
+                if owner.get('battle_form') == 'spec2':
+                    for _ in range(mucus):
+                        ally = self.ranged_low([u for u in self.ranged_allies(owner) if u is not owner and self.hero(u)])
+                        if ally: self.ranged_heal(owner, ally, owner['hp_max'] * .12)
                 if state.pop('ftc_zac_clump', False):
                     owner['hp'] = max(owner['hp'], _to_int(owner['hp_max'] * passive[7]))
                     self._remove_all_debuff(owner)

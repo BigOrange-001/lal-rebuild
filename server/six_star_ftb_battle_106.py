@@ -256,6 +256,19 @@ class SixStarFtbBattle:
         return True
 
     def six_ftb_alistar_normal(self, owner, reach, action):
+        if owner.get('battle_form') == 'spec2':
+            self._add_buff(owner, 'taunt', 2, source=owner)
+            self._add_buff(owner, 'steel', 2, action[6], source=owner)
+            return True
+        if owner.get('battle_form') == 'spec1':
+            foes = self.six_star_lane(owner, reach, front=True)
+            if not foes:
+                return False
+            self._check_move(foes[0], False, 800, forced=True)
+            if self.six_ftb_magic_hit(owner, foes[0], action[4], bonus=owner['hp_max'] * action[5]):
+                self.control(owner, foes[0], 'stun', 2)
+            self._add_buff(owner, 'steel', 2, action[6], source=owner)
+            return True
         primary = self.six_ftb_charge_target(owner, reach)
         if not primary:
             return False
@@ -278,12 +291,24 @@ class SixStarFtbBattle:
         return True
 
     def six_ftb_gragas_normal(self, owner, reach, action):
+        if owner.get('battle_form') == 'spec2':
+            foes = self.ranged_foes(owner, radius=reach)
+            if not foes:
+                return False
+            self._check_move(foes[0], False, 600, forced=True)
+            for target in self.ranged_foes(owner, foes[0], 400):
+                if self.six_ftb_magic_hit(owner, target, action[4]):
+                    self.ranged_status(owner, target, 'weak', 2, .5)
+            return True
         primary = self.six_ftb_charge_target(owner, reach)
         if not primary:
             return False
         targets = [primary, *self.six_ftb_radius(owner, primary, 250, 2, (primary,))]
         for target in targets:
             if self.six_ftb_magic_hit(owner, target, action[4]) and target['hp'] > 0:
+                if owner.get('battle_form') == 'spec1':
+                    self.ranged_status(owner, target, 'weak', 2, action[5])
+                    continue
                 start = target['pos']
                 self._check_move(target, False, 150, forced=True)
                 if target is primary and target['pos'] != start:
@@ -332,7 +357,7 @@ class SixStarFtbBattle:
             return 0
         brew = self.state(owner).pop('ftb_gragas_brew', None)
         if brew:
-            return target['hp'] * brew['ratio']
+            return min(owner['hp_max']*.6, target['hp'] * brew['ratio']) if owner.get('battle_form') == 'spec1' else target['hp'] * brew['ratio']
         will = self.six_ftb_status(owner, 'ftb_alistar_will')
         if will and any(target is unit for unit in self.six_star_lane(owner, 300, forward=True)):
             return owner['hp_max'] * will['trample']
@@ -387,6 +412,6 @@ class SixStarFtbBattle:
                 state['ftb_amumu_cd_count'] += 1
                 self._tick_slot_cd(target, '_skill_cd')
         if passive := self.six_ftb_passive(target, 'alistar'):
-            state['ftb_alistar_hits'] = (state.get('ftb_alistar_hits', 0) + 1) % 3
+            state['ftb_alistar_hits'] = (state.get('ftb_alistar_hits', 0) + 1) % (2 if target.get('battle_form') == 'spec2' else 3)
             if state['ftb_alistar_hits'] == 0:
                 self.six_ftb_alistar_roar(target, passive)

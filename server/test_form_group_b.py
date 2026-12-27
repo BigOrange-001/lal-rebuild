@@ -184,3 +184,18 @@ class DamageFormsTests(unittest.TestCase):
             b._basic_attack(unit, enemies[0])
             self.assertEqual(len(hit.call_args_list), 1)
             self.assertEqual(hit.call_args.args[2], 7)
+
+    def test_mystic_shot_has_one_target_and_moonsilver_has_600_reach(self):
+        for spec in (1, 2):
+            b, unit, enemies = self.arena(1021, spec)
+            self.cast(b, unit)
+            self.assertLess(enemies[0]['hp'], 100000)
+            self.assertEqual([u['hp'] for u in enemies[1:]], [65000, 45000, 100000])
+
+            b, unit, enemies = self.arena(1086, spec)
+            self.assertEqual(b._get_range(unit), 600 if spec == 2 else 350)
+            enemies[1]['pos'] = unit['pos'] - 580
+            enemies[2]['pos'] = unit['pos'] - 650
+            b._basic_attack(unit, enemies[0])
+            self.assertEqual(enemies[1]['hp'] < 65000, spec == 2)
+            self.assertEqual(enemies[2]['hp'], 45000)

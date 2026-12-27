@@ -1390,6 +1390,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if voli.infinite_range(self, unit):return self._LINE_POS
         if self.six_next_passive(unit,'graves'):return 500
         if unit.get('battle_form')=='spec2' and passive_effect(unit)=='six_caitlyn_p':return 2000
+        if unit.get('battle_form')=='spec2' and self.six_next_passive(unit,'diana'):return 600
         return 3000 if self.six_batch_kayle_stage(unit) else super()._get_range(unit) + 25 * unit.get('_senna_souls', 0)
 
     def _get_crit(self, unit):

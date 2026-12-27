@@ -74,7 +74,9 @@ def configure(cfg, hero, forms):
     elif card == 1021:
         first = skill(1, '获得命中1回合，对当前目标造成{rank:1:1}物理伤害。命中敌方英雄时缩短真-精准弹幕1回合冷却。', None, {1: 3.5})
         _truncate(first, 2)
-        skill(2, '获得命中1回合，对当前目标造成{rank:1:1}物理伤害并永久增加{rank:2:2}攻击，最多5层。命中敌方英雄时缩短真-精准弹幕1回合冷却。', None, {1: 1}, {2: .30})
+        second = skill(2, '获得命中1回合，对当前目标造成{rank:1:1}物理伤害并永久增加{rank:2:2}攻击，最多5层。命中敌方英雄时缩短真-精准弹幕1回合冷却。', None, {1: 1}, {2: .30})
+        # The client caps Mystic Shot to one victim. Keep the same cap for the geometric target fallback.
+        first['pl'][4] = second['pl'][4] = 0
         passive(2, '每累计3次命中敌方英雄，追加350%魔法伤害。每回合最多触发一次，叠满5层攻击增益后不限次数。', {5: 3.5})
     elif card == 1007:
         skill(1, '为本路全体友军增加{rank:3:1}力量2回合，突进至前排敌人面前，造成{rank:1:1}物理伤害。为本路全体友方英雄提供相当于嘉文25%最大生命的护盾2回合。',

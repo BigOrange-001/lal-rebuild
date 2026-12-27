@@ -756,7 +756,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         rate=self._factor(skill.get('nativeSettings104',{}).get('manualEffectMultiplier',row.get('manualEffectMultiplier')))
         if kind=='nurse_n':
             for target in allies:self._add_buff(target,'purify',1)
-            amount=_to_int(self._ap_with_talent(owner)*float(skill['skills'][0][4])*rate*self.hero_output_rate_104(owner))
+            amount=_to_int(self._ap_with_talent(owner)*float(skill['skills'][0][4])*rate*(1 if owner.get('battle_form') == 'spec2' else self.hero_output_rate_104(owner)))
             for target in allies:
                 if target.get('hp',0)<=0:continue
                 self._injured(target,amount,4,source=owner)
@@ -822,7 +822,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             if owner.get('battle_form') == 'spec2': targets = targets[:1]
             reduction=float(params[5])
             for target in targets:
-                if self.hit(owner,target,float(params[6]),1) and target['hp']>0:
+                if self.hit(owner,target,float(params[6])/(self.hero_output_rate_104(owner) if owner.get('battle_form') == 'spec2' else 1),1) and target['hp']>0:
                     self.control(owner,target,'sunder',1,reduction/(1-reduction))
         else:
             targets=self.opponents(owner)
@@ -860,7 +860,12 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             if not target or target['hp'] <= 0 or target['line'] != owner['line']: return
         else:
             target=targets[int(self.rng.get_random(len(targets)))%len(targets)]
-        with self.context(owner,'passive'):self.hit(owner,target,float(policy[1])*state['polar_count'],1)
+        with self.context(owner,'passive'):
+            ratio = float(policy[1])*state['polar_count']
+            if owner.get('battle_form') in ('spec1','spec2'):
+                self._native_damage(owner, target, ratio, 1)
+            else:
+                self.hit(owner, target, ratio, 1)
 
     def execute_cat_skin(self,owner,kind,skill):
         ctx=self._context(owner)

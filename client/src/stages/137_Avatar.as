@@ -1964,6 +1964,7 @@ package com.meng52.game.module.avatar
             return !abilityState.root && !buffs["root"] && rangedFoes106().length > 0;
          if(kind == "six_ranged_fiddlesticks_n") return formC==1 ? rangedPick106(rangedFoes106(this,550,-1,true),"ratio",true)!=null : rangedFoes106(this,formC==2 ? 750 : 550,1,formC!=2).length > 0;
          if(kind == "six_ranged_vladimir_c") return rangedFoes106(this,450,1,true).length > 0;
+         if(kind == "six_ranged_cassiopeia_n" && formC == 2) return rangedFoes106(this,500,1).length > 0;
          if(kind == "six_ranged_cassiopeia_c") return rangedFoes106(this,650,1,true).length > 0;
          if(["six_ranged_orianna_n","six_ranged_orianna_c","six_ranged_nidalee_c","six_ranged_lulu_n",
              "six_ranged_lulu_c","six_ranged_taric_n","six_ranged_taric_c","six_ranged_zilean_c",
@@ -2467,7 +2468,7 @@ package com.meng52.game.module.avatar
 
       private function rangedFangs106(target:Avatar, action:Array, effect:String) : Boolean
       {
-         if(!target || !action) return false;
+         if(!target || !action || formC == 2 && Math.abs(target.pos-pos)>500) return false;
          var bound:Boolean = target.abilityState["rangedGround_"+abilityIndex] || target.buffs["stun"];
          var before:int = target.hp;
          var hit:Boolean = rangedHit106(target,action[4]*(bound ? (formC==2 ? 2.5 : 1) : .5),2,effect,0,-1,-1,bound);
@@ -4759,9 +4760,11 @@ package com.meng52.game.module.avatar
             case "six_ftb_amumu_n":
                primary = formC==2 ? this : ftbCharge106(reach);
                if(!primary) return false;
+               targets = sixStarLane105(formC==2 ? 250 : 300);
+               if(!targets.length) return false;
                passive = ftPassive106("six_ftb_amumu_p");
                fxPulse104("ft_amumu_tantrum",primary);
-               resolveAreaImpact106(sixStarLane105(formC==2 ? 250 : 300),function(target:Avatar):void {
+               resolveAreaImpact106(targets,function(target:Avatar):void {
                   if(!ftbMagicHit106(target,Number(action[4]),"FX_FT_AMUMU_DUST")) return;
                   hitCount++;
                   if(action[5]) abilityControl(target,"weak",2,sixFollowupDebuff105(Number(action[5])));
@@ -25433,9 +25436,6 @@ package com.meng52.game.module.avatar
          var ratio:Number=permanent ? 1.5 : .8;
 
          var build:Object={lv:lv,slv:slv};
-
-
-
          var unit:Avatar=new Avatar(GlobalData.modDefinitionId(avatarData.id,"summoned"),build);
          unit.goFight(owner.team,line,0,false);
          var entry:Object=abilityState.decemberEntry;
@@ -25458,8 +25458,6 @@ package com.meng52.game.module.avatar
          unit.crit=scaledSummonStat(entry.crit,ratio,0);
          unit.tough=scaledSummonStat(entry.tough,ratio,0);
          unit.speed=speed;unit.range=range;
-
-
          unit.skill0=avatarData.skill0 ? new SkillSet(avatarData.skill0,unit,slv) : null;
          unit.skillB=avatarData.skillB ? new SkillSet(avatarData.skillB,unit,skillB ? skillB.lv : 1) : null;
          if(unit.ghostBlocksSkillC(unit.skill0)) unit.skill0=null;
@@ -27826,7 +27824,7 @@ package com.meng52.game.module.avatar
                }
                if(formC==2)
                {
-                  if(abilityHit(target,scale,2,effect)) {abilityControl(target,"stun",2);abilityControl(target,"weak",2,.6);}
+                  if(abilityHit(target,scale,2,effect)) {abilityControl(target,"stun",2);abilityControl(target,"weak",2,1.5);}
                   break;
                }
                coefficient=scale+Math.min(getDamage(),target.hp*equipmentPart104(sourceSkill,"current_hp",nativeAbilityNumber(sourceSkill,kind,"cast_2",0.04))*scale)/Math.max(nativeAbilityNumber(sourceSkill,kind,"cast_3",1),getDamage());

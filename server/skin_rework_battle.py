@@ -368,6 +368,8 @@ class SkinReworkBattle:
             self.ranged_cd(owner, CAPTAIN_CD, 1)
 
     def garen_partner(self, owner):
+        if owner.get('morde_ghost'):
+            return None
         state = self.rework_state(owner)
         partner = state.get('garen_guard')
         if partner is None or partner['hp'] <= 0:

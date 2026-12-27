@@ -2010,7 +2010,8 @@ class ReferenceBattle:
         pl = skill.get("pl") or []
         coefficient = self._true_skill_coefficient(float(action[1]))
         orb = self._six_star_setting(skill, 'Orb')
-        policy = orb or self._six_star_setting(skill, 'BatchTrueTargets')
+        policy = (orb or self._six_star_setting(skill, 'BatchTrueTargets')
+                  or self.skill_definition(skill).get('sixStarMasterHeroTarget106'))
         targets = self._skill_targets(attacker, enemies, pl, skill=skill, index=index) if policy else self._skill_targets(attacker, enemies, pl)
         total = 0
         first = None
@@ -2241,7 +2242,7 @@ class ReferenceBattle:
             raise ValueError("burn action needs a dot coefficient and rounds")
         pl = skill.get("pl") or []
         magnitude = _to_int(float(action[1]) * self._ap_with_talent(attacker))
-        targets = self._skill_targets(attacker, enemies, pl)
+        targets = self._skill_targets(attacker, enemies, pl, skill=skill, index=index)
         for target in targets:
             if self._hostile_effect_lands(attacker, target):
                 self._add_buff(target, "burn", int(action[2]), magnitude, source=attacker)

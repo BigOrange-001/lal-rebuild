@@ -16,7 +16,7 @@ class DecemberBondTests(unittest.TestCase):
         cls.cfg = load_game_config(Path(__file__).resolve().parents[1] / 'config/reconstruction/full-config.json')['cfg']
         cls.simple = cls.cfg['system_simple']
 
-    def resolved(self, family, slot, bond=None, items=(), rank=1):
+    def resolved(self, family, slot, bond=None, items=(), rank=1, form=None):
         aid = f'A_{family}_6'
         members = next((b['families'] for b in self.simple['bonds_104'] if b['id'] == bond), [])
         active = active_bonds(self.cfg, aid, [member+'_6' for member in members])
@@ -25,6 +25,9 @@ class DecemberBondTests(unittest.TestCase):
         base = self.cfg['avatar'][aid]['pl'][{'skill': 10, 'leader_skill': 11, 'skillB': 13}[slot]]
         source = skill_ids(self.cfg, aid, active).get(slot, base)
         sid = skill_id(self.cfg, aid, source, equipped_bonds(self.cfg, aid, items))
+        if form is not None:
+            from battle_forms import form_snapshot
+            return form_snapshot(self.cfg, self.cfg['avatar'][aid]['battleForms'][form], sid, rank)
         return _native_skill_snapshot(self.cfg, sid, rank)
 
     def battle(self, family):
@@ -48,11 +51,13 @@ class DecemberBondTests(unittest.TestCase):
         ]
         for family, slot, bond, items, expected in cases:
             with self.subTest(family=family, slot=slot):
-                actual = self.resolved(family,slot,bond,items)['skills'][0][4:]
+                actual = self.resolved(family,slot,bond,items,form=1 if family==1137 else None)['skills'][0][4:]
                 self.assertEqual(len(actual),len(expected))
                 for value, target in zip(actual,expected):
                     self.assertAlmostEqual(value,target)
         self.assertAlmostEqual(self.resolved(1132,'skill','b055',('E_1019_6',),10)['skills'][0][4],1.6*(1+1.6*2/15))
+        for slot in ('skill', 'leader_skill'):
+            self.assertEqual(self.resolved(1137, slot), self.resolved(1137, slot, 'b055'))
         self.assertNotEqual(self.resolved(1137,'skill',None,('E_4016_6',))['skills'][0][0], 'manual_ability')
         bare = self.resolved(1311,'leader_skill')['skills'][0]
         equipped = self.resolved(1311,'leader_skill',items=('E_1032_6',))['skills'][0]

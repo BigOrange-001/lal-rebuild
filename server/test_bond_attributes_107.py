@@ -23,8 +23,8 @@ class BondAttributesTests(unittest.TestCase):
         self.assertEqual(rates(5, 'hit', 'crit'), dict(hit=.9, crit=.9))
         self.assertEqual(rates(5, *SECONDARY_KEYS), dict.fromkeys(SECONDARY_KEYS, .5))
         self.assertEqual(rates(4, 'hp', 'defense'), dict(hp=.26, de_ph=.26, de_ma=.26))
-        self.assertEqual([(b['id'], b['focus']) for b in self.bonds if b.get('mechanism')],
-                         [('b055', 'A_1137')])
+        self.assertFalse([b['id'] for b in self.bonds if b.get('mechanism')])
+
         for bond in self.bonds:
             self.assertEqual(set(bond['families']), set(bond['benefits']))
             for family, benefit in bond['benefits'].items():
@@ -33,7 +33,7 @@ class BondAttributesTests(unittest.TestCase):
                     self.check_budget(len(bond['families']), benefit['stats'])
                 if not bond['id'].removeprefix('b').isdigit():
                     continue
-                if (bond['id'], family) in (('b055', 'A_1137'), ('b087', 'A_1228')):
+                if (bond['id'], family) == ('b087', 'A_1228'):
                     continue
                 self.assertEqual(set(benefit), {'stats'})
         for aid, items in self.equipment.items():
@@ -49,10 +49,10 @@ class BondAttributesTests(unittest.TestCase):
                     self.assertIn(item['equipment'], variants, (aid, item))
                     if item.get('reworks'):
                         self.assertEqual(aid, 'A_1137_6')
-                        swaps = self.simple['bond_skill_variants_104'][aid]['b055']
-                        sid = swaps['skill' if index == 10 else 'leader_skill']
-                        self.assertEqual(set(item['reworks']), {self.cfg['skill'][sid]['name']})
-                        self.assertIn(item['equipment'], self.simple['equipment_skill_variants_104'][aid][sid])
+                        rows = self.cfg['avatar'][aid]['battleForms'][1]['skillOverrides']
+                        sid = variants[item['equipment']]
+                        self.assertEqual(set(item['reworks']), {rows[source]['name']})
+                        self.assertEqual(rows[source]['name'], rows[sid]['name'])
 
     def check_budget(self, size, stats):
         choices = set(stats)
@@ -83,10 +83,10 @@ class BondAttributesTests(unittest.TestCase):
                 aid = family + '_6'
                 hero = self.cfg['avatar'][aid]
                 heroes[aid] = {key:hero[key] for key in ('id','name','pl')}
-        swap = next(b for b in self.bonds if b['id'] == 'b055')['mechanism']
-        for field, sid in self.simple['bond_skill_variants_104']['A_1137_6']['b055'].items():
-            skills[sid] = self.cfg['skill'][sid]['name']
-            self.assertEqual(swap['normal' if field == 'skill' else 'captain']['name'], skills[sid])
+        bond = next(b for b in self.bonds if b['id'] == 'b055')
+        self.assertEqual(bond['benefits']['A_1137']['stats'], {'hp': .32, 'ap': .32})
+        for star in (5, 6):
+            self.assertEqual(self.simple['bond_skill_variants_104'][f'A_1137_{star}'], {'b062': {}})
         simple = {key:self.simple[key] for key in
                   ('bonds_104', 'equipment_bonds_104', 'bond_skill_variants_104')}
         gear = {e['equipment']:{'name':self.cfg['equip'][e['equipment']]['name']}
@@ -120,8 +120,8 @@ class BondAttributesTests(unittest.TestCase):
                                  hit='命中',flee='闪避',crit='暴击',tough='韧性')[key]
                     self.assertIn(f'{label}提高{rate*100:g}%', entry['info'])
                 if aid == 'A_1137_6' and bond['id'] == 'b055':
-                    for name in skills.values():
-                        self.assertIn(name, entry['info'])
+                    for name in ('毁灭虹吸', '死亡之子'):
+                        self.assertNotIn(name, entry['info'])
 
 
 # Isolate panel arithmetic and tooltip construction. Activate all matching rows

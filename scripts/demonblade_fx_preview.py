@@ -18,14 +18,17 @@ ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT.parent / 'toolchain'
 CORE_START = '      // BEGIN DEMON FX CORE 105\n'
 CORE_END = '      // END DEMON FX CORE 105\n'
-ART = ['A_1028_6', 'A_1004_5', 'A_1001_5', 'A_1002_5', 'A_1005_5']
+ART = ['A_1004_5', 'A_1001_5', 'A_1002_5', 'A_1005_5']
+MEDIA = ROOT / 'config/reconstruction/demonblade-media'
+CARD = next(row for row in json.loads((MEDIA / 'manifest.json').read_text('utf-8'))['assets']
+            if row['alias'] == 'MOD_DEMONBLADE_6_icon0000')
 
 TRYND, ALLY, FRONT, SECOND, THIRD = range(5)
 RED, GOLD, GREEN, WHITE = 0xFF3B1F, 0xFFD040, 0x66FF66, 0xFFFFFF
 
 
 def units(tryn, ally=None, enemies=(), hp=1.0, rage=.5):
-    rows = [dict(art='A_1028_6', team=1, x=tryn[0], y=tryn[1], hp=hp, rage=rage, label='恶魔之刃泰达米尔')]
+    rows = [dict(art='A_1803_6', cardFrame=CARD['cardFrame'], team=1, x=tryn[0], y=tryn[1], hp=hp, rage=rage)]
     rows.append(dict(art='A_1004_5', team=1, x=ally[0], y=ally[1], hp=.85) if ally else
                 dict(art='A_1004_5', team=1, x=-200, y=-200, hp=1))
     for art, at in zip(('A_1001_5', 'A_1002_5', 'A_1005_5'), enemies):
@@ -67,18 +70,19 @@ SCENES = [
          rage=[dict(unit=TRYND, at=.2, value=.45)],
          hp=[dict(unit=ALLY, at=.6, value=1)],
          texts=[dict(unit=TRYND, at=.15, text='恶魔战吼', color=RED), dict(unit=ALLY, at=.6, text='+960', color=GREEN)]),
-    dict(id='fury', title='无尽怒火（免死触发）', dur=4.0,
-         note='受到致命伤害时，一把巨大的幽灵恶魔之刃从天而降插进地面，血光炸开、恶魔法阵砸在脚下、魔焰冲天、黑烟翻涌。怒火持续期间，恶魔之刃悬浮在身后，身边有环绕的魔焰、缓慢旋转的法阵和升起的血色火星。',
+    dict(id='fury', title='无尽怒火（免死触发）', dur=5.6,
+         note='受到致命伤害时，血红弧光在卡面两侧迸开，展开一对光翼。怒火持续期间，光翼收至卡侧轻轻起伏，半透明的恶魔面孔在卡面上时隐时现。',
          units=units((240, 480), None, [(240, 260), (200, 170)], hp=.15, rage=.3),
          fx=[dict(kind='fury', src=TRYND, at=.35, seed=41),
-             dict(kind='aura', src=TRYND, at=.35, stop=3.5, seed=42)],
-         hp=[dict(unit=TRYND, at=.1, value=.01)],
-         rage=[dict(unit=TRYND, at=.4, value=.85)],
-         texts=[dict(unit=TRYND, at=.05, text='-3020', color=RED, size=26), dict(unit=TRYND, at=.6, text='无尽怒火', color=RED)]),
+             dict(kind='aura', src=TRYND, at=.35, stop=5, seed=42)],
+         hp=[dict(unit=TRYND, at=.35, value=.01)],
+         rage=[dict(unit=TRYND, at=.35, value=.9)],
+         texts=[dict(unit=TRYND, at=.35, text='-3020', color=RED, size=26),
+                dict(unit=TRYND, at=1.45, text='无尽怒火', color=RED)]),
     dict(id='calm', title='怒火平息：净化并回复35%生命', dur=2.5,
          note='免死结束时怒气清空：紫色碎片向外迸散（减益被净化），法阵收缩消失，一道金色光柱落下回复生命，光点螺旋升起。',
          units=units((240, 470), None, [(240, 250)], hp=.01, rage=.8),
-         fx=[dict(kind='aura', src=TRYND, at=0, stop=.55, seed=51),
+         fx=[dict(kind='aura', src=TRYND, at=-2.0, stop=.55, seed=51),
              dict(kind='calm', src=TRYND, at=.55, seed=52)],
          rage=[dict(unit=TRYND, at=.55, value=0)],
          hp=[dict(unit=TRYND, at=1.0, value=.36)],
@@ -109,7 +113,12 @@ def export_art(dest):
 def harness_source():
     code = (ROOT / 'client/src/demonblade_tryndamere_fx.aspart').read_text('utf-8')
     core = code[code.index(CORE_START):code.index(CORE_END) + len(CORE_END)]
-    return (ROOT / 'scripts/demonblade_fx_harness.as').read_text('utf-8').replace('/*CORE*/\n', core)
+    # Other hero previews also use the unmodified sheet template.
+    harness = (ROOT / 'scripts/demonblade_fx_harness.as').read_text('utf-8')
+    return (harness.replace('"blade"]', '"ray","fiend"]')
+            .replace('1500,300,false', '1800,300,false')
+            .replace('id=="smoke" ?', '["smoke","fiend"].indexOf(id)>=0 ?')
+            .replace('/*CORE*/\n', core))
 
 
 def render(out, art):
@@ -134,8 +143,16 @@ def encode(out):
     ffmpeg = next((TOOLS / 'pythonlibs/imageio_ffmpeg/binaries').glob('ffmpeg*.exe'))
     for scene in SCENES:
         frames = out / scene['id']
+        audio = []
+        if scene['id'] in ('fury', 'calm'):
+            cue = scene['id']
+            at = next(fx['at'] for fx in scene['fx'] if fx['kind'] == cue)
+            recording = ROOT / 'config/reconstruction/hero-sound/recordings' / f'demon_{cue}.mp3'
+            gain = .95 if cue == 'fury' else .38
+            audio = ['-i', recording, '-af', f'volume={gain},adelay={round(at*1000)}:all=1,apad',
+                     '-c:a', 'libopus', '-t', str(scene['dur'])]
         run([ffmpeg, '-loglevel', 'error', '-y', '-framerate', 30, '-i', frames / '%04d.png',
-             '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', 28, '-pix_fmt', 'yuv420p', out / f"{scene['id']}.webm"])
+             *audio, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', 28, '-pix_fmt', 'yuv420p', out / f"{scene['id']}.webm"])
         # A strip of every sixth frame, for reviewing the timing at a glance.
         run([ffmpeg, '-loglevel', 'error', '-y', '-i', frames / '%04d.png', '-vf',
              "select='not(mod(n\\,5))',scale=160:-1,tile=10x2", '-frames:v', 1, out / f"{scene['id']}-strip.png"])
@@ -143,7 +160,7 @@ def encode(out):
 
 def index(out):
     cards = ''.join(
-        f'<article><h2>{s["title"]}</h2><video src="{s["id"]}.webm" autoplay loop muted playsinline></video>'
+        f'<article><h2>{s["title"]}</h2><video src="{s["id"]}.webm" autoplay loop muted playsinline controls></video>'
         f'<p>{s["note"]}</p></article>' for s in SCENES)
     (out / 'index.html').write_text(f'''<!doctype html><html lang="zh"><meta charset="utf-8">
 <title>恶魔之刃泰达米尔 · 技能特效</title><style>
@@ -156,10 +173,9 @@ h2{{font-size:17px;margin:0 0 8px;color:#ffd9a0}}video{{width:100%;border-radius
 article p{{color:#c9b59a;line-height:1.65;font-size:13.5px;margin:10px 0 2px}}
 .tex{{margin-top:26px}}.tex img{{width:100%;border-radius:8px;border:1px solid #4a2a22}}
 </style><main><h1>恶魔之刃泰达米尔 · 技能特效</h1>
-<p class="lead">以下画面全部由游戏客户端里的同一份特效代码逐帧绘制（AIR 运行，未经手工修饰），角色卡片和伤害数字只是示意；恶魔之刃泰达米尔目前在游戏里借用经典蛮王的立绘，所以卡片上暂时还是经典形象。
-配色走恶魔之刃的血红与黑烟，招牌元素是一把幽灵恶魔之刃。特效贴图全部在代码里实时绘制，不需要额外图片文件。</p>
+<p class="lead">AIR 使用客户端的特效代码逐帧绘制，采用六星恶魔之刃卡面。场景、伤害数字与状态持续时间仅作演示。</p>
 <div class="grid">{cards}</div>
-<div class="tex"><h2>代码绘制的 10 张特效贴图</h2><img src="textures.png"></div></main></html>
+<div class="tex"><h2>代码绘制的特效贴图</h2><img src="textures.png"></div></main></html>
 ''', encoding='utf-8')
 
 
@@ -172,6 +188,9 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     art = (args.art or out / 'art').resolve()
     export_art(art)
+    card = art / 'A_1803_6.png'
+    if not args.art or not card.exists():
+        shutil.copyfile(MEDIA / CARD['path'], card)
     render(out, art)
     encode(out)
     index(out)

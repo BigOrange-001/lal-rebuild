@@ -248,6 +248,8 @@ def build_static_config(path):
  apply_hero_challenge(document)
  from weekly_dungeon import apply_weekly_dungeons
  apply_weekly_dungeons(document)
+ from pve_enemy_defense import apply_pve_enemy_defense
+ apply_pve_enemy_defense(document['cfg'])
  from shop_balance_105 import apply_shop_balance_105
  apply_shop_balance_105(document)
  from guild_exchange_105 import apply_guild_exchange

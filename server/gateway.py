@@ -288,6 +288,8 @@ def build_static_config(path):
  polish_sections(document['cfg']['system_simple'], ('bonds_104', 'equipment_bonds_104'))
  from panel_balance_106 import apply_action_types
  apply_action_types(document["cfg"])
+ from battle_forms import install as install_battle_forms
+ install_battle_forms(document['cfg'])
  return document
 
 

@@ -39,11 +39,14 @@
          for each(var line:String in lines) used += tipLineCount105(line);
          var notes:Array = [];
          var scanned:String = body;
-         var row:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         var row:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          if(row && row.tipNotes105 is Array)
             for each(var own:Array in row.tipNotes105)
             {
-               var note:String = tipPlain105(String(own[0]) + "：" + String(own[1]));
+               var revised:Object = avatar && avatar.battleForm ? avatar.battleForm.termNotes : null;
+               var detail:String = revised && revised.hasOwnProperty(own[0]) ? String(revised[own[0]]) : String(own[1]);
+               if(!detail) continue;
+               var note:String = tipPlain105(String(own[0]) + "：" + detail);
                notes.push("[" + note + "]");
                scanned += note;
             }
@@ -94,7 +97,7 @@
          var id:String = avatar && avatar.avatarData ? String(avatar.avatarData.id) : null;
          var row:Object = id && GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[id] : null;
          var sid:String = skillSetData.id;
-         var skillRow:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[sid] : null;
+         var skillRow:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          // A standalone skill preview has the skill ID but may have no Avatar.
          if((!row || !row.tipTerms105) && skillRow && skillRow.tipNotes105 && GlobalData.$mConfig_avatar)
          {

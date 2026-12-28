@@ -47,7 +47,7 @@ function Skill(sid,lv=1,superSkill=false,book=false){
  let up=row.skillUp;
  if(Array.isArray(up)&&up.length){if(Array.isArray(up[0])){for(let [a,v,step] of up)actions[a][v]+=step*(lv-1);}
  else actions[up[0]][1]+=up[1]*(lv-1);}
- return attach({skills:actions,skillSetData:row,getNativeSetting:(k,fallback)=>row[k]??fallback,lv,isSuper:superSkill,isBookSkill:book||!!row.bookRule,
+ return attach({skills:actions,skillSetData:row,formDefinition:()=>row,getNativeSetting:(k,fallback)=>row[k]??fallback,lv,isSuper:superSkill,isBookSkill:book||!!row.bookRule,
  isEquipUp:actions[0]?.[0]==='equipup',activeNativeSource:null},input.skillMethods);
 }
 function SkillSet(sid,owner,lv=1,superSkill=false){return Skill(sid,lv,superSkill);}
@@ -126,6 +126,7 @@ class StatPower103Tests(unittest.TestCase):
             'ftcFlee106':'base','ftcAttack106':'base','ftcPhysicalDefense106':'base','ftcMagicDefense106':'base',
             'applyAbyssRelic104':'stat,value','abyssRelicPowerRate104':'',
             'battleFormOptions':'','selectBattleForm':'key','formStat':'key,value',
+            'specializationIndex':'','hasSpecialization':'index',
             'skinReworkKind':'','empyreanDefense':'value,magic','djAura106':'key',
             'laughingBatmanAction':'skill,ability','laughingBatmanSecondary':'value',
             'skin2Initialize':'','s2Family':'','sixNextPassive105':'name','sixStarPassive105':'','demonAttack105':'value','demonPassive105':'','skillEffect106':'slot','passiveEffect106':'','getBondRows104':'','bondPanel104':'stat,value','updateBondSkills104':'','getEquipmentBondRows104':'','equipmentSkillId104':'source','equipmentOutputRate104':'',
@@ -203,6 +204,7 @@ class StatPower103Tests(unittest.TestCase):
         profile = self.profile()
         hero = profile['avatars'].pop('A_1137_6|1')
         hero['aid'] = 'A_1807_6'
+        hero['unlocked_forms'] = ['instant','hunt']
         profile['avatars']['A_1807_6|1'] = hero
         profile['team'][0][0] = 'A_1807_6|1'
         for form in (None, 'instant', 'hunt'):

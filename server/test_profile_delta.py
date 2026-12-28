@@ -57,6 +57,7 @@ class ProfileDeltaTests(unittest.TestCase):
         from empyrean_varus import AID
         from gameplay_common import grant_reward
         def seed(p):
+            p['attrs']['sp'] = [100]*5+[27]
             grant_reward(p, dict(heroes=[dict(aid=AID, num=1)]), self.backend.config, allow_skin=True)
             return p, {}
         self.store.atomic_update(self.auth['uid'], seed)
@@ -64,17 +65,19 @@ class ProfileDeltaTests(unittest.TestCase):
         self.revision = sync['revision']
         iid = next(k for k in sync['profile']['avatars'] if k.split('|')[0] == AID)
         for form in ('instant', 'hunt', 'ascendant'):
-            patch, receipt = self.rpc('set_battle_form', id=iid, form=form, receipt_only=True)
+            patch, receipt = self.rpc('set_battle_form', id=iid, form=form, unlock=form != 'ascendant', receipt_only=True)
             self.assertEqual(receipt['battle_form'], form)
             self.assertEqual(patch['patches']['avatars']['rows'][iid]['battle_form'], form)
             self.revision = patch['revision']
         self.assertEqual(self.rpc(legacy=True)[0]['profile']['avatars'][iid]['battle_form'], 'ascendant')
+        self.assertEqual(self.rpc(legacy=True)[0]['profile']['attrs']['sp'], [0]*5+[27])
 
     def test_presets_restore_saved_form_and_sync_even_when_team_is_unchanged(self):
         from empyrean_varus import AID
         from gameplay_common import grant_reward
 
         def seed(p):
+            p['attrs']['sp'] = [100]*5+[38]
             grant_reward(p, dict(heroes=[dict(aid=AID, num=1)]), self.backend.config, allow_skin=True)
             iid = next(k for k in p['avatars'] if k.split('|')[0] == AID)
             p['team'] = [[None]*6, [None]*6, [iid]+[None]*5]
@@ -93,7 +96,7 @@ class ProfileDeltaTests(unittest.TestCase):
 
         for slot, form in enumerate(('ascendant', 'instant', 'hunt'), 1):
             if slot > 1:
-                call('set_battle_form', id=iid, form=form)
+                call('set_battle_form', id=iid, form=form, unlock=True)
             _, result = call('team_preset_save', slot=slot, battle_forms={iid: 'forged'})
             self.assertEqual(result['attrs']['team_presets'][slot-1]['battle_forms'], {iid: form})
 

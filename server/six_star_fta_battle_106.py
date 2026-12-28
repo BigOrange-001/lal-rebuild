@@ -1,5 +1,6 @@
 """Battle simulation for six-star fighter/juggernaut reworks (Batch A)."""
 
+from form_group_c import form_c
 from battle_engine import _to_int
 from new_skin_bonds_104 import mechanic_value
 from six_star_followup_battle_105 import percent_debuff
@@ -25,7 +26,7 @@ class SixStarFtaBattle:
         if self.six_fta_passive(unit, 'jayce'):
             st.setdefault('jayce_hammer', False)
         if self.six_fta_passive(unit, 'renekton'):
-            st.setdefault('renek_rage', 0)
+            st.setdefault('renek_rage', 50 if unit.get('battle_form')=='spec1' else 0)
         if self.six_fta_passive(unit, 'illaoi'):
             st.setdefault('illaoi_tentacles', {unit['line']: 1})
             st.setdefault('illaoi_temp_entries', {})
@@ -54,7 +55,7 @@ class SixStarFtaBattle:
         if enemy_unit is None or enemy_unit.get('hp', 0) <= 0:
             return
         for renek in self.opponents(enemy_unit):
-            if (renek.get('hp', 0) <= 0 or renek['line'] != enemy_unit['line']
+            if (renek.get('battle_form')=='spec1' or renek.get('hp', 0) <= 0 or renek['line'] != enemy_unit['line']
                     or self._buff(renek, 'camille_wild')):
                 continue
             passive = self.six_fta_passive(renek, 'renekton')
@@ -123,8 +124,8 @@ class SixStarFtaBattle:
             foes = self.six_star_lane(owner, abs(skill['pl'][2]), front=True)
             if not foes:
                 return False
-            if owner['hp'] > owner['hp_max'] * .5:
-                owner['hp'] -= int(owner['hp'] * .15)
+            if owner.get('battle_form')!='spec1' and owner['hp'] > owner['hp_max'] * .5:
+                owner['hp'] -= int(owner['hp'] * (.30 if owner.get("battle_form")=="spec2" else .15))
             if not self.dash(owner, foes[0]):
                 return True
             targets = self.six_fta_group(owner, foes[0], 250, 3)
@@ -141,7 +142,7 @@ class SixStarFtaBattle:
                     ctx.pop('fta_trynd_spinning', None)
             crits = len(ctx.get('fta_trynd_spin_crits', ())) if ctx else 0
             base_cd = int((skill.get('pl') or [0, 3])[1])
-            new_cd = max(0, base_cd - min(2, crits))
+            new_cd = base_cd if owner.get("battle_form")=="spec1" else max(0, base_cd - min(2, crits))
             owner['_ability_cd_override'] = new_cd
             owner['_skill_cd'] = new_cd
             return True
@@ -220,17 +221,21 @@ class SixStarFtaBattle:
             for foe in targets:
                 if owner['hp'] <= 0 or foe['hp'] <= 0:
                     continue
-                if empowered:
+                if empowered and owner.get('battle_form')!='spec2':
                     self.six_fta_break_shield(owner, foe)
                 self._native_damage(owner, foe, ratio, 1)
                 if self._ability_last_hit and foe['hp'] > 0:
                     if empowered:
-                        for _ in range(2):
+                        for _ in range(0 if owner.get('battle_form')=='spec2' else 2):
                             self.control(owner, foe, 'curse', 1)
                         self.control(owner, foe, 'sunder', 2, percent_debuff(a[7]))
-                    if foe is primary:
+                    if owner.get('battle_form')!='spec1' and foe is primary:
                         self.control(owner, foe, 'stun', 1)
-            self.six_fta_heal(owner, owner['hp_max'] * a[6])
+            if empowered and owner.get('battle_form')=='spec2':
+                self.six_fta_heal(owner,owner['hp_max']*.25)
+                self._add_buff(owner,'shield',2,int(.35*owner['hp_max']),source=owner)
+            else:
+                self.six_fta_heal(owner,owner['hp_max']*a[6])
             return True
 
         if kind == 'six_fta_renekton_c':
@@ -254,7 +259,7 @@ class SixStarFtaBattle:
                 return False
             primary = foes[0]
             before_hp = ctx.get('hp_damage', 0) if ctx else 0
-            for wave in range(3):
+            for wave in range(2 if owner.get('battle_form')=='spec2' else 3):
                 if owner['hp'] <= 0:
                     break
                 wave_targets = self.six_star_lane(owner, 300, forward=True)[:3]
@@ -265,8 +270,8 @@ class SixStarFtaBattle:
                     self._native_damage(owner, foe, ratio, 1)
                     if self._ability_last_hit and foe['hp'] > 0:
                         if wave < 2:
-                            self._check_move(foe, True, 100, forced=True)
-                        elif foe is primary:
+                            self._check_move(foe, True, 200 if owner.get("battle_form")=="spec1" else 100, forced=True)
+                        elif owner.get("battle_form")!="spec1" and foe is primary:
                             self.control(owner, primary, 'stun', 1)
             dealt = max(0, (ctx.get('hp_damage', 0) if ctx else 0) - before_hp)
             if dealt > 0 and owner['hp'] > 0:
@@ -288,8 +293,8 @@ class SixStarFtaBattle:
             if not foes:
                 return False
             primary = foes[0]
-            self.mark(owner, primary, 'fta_illaoi_soul', 2)
-            self.control(owner, primary, 'sunder', 2, percent_debuff(a[5]))
+            self.mark(owner, primary, 'fta_illaoi_soul', 4 if form_c(owner)==1 else 2)
+            if a[5]: self.control(owner, primary, 'sunder', 4 if form_c(owner)==1 else 2, percent_debuff(a[5]))
             self.six_fta_illaoi_slam(owner, self.six_fta_group(owner, primary, 250, 3), a[4])
             return True
 
@@ -326,7 +331,7 @@ class SixStarFtaBattle:
             if owner['hp'] <= 0:
                 break
             self._native_damage(owner, foe, action[4], 1)
-            if self._ability_last_hit:
+            if self._ability_last_hit and action[5] > 0:
                 self.control(owner, foe, 'sunder', 2, percent_debuff(action[5]))
 
     def six_fta_jayce_hammer(self, owner, primary, action):
@@ -359,7 +364,7 @@ class SixStarFtaBattle:
 
     def six_fta_range(self, unit):
         if self.six_fta_passive(unit, 'jayce'):
-            return 350 if self.state(unit).get('jayce_hammer') else 600
+            return 350 if self.state(unit).get('jayce_hammer') else 900 if unit.get('battle_form')=='spec1' else 600
         return None
 
     def six_fta_lethal(self, target):
@@ -426,7 +431,7 @@ class SixStarFtaBattle:
             if st['serial'] % 2 == 0:
                 lane = owner['line']
                 tentacles = st['illaoi_tentacles']
-                tentacles[lane] = min(3, tentacles.get(lane, 0) + 1)
+                tentacles[lane] = min(1 if form_c(owner)==2 else 3, tentacles.get(lane, 0) + 1)
 
     def six_fta_skill_finished(self, owner, slot, skill, ctx, cast):
         if cast and owner.get('hp', 0) > 0 and slot in ('skill', 'leader_skill'):
@@ -480,10 +485,10 @@ class SixStarFtaBattle:
                 crits = ctx['fta_trynd_spin_crits']
                 if id(target) not in crits:
                     crits.add(id(target))
-                    self.six_fta_heal(owner, self._get_damage(owner) * ctx['fta_trynd_heal'])
+                    if owner.get('battle_form')!='spec2': self.six_fta_heal(owner, .12*owner['hp_max'] if owner.get('battle_form')=='spec1' else self._get_damage(owner) * ctx['fta_trynd_heal'])
             elif ctx.get('kind') == 'basic' and (passive := self.six_fta_passive(owner, 'trynd')):
                 self._tick_slot_cd(owner, '_skill_cd')
-                self.six_fta_heal(owner, max(0, owner['hp_max'] - owner['hp']) * passive[8])
+                if owner.get('battle_form')!='spec2': self.six_fta_heal(owner, .12*owner['hp_max'] if owner.get('battle_form')=='spec1' else max(0, owner['hp_max'] - owner['hp']) * passive[8])
             return
         if event == 'hit' and target is not None and ctx and ctx.get('kind') == 'basic' and not ctx.get('six_derived') and not ctx.get('fta_basic_proc'):
             st = self.state(owner)
@@ -511,7 +516,7 @@ class SixStarFtaBattle:
                     slam_ratio = n_actions[0][4] if n_actions and n_actions[0][:2] == ['manual_ability', 'six_fta_illaoi_n'] else 1.8
                     extra = self.six_next_radius(owner, target, 250, 2 if target.get('hp', 0) > 0 else 3, (target,))
                     group = ([target] if target.get('hp', 0) > 0 else []) + extra
-                    self.six_fta_illaoi_slam(owner, group[:3], slam_ratio)
+                    self.six_fta_illaoi_slam(owner, group[:3], 5 if form_c(owner)==1 else slam_ratio)
                 finally:
                     ctx.pop('fta_basic_proc', None)
             return

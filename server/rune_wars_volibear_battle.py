@@ -232,7 +232,7 @@ def execute(battle, owner, kind, action):
 
         landed = _direct_hit(battle, owner, primary, float(atk_coeff) * chase_mult, 1)
         if landed and owner.get('hp', 0) > 0:
-            if wounded and primary.get('hp', 0) > 0:
+            if wounded and primary.get('hp', 0) > 0 and owner.get('battle_form') != 'spec2':
                 extra_landed = _direct_hit(battle, owner, primary, float(wound_atk), 1)
                 if extra_landed and owner.get('hp', 0) > 0 and primary.get('hp', 0) > 0:
                     def_base = int(battle._get_damage(owner))
@@ -243,7 +243,7 @@ def execute(battle, owner, kind, action):
             primary.setdefault('_voli_wound', {})[token] = battle.state(primary)['serial'] + int(wound_rounds)
             if stun_rounds > 0 and primary.get('hp', 0) > 0:
                 battle.control(owner, primary, 'stun', stun_rounds)
-            if owner.get('hp', 0) > 0:
+            if owner.get('hp', 0) > 0 and owner.get('battle_form') != 'spec1':
                 trigger_lightning_chain(battle, owner, primary)
 
         p_action = passive_action(owner)

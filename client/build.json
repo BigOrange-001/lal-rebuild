@@ -8,7 +8,7 @@
       "index": 1,
       "class": "com.meng52.game.global.GlobalData",
       "source": "client/src/stages/001_GlobalData.as",
-      "source_sha256": "02cd68301f58f518d7e07c358a46654ae8e24647e762e48ba822e749622ae862"
+      "source_sha256": "123f3faf484c149b4466545c9be651d19615801177488b4447521f57d2d0446b"
     },
     {
       "index": 2,
@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "b32797752349159598187ae74c935005e222f897407934dadf2ef590fb968226"
+      "source_sha256": "4185c142ba6cb3f1e0b3d947d2af52bec29377aec5f3d8fc8d07200e82122ced"
     },
     {
       "index": 141,
@@ -855,7 +855,7 @@
       "index": 142,
       "class": "com.meng52.game.module.skill.SkillSet",
       "source": "client/src/stages/139_SkillSet.as",
-      "source_sha256": "342b649e5e2eb9bb216519569dc6b9875a1a2b8ba20bc1e0187df7a67dda0fa2"
+      "source_sha256": "558d555399122cd47c4b884961f96e782d1d468f7f84e6787abdbc18839202b9"
     },
     {
       "index": 143,
@@ -879,7 +879,7 @@
       "index": 146,
       "class": "com.meng52.game.ui.element.LOL_DetailAvatar",
       "source": "client/src/stages/143_LOL_DetailAvatar.as",
-      "source_sha256": "10f68de3fe65ddefa90fc3840ff04a087359d37eea1bae1060627464b248034e"
+      "source_sha256": "42ea3b85492342696fbb2b4b502d877c23dcbf0d71a31f9fe09952172563b8aa"
     },
     {
       "index": 147,

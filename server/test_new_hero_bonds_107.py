@@ -330,9 +330,10 @@ class NewHeroBondsTests(unittest.TestCase):
                 harness.compare(profile)
                 for aid, iid in zip(heroes, ids):
                     actual = roster.battle_attributes(profile, iid)
-                    base = neutral_roster.battle_attributes(profile, iid)
+                    with patch('battle_forms.apply_panel'):
+                        base = neutral_roster.battle_attributes(profile, iid)
                     for stat, rate in expected_rates.get(aid, {}).items():
-                        self.assertEqual(actual[stat], int(round(base[stat] * rate, 5)))
+                        self.assertEqual(actual[stat], int(int(round(base[stat] * rate, 5)) * (1.1 if aid in self.cfg['avatar'] and self.cfg['avatar'][aid].get('battleForms') else 1)))
 
     def test_new_hero_equipment_bonds_notes_and_slots(self):
         eq_bonds = self.cfg['system_simple']['equipment_bonds_104']
@@ -442,10 +443,11 @@ class NewHeroBondsTests(unittest.TestCase):
                 neutral_doc['cfg']['system_simple']['equipment_bonds_104'][aid] = []
                 neutral_roster = GameplayRosterEquipment(None, neutral_doc)
                 actual = roster.battle_attributes(profile, ids[0])
-                base = neutral_roster.battle_attributes(profile, ids[0])
+                with patch('battle_forms.apply_panel'):
+                    base = neutral_roster.battle_attributes(profile, ids[0])
                 self.assertEqual(set(actual['equipment_bonds_104']), set(eids))
                 for stat, rate in expected_rates.items():
-                    self.assertEqual(actual[stat], int(round(base[stat] * rate, 5)))
+                    self.assertEqual(actual[stat], int(int(round(base[stat] * rate, 5)) * (1.1 if aid in self.cfg['avatar'] and self.cfg['avatar'][aid].get('battleForms') else 1)))
 
     def test_native_equip_bond_number_extracts_active_mechanics(self):
         definition = stat_tests.methods('137_Avatar.as', {'equipBondNumber104': 'key,fallback=0'})['equipBondNumber104']

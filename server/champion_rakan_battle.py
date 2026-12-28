@@ -40,6 +40,9 @@ def incoming_damage(battle, unit, amount, damage_type, dot_kind):
         if charm:
             amount = to_int(amount * (1 + charm))
     if damage_type in (1, 2, 3) and not dot_kind:
+        state = unit.get('_ability', {})
+        if state.get('rakan_guard_until', 0) > state.get('serial', 0):
+            amount = to_int(amount * .4)
         action = kit_action(unit, 'skillB', 'plumage')
         if action and free_to_act(battle, unit):
             amount = to_int(amount * (1 - action[8]))
@@ -78,6 +81,8 @@ def _cast_target(battle, owner, ability):
         return None
     foes = battle.opponents(owner)
     if ability == 'entrance':
+        if owner.get('battle_form') == 'spec2':
+            return _lowest(u for u in _allies(battle, owner) if u['line'] == owner['line'] and battle.hero(u))
         return next((u for u in foes if u['line'] == owner['line']), None)
     if ability == 'quickness':
         can_cross = any(u['line'] == owner['line'] for u in _allies(battle, owner))
@@ -133,6 +138,13 @@ def execute(battle, owner, ability, action):
     if selected is None:
         return False
     captain = ability == 'quickness'
+    if not captain and owner.get('battle_form') == 'spec2':
+        _retreat(battle, owner, selected)
+        if owner['hp'] > 0 and not battle._skill_motion_interrupted(owner):
+            for partner in (owner, selected):
+                state = battle.state(partner)
+                state['rakan_guard_until'] = state['serial'] + 1
+        return True
     lane = selected['line']
     sign = _toward_owner(battle, owner)
     foes = [u for u in battle.opponents(owner) if u['line'] == lane]
@@ -171,7 +183,7 @@ def execute(battle, owner, ability, action):
             return True
         if foe['hp'] <= 0 or foe['line'] != lane:
             continue
-        raw = _amount(battle, owner, action[6], action[5]) if captain else _amount(battle, owner, 0, action[4])
+        raw = _amount(battle, owner, action[6], action[5]) if captain else _amount(battle, owner, action[15] if owner.get('battle_form') == 'spec1' else 0, action[4])
         raw *= battle.hero_output_rate_104(owner) * (battle._context(owner) or {}).get('damage_factor', 1)
         battle._native_damage(owner, foe, 0, 2, raw_override=raw)
         if captain:
@@ -187,6 +199,8 @@ def execute(battle, owner, ability, action):
     if owner['hp'] <= 0 or battle._skill_motion_interrupted(owner):
         return True
 
+    if not captain and owner.get('battle_form') == 'spec1':
+        return True
     ally = _lowest(u for u in _allies(battle, owner) if u['line'] == lane and (not captain or battle.hero(u)))
     _retreat(battle, owner, ally)
     if owner['hp'] <= 0 or battle._skill_motion_interrupted(owner):

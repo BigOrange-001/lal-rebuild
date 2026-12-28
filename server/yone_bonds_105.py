@@ -118,13 +118,64 @@ def _apply_skill_bond(source, field, factor, twists):
 def _store_variant(cfg, sid, row, base_sid):
     if sid in cfg["skill"]:
         raise ValueError("Yone bond skill ID collision: " + sid)
+    _bind_variant(row, sid, base_sid)
+    cfg["skill"][sid] = row
+
+
+def _bind_variant(row, sid, base_sid):
     extend_action_metadata(row)
     row["id"] = sid
     row["equipment_source_skill_104"] = row.get("equipment_source_skill_104") or base_sid
     for field in ("manualClonePolicy", "manualSummonPolicy"):
         if isinstance(row.get(field), dict):
             row[field]["skillId"] = sid
-    cfg["skill"][sid] = row
+
+
+def compose_form_variants(cfg, hero, form):
+    """Keep the chosen form when a numeric bond changes the resolved skill ID.
+
+    Use the already specialized equipment row as the source. Applying the bond
+    last matches _build_variants, including rank growth and true damage.
+    """
+    overrides = form.get('skillOverrides')
+    if not overrides:
+        return
+    simple = cfg['system_simple']
+    aid = hero['id']
+    family = aid.rsplit('_', 1)[0]
+    equipment = simple.get('equipment_skill_variants_104', {}).get(aid, {})
+    variants = simple.get('bond_skill_variants_104', {}).get(aid, {})
+    definitions = {b['id']: b for b in simple['bonds_104']}
+    for key, replacements in variants.items():
+        if not replacements:
+            continue
+        bonds = [definitions[bid] for bid in key.split('|')]
+        factor = math.prod(1 + b['benefits'][family].get('skill_rate', 0) for b in bonds)
+        twists = _twists(bonds, family)
+        for slot, field in SLOTS:
+            base = hero['pl'][slot]
+            sid = replacements.get(field)
+            if not sid or base not in overrides or sid == base:
+                continue
+            sources = equipment.get(base, {})
+            pairs = [(base, sid)]
+            pairs.extend((sources[gear], equipped)
+                         for gear, equipped in equipment.get(sid, {}).items())
+            for source, dest in pairs:
+                private = overrides[source]
+                # Removed/reordered actions must not convert an unrelated hit.
+                indices = private.get('formActionIndices', range(len(private['skill'])))
+                converted = {i for i, original in enumerate(indices)
+                             if original in twists[field] and private['skill'][i][0] == 'damage'}
+                row = _apply_skill_bond(private, field, factor, {**twists, field: converted})
+                if row is None:
+                    row = copy.deepcopy(private)
+                if converted and row.get('formInfo'):
+                    for index in converted:
+                        hit = '{rank:' + str(index) + ':1}'
+                        row['formInfo'] = row['formInfo'].replace(hit+'物理伤害', hit+'真实伤害')
+                _bind_variant(row, dest, base)
+                overrides[dest] = row
 
 
 def _build_variants(cfg, aid, hero, key, yone_bonds, existing):

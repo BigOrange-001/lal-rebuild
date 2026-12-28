@@ -49,17 +49,21 @@ def before_action(battle, owner):
         return
     recorded = owner.pop('_laughing_batman_damage_taken', 0)
     amount = int(recorded * action[7])
-    if not amount:
-        return
     tick = int(recorded * action[10])
+    if not amount and not tick:
+        return
     heroes = (unit for unit in battle.opponents(owner) if battle.hero(unit))
     targets = sorted(heroes, key=lambda unit: (-unit.get('_laughing_batman_damage_dealt', 0),
-                                              battle.state(unit)['index']))[:2]
+                                              battle.state(unit)['index']))[:1 if owner.get('battle_form') == 'spec1' else 2]
     for target in targets:
         if owner['hp'] <= 0:
             break
-        battle._injured(target, amount, 3, source=owner, derived=True)
+        if amount:
+            battle._injured(target, amount, 3, source=owner, derived=True)
         if target['hp'] > 0:
+            if owner.get('battle_form') == 'spec2':
+                battle.ranged_status(owner, target, 'weak', 1, .5)
+                continue
             for _ in range(action[8]):
                 battle._add_buff(target, 'curse', 0, 1, source=owner)
             for kind, damage_type in (('poison', 6), ('burn', 7)):

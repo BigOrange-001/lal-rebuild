@@ -5,6 +5,7 @@ the underlying ReferenceBattle remains an offline model, not the AIR runtime.
 """
 from __future__ import annotations
 
+from form_group_c import form_c
 import baobao_battle as baobao
 import champion_rakan_battle as rakan
 import corporate_mundo_battle as mundo
@@ -67,9 +68,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 if len(tpl)>3:unit.setdefault('speed',tpl[3])
                 self.state(unit)
                 self.six_fta_init_unit(unit)
+                if passive_effect(unit)=='six_ranged_super_ezreal_p' and unit.get('battle_form')=='spec1':
+                    self.state(unit)['master_charge']=3
                 mundo.init_unit(self, unit)
                 voli.init_unit(self, unit)
                 if self.yasuo_passive(unit):unit['_yasuo_crit_bonus']=self._get_crit(unit)
+                if passive_effect(unit)=='six_next_shyvana_p' and unit.get('battle_form')=='spec1':
+                    self.state(unit)['next_rage']=60
         # Capture entry stats before opening effects, even if Death's Children
         # is equipped later. The client takes the same snapshot in goFight.
         from copy import deepcopy
@@ -83,6 +88,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self.ranged_opening()
         for unit in self.a + self.b:
             self.rework_opening(unit)
+            if unit.get('battle_form') == 'spec1':
+                if passive_effect(unit) == 'dec_dj_p':
+                    self.state(unit)['solo_melody'] = next(iter(winter.melodies(self, unit)))
+                actions = (unit.get('skillB') or {}).get('skills') or []
+                if actions and actions[0][0] == 'polar_basic':
+                    cap = int(actions[0][2]) + int(mechanic_value(self._config, unit, 'ashe_passive_cap_bonus'))
+                    self.state(unit).update(polar_count=cap, polar_round=self.round_index, polar_basic=False)
         voli.opening(self)
         senna.opening_bond(self)
         for unit in self.a + self.b:
@@ -269,10 +281,11 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return not self.candidates(target,self._team_number(target),target['line'],target['pos'],300,-1,True,excluded=[target])
 
     def summon(self, owner, aid, count, ratio, turns, key, focus=None, clone=False):
+        if owner.get('morde_ghost'): return
         ctx=self._context(owner)
         if (clone and key == 'wukong' and ctx and
                 self.six_star_row(ctx.get('skill')).get('sixStarClone105')):
-            ratio = self.equipment_part(ctx['skill'], 'wukong_clone_panel', .55)
+            ratio = self.equipment_part(ctx['skill'], 'wukong_clone_panel', (.55, 1.10, 1.50)[form_c(owner)])
         else:
             ratio *= ctx['effect_factor'] if ctx else 1
         state=self.state(owner)
@@ -286,7 +299,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             unit.update(speed=220,range=MIN_ATTACK_RANGE,manualActionTypeOverride=1)
             unit['pos']=self._get_final_pos(team,unit['line'],owner['pos']+(-1 if team==1 else 1)*(125+100*i))
             if clone:
-                self._add_buff(unit,'taunt',1,0)
+                if key != 'wukong' or form_c(owner)!=1:
+                    self._add_buff(unit,'taunt',2 if key=='wukong' and form_c(owner)==2 else 1,0)
                 if key == 'wukong':
                     self.state(unit)['master_monkey_owner'] = owner
             if focus:unit['_ability_focus']=focus
@@ -327,10 +341,15 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return result
 
     def equipment_part(self, skill, part, value):
-        row=self._config.get('skill',{}).get(skill.get('skid'),{})
+        row=self.skill_definition(skill)
         return value*float(row.get('equipment_parts_104',{}).get(part,1))
 
     def execute(self, owner, kind, scale, skill):
+        if kind.startswith('guard_'):
+            from form_group_a import cast
+            return cast(self, owner, kind, skill)
+        if kind in ('skin2_1204_0', 'skin2_1204_1'):
+            return winter.apple_cast(self, owner, kind, skill)
         if kind.startswith(('dec_dj_', 'dec_fiddle_', 'dec_idol_', 'dec_hunter_')) or kind in ('skin2_1221_0', 'skin2_1221_1'):
             return winter.cast(self, owner, kind, skill)
         if kind.startswith('dec_'):
@@ -383,7 +402,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if kind not in KINDS:raise ValueError(f'Unsupported client manual ability: {kind}')
         state=self.state(owner);serial=state['serial']
         ctx=self._context(owner);damage=ctx['damage_factor'];effect=ctx['effect_factor']
-        row=self._config['skill'].get(skill.get('skid'),{})
+        row=self.skill_definition(skill)
         defense=self._factor(skill.get('nativeSettings104',{}).get('manualDefenseBuffMultiplier',row.get('manualDefenseBuffMultiplier')))
         secondary_scale = 5
         en=lambda distance,center=None,maximum=1,hero=False,order='nearest',excluded=(),forward=False:self.enemies(owner,distance,center,maximum,hero,order,excluded,forward)
@@ -437,6 +456,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                     marked=self.marked(owner,target,'hunt')
                     if hit(target,3.2 if marked else 2.2,2) and marked:self.state(target).pop(('mark','hunt',state['index']),None)
             case 'kayle_n':
+                if owner.get('battle_form') == 'spec1':
+                    grace = skill['skills'][0]
+                    ward = self.ranged_low(self.rework_allies(owner))
+                    self.ranged_heal(owner, ward, self._get_damage(owner)*grace[4] + owner['hp_max']*grace[5])
+                    self.add_purify_charges(ward, 1)
+                    self._add_buff(ward, 'shield', 1, owner['hp_max']*grace[6], source=owner)
+                    return True
                 enemies=en(500)
                 if enemies and hit(enemies[0],self.equipment_part(skill,'holy_hit',1.2)*scale,2):ctl(enemies[0],'sunder',2,.2*scale)
                 self.heal(owner,self.ally(owner),self.equipment_part(skill,'holy_heal',.45)*scale)
@@ -460,8 +486,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 landed = self.ranged_hit(owner,enemies[0],self.equipment_part(skill,'wukong_hit',1.80)*rank,1)
                 if landed:
                     ctl(enemies[0],'sunder',2,.25*scale)
-                self.summon(owner,owner['aid'],1,.35*scale,2,'wukong',clone=True)
-                self._check_move(owner,False,200)
+                self.summon(owner,owner['aid'],1,.35*scale,4 if form_c(owner)==1 else 2,'wukong',clone=True)
+                if form_c(owner)!=2:self._check_move(owner,False,200)
             case 'wukong_c':
                 enemies=en(700)
                 if not enemies or not self.dash(owner,enemies[0]):return False
@@ -471,13 +497,16 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                         if hit(target,1.3,1,2.6) and i==0:ctl(target,'stun',1)
                 buff('steel',2,.4*defense)
             case 'gangplank_n':
-                marked=owner['hp']/owner['hp_max']<.5;enemies=en(600)
+                marked=owner['hp']/owner['hp_max']<(.5,0,.75)[form_c(owner)];enemies=en(600)
                 if not enemies:return False
                 rank = skill.get('nativeSettings104', {}).get('manualFixedScale104', 1)
                 self.ranged_hit(owner,enemies[0],1.90*rank,1)
                 if marked:
                     self._remove_all_debuff(owner)
-                    self.heal(owner,owner,self.equipment_part(skill,'orange_heal_ap',.4)*scale)
+                    if form_c(owner)==2:
+                        self.ranged_heal(owner,owner,self._get_damage(owner)*self.equipment_part(skill,'orange_heal_ap',1.5)+.15*owner['hp_max'])
+                    else:
+                        self.heal(owner,owner,self.equipment_part(skill,'orange_heal_ap',.4)*scale)
             case 'gangplank_c':
                 enemies=en(800)
                 if not enemies:return False
@@ -515,8 +544,16 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 enemies=en(600)
                 if not enemies:return False
                 target=enemies[0];ap=self._get_damage(owner)
-                coef=scale+min(ap,target['hp']*self.equipment_part(skill,'current_hp',.04)*scale)/max(1,ap)
-                if hit(target,coef,2):ctl(target,'stun',1)
+                if form_c(owner)==1:
+                    rank=skill.get('nativeSettings104',{}).get('manualFixedScale104',1)
+                    self.ranged_hit(owner,target,4*rank+min(9,target['hp']*self.equipment_part(skill,'current_hp',.35)/max(1,ap)),2)
+                elif form_c(owner)==2:
+                    if hit(target,scale,2):
+                        ctl(target,'stun',2)
+                        ctl(target,'weak',2,1.5)
+                else:
+                    coef=scale+min(ap,target['hp']*self.equipment_part(skill,'current_hp',.04)*scale)/max(1,ap)
+                    if hit(target,coef,2):ctl(target,'stun',1)
             case 'elise_c':
                 enemies=en(650,hero=True,order='ratio')
                 if not enemies or not self.dash(owner,enemies[0]):return False
@@ -714,10 +751,12 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if kind!='santa_c':
             state=self.state(owner)
             count=int(kind=='santa_n')+int(state.get('santa_kills',0))
+            if kind=='santa_n' and form_c(owner)==1: count=3
             for _ in range(count):
                 targets=self.candidates(owner,3-self._team_number(owner),owner['line'],owner['pos'],self._LINE_POS,-1)
                 if not targets or owner.get('hp',0)<=0:break
-                target=targets[int(self.rng.get_random(len(targets)))%len(targets)]
+                target=self.ranged_low(u for u in targets if self.hero(u)) if form_c(owner)==2 else None
+                if not target: target=targets[int(self.rng.get_random(len(targets)))%len(targets)]
                 self.hit(owner,target,float(skill['skills'][0][4]),2)
                 state['santa_stacks']=state.get('santa_stacks',0)+1
         else:
@@ -733,14 +772,16 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if owner.get('hp',0)<=0:return False
         allies=[u for u in (self.a if self._team_number(owner)==1 else self.b) if u.get('hp',0)>0]
         if not allies:return False
-        row=self._config.get('skill',{}).get(skill.get('skid'),{})
+        row=self.skill_definition(skill)
         rate=self._factor(skill.get('nativeSettings104',{}).get('manualEffectMultiplier',row.get('manualEffectMultiplier')))
         if kind=='nurse_n':
             for target in allies:self._add_buff(target,'purify',1)
-            amount=_to_int(self._ap_with_talent(owner)*float(skill['skills'][0][4])*rate*self.hero_output_rate_104(owner))
+            amount=_to_int(self._ap_with_talent(owner)*float(skill['skills'][0][4])*rate*(1 if owner.get('battle_form') == 'spec2' else self.hero_output_rate_104(owner)))
             for target in allies:
                 if target.get('hp',0)<=0:continue
                 self._injured(target,amount,4,source=owner)
+                if owner.get('battle_form') == 'spec2' and self.hero(target):
+                    self.ranged_shield(owner, target, owner['hp_max'] * skill['skills'][0][5])
         else:
             # Select once; healing the first target must not retarget the second.
             primary=min(allies,key=lambda u:u['hp']/max(1,u['hp_max']))
@@ -757,7 +798,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _on_healing_received(self,target,amount,overheal=0):
         if getattr(self,'_equip_origin',None) in ('relic_lifesteal','relic_regen','relic_triumph'):return
         actions=(target.get('skillB') or {}).get('skills') or []
-        if target.get('hp',0)<=0 or amount<=0 or not actions or actions[0][0]!='nurse_healing':return
+        if target.get('battle_form') == 'spec2' or target.get('hp',0)<=0 or amount<=0 or not actions or actions[0][0]!='nurse_healing':return
         state=self.state(target);pending=state.setdefault('nurse_pending',[])
         overheal=max(0,min(amount,overheal))
         overflow_rate=float(actions[0][2]) if len(actions[0])>2 else 1.0
@@ -769,7 +810,11 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 raw=pending.pop(0)
                 if raw<=0:continue
                 with self.context(target,'passive'):
-                    for victim in self.opponents(target):
+                    victims = self.opponents(target)
+                    if target.get('battle_form') == 'spec1':
+                        victims = sorted((v for v in victims if v['line']==target['line']),
+                                         key=self._get_damage, reverse=True)[:1]
+                    for victim in victims:
                         if victim['line']!=target['line']:continue
                         if target.get('hp',0)<=0:break
                         if not self._hostile_effect_lands(target, victim):continue
@@ -781,12 +826,15 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             state['nurse_busy']=False
             if target.get('hp',0)<=0:pending.clear()
 
-    def queue_santa_kill(self,owner):
+    def queue_santa_kill(self,owner,victim=None):
         actions=(owner.get('skillB') or {}).get('skills') or []
         if owner.get('hp',0)<=0 or not actions or actions[0][0]!='santa_kill':return
         state=self.state(owner)
         state['santa_stacks']=state.get('santa_stacks',0)+int(actions[0][1])
-        state['santa_kills']=state.get('santa_kills',0)+int(actions[0][2])
+        bonus = int(actions[0][2])
+        if form_c(owner)==1: bonus=0
+        if form_c(owner)==2: bonus=3 if victim and self.hero(victim) else 0
+        state['santa_kills']=state.get('santa_kills',0)+bonus
 
     def execute_polar_skin(self,owner,kind,skill):
         if kind=='polar_n':
@@ -794,9 +842,10 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             if not targets:return False
             params=skill['skills'][0]
             if params[4]>0:self._add_buff(owner,'critup',1,float(params[4]))
+            if owner.get('battle_form') == 'spec2': targets = targets[:1]
             reduction=float(params[5])
             for target in targets:
-                if self.hit(owner,target,float(params[6]),1) and target['hp']>0:
+                if self.hit(owner,target,float(params[6])/(self.hero_output_rate_104(owner) if owner.get('battle_form') == 'spec2' else 1),1) and target['hp']>0:
                     self.control(owner,target,'sunder',1,reduction/(1-reduction))
         else:
             targets=self.opponents(owner)
@@ -813,7 +862,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self.manual_casts[kind]=self.manual_casts.get(kind,0)+1
         return True
 
-    def polar_basic_attack(self,owner):
+    def polar_basic_attack(self,owner,primary=None):
         actions=(owner.get('skillB') or {}).get('skills') or []
         if owner.get('hp',0)<=0 or not actions or actions[0][0]!='polar_basic':return
         state=self.state(owner);current=self.round_index
@@ -829,8 +878,17 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         state['polar_basic']=True
         targets=self.candidates(owner,3-self._team_number(owner),owner['line'],owner['pos'],self._LINE_POS,-1)
         if not targets:return
-        target=targets[int(self.rng.get_random(len(targets)))%len(targets)]
-        with self.context(owner,'passive'):self.hit(owner,target,float(policy[1])*state['polar_count'],1)
+        if owner.get('battle_form') == 'spec2':
+            target = primary
+            if not target or target['hp'] <= 0 or target['line'] != owner['line']: return
+        else:
+            target=targets[int(self.rng.get_random(len(targets)))%len(targets)]
+        with self.context(owner,'passive'):
+            ratio = float(policy[1])*state['polar_count']
+            if owner.get('battle_form') in ('spec1','spec2'):
+                self._native_damage(owner, target, ratio, 1)
+            else:
+                self.hit(owner, target, ratio, 1)
 
     def execute_cat_skin(self,owner,kind,skill):
         ctx=self._context(owner)
@@ -840,10 +898,14 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             targets=self.candidates(owner,3-self._team_number(owner),owner['line'],owner['pos'],self._LINE_POS,3,False,'front')
             if not targets:return False
             primary=targets[0];params=skill['skills'][0]
+            if owner.get('battle_form')=='spec2':
+                targets=targets[:1]
+                self._add_buff(owner,'shield',2,int(.45*owner['hp_max']),source=owner)
             self._add_buff(owner,'hitup',2,float(params[4]));self.dash(owner,primary)
             before=ctx.get('hp_damage',0)
-            for target in targets:self.hit(owner,target,float(params[5]),3)
-            self.hit(owner,primary,float(params[6]),3)
+            rate = max(.000001,float(self._config['system_simple']['hero_skill_output_rate_104'])) if owner.get('battle_form') in ('spec1','spec2') else 1
+            for target in targets:self.hit(owner,target,float(params[5])/rate,3)
+            if owner.get('battle_form')!='spec1': self.hit(owner,primary,float(params[6])/rate,3)
             dealt=ctx.get('hp_damage',0)-before
             if owner['hp']>0:self._injured(owner,_to_int(dealt*float(params[7])*self.hero_output_rate_104(owner)),4,source=owner)
         else:
@@ -875,7 +937,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                         targets=self.opponents(owner)
                         if not targets:break
                         target=targets[int(self.rng.get_random(len(targets)))]
-                        self.hit(owner,target,float(policy[1]),3)
+                        rate = max(.000001,float(self._config['system_simple']['hero_skill_output_rate_104'])) if owner.get('battle_form')=='spec1' else 1
+                        self.hit(owner,target,float(policy[1])/rate,3)
         finally:state.update(cat_busy=False,cat_pending=0)
 
     def _add_buff(self, unit, kind, rounds, value=0, source=None, poison_hp_rate_104=1, *, vow_checked=False):
@@ -884,6 +947,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             unit = self.garen_control_target(unit, caster, kind)
             if unit is None:return
         if self.state(unit).get('fta_trynd_undying') and kind=='stun': return
+        if self.state(unit).get('annie_until', 0) > self.state(unit)['serial'] and kind in winter._DEBUFFS:return
         if self.state(unit).get("fiddle_ghost") and (kind in winter._DEBUFFS or kind == "camille_wild"):return
         if mundo.intercept_control(self, unit, kind):return
         if voli.intercept_control(self, unit, kind):return
@@ -908,6 +972,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if shield_before is not None and (self._buff_value(unit, 'shield') > shield_before
                                           or kind == 'shield' and self._buff(unit, kind) is not previous):
             self.rework_shield_received(unit)
+        if kind in winter._DEBUFFS and self._buff(unit,kind) is not None:
+            winter.annie_status(self, unit, kind)
         self.master_friendly_buff(unit,result or kind,source if source is not None else (ctx['owner'] if ctx else None),previous)
         if kind in ('stun','silence','charm') and self._buff(unit,kind):
             self.six_next_interrupt(unit)
@@ -937,6 +1003,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def _status_received(self, target, kind):
         super()._status_received(target, kind)
+        winter.annie_status(self, target, kind)
         if kind=='poison':
             from hero_adjustment_battle_107 import poison_reaction
             poison_reaction(self,target)
@@ -969,6 +1036,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 self.six_batch_vayne_event(owner, event, target)
             if event == 'crit' and self.six_batch_passive(owner, 'yasuo'):
                 self._tick_slot_cd(owner, '_skill_cd_b')
+                if owner.get('battle_form') == 'spec2':
+                    self._tick_slot_cd(owner, '_skill_cd_b')
             if event == 'kill':self.six_star_extend_yi(owner)
             self.six_next_event(owner,event,target)
             self.six_star_event(owner,event,target,amount,overheal)
@@ -977,6 +1046,14 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self.kaisa_event(owner,event,source,target)
         self.demon_event(owner,event,source,target)
         return super()._emit_mod_event(owner,event,source,target,amount,overheal,shield_hit=shield_hit)
+
+    def _remove_all_good(self, unit, limit=None):
+        count = super()._remove_all_good(unit, limit)
+        state = self.state(unit)
+        if (limit is None or count < limit) and state.get('kayle_sanctuary_round') == self.round_index:
+            state.pop('kayle_sanctuary_round')
+            count += 1
+        return count
 
     def _tick_slot_cd(self, owner, key):
         super()._tick_slot_cd(owner,key)
@@ -999,12 +1076,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def _add_manual_skill_dot(self, target, key, kind, ap_tick, hp_max_fraction,
                               rounds, source, damage_type, stack):
-        if self.six_batch_kayle_immune(target, kind):
+        if self.six_batch_kayle_immune(target, kind) or self.state(target).get("annie_until", 0) > self.state(target)["serial"]:
             return False
         return super()._add_manual_skill_dot(target, key, kind, ap_tick, hp_max_fraction,
                                             rounds, source, damage_type, stack)
 
     def _resolve_lethal(self, target):
+        if target.get('morde_ghost'): return
         if target.get('hp', 0) <= 0:
             december.rescue(self, target)
             if target['hp'] <= 0 and not self.rework_lethal(target):
@@ -1033,6 +1111,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None,
                  fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
         from abyss_equip_passives import DERIVED_ORIGINS
+        if (damage_type in (1,2,3,6,7,8) or dot_kind) and self.state(target).get('kayle_sanctuary_round') == self.round_index:
+            return 0
         relic_hit = getattr(self, '_equip_origin', None) in DERIVED_ORIGINS
         if not relic_hit and source is not None and not dot_kind and self._skill_motion_interrupted(source):
             return 0
@@ -1040,7 +1120,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         state = self.state(target)
         if (not dot_kind and ctx and ctx['kind'] in ('active','passive') and passive_effect(source) == 'evelynn_poison'
                 and source.get('skillB') and damage_type in (1,2,3) and self._has_manual_dot_kind(target,'poison')):
-            amount *= 1.3
+            amount *= 1.6 if source.get('battle_form') == 'spec1' else 1.3
         # Relic white damage bypasses native modifiers, but its settled damage
         # still reaches the regular bookkeeping and post-hit reactions below.
         if not relic_hit and not (receipt and 'vow_share' in receipt):
@@ -1051,6 +1131,10 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 amount *= 2
             if damage_type in (1,2,3,6,7,8) and state.get('zed_marks'):
                 amount *= 1 + state['zed_marks'] * (.08 if target['hp']*2 < target['hp_max'] else .05)
+            if (source and ctx and ctx['kind'] == 'active' and damage_type in (1, 2, 3)
+                    and self._team_number(source) != self._team_number(target)
+                    and ('apple_exposed' in state or 'apple_exposed' in self.state(source))):
+                amount = winter.apple_incoming(self, source, target, amount)
             amount = self.six_reaction_incoming(target, amount, damage_type, source)
             amount = self.six_batch_damage_received(target, amount, damage_type, source, dot_kind)
             guard = state.get('guard')
@@ -1106,10 +1190,10 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             self.six_reaction_mf_dealt(source, target, receipt.get('actual', 0)+receipt.get('shield_absorbed', 0))
         self.six_next_after_damage(source,target,damage_type,lost,taken,dot_kind,ctx)
         self.six_ftb_after_damage(source, target, damage_type, lost, taken, dot_kind, ctx, derived=derived)
-        if target.get('hp',0)<=0:self.death(target)
+        if target.get('hp',0)<=0:self.death(target, source)
         if before>0 and target.get('hp',0)<=0 and source_can_trigger and self._team_number(source)!=self._team_number(target):
             self.queue_cat_skin_kill(source)
-            self.queue_santa_kill(source)
+            self.queue_santa_kill(source,target)
         if lost:
             rakan.after_damage(self, target, before)
         return dealt
@@ -1179,7 +1263,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self.six_star_extra_damage(attacker,target,ctx,raw,share,crit,sign_a,sign_b)
         self._ability_last_hit=True
         if crit>1:
-            if passive_effect(attacker) == 'six_kennen_p' and ctx and ctx.get('six_slot') == 'skillB':
+            if passive_effect(attacker) == 'six_kennen_p' and attacker.get('battle_form') != 'spec1' and ctx and ctx.get('six_slot') == 'skillB':
                 stunned = self._buff(target, 'stun')
                 if stunned:
                     stunned.round += 1
@@ -1216,6 +1300,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         double_shot = (not lucian_second and self.ranged_kind(attacker) == 'lucian'
                        and state.pop('master_double_shot', False))
         vigilance = state.pop('master_vigilance', 0) if double_shot else 0
+        if attacker.get('battle_form') == 'spec1': vigilance = 0
         riven = self.six_next_passive(attacker, 'riven')
         riven_targets = self.six_next_radius(attacker, target, 600) if riven else ()
         with self.context(attacker,'basic') as ctx:
@@ -1243,15 +1328,19 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 targets=[target]
                 if self.state(attacker).get('ranged_spray'):
                     targets = [target, *(u for u in self.ranged_foes(attacker) if u is not target)]
-                if graves: targets=self.six_star_lane(attacker,500,front=True)
+                if graves:
+                    targets=(self.six_star_lane(attacker,500)[:1] if attacker.get('battle_form')=='spec1'
+                             else self.six_star_lane(attacker,500,front=True))
                 if self.six_next_passive(attacker,'diana'):
-                    targets=self.six_star_lane(attacker,350,forward=True) or targets
+                    targets=self.six_star_lane(attacker,600 if attacker.get("battle_form")=="spec2" else 350,forward=True) or targets
                 for victim in targets:
                     before=victim['hp']
                     shot_ratio = mechanic_value(self._config, attacker, 'lucian_second_shot_ratio', .75) if lucian_second else ratio
                     if graves:
                         gap=abs(attacker['pos']-victim['pos'])
                         shot_ratio=graves[4 if gap<=200 else 5 if gap<=350 else 6]*(1+state.get('next_graves_basic',0))
+                    if (double_shot or lucian_second) and attacker.get('battle_form') == 'spec1':
+                        shot_ratio = 2.2
                     self._native_damage(attacker, victim, shot_ratio, 1 if lucian_second else damage_type)
                     if self._ability_last_hit:
                         self._book_attack_effects(attacker,victim,max(0,before-victim['hp']))
@@ -1270,13 +1359,15 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 senna.assist(self, attacker, victim, True)
         self.ranged_basic_finished(attacker, target, id(target) in ctx['targets'])
         self.six_ftc_basic_attack(attacker)
-        self.polar_basic_attack(attacker)
-        if len(riven_targets) > 3 and attacker['hp'] > 0:
+        self.polar_basic_attack(attacker,target)
+        if len(riven_targets) > (1 if attacker.get('battle_form')=='spec2' else 3) and attacker['hp'] > 0:
             with self.context(attacker, 'passive'):
                 for foe in riven_targets:
                     if foe['hp'] > 0:
-                        self.control(attacker, foe, 'stun', 1)
+                        if attacker.get('battle_form')!='spec2': self.control(attacker, foe, 'stun', 1)
                         self._native_damage(attacker, foe, riven[4], 1)
+        if attacker.get('battle_form')=='spec2' and self.state(attacker).get('six_lee_armed'):
+            self.six_followup_punch_b(attacker, target, entry is not None)
         self._emit_mod_event(attacker,'basic_attack',attacker,target)
         if double_shot:
             self.lucian_second_shot(attacker, target, entry is not None, vigilance)
@@ -1375,7 +1466,9 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _get_range(self, unit):
         if voli.infinite_range(self, unit):return self._LINE_POS
         if self.six_next_passive(unit,'graves'):return 500
-        return 3000 if self.six_batch_kayle_stage(unit) else super()._get_range(unit) + 25 * unit.get('_senna_souls', 0)
+        if unit.get('battle_form')=='spec2' and passive_effect(unit)=='six_caitlyn_p':return 2000
+        if unit.get('battle_form')=='spec2' and self.six_next_passive(unit,'diana'):return 600
+        return (1800 if unit.get('battle_form') == 'spec2' else 3000) if self.six_batch_kayle_stage(unit) else super()._get_range(unit) + 25 * unit.get('_senna_souls', 0)
 
     def _get_crit(self, unit):
         from laughing_batman_battle import secondary
@@ -1396,11 +1489,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return secondary(self, unit, super()._get_tough(unit) + winter.aura(self, unit, 'tough'))
 
     def _status_immune(self, target):
-        return self.state(target).get('fiddle_ghost') or super()._status_immune(target)
+        state = self.state(target)
+        return (state.get('fiddle_ghost') or state.get('annie_until', 0) > state['serial']
+                or super()._status_immune(target))
 
     @contextmanager
     def manual_skill_context(self, attacker, skill):
-        row=self._config.get('skill',{}).get(skill.get('skid'),{})
+        row=self.skill_definition(skill)
         settings=skill.get('nativeSettings104',{})
         ctx=self._context(attacker)
         previous=(ctx['damage_factor'],ctx['effect_factor'])
@@ -1445,7 +1540,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         if result and slot=='skill':
             attacker['_ability_normal_cast']=True
             state=self.state(attacker)
-            if attacker['hp']>0 and state.get('next_dragon') and not state.get('next_dragon_recast'):
+            if attacker['hp']>0 and state.get('next_dragon') and attacker.get('battle_form') != 'spec1' and not state.get('next_dragon_recast'):
                 state['next_dragon_recast']=True
                 try:self._apply_native_skill(attacker,self.opponents(attacker),'skill')
                 finally:state.pop('next_dragon_recast',None)
@@ -1496,13 +1591,14 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             if target['hp']>0 and all(u is not target for u in targets):targets=([target]+targets)[:4]
             for victim in targets:self.hit(owner,victim,bomb['coefficient'],2)
 
-    def death(self, unit):
+    def death(self, unit, killer=None):
         if self.rework_state(unit).get('skin_removed'):
             return
         if self.state(unit).get('fiddle_drain') or self.state(unit).get('fiddle_ghost'):
             winter.interrupt(self, unit)
             self.state(unit).pop('fiddle_ghost', None)
-        december.raise_ghost(self, unit)
+        winter.apple_death(self, unit)
+        december.raise_ghost(self, unit, killer)
         self.promoted_clone_end(unit)
         self.ranged_death(unit)
         self.six_ftc_event(unit, 'death')
@@ -1577,6 +1673,17 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
         attacker['_team']=sides[side]
         self._resolve_pending_strike(attacker)
+        pending = attacker.pop('_jax_followup_b', None)
+        if pending and attacker['hp'] > 0 and pending[0] is self._buff(attacker, 'shield'):
+            shield, victim, damage, kind = pending
+            if (shield.value > 0 and victim['hp'] > 0 and victim['line'] == attacker['line']
+                    and abs(victim['pos']-attacker['pos']) <= 600):
+                with self.context(attacker,'response'):
+                    for enemy in self.ranged_foes(attacker,victim,300):
+                        self._add_buff(enemy,'stun',1)
+                        self._native_damage(attacker,enemy,damage,kind)
+                if attacker['hp']>0:
+                    self._injured(attacker,int(.3*attacker['hp_max']),4,source=attacker)
         if attacker['hp']<=0:return True
         enemies=self.opponents(attacker)
         if not enemies:return False

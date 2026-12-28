@@ -1,5 +1,6 @@
 """Active skill riders and equipped passive responses routed through battle events."""
 
+from form_group_c import form_c
 from skill_effects import passive_effect, skill_effect
 from master_skin_battle_106 import MasterSkinKits
 
@@ -8,8 +9,8 @@ class MasterPromotedKits(MasterSkinKits):
     def promoted_clone_end(self, clone):
         master = self.state(clone).pop('master_monkey_owner', None)
         if master and master['hp'] > 0:
-            for enemy in self.ranged_foes(master, clone, 300):
-                self.promoted_hero_hit(master, enemy, 1.40, 1)
+            for enemy in [] if form_c(master)==1 else self.ranged_foes(master, clone, 400 if form_c(master)==2 else 300):
+                self.promoted_hero_hit(master, enemy, 3.5 if form_c(master)==2 else 1.4, 1)
             self.ranged_heal(master, master, .10*master['hp_max'])
             self.ranged_cd(master, '_skill_cd', 1)
 
@@ -40,23 +41,23 @@ class MasterPromotedKits(MasterSkinKits):
         if target['hp'] > 0 and (active or basic):
             if (basic and skill_effect(owner.get('skill')) == 'ashe_frost' or slot == 'skill' and effect == 'ashe_frost'):
                 key = ('master_frost', state['index'])
-                victim[key] = victim.get(key, 0)+1
-                if victim[key] == 3:
-                    del victim[key]
+                victim[key] = victim.get(key, 0)+(2 if slot == 'skill' and owner.get('battle_form') == 'spec2' else 1)
+                if victim[key] >= 3:
+                    victim[key] -= 3
                     self.ranged_status(owner, target, 'stun', 1)
             elif effect in ('ryze_flux', 'ryze_overload'):
                 if slot == 'skillB' and effect == 'ryze_flux':
                     self.ranged_state(target, ('master_flux', state['index']), 2, debuff=True)
-                elif slot == 'skill' and effect == 'ryze_overload' and victim.get(('master_flux', state['index'])) and not ctx.get('master_flux_hit'):
+                elif slot == 'skill' and effect == 'ryze_overload' and form_c(owner)!=2 and victim.get(('master_flux', state['index'])) and not ctx.get('master_flux_hit'):
                     ctx['master_flux_hit'] = True
                     damage = owner['skill']['skills'][0][1]
-                    for enemy in [u for u in self.ranged_foes(owner, target, 300) if u is not target][:2]:
+                    for enemy in [u for u in self.ranged_foes(owner, target, 500 if form_c(owner)==1 else 300) if u is not target][:4 if form_c(owner)==1 else 2]:
                         if self.promoted_hero_hit(owner, enemy, damage):
                             self.ranged_status(owner, enemy, 'stun', 1)
             elif effect == 'xin_duel' and slot == 'skill':
                 self.ranged_state(target, ('master_duel', state['index']), 2, debuff=True)
-            elif effect == 'katarina_wound' and slot == 'skill':
-                self.ranged_state(target, ('ranged_wound', owner['_owner_token']), 2, debuff=True, reduction=.40)
+            elif effect == 'katarina_wound' and owner.get('battle_form') != 'spec1' and slot == 'skill':
+                self.ranged_state(target, ('ranged_wound', owner['_owner_token']), 2, debuff=True, reduction=.75 if owner.get('battle_form') == 'spec2' else .40)
             elif effect == 'ezreal_recharge' and slot == 'skill' and self.hero(target) and not ctx.get('master_ez_cd'):
                 ctx['master_ez_cd'] = True
                 self.ranged_cd(owner, '_skill_cd_leader', 1)
@@ -82,7 +83,7 @@ class MasterPromotedKits(MasterSkinKits):
                 caster = entry['owner']
                 if (caster['hp'] > 0 and self._team_number(caster) == self._team_number(owner)
                         and (label != 'master_sunlight' or self._buff(target, 'stun'))):
-                    self.promoted_hero_hit(caster, target, 0, raw=.06*caster['hp_max'], sure=True)
+                    self.promoted_hero_hit(caster, target, 0, raw=(caster['skill']['skills'][0][6] if label == 'master_conductive' and caster.get('battle_form') == 'spec2' else .06)*caster['hp_max'], sure=True)
 
     def promoted_finished(self, owner, slot, skill, ctx):
         if slot not in ('skill', 'leader_skill') or owner['hp'] <= 0:
@@ -99,8 +100,14 @@ class MasterPromotedKits(MasterSkinKits):
                 if target is None or target['hp'] <= 0:
                     break
                 self._basic_attack(ally, target)
+        elif effect == 'jax_counter' and slot == 'skill' and owner.get('battle_form') in ('spec1','spec2'):
+            if owner['battle_form'] == 'spec1': self._add_buff(owner,'fleeup',2,25000)
         elif effect in ('jax_counter', 'akali_dodge') and slot == 'skill':
-            self._add_buff(owner, 'fleeup', 1, 5000)
+            if effect == 'akali_dodge' and owner.get('battle_form') == 'spec2':
+                for ally in self.rework_allies(owner):
+                    self._add_buff(ally, 'fleeup', 1, 20000, source=owner)
+            else:
+                self._add_buff(owner, 'fleeup', 1, 5000)
         elif effect == 'xin_guard' and slot == 'leader_skill':
             self.ranged_state(owner, 'master_duel_guard', 2, reduction=.55*self.captain_magnitude(skill))
         elif effect == 'blitz_conductive' and slot == 'skill':
@@ -111,12 +118,14 @@ class MasterPromotedKits(MasterSkinKits):
             for turret in self.ranged_roster(owner):
                 if (turret['hp'] > 0 and turret.get('_six_star_turret') and turret['line'] == owner['line']
                         and turret.get('summon_owner_token') == owner.get('_owner_token')):
-                    self.promoted_hero_hit(turret, first, .75*self.captain_magnitude(skill))
+                    self.promoted_hero_hit(turret, first, (.75, 1.4, 1.8)[form_c(owner)]*self.captain_magnitude(skill))
         if passive == 'six_shen_p':
             for ally in self.ranged_allies(owner):
-                if abs(ally['pos']-owner['pos']) <= 350:
-                    self._add_buff(ally, 'fleeup', 1, 9000)
-                    self.ranged_state(ally, ('master_shen_zone', state['index']), 1, owner=owner)
+                extended = owner.get('battle_form') == 'spec2'
+                if abs(ally['pos']-owner['pos']) <= (650 if extended else 350):
+                    self._add_buff(ally, 'fleeup', 2 if extended else 1, 25000 if extended else 9000)
+                    if owner.get('battle_form') != 'spec1':
+                        self.ranged_state(ally, ('master_shen_zone', state['index']), 2 if extended else 1, owner=owner)
 
     def promoted_basic(self, owner, target, landed):
         passive = passive_effect(owner)
@@ -126,7 +135,7 @@ class MasterPromotedKits(MasterSkinKits):
             state['master_yi_half'] = not state.get('master_yi_half')
             if not state['master_yi_half'] and target['hp'] > 0:
                 with self.context(owner, 'basic'):
-                    if self.ranged_hit(owner, target, .65, 1):
+                    if self.ranged_hit(owner, target, 5.5 if owner.get('battle_form')=='spec2' else .65, 1):
                         self.ranged_cd(owner, '_skill_cd', 1)
         elif passive == 'sona_chord' and state.pop('master_staccato', False) and landed:
             if self.promoted_hero_hit(owner, target, 1.20):
@@ -147,7 +156,7 @@ class MasterPromotedKits(MasterSkinKits):
         elif event == 'crit' and effect == 'gangplank_n' and self.promoted_slot(owner) == 'skill' and target:
             self._add_buff(owner, 'critup', 2, 3000)
             ratio = owner['skill'].get('nativeSettings104', {}).get('manualFixedScale104',1)
-            for enemy in self.ranged_foes(owner, target, 280):
+            for enemy in [] if form_c(owner)==2 else self.ranged_foes(owner, target, 450 if form_c(owner)==1 else 280):
                 if enemy is not target:
                     self.promoted_hero_hit(owner, enemy, 1.9*ratio, 1)
         elif event == 'dodge':
@@ -179,7 +188,7 @@ class MasterPromotedKits(MasterSkinKits):
                     self.ranged_cd(contributor, '_skill_cd_leader', 1)
                     self.six_star_event(contributor, 'kill', owner)
                 elif source and self._team_number(source)!=self._team_number(owner):
-                    self.queue_santa_kill(contributor)
+                    self.queue_santa_kill(contributor, owner)
             self.promoted_clone_end(owner)
         elif event == 'kill' and passive == 'six_katarina_p' and target and self.hero(target):
             self.ranged_cd(owner, '_skill_cd_leader', 1)

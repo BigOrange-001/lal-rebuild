@@ -1,5 +1,6 @@
 """The second set of stateful six-star kits in the master balance design."""
 
+from form_group_c import form_c
 from master_promoted_battle_106 import MasterPromotedKits
 
 
@@ -86,12 +87,21 @@ class MasterRangedKits(MasterPromotedKits):
         foes = self.ranged_foes(owner)
         if not foes:
             return False
-        self._check_move(owner, False, 200)
+        if owner.get('battle_form') != 'spec1':
+            self._check_move(owner, False, 200)
         self._add_buff(owner, 'hitup', 1, 4500)
         if prey is not None:
             foes = [prey, *(target for target in foes if target is not prey)]
-        for target in foes[:3]:
+        shots = [prey or self.six_star_lane(owner, front=True)[0]] if owner.get('battle_form')=='spec1' else foes[:3]
+        for target in shots:
             self.ranged_hit(owner, target, values[0], 1)
+        if owner.get('battle_form')=='spec2':
+            friend = self.ranged_low(self.ranged_allies(owner, exclude=True))
+            if friend: self.ranged_heal(owner, friend, friend['hp_max']*.35)
+            if wolf and wolf['hp']>0:
+                self._remove_all_debuff(wolf)
+                self.ranged_heal(owner, wolf, wolf['hp_max']*.35)
+            return True
         if wolf and wolf['hp'] > 0:
             self._remove_all_debuff(wolf)
             self.ranged_heal(owner, wolf, .25*wolf['hp_max'])
@@ -102,6 +112,8 @@ class MasterRangedKits(MasterPromotedKits):
                     if self.dash(wolf, front):
                         exposed = self.state(target).pop(('master_exposed', state['index']), None)
                         bonus = (target['hp_max']-target['hp'])*values[2]
+                        if owner.get('battle_form')=='spec1':
+                            bonus = min(bonus, 4*self._get_damage(wolf))
                         if exposed:
                             bonus += .06*target['hp']
                         if self.ranged_hit(wolf, target, values[1], 1, bonus=bonus, critical=bool(exposed), sure=bool(exposed)):
@@ -125,6 +137,7 @@ class MasterRangedKits(MasterPromotedKits):
                 self._add_buff(ally, 'strong', 2, .55)
                 self.ranged_shield(owner, ally, owner['hp_max']*values[1])
         elif len(soldiers) < 2:
+            if not soldiers and form_c(owner)==1: self.master_spawn(owner, 'sand')
             return self.master_spawn(owner, 'sand') is not None
         else:
             for unit in soldiers:
@@ -185,7 +198,7 @@ class MasterRangedKits(MasterPromotedKits):
                 self._check_move(owner, False, 200)
             self._add_buff(owner, 'critup', 1, 3500)
             targets = [primary, *[u for u in lane[1:] if abs(u['pos']-primary['pos']) <= 300][:2]]
-            for i, target in enumerate(targets):
+            for i, target in enumerate(targets[:1] if owner.get('battle_form')=='spec2' else targets):
                 if self.ranged_hit(owner, target, values[bool(i)], 1):
                     self.mark(owner, target, 'master_lucian', 2)
                     self.ranged_status(owner, target, 'sunder', 2, .25)
@@ -214,14 +227,14 @@ class MasterRangedKits(MasterPromotedKits):
         if not lane:
             return False
         primary, high = lane[0], self.ranged_high(lane)
-        self._check_move(owner, False, 150)
+        if owner.get('battle_form') != 'spec2': self._check_move(owner, False, 150)
         self._add_buff(owner, 'hitup', 1, 4000)
-        self._add_buff(owner, 'shield', 1, owner['hp_max']*values[1], source=owner)
+        if owner.get('battle_form') != 'spec2': self._add_buff(owner, 'shield', 1, owner['hp_max']*values[1], source=owner)
         hit = False
-        for target in [primary] if high is primary else [primary, high]:
+        for target in [primary] if high is primary or owner.get('battle_form')=='spec1' else [primary, high]:
             if self.ranged_hit(owner, target, values[0]):
                 hit = True
-                self.ranged_dispel(target)
+                if owner.get('battle_form')!='spec1': self._remove_all_good(target,2 if owner.get('battle_form')=='spec2' else 1)
                 if self.state(owner).get('master_overdrive'):
                     self.ranged_hit(owner, target, values[2], 3, sure=True)
         if hit:
@@ -247,10 +260,10 @@ class MasterRangedKits(MasterPromotedKits):
 
     def master_cage(self, owner):
         front = next(iter(self.six_star_lane(owner, front=True)), None)
-        if front and owner['hp'] > 0:
+        if form_c(owner)!=2 and front and owner['hp'] > 0:
             with self.context(owner, 'response'):
                 for target in self.ranged_foes(owner, front, 320):
-                    if self.ranged_hit(owner, target, 2.30):
+                    if self.ranged_hit(owner, target, 4 if form_c(owner)==1 else 2.30):
                         self.ranged_status(owner, target, 'stun', 1)
 
     def master_turn(self, owner, kind):
@@ -291,13 +304,13 @@ class MasterRangedKits(MasterPromotedKits):
     def master_basic(self, caster, target, landed, kind):
         self.promoted_basic(caster,target,landed)
         state = self.state(caster)
-        if kind == 'azir':
+        if kind == 'azir' and form_c(caster)!=1:
             passive = (caster.get('skillB') or {}).get('skills', [])
             strike = next((a[4] for a in passive if a[:2] == ['manual_ability', 'six_ranged_azir_p'] and len(a) > 4), .45)
             for i, soldier in enumerate(self.master_pets(caster, 'sand')):
                 with self.context(caster, 'response'):
-                    for enemy in self.ranged_foes(caster, soldier, 320, forward=True):
-                        if self.ranged_hit(caster, enemy, strike*(1 if i == 0 else .5)):
+                    for enemy in self.ranged_foes(caster, soldier, 600 if form_c(caster)==2 else 320, forward=True):
+                        if self.ranged_hit(caster, enemy, strike*(1 if i == 0 or form_c(caster)==2 else .5)):
                             self.ranged_state(enemy, ('master_hitdown', state['index']), 1, debuff=True, amount=2000)
         elif kind == 'super_ezreal' and state.get('master_overdrive') and landed:
             with self.context(caster, 'response'):
@@ -319,7 +332,7 @@ class MasterRangedKits(MasterPromotedKits):
                 self.ranged_cd(owner, field, 1)
         if vigilance and (first_hit or second_hit) and target['hp'] > 0 and owner['hp'] > 0:
             with self.context(owner, 'response'):
-                self.ranged_hit(owner, target, .95 * vigilance)
+                self.ranged_hit(owner, target, (1.8 if owner.get('battle_form')=='spec2' else .95) * vigilance)
 
     def master_event(self, owner, event, source, target, amount, overheal):
         self.promoted_event(owner,event,source,target,amount,overheal)
@@ -341,15 +354,15 @@ class MasterRangedKits(MasterPromotedKits):
                 self.master_hunt(master)
             if target.get('master_pet') == 'sand' and self._team_number(owner) != self._team_number(target):
                 azir = self.state(target).get('master_owner')
-                if azir and azir['hp'] > 0:
+                if azir and form_c(azir)!=2 and azir['hp'] > 0:
                     leader = self.state(azir)
-                    leader['master_sand_hits'] = (leader.get('master_sand_hits', 0)+1)%3
+                    leader['master_sand_hits'] = (leader.get('master_sand_hits', 0)+1)%(2 if form_c(azir)==1 else 3)
                     if leader['master_sand_hits'] == 0:
                         slots = [(f, azir.get(f, -1)) for f in ('_skill_cd', '_skill_cd_leader')
                                  if f == '_skill_cd' or azir.get('leader_skill')]
                         self.ranged_cd(azir, max(slots, key=lambda entry: entry[1])[0], 1)
                         ally = self.ranged_low(self.ranged_allies(azir))
-                        self.ranged_heal(azir, ally, .05*azir['hp_max'])
+                        self.ranged_heal(azir, ally, (.12 if form_c(azir)==1 else .05)*azir['hp_max'])
         elif event == 'skill_cast':
             if kind == 'lucian':
                 state['master_double_shot'] = True

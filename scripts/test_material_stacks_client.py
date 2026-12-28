@@ -41,6 +41,7 @@ def avatar_cases():
                        ("slv", 2), ("hp", 1), ("limit_break", 1), ("pith_max", 2), ("inherit_count", 1),
                        ("equips", ["eq1"]), ("equips", []), ("talent", "T_01_01"), ("talent", ""),
                        ("battle_form", "hunt"), ("battle_form", ""),
+                       ("unlocked_forms", ["spec1"]), ("unlocked_forms", []),
                        ("lock", True), ("lock", False), ("lock", 1), ("lock", 0), ("locked", True),
                        ("culture_legacy_raw", {"hp": 1}), ("culture_legacy_raw", {}), ("worship_info", [1]),
                        ("culture_schema", "weighted-v2"), ("star", 5), ("power", 123), ("type", 1),

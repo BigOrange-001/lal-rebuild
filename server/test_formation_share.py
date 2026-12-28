@@ -74,6 +74,7 @@ class FormationShareTests(unittest.TestCase):
             grant_reward(profile, dict(heroes=[dict(aid=AID, num=1)]), self.backend.config, allow_skin=True)
             iid = next(k for k in profile['avatars'] if k.split('|')[0] == AID)
             profile['avatars'][iid]['battle_form'] = 'instant'
+            profile['avatars'][iid]['unlocked_forms'] = ['instant']
             profile['team'][0][0] = self.team[0][0] = iid
             return profile, {}
         self.backend.players.atomic_update(self.uid, swap)

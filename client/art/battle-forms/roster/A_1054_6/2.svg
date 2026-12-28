@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="-10 -10 120 120">
+  <title>希瓦娜 · 焚天古龙 · 蓝色龙焰</title>
+  <defs>
+    <linearGradient id="gem" x1=".35" y1=".08" x2=".65" y2=".94"><stop stop-color="#94f8ff"/><stop offset=".34" stop-color="#1583ff"/><stop offset=".65" stop-color="#341ab2"/><stop offset=".91" stop-color="#1583ff"/><stop offset="1" stop-color="#94f8ff"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1=".7" x2=".72" y2=".1"><stop stop-color="#1583ff"/><stop offset=".3" stop-color="#94f8ff"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <linearGradient id="gold" x1=".3" y1="0" x2=".7" y2="1"><stop stop-color="#ffffc1"/><stop offset=".4" stop-color="#ffcc41"/><stop offset=".8" stop-color="#dc630d"/><stop offset="1" stop-color="#fff29e"/></linearGradient>
+    <radialGradient id="sky"><stop stop-color="#94f8ff"/><stop offset=".3" stop-color="#1583ff"/><stop offset=".62" stop-color="#15307d"/><stop offset="1" stop-color="#100b25"/></radialGradient>
+    <clipPath id="badge"><rect width="100" height="100" rx="6"/></clipPath>
+  </defs>
+  <g clip-path="url(#badge)" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="100" height="100" fill="url(#sky)"/>
+    <g opacity=".58" transform="rotate(189 50 50)"><path d="M-20 94L35 47 -22 71 52 28 110 -15 66 38 129 5 61 59 113 30 25 108 36 66Z" fill="#1583ff" stroke="none" stroke-width="3"/><path d="M-5 60L38 38 14 55ZM70 41L116 3 92 31ZM13 100L42 68 31 91ZM71 62L119 37 110 49Z" fill="#fffef0" stroke="none" stroke-width="0"/><path d="M13 75A45 45 0 0 1 74 12M82 15A45 45 0 0 1 43 93" fill="none" stroke="#94f8ff" stroke-width="1"/></g>
+    <g transform="translate(50 50) rotate(0) scale(0.97) translate(-50 -50)"><path d="M54 5Q56 21 36 38L25 21C20 37 6 63 26 80Q47 103 74 81Q94 61 77 28L70 41Z" fill="url(#gem)" stroke="#140e29" stroke-width="3"/><path d="M53 31C52 51 25 53 37 77Q48 95 65 74Q74 58 60 48L58 62Z" fill="url(#gold)" stroke="#341ab2" stroke-width="2"/><path d="M50 56Q37 77 52 83L58 68 50 71Z" fill="#fffef0" stroke="none" stroke-width="0"/><g transform="translate(50 60) rotate(6) scale(0.54) translate(-50 -50)"><path d="M16 90Q49 53 28 42L8 42 24 28 10 7 43 23 61 14 55 29 74 36 93 54 80 70 64 62 47 65 71 75 48 82 41 94Z" fill="url(#gem)" stroke="#140e29" stroke-width="3"/><path d="M18 15L49 32 63 33 35 34Z" fill="url(#edge)" stroke="none" stroke-width="3"/><path d="M37 33L68 41 55 48 44 45Z" fill="#140e29" stroke="#140e29" stroke-width="3"/><path d="M47 38L62 42 55 45ZM69 64L74 74 79 65Z" fill="#fffef0" stroke="none" stroke-width="0"/><path d="M29 81Q44 58 40 48M73 50L82 54" fill="none" stroke="#94f8ff" stroke-width="4"/><path d="M20 64L34 53 8 51Z" fill="url(#gem)" stroke="#140e29" stroke-width="3"/></g></g>
+    <g transform="translate(13 19) rotate(0) scale(0.42857142857142855) translate(-50 -50)"><path d="M50 36L53 47 62 50 53 53 50 64 47 53 38 50 47 47Z" fill="#fffef0" stroke="none" stroke-width="0"/></g><g transform="translate(78 89) rotate(0) scale(0.5714285714285714) translate(-50 -50)"><path d="M50 36L53 47 62 50 53 53 50 64 47 53 38 50 47 47Z" fill="#fffef0" stroke="none" stroke-width="0"/></g><g transform="translate(89 13) rotate(0) scale(0.35714285714285715) translate(-50 -50)"><path d="M50 36L53 47 62 50 53 53 50 64 47 53 38 50 47 47Z" fill="#fffef0" stroke="none" stroke-width="0"/></g>
+    <rect x="1" y="1" width="98" height="98" rx="5" stroke="#341ab2" stroke-width="2" fill="none"/>
+  </g>
+</svg>

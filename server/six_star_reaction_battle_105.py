@@ -84,7 +84,7 @@ class SixStarReactionBattle:
             return
         roster = self.b if self._team_number(target)==1 else self.a
         for observer in roster:
-            passive = self.six_reaction_passive(observer, 'annie')
+            passive = self.six_reaction_passive(observer, 'annie') if observer.get('battle_form') != 'spec1' else None
             if not passive or observer['hp'] <= 0:
                 continue
             self._remove_buff(target, 'burn')
@@ -102,7 +102,7 @@ class SixStarReactionBattle:
             if not passive or observer['hp'] <= 0 or observer['line'] != target['line'] or target['hp'] <= 0:
                 continue
             owner_state, target_state = self.state(observer), self.state(target)
-            for stat in ('de_ph', 'de_ma'):
+            for stat in () if observer.get('morde_ghost') else ('de_ph', 'de_ma'):
                 key = 'reaction_def_'+stat
                 amount = self.six_reaction_defense(target, stat)*passive[4]
                 target_state[key] = target_state.get(key, 0)-amount

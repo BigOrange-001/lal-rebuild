@@ -52,6 +52,7 @@ function skill(id,info,warmup,cooldown,aid){
  const s=Object.create(methods);
  s.skillSetData={id,warmup,cooldown,hpType:0};
  s.avatar=aid?{avatarData:{id:aid}}:null;
+ s.formDefinition=()=>GlobalData.$mConfig_skill[id];
  s.getInfo=()=>info;
  return s;
 }

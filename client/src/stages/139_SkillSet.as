@@ -57,11 +57,35 @@ package com.meng52.game.module.skill
       public function SkillSet(param1:String, param2:Avatar, param3:int = 1, param4:Boolean = false)
       {
          super();
-         m_data = SkillSetManager.getOnlyExample().getData(param1);
          avatar = param2;
+         var variants:Object = avatar && avatar.battleForm ? avatar.battleForm.skillOverrides : null;
+         var base:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[param1] : null;
+         privateFormRow = variants ? variants[param1] : null;
+         if(!privateFormRow && variants && base && base.relic_source_skill && variants[base.relic_source_skill])
+         {
+            privateFormRow = Tools.clone(variants[base.relic_source_skill]);
+            privateFormRow.id = param1;
+            privateFormRow.abyss_relic_A = base.abyss_relic_A;
+            privateFormRow.equipment_source_skill_104 = base.equipment_source_skill_104;
+            privateFormRow.relic_source_skill = base.relic_source_skill;
+            for each(var policy:String in ["manualSummonPolicy","manualClonePolicy"])
+               if(privateFormRow[policy] && privateFormRow[policy].skillId == base.relic_source_skill)
+                  privateFormRow[policy].skillId = param1;
+         }
+         m_data = privateFormRow ? new SkillSetData(privateFormRow) : SkillSetManager.getOnlyExample().getData(param1);
          lv = Math.max(1,param3);
          isSuper = param4;
          init();
+      }
+
+      // Shared data in SkillSetManager stays immutable across duplicate cards.
+      private var privateFormRow:Object;
+
+      public function formDefinition() : Object
+      {
+         if(privateFormRow) return privateFormRow;
+         var shared:SkillSetData = m_data as SkillSetData;
+         return shared && GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[shared.id] : null;
       }
 
       private var melodyData106:SkillSetData;
@@ -76,7 +100,7 @@ package com.meng52.game.module.skill
             namingMelody106=true;
             try
             {
-               if(!melodyData106) melodyData106=new SkillSetData(GlobalData.$mConfig_skill[shared.id]);
+               if(!melodyData106) melodyData106=new SkillSetData(formDefinition());
                melodyData106.name=Object(avatar).winterMelodyName106();
                return melodyData106;
             }
@@ -94,7 +118,7 @@ package com.meng52.game.module.skill
 
       public function getMechanismId() : String
       {
-         var row104:Object = GlobalData.$mConfig_skill[skillSetData.id];
+         var row104:Object = formDefinition();
          var source:String = activeNativeSource || skillSetData.modNativeSource || (row104 ? row104.equipment_source_skill_104 : null);
          return source && GlobalData.$mConfig_skill && GlobalData.$mConfig_skill[source] ? source : skillSetData.id;
       }
@@ -107,7 +131,7 @@ package com.meng52.game.module.skill
       public function getNativeSetting(key:String, fallback:* = null) : *
       {
          if(activeNativeSettings && activeNativeSettings.hasOwnProperty(key)) return activeNativeSettings[key];
-         var row:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         var row:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          var growth:* = row && row.rankSettingGrowth104 ? row.rankSettingGrowth104[key] : null;
          if(growth && growth.length)
          {
@@ -262,6 +286,8 @@ package com.meng52.game.module.skill
 
       public function getInfo() : String
       {
+         var variant:Object = formDefinition();
+         if(variant && variant.formInfo) return conciseInfo104(getLevelInfo());
          if(avatar && avatar.battleForm && avatar.battleForm.skillInfo && skills && skills.length)
          {
             var action:Array = skills[0] as Array;
@@ -283,7 +309,7 @@ package com.meng52.game.module.skill
 
       private function getRawInfo104() : String
       {
-         var calibratedBook:Object = GlobalData.$mConfig_skill[skillSetData.id];
+         var calibratedBook:Object = formDefinition();
          if(calibratedBook && calibratedBook.bookRule) return getLevelInfo();
          var _loc5_:Array = null;
          var _loc2_:String = null;
@@ -348,12 +374,12 @@ package com.meng52.game.module.skill
 
       private function getLevelInfo() : String
       {
-         var row:Object = GlobalData.$mConfig_skill[skillSetData.id];
-         if(!row || !row.rankInfoTemplate || (isSuper && !row.modEffectSequence && !row.calibration_104 && !row.rankGrowth104)) return skillSetData.info;
+         var row:Object = formDefinition();
+         if(!row || (!row.formInfo && (!row.rankInfoTemplate || (isSuper && !row.modEffectSequence && !row.calibration_104 && !row.rankGrowth104)))) return skillSetData.info;
          var actions:Array = skills;
          var manualRankDisplay:Number = row.rankManualDisplay104 ? (1+(Math.max(1,Math.min(10,lv))-1)/9)/(row.rankGrowth104.slot==10 ? 2 : 1) : 1;
          var textRank:Number = 1+(Math.max(1,Math.min(10,lv))-1)/9;
-         var rankText:String = String(row.rankInfoTemplate).replace(/\{linear:([0-9.]+)\}/g,function(...matches):String {return (Math.round(Number(matches[1])*textRank*100)/100).toString()+"%";});
+         var rankText:String = String(row.formInfo || row.rankInfoTemplate).replace(/\{linear:([0-9.]+)\}/g,function(...matches):String {return (Math.round(Number(matches[1])*textRank*100)/100).toString()+"%";});
          rankText = rankText.replace(/\{rankSum:(\d+):(\d+):(\d+)\}/g,function(...matches):String
          {
             var action:Array=actions[int(matches[1])];
@@ -424,11 +450,14 @@ package com.meng52.game.module.skill
          for each(var line:String in lines) used += tipLineCount105(line);
          var notes:Array = [];
          var scanned:String = body;
-         var row:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         var row:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          if(row && row.tipNotes105 is Array)
             for each(var own:Array in row.tipNotes105)
             {
-               var note:String = tipPlain105(String(own[0]) + "：" + String(own[1]));
+               var revised:Object = avatar && avatar.battleForm ? avatar.battleForm.termNotes : null;
+               var detail:String = revised && revised.hasOwnProperty(own[0]) ? String(revised[own[0]]) : String(own[1]);
+               if(!detail) continue;
+               var note:String = tipPlain105(String(own[0]) + "：" + detail);
                notes.push("[" + note + "]");
                scanned += note;
             }
@@ -479,7 +508,7 @@ package com.meng52.game.module.skill
          var id:String = avatar && avatar.avatarData ? String(avatar.avatarData.id) : null;
          var row:Object = id && GlobalData.$mConfig_avatar ? GlobalData.$mConfig_avatar[id] : null;
          var sid:String = skillSetData.id;
-         var skillRow:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[sid] : null;
+         var skillRow:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          // A standalone skill preview has the skill ID but may have no Avatar.
          if((!row || !row.tipTerms105) && skillRow && skillRow.tipNotes105 && GlobalData.$mConfig_avatar)
          {
@@ -681,7 +710,7 @@ package com.meng52.game.module.skill
 
       public function get isBookSkill() : Boolean
       {
-         var row:Object = GlobalData.$mConfig_skill[skillSetData.id];
+         var row:Object = formDefinition();
          return skillSetData.id.slice(0,1) == "K" || Boolean(row && row.bookRule);
       }
 
@@ -733,7 +762,7 @@ package com.meng52.game.module.skill
       public function getPower() : Number
       {
          var _loc1_:int = getStar();
-         var bondRow:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         var bondRow:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          var bondRate:Number = bondRow && bondRow.bond_power_rate_104 != null ? Number(bondRow.bond_power_rate_104) : 1;
          if(isBookSkill)
          {
@@ -913,14 +942,14 @@ package com.meng52.game.module.skill
 
       private function baseActionCount104() : int
       {
-         var row:Object = GlobalData.$mConfig_skill[skillSetData.id];
+         var row:Object = formDefinition();
          return row && row.equipment_base_action_count_104 != null ? int(row.equipment_base_action_count_104) : skills.length;
       }
 
       private function hasCastTargets() : Boolean
       {
          if(!avatar || (avatar.hp <= 0 && (!modEventContext || modEventContext.event != "death")) || !GameMap.currentMap || !skills || skills.length == 0) return false;
-         var row105:Object=GlobalData.$mConfig_skill[skillSetData.id];
+         var row105:Object=formDefinition();
          if(row105 && row105.adjustedCast107) return avatar.adjustedReady107(String(row105.adjustedCast107),getCastRange());
          if(row105 && (row105.sixStarShenTeleport105 || row105.sixStarAdvance105 ||
             row105.sixStarTurret105 && skills[0][0]=="summon_turret" && skills[1] && skills[1][0]=="damage")) return true;
@@ -928,7 +957,7 @@ package com.meng52.game.module.skill
          {
             if(!modConditionReady()) return false;
             var firstMod:Array = skills[0];
-            if(firstMod[2] == "self" || firstMod[2] == "all_allies" || firstMod[2] == "ally_radius") return true;
+            if(firstMod[2] == "self" || firstMod[2] == "all_heroes" || firstMod[2] == "all_allies" || firstMod[2] == "ally_radius") return true;
             return modSelectTargets(firstMod).length > 0;
          }
          var actions:Array = [];
@@ -1020,13 +1049,13 @@ package com.meng52.game.module.skill
 
       public function isModEffectSequence() : Boolean
       {
-         var row:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         var row:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          return row != null && row.modEffectSequence == 1;
       }
 
       public function modConditionReady() : Boolean
       {
-         var row:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         var row:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          var gate:Object = row ? row.modCondition : null;
          if(gate && gate.kind == "event") return modEventContext != null;
          return !gate || gate.kind != "absent_buff" || !avatar.hasModBuff(String(gate.buff));
@@ -1053,7 +1082,7 @@ package com.meng52.game.module.skill
          if(selector == "self") return avatar.hp > 0 ? [avatar] : [];
          if(selector == "enemy_radius" && !anchor) return result;
          var lowestAlly:Boolean = selector == "ally_lane_lowest_hp_other_hero";
-         var allied:Boolean = selector == "all_allies" || selector == "ally_radius" || lowestAlly;
+         var allied:Boolean = selector == "all_heroes" || selector == "all_allies" || selector == "ally_radius" || lowestAlly;
          var source:Vector.<Avatar> = GameMap.currentMap.getAliveList(allied ? avatar.team : avatar.otherTeam) as Vector.<Avatar>;
          var centerLine:int = anchor ? int(anchor.line) : avatar.line;
          var centerPos:int = anchor ? int(anchor.pos) : avatar.pos;
@@ -1063,6 +1092,7 @@ package com.meng52.game.module.skill
          for each(unit in source)
          {
             if(!unit || unit.hp <= 0) continue;
+            if(selector=="all_heroes") { if(unit.getType()==1 && !unit.isManualSummonUnit) result.push(unit); continue; }
             if(selector == "all_allies" || selector == "all_enemies") { result.push(unit); continue; }
             if(selector == "lane_all") { if(unit.line == avatar.line && Math.abs(unit.pos-avatar.pos) <= Math.abs(skillSetData.range)) result.push(unit); continue; }
             if(selector == "lane_front" || selector == "lane_lowest_hp" || lowestAlly)
@@ -1119,7 +1149,7 @@ package com.meng52.game.module.skill
             unit = new Avatar(GlobalData.modDefinitionId(String(step[11]),"summoned"),{"lv":avatar.lv,"slv":1});
             unit.statisticsOwner104 = avatar;
             unit.goFight(avatar.team,avatar.line,0,false);
-            var summonSkill105:Object=GlobalData.$mConfig_skill[skillSetData.id];
+            var summonSkill105:Object=formDefinition();
             var isSixStarTurret:Boolean=summonSkill105 && summonSkill105.sixStarTurret105;
             if(isSixStarTurret)
             {
@@ -1298,7 +1328,7 @@ package com.meng52.game.module.skill
          var limitedSummon:Boolean = false;
          var summonApFactor:Number = 0;
          var _loc19_:SkillSetData = skillSetData;
-         var captainRow:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         var captainRow:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          if(captainRow && captainRow.sixStarAdvance105)
          {
             var front105:int = avatar.team==1 ? 0 : GameMapConfig.LINE_POS;
@@ -1387,7 +1417,7 @@ package com.meng52.game.module.skill
          }
          while(_loc14_ < skills.length && !wholeAttack.ftMoveInterrupted106)
          {
-            var nativeNodeRow:Object = GlobalData.$mConfig_skill[skillSetData.id];
+            var nativeNodeRow:Object = formDefinition();
             activeNativeSource = nativeNodeRow && nativeNodeRow.nativeActionSources ? nativeNodeRow.nativeActionSources[_loc14_] : null;
             activeNativeSettings = nativeNodeRow && nativeNodeRow.nativeActionSettings ? nativeNodeRow.nativeActionSettings[_loc14_] : null;
             captainSummonMultiplier = Number(getNativeSetting("captainSummonMultiplier",1));
@@ -1588,7 +1618,7 @@ package com.meng52.game.module.skill
                         var dotTarget:Avatar = _loc3_[dotIndex];
                         if(avatar.hostileEffectLands(dotTarget))
                         {
-                           dotTarget.addManualSkillDot(String(avatar.id) + ":" + manualDotRefreshKey,String(_loc20_[1]),Number(_loc20_[2]) * avatar.getDamage(),Number(_loc20_[3]),int(_loc20_[4]),avatar,manualDotDamageType,_loc20_.length >= 9 && Boolean(_loc20_[7]));
+                           dotTarget.addManualSkillDot(String(avatar.id) + ":" + manualDotRefreshKey,String(_loc20_[1]),(manualDotRefreshKey=="A1054-N-burn" && avatar.formDragonBurnB() ? 4.5 : Number(_loc20_[2])) * avatar.getDamage(),Number(_loc20_[3]),int(_loc20_[4]),avatar,manualDotDamageType,_loc20_.length >= 9 && Boolean(_loc20_[7]));
                            if(!dotContact) dotContact = dotTarget;
                         }
                         dotIndex++;
@@ -2197,7 +2227,7 @@ package com.meng52.game.module.skill
                      if(appliedShield && appliedShield !== priorShield && appliedShield.value > 0)
                      {
                         queueDirectActionEffect(String(_loc20_[_loc20_.length - 1]),avatar);
-                        pendingShieldFollowupTarget = _loc1_;
+                        pendingShieldFollowupTarget = Avatar.skillEffect106(this) == "jax_counter" && avatar.hasSpecialization(1) ? null : _loc1_;
                         pendingShieldFollowupBuff = appliedShield;
                         pendingShieldFollowupDamage = Number(_loc20_[3]);
                         pendingShieldFollowupEffect = String(_loc20_[_loc20_.length - 1]);
@@ -3083,7 +3113,7 @@ package com.meng52.game.module.skill
          var _loc1_:Vector.<Avatar> = null;
          var _loc2_:String = getActionPolicy(param1);
          if(!avatar || !GameMap.currentMap) return new Vector.<Avatar>();
-         var row105:Object=GlobalData.$mConfig_skill[skillSetData.id];
+         var row105:Object=formDefinition();
          if(param4 && row105 && row105.sixStarShenTeleport105 && param1>=4 && param1<=6)
             return applyActionTargetPolicy(null,param1);
          _loc1_ = GameMap.currentMap.getAliveList(param4 ? avatar.team : avatar.otherTeam) as Vector.<Avatar>;
@@ -3317,7 +3347,7 @@ package com.meng52.game.module.skill
 
       public function getCastRange() : int
       {
-         var row105:Object=skillSetData.id && GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         var row105:Object=skillSetData.id && GlobalData.$mConfig_skill ? formDefinition() : null;
          if(avatar && row105 && row105.sixStarTahmRange105) return avatar.getRange();
          var distance:int = Math.abs(skillSetData.range);
          if(row105 && row105.fixedCastRange107) return distance;
@@ -3334,7 +3364,7 @@ package com.meng52.game.module.skill
          var args:Object = Tools.clone(_loc1_[param1]);
          var policy:String = getActionPolicy(param1);
          var cap:Object = skillSetData.actionTargetMaxTargets && param1 < skillSetData.actionTargetMaxTargets.length ? skillSetData.actionTargetMaxTargets[param1] : null;
-         var definition:Object=GlobalData.$mConfig_skill[skillSetData.id];
+         var definition:Object=formDefinition();
          if(avatar && avatar.isRangedSkillCaster() && !(definition && definition.fixedCastRange107) && !args.hasOwnProperty("centerActionIndex"))
          {
             if(typeof args.maxRange == "number") args.maxRange = getCastRange();
@@ -3462,7 +3492,7 @@ package com.meng52.game.module.skill
 
       private function applyActionTargetPolicy(param1:Vector.<Avatar>, param2:int, param3:String = null) : Vector.<Avatar>
       {
-         var shenRow105:Object=skillSetData.id && GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         var shenRow105:Object=skillSetData.id && GlobalData.$mConfig_skill ? formDefinition() : null;
          if(shenRow105 && shenRow105.sixStarMasterHeroTarget106 && param1 && param1.length && param1[0].team != avatar.team)
          {
             var heroFirst:Array = [];
@@ -3730,11 +3760,16 @@ package com.meng52.game.module.skill
          }
          _loc1_ = new Vector.<Avatar>();
          _loc1_.push(pendingShieldFollowupTarget);
+         var formJaxB:Boolean=Avatar.skillEffect106(this) == "jax_counter" && avatar.hasSpecialization(2);
          if(Avatar.skillEffect106(this) == "jax_counter")
             for each(var closeEnemy:Avatar in GameMap.currentMap.getAliveList(avatar.otherTeam))
                if(closeEnemy.line == pendingShieldFollowupTarget.line && Math.abs(closeEnemy.pos-pendingShieldFollowupTarget.pos) <= 300)
+                  {
                   closeEnemy.addBuff("stun",1);
-         avatar.attackAimList(_loc1_,pendingShieldFollowupDamageType,pendingShieldFollowupDamage,0,pendingShieldFollowupEffect,false,null,GameMapConfig.LINE_POS + 1);
+                  if(formJaxB && closeEnemy!==pendingShieldFollowupTarget) _loc1_.push(closeEnemy);
+               }
+         avatar.attackAimList(_loc1_,pendingShieldFollowupDamageType,pendingShieldFollowupDamage,formJaxB ? _loc1_.length-1 : 0,pendingShieldFollowupEffect,false,null,GameMapConfig.LINE_POS + 1);
+         if(formJaxB && avatar.hp>0) avatar.injured(int(.3*avatar.getHpMax()),1,DisplayTools.getAttrs("FX60_HEAL"),4,avatar,false,avatar);
          if(pendingShieldFollowupTarget.hp > 0 && pendingShieldFollowupWeakPct > 0 && pendingShieldFollowupWeakTurns > 0)
          {
             pendingShieldFollowupTarget.addBuff("weak",pendingShieldFollowupWeakTurns,getPercentDebuffValue(pendingShieldFollowupWeakPct));
@@ -3900,6 +3935,7 @@ package com.meng52.game.module.skill
 
       private function executeHeimerTurretSummon(param1:Array) : void
       {
+         if(avatar.abilityState.mordeGhost) return;
          if(avatar.masterTurretCount106() >= 4) return;
          var turretLevel:int = 0;
          var turretScale:Number = NaN;
@@ -3916,7 +3952,7 @@ package com.meng52.game.module.skill
             GameMapTools.gameTrace("炮台召唤参数无效",skillSetData.id);
             return;
          }
-         if(boundedSummons && boundedSummons.length > 0 && boundedSummons[0] && boundedSummons[0].hp > 0)
+         if(!avatar.hasSpecialization(2) && boundedSummons && boundedSummons.length > 0 && boundedSummons[0] && boundedSummons[0].hp > 0)
          {
             GameMapTools.gameTrace("该英雄已有存活炮台，跳过重复召唤",skillSetData.id);
             return;
@@ -3932,7 +3968,7 @@ package com.meng52.game.module.skill
          turret.skillB = null;
          turret.manualActionTypeOverride = 1;
          turret.addBuff("summon",int(param1[3]));
-         var turretSkill105:Object=GlobalData.$mConfig_skill[skillSetData.id];
+         var turretSkill105:Object=formDefinition();
          if(turretSkill105 && turretSkill105.sixStarTurret105) turret.sixStarConfigureTurret105();
          turretFx = DisplayTools.getAttrs(String(param1[10]));
          if(!turretFx) turretFx = DisplayTools.getAttrs("SUMMON_EFF");
@@ -3949,6 +3985,7 @@ package com.meng52.game.module.skill
 
       private function executeManualSummon(param1:Array, param2:int, param3:Array, param4:Object) : void
       {
+         if(avatar.abilityState.mordeGhost) return;
          var _loc1_:Object = getNativeSetting("manualSummonPolicy");
          var _loc2_:Avatar = null;
          var _loc3_:String = null;
@@ -4061,9 +4098,9 @@ package com.meng52.game.module.skill
          var mirror105:Boolean=Boolean(getNativeSetting("sixStarNextLeBlancClone105",false));
          if(mirror105) _loc2_.sixNextCopyNormal105(avatar);
          var plantSkill:String=getNativeSetting("sixStarReactionPlant105") as String;
-         if(plantSkill && plantSkill.length) _loc2_.sixReactionConfigurePlant105(plantSkill);
+         if(plantSkill && plantSkill.length) _loc2_.sixReactionConfigurePlant105(plantSkill,avatar);
          if(Number(_loc1_.attackRange) > 0) _loc2_.manualAttackRangeOverride = Number(_loc1_.attackRange);
-         var captainRow:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[skillSetData.id] : null;
+         var captainRow:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          var captainFactor:Number = Number(getNativeSetting("captainSummonMultiplier",1));
          if(GlobalData.baseModHeroId(summonDefinition) != "A_3002_2" && isFinite(captainFactor) && captainFactor > 0 && captainFactor != 1)
          {
@@ -4132,6 +4169,7 @@ package com.meng52.game.module.skill
 
       private function executeManualNormalClone(param1:Array) : void
       {
+         if(avatar.abilityState.mordeGhost) return;
          var policy:Object = getNativeSetting("manualClonePolicy");
          var allowedIds:Array = ["S_631132_5","S_631132_6"];
          var allowedNormalIds:Array = ["S_621132_5","S_621132_6"];

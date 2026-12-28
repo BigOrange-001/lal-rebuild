@@ -1,4 +1,5 @@
 """Battle rules for the eight six-star skin updates."""
+from form_group_c import form_c
 from six_star_ranged_battle_106 import CAPTAIN_CD, NORMAL_CD
 
 
@@ -96,14 +97,15 @@ class SkinReworkBattle:
 
     def rework_caitlyn(self, owner, slot, v, foes, row):
         if slot == 0:
-            self.rework_retreat(owner, 850, 550)
+            if owner.get('battle_form')!='spec2': self.rework_retreat(owner, 850, 550)
             target = self.ranged_high(foes)
             if self.rework_hit(owner, target, v[0], 1):
-                self.ranged_status(owner, target, 'root', 1)
+                if owner.get('battle_form')!='spec2': self.ranged_status(owner, target, 'root', 1)
                 self.rework_mark(owner, target)
+                if owner.get('battle_form')=='spec2': self._check_move(target,True,500,forced=True)
                 if row.get('skinReworkBond'):
                     self.rework_dispel(target, 1)
-            if target['hp'] > 0:
+            if owner.get('battle_form')!='spec1' and target['hp'] > 0:
                 self._focus_fire(sorted(self.rework_allies(owner), key=lambda u: u['aid']), target)
             self.rework_caitlyn_count(owner, target)
             return
@@ -159,8 +161,9 @@ class SkinReworkBattle:
             self.rework_hit(owner, target, v[0], 1)
             if target['hp'] > 0:
                 self.dash(owner, target)
-                if self.rework_hit(owner, target, v[1]*(1+.40*(1-target['hp']/target['hp_max'])), 1):
-                    self.ranged_push(target, 300)
+                scale = 1 if owner.get('battle_form')=='spec1' else 1+.4*(1-target['hp']/target['hp_max'])
+                if self.rework_hit(owner,target,v[1]*scale,1) and owner.get('battle_form')!='spec2':
+                    self.ranged_push(target,700 if owner.get('battle_form')=='spec1' else 300)
             return
         self.dash(owner, target)
         if self._skill_motion_interrupted(owner):
@@ -200,6 +203,9 @@ class SkinReworkBattle:
                 self.rework_hit(owner, target, v[0], 1)
             return
         self.ranged_shield(owner, owner, owner['hp_max']*v[2]+self._get_damage(owner)*v[3])
+        if owner.get('battle_form')=='spec2':
+            ally = self.ranged_high([u for u in self.rework_allies(owner) if u is not owner and self.hero(u)])
+            if ally: self.ranged_shield(owner,ally,owner['hp_max']*v[2]+self._get_damage(owner)*v[3])
         self.dash(owner, foes[0])
         if self._skill_motion_interrupted(owner):
             return
@@ -209,7 +215,7 @@ class SkinReworkBattle:
             for target in targets:
                 if self.rework_hit(owner, target, v[0 if strike < 2 else 1], 1):
                     if strike == 2:
-                        self.ranged_status(owner, target, 'stun', 1)
+                        if owner.get('battle_form')!='spec1': self.ranged_status(owner, target, 'stun', 1)
                     else:
                         key = id(target)
                         stacks[key] = stacks.get(key, 0) + 1
@@ -219,6 +225,8 @@ class SkinReworkBattle:
             self.ranged_shield(owner, owner, 1.2*self._get_damage(owner))
 
     def rework_isolated(self, owner, target):
+        if owner.get('battle_form')=='spec1':
+            return bool(target and self.hero(target) and target['hp'] < .55*target['hp_max'])
         return target is not None and self.hero(target) and (target['hp'] < .35*target['hp_max'] or not any(
             u is not target and self.hero(u) and u['line'] == target['line']
             and abs(u['pos']-target['pos']) <= 400 for u in self.opponents(owner)))
@@ -275,6 +283,10 @@ class SkinReworkBattle:
         if not front:
             return
         self.dash(owner, front)
+        if owner.get('battle_form')=='spec2':
+            for unit in self.ranged_foes(owner,radius=450,maximum=3,forward=True):
+                self.rework_hit(owner,unit,v[0],1)
+            return
         targets = self.ranged_foes(owner, radius=450)
         target = next((u for u in targets if self.rework_isolated(owner, u)), targets[0] if targets else None)
         if target is None:
@@ -297,6 +309,12 @@ class SkinReworkBattle:
                 if self.rework_hit(owner, target, v[0]):
                     self.ranged_status(owner, target, 'weak', 2, .25)
                     self.ranged_status(owner, target, 'sunder', 2, .25)
+                    if owner.get('battle_form') == 'spec1':
+                        self.ranged_status(owner, target, 'stun', 1)
+            if owner.get('battle_form') == 'spec2':
+                allies = self.rework_allies(owner, lane=False)
+                for ally in sorted(allies, key=lambda u: u['hp']/u['hp_max'])[:2]:
+                    self.ranged_shield(owner, ally, v[2] * owner['hp_max'])
             for target in [u for u in stunned if u['hp'] > 0][:2]:
                 self.rework_hit(owner, target, v[1], sure=True, critical=True)
             return
@@ -315,7 +333,7 @@ class SkinReworkBattle:
     def rework_ekko(self, owner, slot, v):
         state = self.rework_state(owner)
         if slot == 0:
-            targets = self.rework_front(owner, 600, 2)
+            targets = self.rework_front(owner, 600, 1 if form_c(owner)==1 else 2)
             phase = state.pop('ekko_phase', 0)
             if phase and targets:
                 self.dash(owner, targets[0])
@@ -355,11 +373,11 @@ class SkinReworkBattle:
         state = self.rework_state(owner)
         damage, shield = owner['skillB']['skills'][0][4:]
         self.rework_hit(owner, target, damage, sure=True)
-        self.ranged_status(owner, target, 'weak', 1, .15)
+        self.ranged_status(owner, target, 'weak', 1, .50 if form_c(owner)==2 else .15)
         self.ranged_shield(owner, owner, shield*self._get_damage(owner))
-        self._add_buff(owner, 'fleeup', 1, 2500)
+        self._add_buff(owner, 'fleeup', 1, 15000 if form_c(owner)==2 else 2500)
         action = getattr(self, '_skin_action', 0)
-        if state.get('ekko_retreat') != action:
+        if form_c(owner)!=1 and state.get('ekko_retreat') != action:
             state['ekko_retreat'] = action
             self._check_move(owner, False, 350)
         state['ekko_bursts'] = (state.get('ekko_bursts', 0)+1) % 3
@@ -367,6 +385,8 @@ class SkinReworkBattle:
             self.ranged_cd(owner, CAPTAIN_CD, 1)
 
     def garen_partner(self, owner):
+        if owner.get('morde_ghost'):
+            return None
         state = self.rework_state(owner)
         partner = state.get('garen_guard')
         if partner is None or partner['hp'] <= 0:
@@ -440,8 +460,9 @@ class SkinReworkBattle:
             if guard and (covered or not self._buff(guard, 'stun')):
                 share = int(amount * guard['skillB']['skills'][0][4] + .5)
                 if share:
-                    self._injured(guard, share, 8, source=source, derived=True,
-                                  receipt={'vow_share': share})
+                    taken = int(share * .6) if guard.get('battle_form') == 'spec1' else share
+                    self._injured(guard, taken, 8, source=source, derived=True,
+                                  receipt={'vow_share': taken})
                     self.garen_will(guard, 1)
                     amount -= share
         if self.rework_kind(target) == 1201:
@@ -451,8 +472,8 @@ class SkinReworkBattle:
             amount = int(amount * (100 - reduction) / 100)
         return amount
 
-    def garen_shields(self, owner, rate):
-        for ally in (owner, self.garen_partner(owner)):
+    def garen_shields(self, owner, rate, ally_only=False):
+        for ally in (None if ally_only else owner, self.garen_partner(owner)):
             if ally is not None:
                 self.ranged_shield(owner, ally, owner['hp_max'] * rate)
 
@@ -466,9 +487,10 @@ class SkinReworkBattle:
     def rework_garen(self, owner, slot, v, foes):
         if slot == 0:
             for index, target in enumerate(self.rework_front(owner, 400)):
-                if self.rework_hit(owner, target, v[0], 1) and index == 0:
+                if self.rework_hit(owner, target, v[0], 1) and index == 0 and owner.get('battle_form') != 'spec1':
                     self.ranged_status(owner, target, 'silence', 1)
-            self.garen_shields(owner, v[1] + v[2] * self.rework_state(owner).get('garen_charge', 0))
+            self.garen_shields(owner, v[1] + v[2] * self.rework_state(owner).get('garen_charge', 0),
+                               ally_only=owner.get('battle_form') == 'spec2')
             return True
         target, marked = self.garen_verdict_target(owner, foes)
         if target is None:
@@ -560,13 +582,13 @@ class SkinReworkBattle:
             self.rework_focus(unit)
         elif abs(unit['pos']-old_pos) >= 300:
             for ally in self.rework_allies(unit):
-                if self.rework_kind(ally) == 1209:
+                if self.rework_kind(ally) == 1209 and form_c(ally)!=1:
                     state = self.rework_state(ally)
-                    state['teemo_darts'] = min(3, state.get('teemo_darts', 0)+1)
+                    state['teemo_darts'] = min(6 if form_c(ally)==2 else 3, state.get('teemo_darts', 0)+(2 if form_c(ally)==2 else 1))
 
     def rework_crit_damage(self, owner):
-        return 1.18 if any(self.rework_kind(u) == 1210 and self._buff_value(u,'shield') > 0
-                           for u in self.rework_allies(owner)) else 1
+        return max((1.45 if u.get('battle_form')=='spec2' else 1.18 for u in self.rework_allies(owner)
+                    if self.rework_kind(u)==1210 and self._buff_value(u,'shield')>0),default=1)
 
     def rework_incoming(self, target, amount, kind, source, dot_kind):
         if source is not None and self.rework_kind(source) == 1211 and kind in (1,2,3,6,7,8) and abs(source['pos']-target['pos']) > 1000:
@@ -576,12 +598,12 @@ class SkinReworkBattle:
         state = self.rework_state(target)
         if state.get('anivia_egg'):
             amount *= .50
-        if self.rework_kind(target) == 1210 and self._buff_value(target,'shield') > 0:
+        if self.rework_kind(target) == 1210 and target.get('battle_form')!='spec2' and self._buff_value(target,'shield') > 0:
             amount *= .80
         return amount
 
     def rework_lethal(self, target):
-        if self.rework_kind(target) != 1216:
+        if self.rework_kind(target) != 1216 or target.get('battle_form') == 'spec1':
             return False
         state = self.rework_state(target)
         if state.get('anivia_used'):
@@ -626,17 +648,17 @@ class SkinReworkBattle:
             state['ekko_lost'] = state.get('ekko_lost', 0)+amount
         elif event == 'dodge' and source and source['hp'] > 0:
             for ally in self.rework_allies(owner):
-                if self.rework_kind(ally) == 1209 and self.ranged_limit(ally, 'skin_teemo_counter', 3):
+                if self.rework_kind(ally) == 1209 and form_c(ally)!=2 and self.ranged_limit(ally, 'skin_teemo_counter', 3):
                     hit, heal = ally['skillB']['skills'][0][4:]
                     with self.context(ally, 'reaction'):
-                        for _ in range(2):
+                        for _ in range(1 if form_c(ally)==1 else 2):
                             self.rework_hit(ally, source, hit, sure=True)
                         self.ranged_heal(ally, owner, self._get_damage(ally)*heal)
         elif event == 'hit' and target and target['hp'] > 0 and self._buff(target, 'stun'):
             if (self._context(owner) or {}).get('skin_ice_assist'):
                 return
             for ally in self.rework_allies(owner, lane=False):
-                if ally is not owner and self.rework_kind(ally) == 1216 and not self.rework_state(ally).get('anivia_egg') and self.ranged_limit(ally, 'skin_anivia_follow', 4):
+                if ally is not owner and self.rework_kind(ally) == 1216 and ally.get('battle_form') != 'spec2' and not self.rework_state(ally).get('anivia_egg') and self.ranged_limit(ally, 'skin_anivia_follow', 4):
                     with self.context(ally, 'reaction') as ctx:
                         ctx['skin_ice_assist'] = True
                         self.rework_hit(ally, target, ally['skillB']['skills'][0][4])

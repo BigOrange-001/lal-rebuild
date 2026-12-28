@@ -77,16 +77,17 @@ class YasuoBattleMixin:
                     end=0 if direction==-1 else self._LINE_POS,speed=2400)
         with self.context(owner, 'active', skill=skill):
             for index, unit, position in plan:
+                if index and owner.get('battle_form')=='spec1': break
                 if owner['hp'] <= 0:break
                 if unit['hp'] <= 0 or unit['line']!=owner['line']:continue
                 self._event('yasuo_vortex_contact',owner,unit,position=position,time=abs(position-launch)/2400)
-                coefficient = skill['skills'][0][4] * (1 if index == 0 else .6)
+                coefficient = skill['skills'][0][4] * (1 if index == 0 or owner.get('battle_form')=='spec2' else .6)
                 if self.hit(owner, unit, coefficient/max(rate,.000001), 1) and owner['hp'] > 0 and unit['hp'] > 0:
                     if index == 0:
-                        self.control(owner, unit, 'stun', 1)
+                        if owner.get('battle_form')!='spec2': self.control(owner, unit, 'stun', 1)
                     elif 0 < weak_percent < 1:
                         self.control(owner, unit, 'weak', 1, weak_percent/(1-weak_percent))
-                if unit['hp']>0 and owner['hp']>0:
+                if owner.get('battle_form')!='spec1' and unit['hp']>0 and owner['hp']>0:
                     self._check_move(unit, False, 300, forced=True)
         return True
 
@@ -94,6 +95,11 @@ class YasuoBattleMixin:
         rate = float(self._config['system_simple'].get('hero_skill_output_rate_104', 1))
         with self.context(owner, 'active', skill=skill):
             return self.hit(owner, target, coefficient/max(rate, .000001), 1)
+
+    def yasuo_guard_wave_b(self, owner):
+        ctx = self._context(owner)
+        return (owner.get('battle_form')=='spec2' and ctx
+                and skill_effect(ctx.get('skill'))=='night_yasuo_n')
 
     def yasuo_event(self, owner, event, source, target, amount):
         if not owner or source is not owner or owner.get('hp', 0) <= 0 or not target:
@@ -108,12 +114,12 @@ class YasuoBattleMixin:
         if self._buff(owner, 'evil'):
             self._remove_buff(owner, 'evil', consume=True)
             return
-        amount = _to_int((owner['hp_max']*.05 + self._get_damage(owner)*.25) * self._precision_recovery(owner))
+        amount = _to_int((owner['hp_max']*.05 + self._get_damage(owner)*.25) * self._precision_recovery(owner) * (2 if self.yasuo_guard_wave_b(owner) else 1))
         owner['_yasuo_shield_serial'] = owner.get('_yasuo_shield_serial', 0) + 1
         owner.setdefault('_buffs', {})['yasuoShield104_'+str(owner['_yasuo_shield_serial'])] = _Buff('shield', 2, amount, owner)
 
     def yasuo_critical(self, owner, target, settled):
-        if not self.yasuo_passive(owner) or owner.get('_yasuo_crit_busy') or owner['hp'] <= 0 or target['hp'] <= 0:
+        if self.yasuo_guard_wave_b(owner) or not self.yasuo_passive(owner) or owner.get('_yasuo_crit_busy') or owner['hp'] <= 0 or target['hp'] <= 0:
             return
         amount = _to_int(settled * mechanic_value(self._config, owner, 'yasuo_crit_true', .35))
         if amount <= 0:

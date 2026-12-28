@@ -64,9 +64,11 @@ class NewSkinBondsTests(unittest.TestCase):
         for aid,iid in zip([YASUO,KAISA],ids[:2]):
             with_affinity=GameplayRosterEquipment(None,self.doc).battle_attributes(p,iid)
             without=GameplayRosterEquipment(None,neutral).battle_attributes(p,iid)
-            self.assertEqual(with_affinity['ap'],int(round(without['ap']*1.28,5)))
-            self.assertEqual(with_affinity['hp_max'],int(round(without['hp_max']*(1.28 if aid == KAISA else 1),5)))
-            self.assertEqual(with_affinity['crit'],int(round(without['crit']*(1.5 if aid == YASUO else 1),5)))
+            with patch('battle_forms.apply_panel'):
+                raw = GameplayRosterEquipment(None, neutral).battle_attributes(p, iid)
+            for stat, factor in [('ap',1.28), ('hp_max',1.28 if aid == KAISA else 1), ('crit',1.5 if aid == YASUO else 1)]:
+                self.assertEqual(without[stat], int(raw[stat]*1.1))
+                self.assertEqual(with_affinity[stat], int(int(round(raw[stat]*factor,5))*1.1))
             for field in ('skill','leader_skill','skillB'):
                 self.assertEqual(with_affinity[field],without[field])
             # The slots belong to the wearer; an unassigned new skin has no gear bonus.
@@ -181,8 +183,11 @@ class NewSkinNativeStatsTests(unittest.TestCase):
         self.assertEqual(original['bonds_104'], ['b001'])
         self.assertEqual(original['skill']['skid'], builder.cfg['avatar'][lineup[0]]['pl'][10])
         self.assertEqual(stacked['skill']['skid'], original['skill']['skid'])
-        self.assertEqual(stacked['ap'], int(round(original['ap'] * 1.2, 5)))
-        self.assertEqual(stacked['hp_max'], int(round(original['hp_max'] * 1.2, 5)))
+        with patch('battle_forms.apply_panel'):
+            raw = roster.battle_attributes(baseline, ids[0])
+        for stat in ('ap', 'hp_max'):
+            self.assertEqual(original[stat], int(raw[stat]*1.1))
+            self.assertEqual(stacked[stat], int(int(round(raw[stat]*1.2, 5))*1.1))
         native = self.harness.native(profile, builder.cfg)['units'][0]
         self.assertEqual(native['skillId'], original['skill']['skid'])
         self.assertEqual((native['ap'], native['hp']), (stacked['ap'], stacked['hp_max']))

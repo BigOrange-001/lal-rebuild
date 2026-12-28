@@ -455,7 +455,7 @@ def main() -> int:
     root = descriptor_tree.getroot()
     if root.findtext("air:id", namespaces=ns) != EXPECTED_APP_ID:
         raise ValueError("AIR application id no longer matches the deployed upgrade identity")
-    if root.findtext("air:versionNumber", namespaces=ns) != version or root.findtext("air:versionLabel", namespaces=ns) != version:
+    if root.findtext("air:versionNumber", namespaces=ns) != release["air_version_number"] or root.findtext("air:versionLabel", namespaces=ns) != version:
         raise ValueError("AIR descriptor version does not match VERSION")
     if root.findtext("air:android/air:addAirToAppID", namespaces=ns) != "false":
         raise ValueError("AIR must preserve the existing package id without adding another 'air.' prefix")
@@ -520,7 +520,7 @@ def main() -> int:
             raise RuntimeError("Packaged APK must include both ARMv7 and ARM64 runtimes")
         embedded_descriptor = ET.fromstring(apk.read("assets/META-INF/AIR/application.xml"))
         embedded_ns = {"air": embedded_descriptor.tag.split("}")[0].lstrip("{")}
-        if embedded_descriptor.findtext("air:versionNumber", namespaces=embedded_ns) != version or embedded_descriptor.findtext("air:versionLabel", namespaces=embedded_ns) != version:
+        if embedded_descriptor.findtext("air:versionNumber", namespaces=embedded_ns) != release["air_version_number"] or embedded_descriptor.findtext("air:versionLabel", namespaces=embedded_ns) != version:
             raise RuntimeError("Packaged AIR descriptor version mismatch")
     shutil.copy2(adt_output_apk, output_apk)
     metadata = {

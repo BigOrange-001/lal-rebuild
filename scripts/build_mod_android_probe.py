@@ -18,7 +18,7 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from android_manifest import (read_binary_manifest_cleartext, read_binary_manifest_version,
+from android_manifest import (air_version_number, read_binary_manifest_cleartext, read_binary_manifest_version,
                               _decode_string_pool,_iter_axml_chunks,_read_u32)
 from build_client import cli_command, find_adt, java_major, require_file, sha256_file, signature_evidence
 
@@ -65,7 +65,7 @@ def descriptor(version):
   <id>{APP_ID}</id>
   <filename>LALModQA</filename>
   <name>LAL Mod QA (isolated)</name>
-  <versionNumber>{version}</versionNumber>
+  <versionNumber>{air_version_number(version)}</versionNumber>
   <versionLabel>{version}-mod-qa</versionLabel>
   <supportedProfiles>mobileDevice</supportedProfiles>
   <initialWindow>

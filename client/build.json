@@ -1,6 +1,6 @@
 {
   "schema": "lal-client-build-v2",
-  "version": "1.0.7",
+  "version": "1.09B",
   "stage_count": 188,
   "unique_class_count": 161,
   "stages": [
@@ -831,7 +831,7 @@
       "index": 138,
       "class": "MainLLOL",
       "source": "client/src/stages/136_MainLLOL.as",
-      "source_sha256": "4ff2bd2d57406037863a4ac8616437b8c7b0e0a3977e00de6918c79e4658d757"
+      "source_sha256": "60a327a8174a87983d1e8b21f192e10f0d7f63843209aeba1c2fb95be54f53c7"
     },
     {
       "index": 139,
@@ -1145,7 +1145,7 @@
   },
   "descriptor": {
     "path": "client/air/application.xml",
-    "sha256": "8963b2a79e122288b5cf0e915ecf4fb94a6990ccac247d6bf145d81b91218bd5"
+    "sha256": "5e8deb106a4ccf9822e1aaf89eead9c921f4d26976adc829a3b635ba819755b1"
   },
   "assets_manifest": {
     "path": "client/resources/assets-manifest.json",

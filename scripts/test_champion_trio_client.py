@@ -144,6 +144,41 @@ unit.camilleWild=false;unit.buffs.toughup={value:200};
 assert.equal(unit.getTough(),8500);assert.equal(unit.getTough(false),500);
 ''')
 
+    def test_fmvp_calls_only_one_injured_trophy_with_the_bond(self):
+        source = (SRC / 'stages/137_Avatar.as').read_text('utf8')
+        self.assertNotIn('camilleExecute', method(source, 'camilleTrophy'))
+        hit = method(source, 'injured')
+        self.assertLess(hit.index('triggeredFmvp=camilleFmvp('), hit.index('summitAfter('))
+        self.assertLess(hit.index('rakanAid('), hit.index('if(triggeredFmvp) camilleSummitRain()'))
+        run_node(r'''
+const assert=require('node:assert/strict'), int=Math.trunc, Tools={toInt:int};
+const skill=kind=>({skills:[["manual_ability","champion_camille_"+kind,1,"",.5,.5,2,1]]});
+const skillB={...skill("fmvp"),skillSetData:{cooldown:1}}, abilityState={};
+const camilleWild=false, hp=500, hpMax=1000, team=1, calls=[];
+const addBuff=()=>{}, addPurifyCharges=()=>{}, fxPulse104=()=>{}, abilityFeedback=()=>{};
+const equipBondNumber104=(key,value)=>value;
+let active=0;
+const skinBondNumber104=k=>k==="summit_fmvp_rain"?active:0;
+const cup=(hp,hpMax)=>({hp,hpMax,skill0:skill("rain"),camilleExecute(kind,cast){
+  assert.equal(kind,"rain");assert.equal(cast,this.skill0);calls.push(this);
+}});
+const low=cup(60,200), high=cup(40,50);
+const allies=[{hp:1,hpMax,skill0:skill("engage")},cup(0,100),high,low];
+const GameMap={currentMap:{getAliveList:()=>allies}};
+function camilleAction(skill,ability){ACTION}
+function camilleFmvp(before){BODY}
+function camilleSummitRain(){RAIN}
+function fmvp(before){if (camilleFmvp(before)) camilleSummitRain()}
+fmvp(600);assert.equal(calls.length,0);
+active=1;skillB.m_cooldownNum=-1;
+fmvp(500);assert.equal(calls.length,0);
+fmvp(600);assert.deepEqual(calls,[low]);
+fmvp(600);assert.equal(calls.length,1);
+allies.length=2;skillB.m_cooldownNum=-1;
+fmvp(600);assert.equal(calls.length,1);
+'''.replace('ACTION', method(source, 'camilleAction')).replace('BODY', method(source, 'camilleFmvp'))
+   .replace('RAIN', method(source, 'camilleSummitRain')))
+
     def test_lane_and_chain_ownership(self):
         methods = {
             'summitAction': 'skill,name', 'summitSolo': '', 'summitPreAction': '',
@@ -152,6 +187,7 @@ assert.equal(unit.getTough(),8500);assert.equal(unit.getTough(false),500);
             'summitOrigins': '', 'summitMagic': 'target,ratio,copy,fx,audible=true', 'summitFinale': 'copy',
             'summitWave': 'targets,ratio,fx,wave=null', 'summitGuard': 'rounds',
             'summitBlades': 'a', 'summitRelief': '', 'summitCast': 'kind,skill',
+            'summitAfter': 'source,before,taken,counter',
         }
         native = '\n'.join(f'unit.{k}=function({args}){{with(this){{{method(KIT.replace(':*', ''), k)}}}}};'
                            for k,args in methods.items())
@@ -213,6 +249,31 @@ for(const rate of [3.2,1.8]){
   unit.summitFinale(mirror);unit.summitFinale(mirror);
   assert.deepEqual(hits,[[1,rate*(2-.7),2]]);
 }
+const bonuses={summit_execute:.15,summit_chase:1.8,summit_echo:.3};
+unit.skinBondNumber104=k=>bonuses[k]||0;
+const execute=[];
+enemies[0].injured=(n,_,opt,kind)=>execute.push([n,kind]);
+unit.summitCast("duel",skill("duel",3,.15,3.6,.06,2));
+unit.abilityCandidates=()=>[{}];
+unit.summitCast("duel",skill("duel",3,.15,3.6,.06,2));
+assert.deepEqual(execute,[[30,3]]);
+unit.abilityCandidates=()=>[];
+const other=foe(0,500,150,3);
+enemies.push(other);
+hits=[];fx=[];
+for(const source of [enemies[0],other]){
+  unit.summitAfter(source,unit.hp,25,[0,0,0,0,0,0,0,3.6]);
+}
+assert.deepEqual(hits.map(h=>h[1]),[3.6,1.8,3.6]);
+assert.deepEqual(fx,["z:counter","z:return","z:counter"]);
+enemies.pop();
+hits=[];fx=[];turn++;
+for(const line of [1,2])unit.abilityState.summitImages[line]={line,pos:450,expires:turn+2,panel:{ap:750,base:675}};
+unit.summitImage=lane=>unit.abilityState.summitImages[lane];
+assert(unit.summitCast("tour",skill("tour",3)));
+assert.deepEqual(hits.slice(0,3),[[2,3,2],[1,3*.3,2],[2,3*.3,2]]);
+assert.equal(hits.length,5);assert.equal(batch,0);
+assert.deepEqual(fx,["z:tour","z:finale","z:finale"]);
 ''')
 
 

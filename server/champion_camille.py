@@ -26,7 +26,7 @@ def apply_champion_camille(document):
     hero = copy.deepcopy(cfg['avatar']['A_1803_6'])
     hero.pop('demonbladeTryndamere105', None)
     hero.pop('tipTerms105', None)
-    hero.update(id=CHAMPION, res='MOD_CHAMPION_CAMILLE_6', name='冠军-卡密尔', role='功能型',
+    hero.update(id=CHAMPION, res='MOD_CHAMPION_CAMILLE_6', name='冠军-卡密尔', role='战士',
                 info='跨路开团，召唤冠军奖杯，并以惩戒压制敌方前排。', modUnitType='hero', ranged_skill=False)
     hero['tl'][0:5] = [3, 1, 1, 50, 99]
     hero['tl'][9] = max(row['tl'][9] for aid, row in cfg['avatar'].items() if aid.startswith('A_1')) + 1

@@ -1165,7 +1165,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         before=target.get('hp',0);shield_before=self._buff_value(target,'shield')
         source_can_trigger = source is not None and not self._buff(source, 'camille_wild')
         sustain = source_can_trigger and damage_type in (1, 2, 3, 6, 7, 8) and self.six_reaction_passive(source, 'mf')
-        if (sustain or relic_hit) and receipt is None:
+        if receipt is None and (sustain or relic_hit or passive_effect(target) == 'champion_camille_fmvp'):
             receipt = {}
         if relic_hit:
             receipt['shield_absorbed'] = 0
@@ -1211,6 +1211,10 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             self.queue_santa_kill(source,target)
         if lost:
             rakan.after_damage(self, target, before)
+        # Finish this hit's lifesteal and aid before the trophy heals Camille.
+        if receipt and receipt.pop('camille_fmvp', False):
+            from champion_camille_battle import summit_rain
+            summit_rain(self, target)
         return dealt
 
     def _native_damage(self, attacker, target, multiplier, damage_type, share=1, *,

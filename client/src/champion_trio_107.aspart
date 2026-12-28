@@ -120,6 +120,17 @@
          {
             heroFx106("z:counter",source);
             abilityHit(source,Number(counter[7]),1,"FX_SUMMIT");
+            var chase:Number=skinBondNumber104("summit_chase");
+            if(chase>0 && hp>0 && abilityState.summitChase!==rangedRound106())
+            {
+               abilityState.summitChase=rangedRound106();
+               var foe:Avatar=summitWeak(line);
+               if(foe)
+               {
+                  heroFx106("z:return",foe);
+                  abilityHit(foe,chase,1,"FX_SUMMIT");
+               }
+            }
          }
          finally { endAbilityAttack(ctx); }
       }
@@ -421,7 +432,14 @@
             if(target)
             {
                heroFx106("z:pierce",target);
-               if(abilityHit(target,a[6],summitSolo() ? 3 : 1,"FX_SUMMIT")) rangedHeal106(this,hpMax*a[7]);
+               var alone:Boolean=summitSolo();
+               if(abilityHit(target,a[6],alone ? 3 : 1,"FX_SUMMIT"))
+               {
+                  var executeRate:Number=alone ? skinBondNumber104("summit_execute") : 0;
+                  if(executeRate>0 && target.hp>0 && hp>0)
+                     target.injured(Tools.toInt((target.hpMax-target.hp)*executeRate),1,null,3,this,false,this);
+                  rangedHeal106(this,hpMax*a[7]);
+               }
             }
          }
          else if(kind=="crown")
@@ -466,7 +484,24 @@
             }
             if(!target) return false;
             summitMagic(target,a[4],proxy,"tour");
-            for each(var image:Object in summitOrigins()) summitFinale(image);
+            var echo:Number=skinBondNumber104("summit_echo");
+            var image:Object;
+            if(echo>0 && hp>0)
+            {
+               batch=beginParallelVisualBatch();
+               try
+               {
+                  for each(image in summitOrigins())
+                  {
+                     var foe:Avatar=summitWeak(image.line);
+                     if(!foe || hp<=0) continue;
+                     setParallelVisualWave(batch,0);
+                     summitMagic(foe,a[4]*echo,image,"tour",false);
+                  }
+               }
+               finally { endParallelVisualBatch(batch); }
+            }
+            for each(image in summitOrigins()) summitFinale(image);
          }
          else if(kind=="chains") return summitChains(a);
          else return false;

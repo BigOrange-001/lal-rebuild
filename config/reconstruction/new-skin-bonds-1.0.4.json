@@ -116,7 +116,11 @@
       "lineup_required": 5,
       "families": ["A_1810", "A_1806", "A_1805", "A_1812", "A_1813", "A_1814"],
       "benefits": {
-        "A_1810": {"stats": {"flee": 0.5, "tough": 0.5}},
+        "A_1810": {
+          "stats": {"flee": 0.5, "tough": 0.5},
+          "mechanics": {"summit_feather": 1},
+          "info": "轻舞援护时，受援英雄额外获得1层羽裳护盾。"
+        },
         "A_1806": {
           "stats": {"ap": 0.2, "hp": 0.2},
           "mechanics": {
@@ -125,10 +129,26 @@
           },
           "info": "折翼同频每回合换路响应上限增至3次，原分路双防延长至3回合。"
         },
-        "A_1805": {"stats": {"hp": 0.536, "ap": 0.2}},
-        "A_1812": {"mechanics": {"summit_purify": 1}, "info": "敌方援兵抵达时，获得1层净化。"},
-        "A_1813": {"mechanics": {"summit_drain": 0.1}, "info": "临危受命触发时，本次踏刃登场的吸血提高10个百分点。"},
-        "A_1814": {"mechanics": {"summit_image": 1}, "info": "其他友方冠军主动换路时产生的分身多停留1回合。"}
+        "A_1805": {
+          "stats": {"ap": 0.2, "crit": 0.35},
+          "mechanics": {"summit_fmvp_rain": 1},
+          "info": "触发FMVP时，生命比例最低的友方奖杯立即额外施放一次金色的雨。"
+        },
+        "A_1812": {
+          "stats": {"ap": 0.2, "hit": 0.35},
+          "mechanics": {"summit_execute": 0.15, "summit_purify": 1},
+          "info": "独守时，一剑破关第二击命中后，额外造成目标已损失生命15%的真伤。敌方援兵抵达时，获得1层净化。"
+        },
+        "A_1813": {
+          "stats": {"ap": 0.2, "tough": 0.35},
+          "mechanics": {"summit_chase": 1.8, "summit_drain": 0.1},
+          "info": "每回合首次还击后，对本路生命比例最低的敌方英雄追加180%攻击物伤。临危受命额外施放的踏刃登场吸血提高10个百分点。"
+        },
+        "A_1814": {
+          "stats": {"crit": 0.5, "hit": 0.5},
+          "mechanics": {"summit_echo": 0.3, "summit_image": 1},
+          "info": "施放冠军巡演后，每具分身对本路生命比例最低的敌方英雄再施放一次，伤害为原技能的30%。其他友方冠军主动换路产生的分身多停留1回合。"
+        }
       }
     },
     {

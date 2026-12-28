@@ -15,7 +15,7 @@ class ChampionCamilleTests(unittest.TestCase):
         cls.cfg = load_game_config(root / 'config/reconstruction/full-config.json')['cfg']
 
     def test_builtin_media_and_acquisition(self):
-        self.assertEqual(self.cfg['avatar'][CHAMPION]['role'], '功能型')
+        self.assertEqual(self.cfg['avatar'][CHAMPION]['role'], '战士')
         self.assertEqual(self.cfg['avatar'][TROPHY]['modUnitType'], 'summon')
         for mode, pool in self.cfg['summon_calibration']['pools'].items():
             ids = {card['id'] for quality in pool['qualities'].values() for card in quality['cards']}

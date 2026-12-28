@@ -52,6 +52,7 @@ function unit(team, line, pos, props = {}) {
     getDamage() { return this.ap; }, getDePh() { return 1000; }, getDeMa() { return 1000; },
     getRange() { return this.range; }, getType() { return 1; }, ftCastInterrupted106() { return false; },
     heroSkillOutputRate104() { return 1; }, abilityFeedback() {},
+    skinBondNumber104(key) { return key === 'summit_feather' && this.summit ? 1 : 0; },
     parallelVisualBatches: [], currentAbilityAttack() { return null; },
     heroFx106(kind, target, options) {
       effects.push({kind, at: GameMap.actionDelay, sound: !options?.soundHandled && (options?.soundKey || kind)});
@@ -141,6 +142,12 @@ remote.addBuff('stun', 1, 0);
 remote.rakanAid();
 assert.ok(remote.buffs.stun);
 
+map.roundNum++;
+owner.summit = true;
+remote.rakanAid();
+assert.deepEqual(layers(remote).slice(-2).map(s => s.value), [4800, 5200]);
+assert.equal(remote.buffs.stun, undefined);
+
 // A third enemy needs a longer pull. All three receipts must wait for it.
 map.roster = [[], [], []];
 const solo = unit(2, 0, 300, {skillB: passive});
@@ -175,7 +182,7 @@ class ChampionRakanClientTests(unittest.TestCase):
         arguments = {
             'specializationIndex': '', 'hasSpecialization': 'index',
             'rakanAction': 'skill,ability', 'rakanCharmed': '', 'rakanFreeToAct': '', 'rakanDodgePoints': '',
-            'rakanIncoming': 'amount,kind,dotKind', 'rakanAmount': 'health,attack', 'rakanGrantFeather': '',
+            'rakanIncoming': 'amount,kind,dotKind', 'rakanAmount': 'health,attack', 'rakanGrantFeather': 'recipient=null',
             'rakanHero': 'unit', 'rakanAllies': '', 'rakanLowerHp': 'unit,current', 'rakanRetreat': 'ally,soundKey=null',
             'rakanGlide': 'lane,destination,side,kind,duration,soundKey=null',
             'resolveAreaImpact106': 'targets,resolve', 'beginParallelVisualBatch': '',

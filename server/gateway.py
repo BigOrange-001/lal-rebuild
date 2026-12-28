@@ -292,6 +292,8 @@ def build_static_config(path):
  apply_action_types(document["cfg"])
  from battle_forms import install as install_battle_forms
  install_battle_forms(document['cfg'])
+ from skill_copy import apply_skill_copy
+ apply_skill_copy(document["cfg"])
  return document
 
 

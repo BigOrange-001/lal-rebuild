@@ -278,7 +278,7 @@ package com.meng52.game.module.avatar
             var sid:String=bindings ? bindings[slot=="normal" ? "skill" : "leader_skill"] : null;
             if(sid)
             {
-               var skill:SkillSet=new SkillSet(sid,this,1,slot=="captain");
+               var skill:SkillSet=new SkillSet(sid,this,slot=="normal" ? slv : 1,slot=="captain");
                result.push(skill.skillSetData.name+"："+skill.getInfo());
             }
             else result.push(fallback.name+"："+SkillSet.conciseInfo104(fallback.info));

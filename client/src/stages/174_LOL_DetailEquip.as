@@ -454,6 +454,7 @@ package com.meng52.game.ui.element
          _loc2_.y = _loc5_.y - 5;
          _bg.addChild(_loc2_);
          var _loc4_:LOL_TextField = new LOL_TextField(_equip.getBookSkill().getInfo(),400,50);
+         _loc4_.hAlign = "left";
          _loc4_.fontColor = 4926491;
          _loc4_.fontSize = 15;
          _loc4_.x = _loc5_.x;

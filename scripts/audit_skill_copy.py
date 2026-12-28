@@ -19,7 +19,7 @@ def catalog(cfg):
     keys = ('name', 'pl', 'info', 'skill', 'skillUp', 'skillUpPaths', 'rankGrowth104',
             'rankInfoTemplate', 'rankDisplayFactors104', 'rankManualDisplay104',
             'tipNotes105', 'formInfo', 'modScaleActionIndex', 'bookRule', 'calibration_104',
-            'modEffectSequence')
+            'modEffectSequence', 'steelWavePierce107', 'equipment_parts_104')
     owners = {}
     for hero in cfg['avatar'].values():
         for slot in (10, 11, 13):
@@ -86,7 +86,7 @@ for(const [id,row,terms,termNotes] of input) {
     }
     if(!top.split('\n')[1] || top.split('\n').length!==2 || extra!==undefined ||
        (notes && notes.split('\n').some(s=>!/^\[[^\n]+：.+\]$/.test(s)))) issue("paragraphs");
-    if(/NaN|undefined|Infinity|[｛{](?:rank|scale|linear|flat|half)|\d%[至～~—-]\d|[0-9]至\d+点暴击/.test(text)) issue("value");
+    if(/NaN|undefined|Infinity|[｛{](?:rank|scale|linear|flat|half|part|wave|passive)|\d%[至～~—-]\d|[0-9]至\d+点暴击/.test(text)) issue("value");
     if(/横扫|顺劈|砍去|投掷标枪|发射电能|投掷石块|释放狂风剑气|斩击段|重砸|专克|适合|原版|未实现|暂未|开发者|本作|[，；。]{2}|造成造成|伤害伤害|对对/.test(text)) issue("copy");
     if(wrapped.replaceAll('\n','')!==text.replaceAll('\n','') ||
        /\d\n[.%\d]|\.\n\d|\n[，。；、：？！）]/.test(wrapped)) issue("wrap");

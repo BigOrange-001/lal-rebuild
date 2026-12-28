@@ -580,9 +580,9 @@ package com.meng52.game.ui.element
          parent.addChild(entry);
       }
 
-      private static function formDescription(row:Object) : String
+      private static function formDescription(row:Object, hero:Avatar) : String
       {
-         var text:String = String(row.description).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+         var text:String = SkillSet.formValues(hero,row).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
          text = text.replace(/([0-9]+(?:\.[0-9]+)?(?:%|层|次)?)/g,"<font color='#FFFF00'>$1</font>");
          if(row.terms) for each(var term:String in row.terms)
             text = text.split(term).join("<font color='#58DEFF'>"+term+"</font>");
@@ -610,7 +610,7 @@ package com.meng52.game.ui.element
                GlobalData.$mEventDispatcher.dispatchEventWith("update_team_power");
                GlobalFunction.popToast((unlock ? "已解锁并切换为" : "已切换为")+hero.battleForm.name);
             });
-         },GlobalData.$userData.avatars[id]);
+         },GlobalData.$userData.avatars[id],hero);
          panel.mPop_currID = GlobalData.$mGameClassObject.openPopForPanel(panel);
       }
 
@@ -653,7 +653,7 @@ package com.meng52.game.ui.element
          }
       }
 
-      public static function battleFormPanel(rows:Array, current:String, save:Function, owned:Object = null) : PanelBase
+      public static function battleFormPanel(rows:Array, current:String, save:Function, owned:Object = null, hero:Avatar = null) : PanelBase
       {
          var panel:PanelBase = new PanelBase();
          panel.setPopPanelBg("战斗形态",740,640);
@@ -727,7 +727,7 @@ package com.meng52.game.ui.element
             body.width = 446;
             body.textFormat = GlobalTextStyle.style_format();
             body.textFormat.leading = 4;
-            body.text = formDescription(row);
+            body.text = formDescription(row,hero);
             body.touchable = false;
             body.x = 148;
             body.y = y + 12;

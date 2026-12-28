@@ -81,11 +81,11 @@ def configure(cfg, hero, forms):
               ('90%至180%', '{rank:0:4}')])
         edit(2, 13, replace=[('普攻号令攻击范围内的本路友军集火目标一次。', ''), ('50%', '70%')])
     elif family == 1202:
-        edit(1, 13, fixed={1: .5}, replace=[('75%', '50%'), ('n初始0', 'n开战时为上限')])
+        edit(1, 13, fixed={1: .5}, replace=[('75%', '{rank:0:1}'), ('n初始0', 'n开战时为上限')])
         edit(2, values={6: .5}, replace=[('本路所有敌人', '当前目标')])['manualDamageMultiplier'] = 1
-        edit(2, 13, fixed={1: 1.5}, replace=[('本路随机一名存活敌人', '普攻目标'), ('75%', '150%')])
+        edit(2, 13, fixed={1: 1.5}, replace=[('本路随机一名存活敌人', '普攻目标'), ('75%', '{rank:0:1}')])
     elif family == 1208:
-        edit(1, 13, fixed={1: 1.8, 2: 0}, info='受到治疗时，对本路攻击力最高的敌人造成有效治疗量180%的真实伤害。该伤害可被闪避。')
+        edit(1, 13, fixed={1: 1.8, 2: 0}, info='受到治疗时，对本路攻击力最高的敌人造成有效治疗量{rank:0:1}的真实伤害。该伤害可被闪避。')
         edit(2, 13, info='不再反击。全队急救同时为全队存活英雄提供护盾。')
         emergency = edit(2, prep=0, values={4: 3, 5: .25}, info='净化全队所有存活友军并分别恢复{rank:0:4}攻击力的生命。全队存活英雄另获得护士最大生命{rank:0:5}的护盾，持续2回合。')
         emergency['manualEffectMultiplier'] = 1
@@ -156,7 +156,7 @@ def configure(cfg, hero, forms):
         normal(1, 'guide', [1], '为本路攻击最高的队友回复恢复基数{rank:0:4}的生命，净化1层，并提高其10000命中和60%力量，持续1回合。')
         normal(2, 'rain', [1.75], '为本路生命比例最低的两名友方英雄各回复恢复基数{rank:0:4}的生命，仅第一名获得净化和垂星救赎的额外低血治疗。')
     elif family == 1006:
-        row = sequence(edit(1, prep=0, info='为本路所有友军提高100%力量，持续1回合。'), 2)
+        row = sequence(edit(1, prep=0, info='为本路所有友军提高{rank:0:1}力量，持续1回合。'), 2)
         row.update(actionTargetPolicies=['ally_lane_all'], actionTargetPolicyArgs=[None], skillUp=[])
         row['skill'][0][1] = 1
         sequence(edit(2, values={1: 1.5, (1, 1): 2}, info='为本路所有友军回复{rank:0:1}攻击力的生命，并提供{rank:1:1}攻击力的护盾1回合。'), 0, 1)
@@ -180,7 +180,7 @@ def configure(cfg, hero, forms):
         edit(2, 13, info='被自身施加眩晕的敌人在本路受击时，额外承受蕾欧娜6%最大生命的魔伤，不可暴击。')['modEffectSequence'] = 0
     elif family == 1022:
         sequence(edit(1, values={(1, 1): 3.3}, info='对本路1200范围所有敌人造成{rank:0:1}魔法伤害，回程造成{rank:1:1}真实伤害。'), 0, 1)
-        row = edit(2, values={1: 2.5}, info='对本路1200范围所有敌人造成{rank:0:1}魔法伤害，为本路所有友方各回复实际伤害总量90%的生命，为其中生命比例最低者净化1层。')
+        row = edit(2, values={1: 2.5}, info='对本路1200范围所有敌人造成{rank:0:1}魔法伤害，为本路所有友方各回复实际伤害总量{rank:1:1}的生命，为其中生命比例最低者净化1层。')
         row.update(skill=[row['skill'][0], ['heal_damage_sum', .9, [0], 'FX60_HEAL'], ['purify', 1, 'FX60_PURIFY']],
                    actionTargetPolicies=['enemy_lane_all_in_radius','ally_lane_all','ally_all_lowest_hp_ratio'],
                    actionTargetPolicyArgs=[{'radius': 1200}, {'effectRange': 3000}, {'effectRange': 3000, 'laneFilter': 'same_as_caster'}],
@@ -264,8 +264,8 @@ def configure(cfg, hero, forms):
         edit(2, 13, replace=[('每团回复{rank:0:4}最大生命', '每团回复{rank:0:4}最大生命，并为本路生命比例最低的队友回复扎克最大生命12%的生命')])
     elif family == 1205:
         edit(1, replace=[('突进至本路前排敌人旁，造成', '对本路前排敌人造成'), ('击退400并衰弱', '并衰弱')])
-        edit(1, 13, fixed={4: .08}, info='每次普攻时回复自身最大生命的8%，并为周围500范围生命比例最低的队友回复茂凯最大生命20%的生命。')
-        edit(2, 13, fixed={4: .25}, info='每次普攻对目标和周围350范围的敌人各额外造成茂凯最大生命25%的魔法伤害。')
+        edit(1, 13, fixed={4: .08}, info='每次普攻时回复自身最大生命的{rank:0:4}，并为周围500范围生命比例最低的队友回复茂凯最大生命20%的生命。')
+        edit(2, 13, fixed={4: .25}, info='每次普攻对目标和周围350范围的敌人各额外造成茂凯最大生命{rank:0:4}的魔法伤害。')
     elif family == 1120:
         edit(1, cd=1, values={4: 1.8, 5: .15, 6: .35},
              info='为本路生命比例最低的友方回复凯尔{rank:0:4}攻击加{rank:0:5}最大生命的生命，净化1层，并提供凯尔最大生命{rank:0:6}的护盾，持续1回合。')

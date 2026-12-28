@@ -8,6 +8,7 @@ current rules by both simulators, never from a submitted formation.
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
 
 PANEL_STATS = ('hp', 'ap', 'de_ph', 'de_ma', 'hit', 'flee', 'crit', 'tough')
@@ -168,6 +169,11 @@ def install(cfg):
     install_icons(cfg)
 
 
+# Keep plain fallback copy for clients without live form previews. Each
+# binding names the action and operand, never a search for a matching number.
+_FORM_VALUE = re.compile(r'\{((?:rank|passive|rankSum|flat|linear|part|wave):[\w.:]+)\|([\d.]+%?)\}')
+
+
 def roster_forms(cfg, groups):
     """Called after all skill, rank and bond overlays, with the shipped roster."""
     from yone_bonds_105 import compose_form_variants
@@ -181,8 +187,10 @@ def roster_forms(cfg, groups):
         rows = []
         for i, (title, body) in enumerate(((balanced, BASE_DESCRIPTION), first, second)):
             rows.append(dict(id=('balanced', 'spec1', 'spec2')[i], name=title,
-                             icon=f'MOD_FORM_{aid}_{i}', description=body,
+                             icon=f'MOD_FORM_{aid}_{i}', description=_FORM_VALUE.sub(r'\2', body),
                              terms=[word for word in terms if word in body]))
+            if _FORM_VALUE.search(body):
+                rows[-1]['descriptionTemplate'] = _FORM_VALUE.sub(r'{\1}', body)
         rows[0]['stats'] = dict.fromkeys(PANEL_STATS, .10)
         register_forms(hero, rows)
         groups[group](cfg, hero, rows)

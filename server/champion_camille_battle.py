@@ -30,6 +30,18 @@ def trigger_fmvp(battle, unit, before):
     battle._add_buff(unit, 'bless', turns, 1)
     shield_ratio = equipment_mechanic_value(battle._config, unit, 'camille_fmvp_shield_ratio', shield)
     battle._add_buff(unit, 'shield', turns, int(health * shield_ratio), source=unit)
+    return True
+
+
+def summit_rain(battle, unit):
+    if unit['hp'] <= 0 or not mechanic_value(battle._config, unit, 'summit_fmvp_rain'):
+        return
+    # Just one trophy responds, without consuming its regular action.
+    trophies = (ally for ally in unit.get('_team', ()) if ally['hp'] > 0
+                and not battle._buff(ally, WILD) and kit_action(ally, 'skill', 'rain'))
+    trophy = min(trophies, key=lambda ally: ally['hp'] / ally['hp_max'], default=None)
+    if trophy:
+        execute(battle, trophy, 'rain', kit_action(trophy, 'skill', 'rain'))
 
 
 def execute(battle, owner, ability, action):

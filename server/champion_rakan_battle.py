@@ -1,6 +1,7 @@
 """Champion Rakan's shared combat rules and native skill execution."""
 
 from combat_math import to_int
+from new_skin_bonds_104 import mechanic_value
 from power_balance_104 import POWER_STAT_WEIGHTS
 
 
@@ -53,10 +54,10 @@ def _amount(battle, owner, hp_ratio, attack_ratio):
     return to_int(owner['hp_max'] * hp_ratio + to_int(battle._get_damage(owner)) * attack_ratio)
 
 
-def grant_feather(battle, owner):
+def grant_feather(battle, owner, recipient=None):
     action = kit_action(owner, 'skillB', 'plumage')
     if action and owner['hp'] > 0 and not battle._buff(owner, 'camille_wild'):
-        battle._add_buff(owner, SHIELD, int(action[6]), _amount(battle, owner, *action[4:6]), source=owner)
+        battle._add_buff(recipient or owner, SHIELD, int(action[6]), _amount(battle, owner, *action[4:6]), source=owner)
 
 
 def _allies(battle, owner):
@@ -125,6 +126,8 @@ def try_aid(battle, ally, before=None):
             battle.add_purify_charges(target, int(action[10]))
             battle.add_purify_charges(owner, int(action[10]))
             battle._add_buff(target, SHIELD, int(action[6]), _amount(battle, owner, *action[11:13]), source=owner)
+            if mechanic_value(battle._config, owner, 'summit_feather'):
+                grant_feather(battle, owner, target)
             grant_feather(battle, owner)
 
 

@@ -1104,7 +1104,8 @@ class ReferenceBattle:
         target["hp"] = max(0, before_hit - amount)
         if target.get('skillB') and target['hp'] > 0:
             from champion_camille_battle import trigger_fmvp
-            trigger_fmvp(self, target, before_hit)
+            if trigger_fmvp(self, target, before_hit) and receipt is not None:
+                receipt['camille_fmvp'] = True
         self._resolve_lethal(target)
         return amount
 

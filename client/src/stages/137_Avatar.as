@@ -22967,6 +22967,17 @@ package com.meng52.game.module.avatar
          {
             heroFx106("z:counter",source);
             abilityHit(source,Number(counter[7]),1,"FX_SUMMIT");
+            var chase:Number=skinBondNumber104("summit_chase");
+            if(chase>0 && hp>0 && abilityState.summitChase!==rangedRound106())
+            {
+               abilityState.summitChase=rangedRound106();
+               var foe:Avatar=summitWeak(line);
+               if(foe)
+               {
+                  heroFx106("z:return",foe);
+                  abilityHit(foe,chase,1,"FX_SUMMIT");
+               }
+            }
          }
          finally { endAbilityAttack(ctx); }
       }
@@ -23268,7 +23279,14 @@ package com.meng52.game.module.avatar
             if(target)
             {
                heroFx106("z:pierce",target);
-               if(abilityHit(target,a[6],summitSolo() ? 3 : 1,"FX_SUMMIT")) rangedHeal106(this,hpMax*a[7]);
+               var alone:Boolean=summitSolo();
+               if(abilityHit(target,a[6],alone ? 3 : 1,"FX_SUMMIT"))
+               {
+                  var executeRate:Number=alone ? skinBondNumber104("summit_execute") : 0;
+                  if(executeRate>0 && target.hp>0 && hp>0)
+                     target.injured(Tools.toInt((target.hpMax-target.hp)*executeRate),1,null,3,this,false,this);
+                  rangedHeal106(this,hpMax*a[7]);
+               }
             }
          }
          else if(kind=="crown")
@@ -23313,7 +23331,24 @@ package com.meng52.game.module.avatar
             }
             if(!target) return false;
             summitMagic(target,a[4],proxy,"tour");
-            for each(var image:Object in summitOrigins()) summitFinale(image);
+            var echo:Number=skinBondNumber104("summit_echo");
+            var image:Object;
+            if(echo>0 && hp>0)
+            {
+               batch=beginParallelVisualBatch();
+               try
+               {
+                  for each(image in summitOrigins())
+                  {
+                     var foe:Avatar=summitWeak(image.line);
+                     if(!foe || hp<=0) continue;
+                     setParallelVisualWave(batch,0);
+                     summitMagic(foe,a[4]*echo,image,"tour",false);
+                  }
+               }
+               finally { endParallelVisualBatch(batch); }
+            }
+            for each(image in summitOrigins()) summitFinale(image);
          }
          else if(kind=="chains") return summitChains(a);
          else return false;
@@ -24755,12 +24790,12 @@ package com.meng52.game.module.avatar
          return true;
       }
 
-      private function camilleFmvp(before:int) : void
+      private function camilleFmvp(before:int) : Boolean
       {
          var action:Array=camilleAction(skillB,"fmvp");
-         if(!action || camilleWild || hp<=0 || (abilityState.camilleFmvpFired && skillB.m_cooldownNum>=0)) return;
+         if(!action || camilleWild || hp<=0 || (abilityState.camilleFmvpFired && skillB.m_cooldownNum>=0)) return false;
          var threshold:Number=hpMax*Number(action[4]);
-         if(before<=threshold || hp>threshold) return;
+         if(before<=threshold || hp>threshold) return false;
          abilityState.camilleFmvpFired=true;
          skillB.m_cooldownNum=skillB.skillSetData.cooldown;
          addPurifyCharges(int(action[7]));
@@ -24769,6 +24804,19 @@ package com.meng52.game.module.avatar
          addBuff("shield",int(action[6]),Tools.toInt(hpMax*shieldRatio),0,-1,this);
          fxPulse104("champ_camille_fmvp",this);
          abilityFeedback("FMVP","",0xFFD568);
+         return true;
+      }
+
+      private function camilleSummitRain() : void
+      {
+         if(hp<=0 || !GameMap.currentMap || skinBondNumber104("summit_fmvp_rain")<=0) return;
+         var trophy:Avatar=null;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team))
+         {
+            if(!ally || ally.hp<=0 || ally.camilleWild || !camilleAction(ally.skill0,"rain")) continue;
+            if(!trophy || ally.hp/ally.hpMax<trophy.hp/trophy.hpMax) trophy=ally;
+         }
+         if(trophy) trophy.camilleExecute("rain",trophy.skill0);
       }
 
       private static var champKaisaShareDepth106:int = 0;
@@ -24820,11 +24868,12 @@ package com.meng52.game.module.avatar
          return Tools.toInt(hpMax*health+getDamage()*attack);
       }
 
-      private function rakanGrantFeather() : void
+      private function rakanGrantFeather(recipient:Avatar = null) : void
       {
          var action:Array=rakanAction(skillB,"plumage");
+         if(!recipient) recipient=this;
          if(action && hp>0 && !camilleWild)
-            addBuff(RAKAN_SHIELD,int(action[6]),rakanAmount(Number(action[4]),Number(action[5])),0,-1,this);
+            recipient.addBuff(RAKAN_SHIELD,int(action[6]),rakanAmount(Number(action[4]),Number(action[5])),0,-1,this);
       }
 
       private static function rakanHero(unit:Avatar) : Boolean
@@ -24921,6 +24970,7 @@ package com.meng52.game.module.avatar
                target.addPurifyCharges(int(action[10]));
                owner.addPurifyCharges(int(action[10]));
                target.addBuff(RAKAN_SHIELD,int(action[6]),owner.rakanAmount(Number(action[11]),Number(action[12])),0,-1,owner);
+               if(owner.skinBondNumber104("summit_feather")>0) owner.rakanGrantFeather(target);
                owner.rakanGrantFeather();
                owner.abilityFeedback("轻舞援护","",0x9CFFB8);
             }
@@ -35851,6 +35901,7 @@ package com.meng52.game.module.avatar
          var modShieldBefore:Number = shieldValue104();
          var nurseHealAmount:int = 0;
          var abilityDamageTaken:Number = 0;
+         var triggeredFmvp:Boolean = false;
          var statisticsShield104:Number = 0;
          var abyssShieldSpent104:Number = 0;
          var abyssRevivedNow104:Boolean = false;
@@ -36059,7 +36110,7 @@ package com.meng52.game.module.avatar
             }
             param1 = int(masterFloor106(param1));
             hp -= param1;
-            if(hp>0 && skillB) camilleFmvp(abilityHpBefore);
+            if(hp>0 && skillB) triggeredFmvp=camilleFmvp(abilityHpBefore);
             abilityDamageTaken = Math.min(Math.max(0,param1),Math.max(0,abilityHpBefore));
             if(param4 >= 1 && param4 != 5) laughingBatmanRecord(param7 || param5,abilityDamageTaken + statisticsShield104);
             if(param4 == 6)
@@ -36418,6 +36469,7 @@ package com.meng52.game.module.avatar
                   modActualDamage,statisticsShield104,dotKind,param2>1);
          }
          if(modActualDamage>0 && hp<abilityHpBefore) rakanAid(abilityHpBefore);
+         if(triggeredFmvp) camilleSummitRain();
          return param1;
       }
 

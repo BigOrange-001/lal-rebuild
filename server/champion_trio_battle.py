@@ -118,6 +118,12 @@ def after_damage(b, source, target, ctx, before, lost, taken, counter):
     b._event('summit_counter', target, source)
     with b.context(target, 'response'):
         b.hit(target, source, counter[7], 1)
+        chase = power(b, target, 'chase')
+        if chase and target['hp'] > 0 and target.get('_summit_chase') != now(b):
+            target['_summit_chase'] = now(b)
+            foe = weak(b, target, target['line'])
+            if foe:
+                b.hit(target, foe, chase, 1)
 
 
 def relief(b, owner):
@@ -271,7 +277,11 @@ def execute(b, owner, kind, a):
         if owner['hp'] > 0:
             b._add_buff(owner, 'shield', a[8], to_int(owner['hp_max']*a[5]), source=owner)
             for target in line(b, owner, 1):
-                if b.hit(owner, target, a[6], 3 if solo(b, owner) else 1):
+                alone = solo(b, owner)
+                if b.hit(owner, target, a[6], 3 if alone else 1):
+                    execute_rate = power(b, owner, 'execute') if alone else 0
+                    if execute_rate and target['hp'] > 0 and owner['hp'] > 0:
+                        b._injured(target, to_int((target['hp_max']-target['hp'])*execute_rate), 3, source=owner)
                     b.ranged_heal(owner, owner, owner['hp_max']*a[7])
     elif kind == 'crown':
         b._add_buff(owner, 'strong', a[5], a[4], source=owner)
@@ -306,6 +316,17 @@ def execute(b, owner, kind, a):
         elif not b._reline(owner, target['line'], owner['pos']):
             return False
         mirror_hit(b, owner, target, a[4], clone)
+        echo = power(b, owner, 'echo')
+        if echo:
+            # Only the champion's cast triggers the echoes. Each image keeps its own panel and finale.
+            images = owner.get('_summit_images', {})
+            for lane in sorted(images):
+                copy = images.get(lane)
+                if not copy or copy['expires'] <= now(b) or owner['hp'] <= 0:
+                    continue
+                foe = weak(b, owner, lane)
+                if foe:
+                    mirror_hit(b, owner, foe, a[4]*echo, copy)
         finish_images(b, owner)
     elif kind == 'chains':
         return chains(b, owner, a)

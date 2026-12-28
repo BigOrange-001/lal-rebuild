@@ -30,9 +30,8 @@ class BondAttributesTests(unittest.TestCase):
             for family, benefit in bond['benefits'].items():
                 self.assertNotIn('flat_by_quality', benefit)
                 if bond['id'] == 'champion_summit_107':
-                    expected = {'A_1810': rates(3, 'flee', 'tough'), 'A_1806': rates(3, 'ap', 'hp'),
-                                'A_1805': {'ap': .20, 'hp': .536}}
-                    self.assertEqual(benefit.get('stats'), expected.get(family))
+                    self.assertTrue(benefit['mechanics'])
+                    self.assertTrue(benefit['info'])
                     continue
                 if set(benefit) == {'stats'}:
                     self.check_budget(len(bond['families']), benefit['stats'])
@@ -77,6 +76,17 @@ class BondAttributesTests(unittest.TestCase):
             panel = self.cfg['avatar'][aid]['pl']
             self.assertEqual([panel[i] for i in (10,11,13)], [f'S_{n}_6' for n in ids])
 
+    def test_summit_bonuses_follow_the_individual_kits(self):
+        summit = next(b for b in self.bonds if b['id'] == 'champion_summit_107')
+        self.assertEqual({hero: row['stats'] for hero, row in summit['benefits'].items()}, {
+            'A_1810': dict(flee=.5, tough=.5),
+            'A_1806': dict(ap=.2, hp=.2),
+            'A_1805': dict(ap=.2, crit=.35),
+            'A_1812': dict(ap=.2, hit=.35),
+            'A_1813': dict(ap=.2, tough=.35),
+            'A_1814': dict(crit=.5, hit=.5),
+        })
+
     def test_native_entries_and_secondary_panel(self):
         definitions = methods('137_Avatar.as', {
             'bondPanel104':'stat,value', 'bondStatRates104':'benefit,quality',
@@ -119,6 +129,8 @@ class BondAttributesTests(unittest.TestCase):
                 self.assertNotRegex(entry['info'], r'undefined|NaN|\n\n$')
             for bond, entry in zip(active, entries):
                 benefit = bond['benefits'][family]
+                if bond['id'] == 'champion_summit_107':
+                    self.assertIn(benefit['info'], entry['info'])
                 stats = benefit.get('stats_by_quality', {}).get('6', benefit.get('stats', {}))
                 for key, rate in stats.items():
                     label = dict(hp='生命',ap='攻击',de_ph='物防',de_ma='法防',

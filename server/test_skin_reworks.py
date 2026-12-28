@@ -205,6 +205,17 @@ class SkinReworkTests(TestCase):
         self.assertFalse(battle.rework_state(owner).get('anivia_egg'))
         self.assertEqual(owner['_skill_cd'], -1)
 
+    def test_ekko_cannot_rewind_to_a_won_lane(self):
+        for team in (1, 2):
+            battle, (owner, *_), (front, _, _, remote) = self.battle(1140, team)
+            remote['hp'] = 0
+            battle.rework_state(owner)['ekko_previous'] = (1, remote['pos'], 0)
+            before = front['hp']
+            with patch.object(battle, '_roll_attack', return_value=1):
+                self.assertTrue(self.cast(battle, owner, captain=True))
+            self.assertEqual(owner['line'], 0)
+            self.assertLess(front['hp'], before)
+
     def test_ekko_two_independent_targets_and_one_retreat_per_action(self):
         battle, (owner, *_), (front, back, far, _) = self.battle(1140)
         with patch.object(battle, '_roll_attack', return_value=1):

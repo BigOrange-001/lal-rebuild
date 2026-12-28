@@ -83,7 +83,7 @@ class MasterPromotedKits(MasterSkinKits):
                 caster = entry['owner']
                 if (caster['hp'] > 0 and self._team_number(caster) == self._team_number(owner)
                         and (label != 'master_sunlight' or self._buff(target, 'stun'))):
-                    self.promoted_hero_hit(caster, target, 0, raw=(caster['skill']['skills'][0][6] if label == 'master_conductive' and caster.get('battle_form') == 'spec2' else .06)*caster['hp_max'], sure=True)
+                    self.promoted_hero_hit(caster, target, 0, raw=entry.get('ratio', .06)*caster['hp_max'], sure=True)
 
     def promoted_finished(self, owner, slot, skill, ctx):
         if slot not in ('skill', 'leader_skill') or owner['hp'] <= 0:
@@ -102,6 +102,7 @@ class MasterPromotedKits(MasterSkinKits):
                 self._basic_attack(ally, target)
         elif effect == 'jax_counter' and slot == 'skill' and owner.get('battle_form') in ('spec1','spec2'):
             if owner['battle_form'] == 'spec1': self._add_buff(owner,'fleeup',2,25000)
+            else: self._add_buff(owner,'fleeup',1,2500)
         elif effect in ('jax_counter', 'akali_dodge') and slot == 'skill':
             if effect == 'akali_dodge' and owner.get('battle_form') == 'spec2':
                 for ally in self.rework_allies(owner):

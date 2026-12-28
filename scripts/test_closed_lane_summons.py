@@ -80,7 +80,7 @@ for (const mode of ['normal', 'legacy', 'missed']) {
         team: 1, otherTeam: 2, pos: 1050, offset: 0, fightRes: {}, buffs: {}, skin2: {},
         abilityState: {empyreanChannel: 18}, abilitySerial: 0, manualFocusTarget: null,
         isLeader: false, camilleWild: false, skill0: null, skill1: null, skill2: null, skillB: null,
-        getScale: () => 1, mundoPassive: noop, skin2Moved: noop, rangedMoved106: noop,
+        getScale: () => 1, linkHidden107: () => false, mundoPassive: noop, skin2Moved: noop, rangedMoved106: noop,
         skinReworkMoved: noop, rakanAid: noop, refreshReline: noop, rakanSlide: noop,
         summitAction: noop, summitPreAction: noop,
         summitDeparture(from, pos) { departures.push([from, this.line]); },

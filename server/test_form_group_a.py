@@ -108,20 +108,35 @@ class GuardianFormTest(unittest.TestCase):
             battle.round_index = turn
             self.assertEqual(battle._get_range(captain), 1800)
             self.assertEqual(battle.six_batch_kayle_stage(captain), 2)
+        for spec in (1, 2):
+            battle, captain = self.battle(1120, spec)
+            for turn in (12, 16):
+                battle.round_index = turn
+                self.assertEqual(battle.six_batch_kayle_stage(captain), turn // 4)
 
-    def test_nurse_and_new_year_annie_cover_other_lanes_without_counter(self):
+    def test_akali_first_form_still_reacts_to_dodges(self):
+        battle, owner = self.battle(1015, 1)
+        before = owner['hp'], battle.b[0]['hp']
+        battle._emit_mod_event(owner, 'dodge', battle.b[0], owner)
+        self.assertGreater(owner['hp'], before[0])
+        self.assertLess(battle.b[0]['hp'], before[1])
+
+    def test_global_protection_and_local_nurse_counter(self):
         for aid, spec, healing in [(1208, 2, 3000), (1221, 1, 37500)]:
             battle, captain = self.battle(aid, spec)
             if aid == 1221:
                 battle._add_buff(captain, 'weak', 1, 1, source=battle.b[0])
             else:
-                self.cast(battle, captain)
+                from unittest.mock import patch
+                with patch.object(battle, '_hostile_effect_lands', return_value=True):
+                    self.cast(battle, captain)
             for index, ally in enumerate(battle.a):
                 self.assertEqual(ally['hp'], 51000 - index * 1000 + healing)
                 shield = ally['_buffs']['shield']
                 self.assertEqual((shield.value, shield.round), (37500, 2))
             for enemy in battle.b:
-                self.assertEqual(enemy['hp'], 5000000)
+                expected = int(healing * .25 * battle._attack[21]) if aid == 1208 and enemy['line'] == captain['line'] else 0
+                self.assertEqual(enemy['hp'], 5000000-expected)
                 self.assertFalse(enemy.get('_buffs'))
                 self.assertFalse(enemy.get('_manual_dots'))
 
@@ -236,6 +251,46 @@ for(const [method,id,kind,reach,distance,expected] of cases){
                     buffs = form_snapshot(self.cfg, form, sid, level)['skills']
                     for index in (0, 1):
                         self.assertAlmostEqual(buffs[index][2], plain[index][2] * 1.24)
+
+    def test_hook_equipment_scales_defense_not_damage(self):
+        aid = 'A_1032_6'
+        hero = self.cfg['avatar'][aid]
+        skill = hero['pl'][10]
+        form = hero['battleForms'][2]
+        simple = self.cfg['system_simple']
+        variants = simple['equipment_skill_variants_104'][aid][skill]
+        item = next(e for e in simple['equipment_bonds_104'][aid] if e['slot'] == 'normal')
+        for rank in (1, 10):
+            base = form_snapshot(self.cfg, form, skill, rank)['skills'][0]
+            equipped = form_snapshot(self.cfg, form, variants[item['equipment']], rank)['skills'][0]
+            self.assertEqual(base[4], equipped[4])
+            self.assertAlmostEqual(base[5] * (1 + item['strength']), equipped[5])
+
+    def test_thresh_hook_purify_window_and_target(self):
+        from unittest.mock import patch
+        for enhanced in (False, True):
+            battle, owner = self.battle(1032, 2)
+            front, carry, _, remote = battle.b
+            carry['ap'], remote['ap'] = 45000, 65000
+            if enhanced:
+                battle.add_purify_charges(carry, 2)
+                battle._add_buff(carry, 'strong', 3, .5, source=remote)
+            with patch.object(battle, '_roll_attack', return_value=1):
+                self.cast(battle, owner)
+            self.assertEqual(front['hp'], front['hp_max'])
+            self.assertEqual(remote['hp'], remote['hp_max'])
+            self.assertLess(carry['hp'], carry['hp_max'])
+            self.assertEqual(battle._buff(carry, 'stun').round, 3 if enhanced else 1)
+            self.assertIsNone(battle._buff(carry, 'strong'))
+            if enhanced:
+                for turn in range(3):
+                    battle.round_index = turn
+                    battle.add_purify_charges(carry, 4)
+                    self.assertEqual(battle._purify_layers(carry), 0)
+                    self.assertIsNotNone(battle._buff(carry, 'stun'))
+                battle.round_index = 3
+                battle.add_purify_charges(carry, 4)
+                self.assertGreater(battle._purify_layers(carry), 0)
 
     def test_poppy_guard_needs_no_enemy_in_range(self):
         for spec in (1, 2):

@@ -1,0 +1,102 @@
+      private static var formBadgeTextures107:Object = {};
+      private var formBadgeKey107:String = "";
+
+      private static function formBadgeTexture107(key:String) : starling.textures.Texture
+      {
+         var tex:starling.textures.Texture;
+         if(key.indexOf("skill:")==0)
+         {
+            var res:String = key.substr(6);
+            tex = GlobalFunction.getTexture(res+"0000");
+            if(!tex) tex = GlobalData.$assetManager.getTexture(res);
+            if(tex) return tex;
+            key = "devoured";
+         }
+         if(formBadgeTextures107[key]) return formBadgeTextures107[key];
+         var colors:Object = {time_echo:0x76f8ff,tahmHost:0x66ffb4,tahmGuest:0xffdf72,twinStars:0xd7a4ff,bloodPact:0xff6683,
+            siegeI:0x9cebff,siegeII:0x62d9ff,siegeIII:0xfbd364,siegeBall:0x85dfff,siegeOver:0xff993e,siegeBomb:0xff7745,
+            siegeBoost:0xffcf49,noPurify:0xff5f67,devoured:0xe396ff};
+         var color:uint = uint(colors[key]);
+         var art:flash.display.Shape = new flash.display.Shape();
+         var g:flash.display.Graphics = art.graphics;
+         g.lineStyle(2,color);
+         g.beginFill(0x0c162c,.96);g.drawCircle(18,18,16);g.endFill();
+         g.lineStyle(3,0xffffff);
+         if(key=="time_echo")
+         {
+            g.drawCircle(18,18,10);g.moveTo(18,11);g.lineTo(18,18);g.lineTo(24,21);
+         }
+         else if(key=="twinStars")
+         {
+            g.drawCircle(13,20,6);g.drawCircle(23,15,6);
+         }
+         else if(key=="tahmHost" || key=="tahmGuest")
+         {
+            g.moveTo(7,14);g.curveTo(18,35,29,14);g.lineTo(7,14);
+            if(key=="tahmGuest") {g.beginFill(color);g.drawCircle(18,11,4);g.endFill();}
+            else {g.moveTo(12,15);g.lineTo(14,20);g.moveTo(24,15);g.lineTo(22,20);}
+         }
+         else if(key=="bloodPact" || key=="noPurify")
+         {
+            g.beginFill(key=="noPurify" ? 0x60e8eb : color);
+            g.moveTo(18,7);g.curveTo(3,26,18,28);g.curveTo(33,26,18,7);g.endFill();
+            if(key=="noPurify") {g.lineStyle(5,color);g.moveTo(7,29);g.lineTo(29,7);}
+         }
+         else if(key=="siegeBall" || key=="siegeOver" || key=="siegeBomb")
+         {
+            g.drawCircle(18,19,8);
+            if(key=="siegeBomb") {g.moveTo(18,10);g.lineTo(21,6);g.lineTo(25,7);}
+            else {g.beginFill(color);g.drawCircle(18,19,3);g.endFill();g.moveTo(6,19);g.lineTo(10,19);g.moveTo(26,19);g.lineTo(30,19);}
+         }
+         else if(key=="siegeBoost")
+         {
+            g.moveTo(22,7);g.lineTo(12,19);g.lineTo(24,17);g.lineTo(14,29);
+         }
+         else if(key=="devoured")
+         {
+            g.moveTo(8,10);g.lineTo(14,26);g.lineTo(18,17);g.lineTo(22,26);g.lineTo(28,10);
+         }
+         else
+         {
+            var bars:int = key=="siegeIII" ? 3 : key=="siegeII" ? 2 : 1;
+            for(var i:int=0;i<bars;i++)
+            {
+               var x:int = 18 + 6*i - 3*(bars-1);
+               g.moveTo(x,11);g.lineTo(x,25);
+            }
+         }
+         var bmp:flash.display.BitmapData = new flash.display.BitmapData(36,36,true,0);
+         bmp.draw(art);
+         tex=starling.textures.Texture.fromBitmapData(bmp,false,false);
+         formBadgeTextures107[key]=tex;
+         return tex;
+      }
+
+      public function refreshFormBadges107() : void
+      {
+         if(!m_buff || !abilityState || hp<=0) return;
+         var keys:Array = [];
+         learnBadges107(keys);
+         linkBadges107(keys);
+         siegeBadges107(keys);
+         if(abilityState.noPurifyUntil107>GameMap.currentMap.roundNum) keys.push("noPurify");
+         var key:String = keys.join("|");
+         var holder:Sprite = m_buff.getChildByName("formBadges107") as Sprite;
+         if(key==formBadgeKey107 && (holder || !keys.length)) return;
+         formBadgeKey107=key;
+         if(holder) holder.removeFromParent(true);
+         if(!keys.length) return;
+         holder = new Sprite();
+         holder.name="formBadges107";
+         holder.touchable=false;
+         m_buff.addChild(holder);
+         for(var i:int=0;i<keys.length;i++)
+         {
+            var icon:Image=new Image(formBadgeTexture107(keys[i]));
+            icon.width=20;icon.height=20;
+            icon.x=17-i%4*19;icon.y=20-int(i/4)*20;
+            icon.addEventListener("removedFromStage",limitBreakPulse);
+            holder.addChild(icon);
+            startLimitBreakPulse(icon);
+         }
+      }

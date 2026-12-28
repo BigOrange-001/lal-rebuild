@@ -20,6 +20,15 @@ def init_unit(battle, unit):
             unit.pop(key, None)
     if has_passive(unit):
         unit['_mundo_entry_hp'] = max(1, int(unit.get('hp_max', 1)))
+        sync_attack(battle, unit)
+
+
+def sync_attack(battle, unit):
+    # Keep permanent stat gains intact. Replace only our contribution, including
+    # when a temporary HP increase expires or the listing threshold is crossed.
+    bonus = attack_bonus(battle, unit)
+    unit['ap'] += bonus - unit.get('_mundo_panel', 0)
+    unit['_mundo_panel'] = bonus
 
 
 def stacks(unit):
@@ -135,6 +144,18 @@ def try_heartsteel(battle, owner, target):
     if gain > 0:
         owner['hp_max'] = int(owner['hp_max']) + gain
         owner['hp'] = min(owner['hp_max'], int(owner['hp']) + gain)
+        share = int(gain * action[14]) if len(action) > 14 else 0
+        if share:
+            for ally in battle.ranged_roster(owner):
+                if ally is owner or ally['hp'] <= 0 or not battle.hero(ally):
+                    continue
+                if ally['line'] != owner['line'] and not is_listed(owner):
+                    continue
+                ally['hp_max'] += share
+                ally['hp'] += share
+                if has_passive(ally):
+                    sync_attack(battle, ally)
+    sync_attack(battle, owner)
     battle._event('mundo_steel', owner, target, stacks=owner['_mundo_stacks'], gain=gain)
     return True
 
@@ -162,6 +183,7 @@ def turn_start(battle, owner):
         if temp_hp > 0:
             owner['hp_max'] = max(1, int(owner['hp_max']) - temp_hp)
             owner['hp'] = min(owner['hp_max'], int(owner['hp']))
+            sync_attack(battle, owner)
         return
     if owner.get('hp', 0) <= 0:
         return
@@ -267,6 +289,7 @@ def execute(battle, owner, kind, action):
         if temp_hp > 0:
             owner['hp_max'] = int(owner['hp_max']) + temp_hp
             owner['hp'] = min(owner['hp_max'], int(owner['hp']) + temp_hp)
+        sync_attack(battle, owner)
 
         lane_foes = [
             unit for unit in battle.opponents(owner)

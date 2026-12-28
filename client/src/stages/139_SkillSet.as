@@ -1057,7 +1057,7 @@ package com.meng52.game.module.skill
                }
             }
             if(allyPrimary || canUseAllyOnlyTargetPolicy(getCastRange())) return true;
-            return skillSetData.range <= 0 || avatar.findAim(GameMap.currentMap.getAliveList(avatar.otherTeam),null,getCastRange(),skillSetData.banStand) != null;
+            return skillSetData.range <= 0 || avatar.findAim(GameMap.currentMap.getAliveList(avatar.otherTeam,true),null,getCastRange(),skillSetData.banStand) != null;
          }
          finally
          {
@@ -1131,7 +1131,7 @@ package com.meng52.game.module.skill
          {
             unit = modEventContext ? (selector == "event_source" ? modEventContext.source : modEventContext.target) as Avatar : null;
             var beneficialEvent:Boolean = step[1] == "heal" || step[1] == "buff" && ["weak","sunder","stun","curse"].indexOf(step[8]) < 0;
-            if(unit && unit.hp > 0 && (beneficialEvent ? unit.team == avatar.team : unit.team != avatar.team)) result.push(unit);
+            if(unit && unit.hp > 0 && (beneficialEvent ? unit.team == avatar.team : unit.team != avatar.team && !unit.linkHidden107())) result.push(unit);
             return result;
          }
          if(selector == "previous")
@@ -1143,7 +1143,7 @@ package com.meng52.game.module.skill
          if(selector == "enemy_radius" && !anchor) return result;
          var lowestAlly:Boolean = selector == "ally_lane_lowest_hp_other_hero";
          var allied:Boolean = selector == "all_heroes" || selector == "all_allies" || selector == "ally_radius" || lowestAlly;
-         var source:Vector.<Avatar> = GameMap.currentMap.getAliveList(allied ? avatar.team : avatar.otherTeam) as Vector.<Avatar>;
+         var source:Vector.<Avatar> = GameMap.currentMap.getAliveList(allied ? avatar.team : avatar.otherTeam,!allied) as Vector.<Avatar>;
          var centerLine:int = anchor ? int(anchor.line) : avatar.line;
          var centerPos:int = anchor ? int(anchor.pos) : avatar.pos;
          var best:Avatar = null;
@@ -1429,7 +1429,7 @@ package com.meng52.game.module.skill
          {
             _loc10_ = 44;
          }
-         snapshotTargets = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+         snapshotTargets = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
          snapshotIndex = 0;
          while(snapshotTargets && snapshotIndex < snapshotTargets.length)
          {
@@ -1519,7 +1519,7 @@ package com.meng52.game.module.skill
                   _loc4_ = _loc4_ || avatar.pos != abilityBeforePosition || avatar.line != abilityBeforeLane;
                   break;
                case "damage":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                    var directDamageCoeff:Number = Number(_loc20_[1]);
                    var directDamageTarget:Avatar = _loc3_.length > 0 ? _loc3_[0] : null;
@@ -1745,7 +1745,7 @@ package com.meng52.game.module.skill
                            }
                            else if(chainPolicy == "enemy_lane_nearest_neighbor" || chainPolicy == "enemy_lane_behind_primary")
                            {
-                              chainAlternatives = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                              chainAlternatives = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                               chainAlternatives = applyActionTargetPolicy(chainAlternatives,_loc14_);
                               chainAlternatives = avatar.findAimList(chainAlternatives,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_);
                               if(chainAlternatives.length > 1)
@@ -1798,7 +1798,7 @@ package com.meng52.game.module.skill
                             {
                                if(chainRepeatPrimary && chainTarget == chainPrimary && chainTarget.hp > 0 && (chainDamageType == 1 || chainDamageType == 2))
                                {
-                                  var chainNextAlternatives:Vector.<Avatar> = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                                  var chainNextAlternatives:Vector.<Avatar> = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                                   chainNextAlternatives = applyActionTargetPolicy(chainNextAlternatives,_loc14_);
                                   chainNextAlternatives = avatar.findAimList(chainNextAlternatives,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_);
                                   var chainHasNextTarget:Boolean = false;
@@ -2064,7 +2064,7 @@ package com.meng52.game.module.skill
                   }
                   break;
                case "move_to_target_lane":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_,String(_loc20_[1])),_loc14_,actionTargets,targetGroups);
                   _loc3_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun(),String(_loc20_[1])),GameMapConfig.LINE_POS + 1,_loc2_);
                   if(_loc3_.length > 0 && _loc20_.length >= 5)
@@ -2083,7 +2083,7 @@ package com.meng52.game.module.skill
                case "move_enemy_side_target":
                   if(_loc20_.length >= 4 && isFinite(Number(_loc20_[2])) && Number(_loc20_[2]) >= 0)
                   {
-                     var enemySideTargets:Vector.<Avatar> = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                     var enemySideTargets:Vector.<Avatar> = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                      enemySideTargets = applyActionTargetLinks(applyActionTargetPolicy(enemySideTargets,_loc14_,String(_loc20_[1])),_loc14_,actionTargets,targetGroups);
                      enemySideTargets = avatar.findAimList(enemySideTargets,getActionSortFunction(_loc14_,avatar.getSortOnFun(),String(_loc20_[1])),getActionRange(_loc14_,_loc24_),_loc2_);
                      if(enemySideTargets.length > 0)
@@ -2130,7 +2130,7 @@ package com.meng52.game.module.skill
                   break;
                case "recast_on_kill":
                   var sourceKill:Object = int(_loc20_[1]) >= 0 && int(_loc20_[1]) < actionKillContexts.length ? actionKillContexts[int(_loc20_[1])] : null;
-                  var recastLimit:int = int(_loc20_[2]) < 0 ? _loc26_.getAliveList(avatar.otherTeam).length : Math.min(2,Math.max(0,int(_loc20_[2])));
+                  var recastLimit:int = int(_loc20_[2]) < 0 ? _loc26_.getAliveList(avatar.otherTeam,true).length : Math.min(2,Math.max(0,int(_loc20_[2])));
                   var ownsKillRecastBudget:Boolean = killRecastRemaining < 0;
                   if(ownsKillRecastBudget) killRecastRemaining = recastLimit;
                   if(sourceKill && sourceKill.killed && sourceKill.killedTarget && (int(_loc20_[3]) == 0 || sourceKill.killedType == 1) && (int(_loc20_[4]) == 0 || !sourceKill.killedSummon) && killRecastRemaining > 0)
@@ -2143,7 +2143,7 @@ package com.meng52.game.module.skill
                   if(ownsKillRecastBudget) killRecastRemaining = -1;
                   break;
                case "true_damage":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   _loc1_ = avatar.checkAttack(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_,3,Avatar.trueSkillCoefficient104(Number(_loc20_[1])),getActionAoeIndex(_loc14_,_loc7_,_loc3_),_loc20_[_loc20_.length - 1]);
                   if(_loc1_) actionTargets[_loc14_] = _loc1_;
@@ -2152,7 +2152,7 @@ package com.meng52.game.module.skill
                   if(_loc20_.length >= 5 + int(_loc20_[1]) && int(_loc20_[1]) > 0)
                   {
                      _loc21_ = int(_loc20_[1]);
-                     _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                     _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                      _loc3_ = hasActionCenter(_loc14_) ? _loc3_.concat() as Vector.<Avatar> : avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_);
                      if(_loc3_.length > 0)
@@ -2190,7 +2190,7 @@ package com.meng52.game.module.skill
                      var areaConfiguredCap:Number = NaN;
                      var areaGroupName:String = null;
                      var areaGroupConfig:Array = skillSetData.actionTargetGroups;
-                     _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                     _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                      _loc3_ = applyAreaActionTargetCandidates(_loc3_,_loc14_,actionTargets,targetGroups);
                      _loc3_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_);
                      if(areaCapConfig && _loc14_ >= 0 && _loc14_ < areaCapConfig.length && areaCapConfig[_loc14_] !== null && areaCapConfig[_loc14_] !== undefined)
@@ -2220,7 +2220,7 @@ package com.meng52.game.module.skill
                         _loc1_ = _loc3_[0];
                         var areaTargets:Vector.<Avatar> = new Vector.<Avatar>();
                         var areaSelection:Vector.<Avatar> = _loc3_.concat();
-                        var areaAll:Vector.<Avatar> = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                        var areaAll:Vector.<Avatar> = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                         var areaIndex:int = 0;
                         var areaRadius:Number = Avatar.skillAreaRadius(Math.max(0,Number(_loc20_[4 + areaHitCount])));
                         while(areaIndex < areaAll.length)
@@ -2259,7 +2259,7 @@ package com.meng52.game.module.skill
                   }
                   break;
                case "move_to_target":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_,String(_loc20_[1])),_loc14_,actionTargets,targetGroups);
                   _loc3_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun(),String(_loc20_[1])),getActionRange(_loc14_,_loc24_),_loc2_);
                   if(_loc3_.length > 0)
@@ -2299,7 +2299,7 @@ package com.meng52.game.module.skill
                   }
                   break;
                case "dispel_good":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   _loc3_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_);
                   _loc21_ = 0;
@@ -2323,7 +2323,7 @@ package com.meng52.game.module.skill
                   }
                   break;
                case "shield_dispel":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   _loc3_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),Avatar.skillAreaRadius(Number(_loc20_[1])),_loc2_);
                   _loc21_ = 0;
@@ -2342,7 +2342,7 @@ package com.meng52.game.module.skill
                   }
                   break;
                case "push_aoe":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   var pushAnchor:Avatar = getActionCenter(_loc14_);
                   _loc3_ = pushAnchor ? _loc3_.concat() as Vector.<Avatar> : avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),Avatar.skillAreaRadius(Number(_loc20_[1])),_loc2_);
@@ -2358,7 +2358,7 @@ package com.meng52.game.module.skill
                case "locked_combo_group":
                   if(_loc20_.length >= 7)
                   {
-                     _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                     _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                      _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                      _loc3_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_);
                      _loc23_ = executeParallelHits(_loc3_,int(_loc20_[2]),[Number(_loc20_[3])],int(_loc20_[4]),String(_loc20_[6]),_loc14_,getActionRange(_loc14_,_loc24_),_loc2_,preCastDotTargets,preCastBurnTargets,0.12,int(_loc20_[1]));
@@ -2375,7 +2375,7 @@ package com.meng52.game.module.skill
                   avatar.attackAimList(_loc3_,4,_loc20_[1],0,_loc20_[_loc20_.length - 1],_loc2_);
                   break;
                case "locked_combo_weak":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   _loc3_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_);
                   if(_loc3_.length > 0)
@@ -2413,7 +2413,7 @@ package com.meng52.game.module.skill
                   var comboRemainingHits:int = 0;
                   while(_loc21_ < int(_loc20_[3]))
                   {
-                     _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                     _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                      _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                      _loc3_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_);
                      if(_loc3_.length == 0)
@@ -2441,7 +2441,7 @@ package com.meng52.game.module.skill
                   GameMap.actionDelay += _loc15_;
                   break;
                case "suck":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   _loc3_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_);
                   if(_loc3_.length > 0)
@@ -2457,32 +2457,32 @@ package com.meng52.game.module.skill
                case "stun":
                   if(captainRow && captainRow.sixStarLaneStun105 && _loc14_==2)
                   {
-                     for each(var stunned105:Avatar in _loc26_.getAliveList(avatar.otherTeam))
+                     for each(var stunned105:Avatar in _loc26_.getAliveList(avatar.otherTeam,true))
                         if(stunned105.line==avatar.line && avatar.hostileEffectLands(stunned105,null,"stun")) stunned105.addBuff("stun",int(_loc20_[3]),0,0,-1,avatar);
                      break;
                   }
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   var stunActionTotal:Number = _loc3_.length > 0 ? damageShareTotal(_loc14_,Number(_loc20_[1]),_loc3_[0],preCastDotTargets,preCastBurnTargets) : Number(_loc20_[1]);
                   _loc1_ = avatar.checkAttack(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_,_loc20_[2],stunActionTotal,getActionAoeIndex(_loc14_,_loc7_,_loc3_),_loc20_[_loc20_.length - 1],new Buff("stun",_loc20_[3],0),damageShareWeight(Number(_loc20_[1]),stunActionTotal));
                   if(_loc1_) actionTargets[_loc14_] = _loc1_;
                   break;
                case "silence":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   var silenceActionTotal:Number = _loc3_.length > 0 ? damageShareTotal(_loc14_,Number(_loc20_[1]),_loc3_[0],preCastDotTargets,preCastBurnTargets) : Number(_loc20_[1]);
                   _loc1_ = avatar.checkAttack(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_,_loc20_[2],silenceActionTotal,getActionAoeIndex(_loc14_,_loc7_,_loc3_),_loc20_[_loc20_.length - 1],new Buff("silence",_loc20_[3],0),damageShareWeight(Number(_loc20_[1]),silenceActionTotal));
                   if(_loc1_) actionTargets[_loc14_] = _loc1_;
                   break;
                case "weak":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   var weakActionTotal:Number = _loc3_.length > 0 ? damageShareTotal(_loc14_,Number(_loc20_[1]),_loc3_[0],preCastDotTargets,preCastBurnTargets) : Number(_loc20_[1]);
                   _loc1_ = avatar.checkAttack(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_,_loc20_[2],weakActionTotal,getActionAoeIndex(_loc14_,_loc7_,_loc3_),_loc20_[_loc20_.length - 1],new Buff("weak",_loc20_[4],_loc20_[3]),damageShareWeight(Number(_loc20_[1]),weakActionTotal));
                   if(_loc1_) actionTargets[_loc14_] = _loc1_;
                   break;
                case "weak_percent":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   _loc18_ = getPercentDebuffValue(_loc20_[3]);
                   if(_loc18_ >= 0)
@@ -2495,14 +2495,14 @@ package com.meng52.game.module.skill
                   }
                   break;
                case "sunder":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   var sunderActionTotal:Number = _loc3_.length > 0 ? damageShareTotal(_loc14_,Number(_loc20_[1]),_loc3_[0],preCastDotTargets,preCastBurnTargets) : Number(_loc20_[1]);
                   _loc1_ = avatar.checkAttack(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_,_loc20_[2],sunderActionTotal,getActionAoeIndex(_loc14_,_loc7_,_loc3_),_loc20_[_loc20_.length - 1],new Buff("sunder",_loc20_[4],_loc20_[3]),damageShareWeight(Number(_loc20_[1]),sunderActionTotal));
                   if(_loc1_) actionTargets[_loc14_] = _loc1_;
                   break;
                case "sunder_percent":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   _loc18_ = getPercentDebuffValue(_loc20_[3]);
                   if(_loc18_ >= 0)
@@ -2513,18 +2513,18 @@ package com.meng52.game.module.skill
                   }
                   break;
                case "poison":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   var poisonDirectTotal:Number = _loc3_.length > 0 ? damageShareTotal(_loc14_,Number(_loc20_[1]),_loc3_[0],preCastDotTargets,preCastBurnTargets) : Number(_loc20_[1]);
                   avatar.checkAttack(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_,_loc20_[2],poisonDirectTotal,getActionAoeIndex(_loc14_,_loc7_,_loc3_),_loc20_[_loc20_.length - 1],new Buff("poison",_loc20_[4],Tools.toInt(_loc20_[3] * Tools.toInt(avatar.getDamage() * (1 + avatar.checkTalent(1))))),damageShareWeight(Number(_loc20_[1]),poisonDirectTotal));
                   break;
                case "burn":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   avatar.checkAttack(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_,0,0,getActionAoeIndex(_loc14_,_loc7_,_loc3_),_loc20_[_loc20_.length - 1],new Buff("burn",_loc20_[2],Tools.toInt(_loc20_[1] * Tools.toInt(avatar.getDamage() * (1 + avatar.checkTalent(1))))));
                   break;
                case "evil":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   avatar.checkAttack(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_,0,0,getActionAoeIndex(_loc14_,_loc7_,_loc3_),_loc20_[_loc20_.length - 1],new Buff("evil",_loc20_[1]));
                   break;
@@ -2536,7 +2536,7 @@ package com.meng52.game.module.skill
                   }
                   else
                   {
-                     _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                     _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                      _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                      _loc3_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_);
                   }
@@ -2547,7 +2547,7 @@ package com.meng52.game.module.skill
                   }
                   break;
                case "pull":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   var pullActionTotal:Number = _loc3_.length > 0 ? damageShareTotal(_loc14_,Number(_loc20_[1]),_loc3_[0],preCastDotTargets,preCastBurnTargets) : Number(_loc20_[1]);
                   avatar.checkAttack(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_,_loc20_[2],pullActionTotal,getActionAoeIndex(_loc14_,_loc7_,_loc3_),_loc20_[_loc20_.length - 1],new Buff("pull",0,_loc20_[3]),damageShareWeight(Number(_loc20_[1]),pullActionTotal));
@@ -2578,7 +2578,7 @@ package com.meng52.game.module.skill
                   }
                   break;
                case "push":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   var pushActionTotal:Number = _loc3_.length > 0 ? damageShareTotal(_loc14_,Number(_loc20_[1]),_loc3_[0],preCastDotTargets,preCastBurnTargets) : Number(_loc20_[1]);
                   avatar.checkAttack(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),getActionRange(_loc14_,_loc24_),_loc2_,_loc20_[2],pushActionTotal,getActionAoeIndex(_loc14_,_loc7_,_loc3_),_loc20_[_loc20_.length - 1],new Buff("push",0,_loc20_[3]),damageShareWeight(Number(_loc20_[1]),pushActionTotal));
@@ -2833,7 +2833,7 @@ package com.meng52.game.module.skill
                   }
                   break;
                case "gank":
-                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+                  _loc3_ = _loc26_.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
                   _loc3_ = applyActionTargetLinks(applyActionTargetPolicy(_loc3_,_loc14_),_loc14_,actionTargets,targetGroups);
                   _loc22_ = avatar.findAimList(_loc3_,getActionSortFunction(_loc14_,avatar.getSortOnFun()),_loc20_[2],_loc2_);
                   if(_loc22_.length >= 1)
@@ -3176,7 +3176,7 @@ package com.meng52.game.module.skill
          var row105:Object=formDefinition();
          if(param4 && row105 && row105.sixStarShenTeleport105 && param1>=4 && param1<=6)
             return applyActionTargetPolicy(null,param1);
-         _loc1_ = GameMap.currentMap.getAliveList(param4 ? avatar.team : avatar.otherTeam) as Vector.<Avatar>;
+         _loc1_ = GameMap.currentMap.getAliveList(param4 ? avatar.team : avatar.otherTeam,!param4) as Vector.<Avatar>;
          _loc1_ = applyActionTargetLinks(applyActionTargetPolicy(_loc1_,param1),param1,param2,param3);
          if(hasActionCenter(param1)) return _loc1_;
          return avatar.findAimList(_loc1_,getActionSortFunction(param1,avatar.getSortOnFun()),getActionRange(param1,getCastRange()),skillSetData.banStand);
@@ -3341,7 +3341,7 @@ package com.meng52.game.module.skill
             for(var hop:int=1;hop<coefficients.length;hop++)
             {
                var candidates:Array = [];
-               for each(var candidate:Avatar in GameMap.currentMap.getAliveList(avatar.otherTeam))
+               for each(var candidate:Avatar in GameMap.currentMap.getAliveList(avatar.otherTeam,true))
                {
                   if(candidate && candidate.hp > 0 && candidate !== previous && candidate.line == primary.line && Math.abs(candidate.pos-previous.pos)<=radius) candidates.push(candidate);
                }
@@ -3808,7 +3808,7 @@ package com.meng52.game.module.skill
          if(!avatar || avatar.camilleWild) return;
          resolvePendingAreaStrike();
          if(!pendingShieldFollowupTarget) return;
-         if(GameMap.currentMap == null || avatar == null || avatar.hp <= 0 || GameMap.currentMap.isEnd(avatar.line) || avatar.buffs["shield"] !== pendingShieldFollowupBuff || !pendingShieldFollowupBuff || pendingShieldFollowupBuff.value <= 0 || pendingShieldFollowupTarget.hp <= 0 || pendingShieldFollowupTarget.line != avatar.line || Math.abs(pendingShieldFollowupTarget.pos-avatar.pos) > 600 || GameMap.currentMap.getAliveList(avatar.otherTeam).indexOf(pendingShieldFollowupTarget) < 0)
+         if(GameMap.currentMap == null || avatar == null || avatar.hp <= 0 || GameMap.currentMap.isEnd(avatar.line) || avatar.buffs["shield"] !== pendingShieldFollowupBuff || !pendingShieldFollowupBuff || pendingShieldFollowupBuff.value <= 0 || pendingShieldFollowupTarget.hp <= 0 || pendingShieldFollowupTarget.line != avatar.line || Math.abs(pendingShieldFollowupTarget.pos-avatar.pos) > 600 || GameMap.currentMap.getAliveList(avatar.otherTeam,true).indexOf(pendingShieldFollowupTarget) < 0)
          {
             pendingShieldFollowupTarget = null;
             pendingShieldFollowupBuff = null;
@@ -3822,7 +3822,7 @@ package com.meng52.game.module.skill
          _loc1_.push(pendingShieldFollowupTarget);
          var formJaxB:Boolean=Avatar.skillEffect106(this) == "jax_counter" && avatar.hasSpecialization(2);
          if(Avatar.skillEffect106(this) == "jax_counter")
-            for each(var closeEnemy:Avatar in GameMap.currentMap.getAliveList(avatar.otherTeam))
+            for each(var closeEnemy:Avatar in GameMap.currentMap.getAliveList(avatar.otherTeam,true))
                if(closeEnemy.line == pendingShieldFollowupTarget.line && Math.abs(closeEnemy.pos-pendingShieldFollowupTarget.pos) <= 300)
                   {
                   closeEnemy.addBuff("stun",1);
@@ -3873,7 +3873,7 @@ package com.meng52.game.module.skill
             _loc8_.line = _strikeOrigin.line;
             _loc8_.pos = _strikeOrigin.pos;
          }
-         _loc1_ = GameMap.currentMap.getAliveList(avatar.otherTeam) as Vector.<Avatar>;
+         _loc1_ = GameMap.currentMap.getAliveList(avatar.otherTeam,true) as Vector.<Avatar>;
          _loc4_ = 0;
          while(_loc1_ && _loc4_ < _loc1_.length)
          {

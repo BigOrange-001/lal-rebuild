@@ -172,7 +172,7 @@ def create_panel(b, owner):
 
 
 def image(b, owner, lane, pos, extra=0):
-    if lane == owner['line'] or not kit(owner, 'mirrors'):
+    if owner['hp'] <= 0 or not kit(owner, 'mirrors'):
         return
     images = owner.setdefault('_summit_images', {})
     old = images.get(lane)
@@ -263,7 +263,8 @@ def round_start(b):
                     b.control(owner, target, 'stun', link['stun'])
         images = owner.get('_summit_images', {})
         for lane, clone in list(images.items()):
-            if clone['expires'] <= now(b) or owner['line'] == lane:
+            # Arrival dismisses the destination's image in departed(), not on a shared lane.
+            if clone['expires'] <= now(b):
                 images.pop(lane, None)
         finish_images(b, owner)
 
@@ -309,6 +310,7 @@ def execute(b, owner, kind, a):
             target = weak(b, owner, owner['line'])
             if not target:
                 return False
+            image(b, owner, owner['line'], owner['pos'])
         elif solo(b, owner):
             clone = image(b, owner, target['line'], owner['pos'])
             if not clone:

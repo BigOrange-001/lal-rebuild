@@ -90,7 +90,7 @@
                unit.removeAllDebuff();
                unit.skin2.anniePurifyUntil=Math.max(Number(unit.skin2.anniePurifyUntil || 0),unit.manualOwnerActionSerial+int(spec.purify_rounds));
             }
-            var enemies:Vector.<Avatar> = GameMap.currentMap.getAliveList(otherTeam).concat();
+            var enemies:Vector.<Avatar> = GameMap.currentMap.getAliveList(otherTeam,true).concat();
             if(GameMapLayer.gl && !GameMapLayer.isFastest) s2AnnieRetaliationVisual(enemies);
             for each(unit in enemies)
             {

@@ -86,7 +86,7 @@ def configure(cfg, hero, forms):
         edit(2, 13, fixed={1: 1.5}, replace=[('本路随机一名存活敌人', '普攻目标'), ('75%', '{rank:0:1}')])
     elif family == 1208:
         edit(1, 13, fixed={1: 1.8, 2: 0}, info='受到治疗时，对本路攻击力最高的敌人造成有效治疗量{rank:0:1}的真实伤害。该伤害可被闪避。')
-        edit(2, 13, info='不再反击。全队急救同时为全队存活英雄提供护盾。')
+        edit(2, 13, fixed={1: .25, 2: .2}, info='受到治疗时，对本路全体敌人造成有效治疗量的{rank:0:1}加溢出治疗量的{rank:0:2}的真实伤害。敌人可以闪避这次伤害。')
         emergency = edit(2, prep=0, values={4: 3, 5: .25}, info='净化全队所有存活友军并分别恢复{rank:0:4}攻击力的生命。全队存活英雄另获得护士最大生命{rank:0:5}的护盾，持续2回合。')
         emergency['manualEffectMultiplier'] = 1
     elif family == 1221:
@@ -108,11 +108,13 @@ def configure(cfg, hero, forms):
         row['formInfo'] += '为全场生命比例最低的两名友方各提供施法者最大生命{rank:0:6}的护盾，持续2回合。'
         edit(2, 13, replace=[(follow, '')])
     elif family == 1808:
-        edit(1, values={4: 0}, replace=[('回复自身{rank:0:4}最大生命；本路每有1名存活敌人，回复量提高20%（最多计5名）。', '')])
-        edit(1, 13, fixed={10: .30}, replace=[('11.2%', '30%')])
-        edit(2, values={4: .3})
-        edit(2, 13, fixed={7: 0, 8: 0, 13: .05}, replace=[
-            ('7%最大生命转为攻击力，彻底上市后提至9.8%。', ''), ('10%当前生命', '5%当前生命')])
+        edit(1, values={4: .08})
+        edit(1, 13, fixed={10: .20}, replace=[('11.2%', '20%')])
+        edit(2, values={4: .20})
+        stock = edit(2, 13, fixed={7: .05, 8: .07, 13: .05}, replace=[
+            ('7%最大生命转为攻击力，彻底上市后提至9.8%。', '5%最大生命转为攻击力，彻底上市后提至7%。'), ('10%当前生命', '5%当前生命')])
+        stock['skill'][0].append(.2)
+        stock['formInfo'] += '心之钢每次提高最大生命时，本路其他友方英雄的生命与最大生命各提高该增量的20%。彻底上市后扩大至全队。'
     elif family == 1809:
         edit(1, values={10: 4, 11: 1.5, 12: .35}, fixed={5: .25, 6: 1.5},
              replace=[('10%（最高60%）', '25%（最高150%）'), ('同时触发闪电链并叠加', '叠加')])
@@ -164,10 +166,10 @@ def configure(cfg, hero, forms):
         normal(1, 'repel', [.2800653069, .3734204086], '将本路最近的敌人击退700距离并眩晕2回合，施加{rank:0:4}虚弱与{rank:0:5}破甲1回合，并附加导电2回合。期间目标每次被本路友军命中，额外承受布里茨最大生命6%的魔法伤害，不可暴击。')
         normal(2, 'conduct', [.2800653069, .3734204086, .15], '对本路最前方敌人施加{rank:0:4}虚弱与{rank:0:5}破甲1回合，并附加导电2回合。期间目标每次被本路友军命中，额外承受布里茨最大生命{rank:0:6}的魔法伤害，不可暴击。')
     elif family == 1015:
-        row = edit(1, cd=1, values={(4, 1): 6.5}, replace=[('、{rank:4:1}', '魔法伤害，最后对本路攻击最高的敌人造成{rank:4:1}')])
+        row = edit(1, cd=1, values={(4, 1): 4.5}, replace=[('、{rank:4:1}', '魔法伤害，最后对本路攻击最高的敌人造成{rank:4:1}')])
         row['actionTargetPolicies'][4] = 'enemy_lane_highest_attack_hero'
         row['actionTargetLocks'][4] = None
-        edit(1, 13, info='影刃突袭冷却降低，闪避时不再反击和回血。')['modEffectSequence'] = 0
+        edit(1, 13, fixed={5: 2.5})
         edit(2, replace=[('与5000闪避1回合', '，本路所有友军获得20000闪避1回合')])
         edit(2, 13, fixed={5: 3.5})
     elif family == 1020:
@@ -201,15 +203,22 @@ def configure(cfg, hero, forms):
         normal(2, 'double', [1.4], '对当前目标连续射击4次，每次造成{rank:0:4}物理伤害。')
     elif family == 1032:
         normal(1, 'lantern', [5], '为本路生命比例最低的友方提供2层净化，并施加锤石双抗之和{rank:0:4}的护盾，持续2回合。', cd=1)
-        row = sequence(edit(2, cd=1, values={1: 4.5}, replace=[('并号令射程内友军对其集火一次', ''), ('{rank:3:2}', '{rank:2:2}')]), 0, 2, 3)
-        edit(2, 13, fixed={4: .35})
+        hook = normal(2, 'judgement', [3.5, .20],
+               '将本路攻击最高的敌方英雄拉至近战范围，造成{rank:0:4}魔法伤害并眩晕1回合。命中英雄时自身双抗永久提高{rank:0:5}，可叠加。目标有净化或被禁锢时，先驱散其增益，眩晕延长至3回合，且3回合内无法获得净化。', cd=2)
+        hook['name'] = '收魂镰'
+        hook['pl'][2] = 3001
+        for item in cfg['system_simple']['equipment_bonds_104'].get(hero['id'], ()):
+            if item.get('slot') == 'normal' and item.get('operator') == 'battle_stack':
+                item.setdefault('reworks', {})[hook['name']] = dict(
+                    signature=['manual_ability'], index=0, path=[5],
+                    expected_action=['manual_ability', 'guard_judgement'],
+                    info=item['info'].replace('厄运钟摆', hook['name']))
     elif family == 1060:
         normal(1, 'lens', [4], '对本路当前生命最低的敌人连续造成2次{rank:0:4}魔法伤害。首段命中移除护盾，次段命中眩晕1回合。')
         sequence(edit(2, info='对本路前排造成{rank:0:1}魔法伤害并眩晕1回合。'), 0, 1)
         edit(2, 13, fixed={4: 6}, replace=[('3次', '2次')])
     elif family == 1078:
-        edit(1, values={1: 3.5, (1,1): 4}, info='对本路前排敌人依次造成{rank:0:1}和{rank:1:1}物理伤害，本路内不受距离限制。')
-        edit(1, 13, replace=[('普攻沿用大招的弹射规则，额外弹射2次；', '')])
+        edit(1, values={1: 2.2, (1,1): 3}, info='对本路前排敌人依次造成{rank:0:1}和{rank:1:1}物理伤害，本路内不受距离限制。')
         row = sequence(edit(2, info='对本路前排敌人造成{rank:0:1}物理伤害。回程为本路所有友方提供{rank:1:1}攻击护盾及40%力量，持续1回合。'), 0, 1, 1)
         row['skill'][1:] = [['caster_ap_shield',1.25,1,'FX60_SHIELD'],['strong',.4,1,'FX60_STRONG']]
         row['actionTargetGroups'] = [None]*3
@@ -275,9 +284,10 @@ def configure(cfg, hero, forms):
         ward['manualEffectMultiplier'] = 1
         ward['manualDamageMultiplier'] = 1
         ward['actionTargetPolicies'] = ['ally_lane_lowest_hp_ratio_any']
-        edit(1, 13, info='不再进阶。圣焰裁决改为保护友方，圣裁之刻庇护全队。')
+        edit(1, 13, fixed={4: 1, 5: 1.5, 6: .75},
+             info='每5回合进阶，任队长时每4回合。依次获得3000射程、普攻对本路全体造成100%攻击伤害、改为150%真实伤害并对周围敌人溅射75%真实伤害、清除并免疫常规负面效果。')
         edit(1, 11, info='使全队存活英雄无敌至本回合结束，免疫物理、魔法、真实伤害和持续伤害，仍会受到控制。')
-        edit(2, 13, fixed={4: 2.5}, info='开战时射程变为1800。普攻对本路所有敌人各造成250%魔法伤害，此后不再进阶。')
+        edit(2, 13, fixed={4: 2.1, 5: 2.25, 6: .9}, info='开战时射程变为1800，普攻对本路全体造成210%魔法伤害。第3次进阶后改为225%真实伤害并对周围敌人溅射90%真实伤害。第4次进阶清除并免疫常规负面效果。')
     elif family == 1131:
         edit(1, values={5: 5.5}, replace=[('每段造成伤害的命中都追加', '仅对首个受伤目标追加')])
         edit(1, 11, fixed={5: 5.5}, replace=[('每段命中追加', '仅对首个受伤目标追加')])
@@ -299,16 +309,18 @@ def configure(cfg, hero, forms):
     elif family == 1071:
         edit(1, fixed={5: 1}, replace=[('{rank:0:5}，移动速度提高30%', '100%，移动速度提高80%')])
         edit(1, 13, replace=[('300范围最近的敌人追加95%', '450范围所有敌人追加180%')])
-        edit(2, values={4: 3}, replace=[('，移动速度提高30%', '，并提供20000韧性2回合')])
-        edit(2, 13, info='开战或魔偶无宿主时，自动附着于本路最前排友军，不再追加伤害。')
+        from siege_forms import configure_siege
+        configure_siege(cfg, hero, forms[2], 'orianna')
     elif family == 1081:
         edit(1, cd=1, values={5: 4})
         edit(1, 13, info='本路每有敌人被施加眩晕，自身获得15%力量2回合，最多3层。不再触发霜寒涅槃。')
         edit(2, info='寒冰法球对当前目标及周围450范围的敌人各造成{rank:0:4}攻击魔法伤害并眩晕1回合，紧接着对主目标射出冰刺造成{rank:0:5}攻击魔法伤害。')
     elif family == 1093:
         edit(1, values={4: 3.5, 5: 0}, info='从自身与壁垒搭档处同时射出炫光，分别对周围450范围敌人造成塔里克双抗之和{rank:0:4}的魔法伤害并眩晕1回合。两道同时命中则眩晕2回合。')
-        edit(2, values={5: .25})
-        edit(2, 13, replace=[('45%', '100%'), ('额外造成125%双防之和的魔伤并缩短', '各缩短')])
+        edit(2, values={4: 1.65, 5: .16}, info='自身和壁垒搭档分别攻击各自面前最近的敌人，造成塔里克双防之和{rank:0:4}的魔法伤害并眩晕1回合。命中同一目标时额外施加35%破甲2回合。随后为双方各回复塔里克{rank:0:5}最大生命。')
+        edit(2, 11, info='解除自身和壁垒搭档的负面状态，分别获得塔里克{rank:0:4}最大生命的护盾和40%直接伤害减免，持续2回合。期间一方普攻时，另一方对同一目标协同普攻一次。')
+        edit(2, 13, info='开战与本路攻击最高的其他友方英雄建立壁垒链接。双方的攻击、物防、法防、命中、闪避、暴击和韧性各取链接前双方较高的面板值。搭档阵亡或分路改变时重新链接。')
+        forms[2]['termNotes'] = {'壁垒': '共享七项面板属性。生命独立，额外普攻不会相互触发。', '星界圣域': ''}
     elif family == 1094:
         edit(1, replace=[('与5000闪避2回合，盾存期间提高30%攻击', '2回合')])
         edit(1, 13, replace=[('350范围','550范围'), ('击退320并施加30%', '击退650并施加60%')])
@@ -317,8 +329,11 @@ def configure(cfg, hero, forms):
     elif family == 1095:
         edit(1, replace=[('；同时缩短本路最高攻其他友军全部主动技能1回合冷却', '')])
         edit(1, 13, info='每回合结束时，使本路小技能剩余冷却最长的两名队友各缩短2回合小技能冷却，并赋予3000命中1回合。')
-        edit(2, cd=1, values={4: 5})
-        edit(2, 13, info='不再触发瓶中时光。定时炸弹冷却缩短，伤害提高。')
+        edit(2, info='对当前目标及周围300范围内最多3名敌人造成{rank:0:4}魔法伤害并眩晕1回合，使本路小技能剩余冷却最长的其他友方英雄立即结束小技能冷却。')['name'] = '时间扭曲'
+        edit(2, 11, fixed={4: 1}, info='全场存活友方英雄各回复本回合开始至今损失生命的{rank:0:4}，随后各自重复最近一次普攻或小技能。')['name'] = '昨日重现'
+        from learn_forms import learn_affinity
+        learn_affinity(cfg, hero, ('昨日重现', '回复量'), ('时间扭曲', '伤害'))
+        edit(2, 13, info='本路攻击最高的其他友方英雄（无则自身）施放小技能后，在回合结束时额外施放一次。每回合限一次，额外施法不触发回响。')['name'] = '时光回响'
     elif family == 1136:
         edit(1, 13, info='施放主动技能后，下次普攻连射两枪，每枪各算一次普攻，造成220%攻击物理伤害并缩短全部主动技能1回合冷却。涤魂双枪激活且同路存在友方赛娜时，双枪两发均额外获得1500点暴击。')
         edit(2, replace=[('、后方300范围最多2名敌人造成{rank:0:5}攻击物伤，均', '，并')])
@@ -363,14 +378,28 @@ def cast(battle, owner, kind, skill):
     if not lane:
         return False
     first = lane[0]
-    if kind in ('guard_conduct','guard_repel'):
+    if kind == 'guard_judgement':
+        first = battle.ranged_high(u for u in lane if battle.hero(u)) or first
+        enhanced = battle._purify_layers(first) > 0 or battle._rooted(first)
+        if battle.ranged_hit(owner, first, v[4]):
+            if battle.hero(first):
+                battle._add_manual_battle_stack(owner, 'defense', v[5], -1)
+            if first['hp'] > 0:
+                if enhanced:
+                    first['_no_purify_until107'] = battle.round_index + 3
+                    battle._remove_buff(first, 'purify')
+                    battle._remove_all_good(first)
+                battle._check_move(first, True, max(0, abs(owner['pos']-first['pos'])-125), forced=True)
+                battle.control(owner, first, 'stun', 3 if enhanced else 1)
+    elif kind in ('guard_conduct','guard_repel'):
         if kind == 'guard_repel':
             first = min(lane, key=lambda u: abs(u['pos']-owner['pos']))
             battle.ranged_push(first, 700)
             battle.control(owner, first, 'stun', 2)
         battle.ranged_status(owner, first, 'weak', 1, v[4])
         battle.ranged_status(owner, first, 'sunder', 1, v[5])
-        battle.ranged_state(first, ('master_conductive', battle.state(owner)['index']), 2, debuff=True, owner=owner)
+        battle.ranged_state(first, ('master_conductive', battle.state(owner)['index']), 2, debuff=True,
+                            owner=owner, ratio=v[6] if kind == 'guard_conduct' else .06)
     elif kind in ('guard_sun', 'guard_spin'):
         battle.dash(owner, first)
         if battle._skill_motion_interrupted(owner):

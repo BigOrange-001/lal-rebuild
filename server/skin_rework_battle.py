@@ -259,6 +259,9 @@ class SkinReworkBattle:
         return next(iter(foes), None)
 
     def rework_khazix(self, owner, slot, v, foes):
+        if owner.get('battle_form') == 'spec2':
+            self.learn_khazix(owner, slot, v, foes)
+            return
         evolved = self.rework_state(owner).get('evolutions', set())
         passive = owner.get('skillB')
         if slot == 1:
@@ -283,10 +286,6 @@ class SkinReworkBattle:
         if not front:
             return
         self.dash(owner, front)
-        if owner.get('battle_form')=='spec2':
-            for unit in self.ranged_foes(owner,radius=450,maximum=3,forward=True):
-                self.rework_hit(owner,unit,v[0],1)
-            return
         targets = self.ranged_foes(owner, radius=450)
         target = next((u for u in targets if self.rework_isolated(owner, u)), targets[0] if targets else None)
         if target is None:
@@ -343,7 +342,12 @@ class SkinReworkBattle:
                     self.rework_ekko_strike(owner, target, v[0])
             return
         lane, pos, prior_loss = state.get('ekko_previous') or state.get('ekko_record', (owner['line'], owner['pos'], 0))
-        self._reline(owner, lane, pos)
+        # Rewind never reopens a finished lane. Resolve the burst where Ekko
+        # actually lands, including when a root or an interception stops him.
+        if lane == owner['line'] or (lane in self.kaisa_open_lanes() and
+                                    any(u['line'] == lane for u in self.opponents(owner))):
+            self._reline(owner, lane, pos)
+        lane = owner['line']
         self._remove_all_debuff(owner)
         amount = min(.45*owner['hp_max'], max(0, state.get('ekko_lost', 0)-prior_loss)*v[2])
         overflow = self.ranged_heal(owner, owner, amount)

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 100 100" stroke-linejoin="round" stroke-linecap="round">
-<title>奥利安娜 · 防卫指令</title>
+<title>奥利安娜 · 失控魔偶</title>
 <defs>
 <radialGradient id="bg" cx=".45" cy=".45" r=".62"><stop offset="0" stop-color="#37eada"/><stop offset="0.33" stop-color="#007b90"/><stop offset="0.67" stop-color="#081935"/><stop offset="1" stop-color="#04051c"/></radialGradient>
 <linearGradient id="c" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#220e16"/><stop offset="0.33" stop-color="#783215"/><stop offset="0.67" stop-color="#d67a35"/><stop offset="1" stop-color="#fff4ac"/></linearGradient><linearGradient id="g" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#301222"/><stop offset="0.33" stop-color="#b45913"/><stop offset="0.67" stop-color="#ffc332"/><stop offset="1" stop-color="#ffffd7"/></linearGradient><linearGradient id="i" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#0b1640"/><stop offset="0.33" stop-color="#2c8acc"/><stop offset="0.67" stop-color="#86ecff"/><stop offset="1" stop-color="#f5ffff"/></linearGradient><linearGradient id="s" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#121835"/><stop offset="0.33" stop-color="#637699"/><stop offset="0.67" stop-color="#d4f0ff"/><stop offset="1" stop-color="#fffeff"/></linearGradient><linearGradient id="t" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#081935"/><stop offset="0.33" stop-color="#007b90"/><stop offset="0.67" stop-color="#37eada"/><stop offset="1" stop-color="#eeffff"/></linearGradient>
@@ -21,19 +21,14 @@
 <path transform="rotate(306 50 50)" d="M47 26L45 -9L51 -5Z" fill="#37eada" opacity=".1"/>
 <path transform="rotate(343 50 50)" d="M47 24L42 -9L51 -5Z" fill="#37eada" opacity=".2"/>
 <ellipse cx="50" cy="50" rx="52" ry="29" transform="rotate(-43 50 50)" stroke="#37eada" stroke-width="1.4" fill="none" opacity=".65"/>
-<g transform="translate(5 5) scale(.9)">
-<g transform="translate(50 50) rotate(0) scale(0.96 0.96) translate(-50 -50)">
-<path d="M50 8Q63 21 86 19Q89 72 50 92Q11 72 14 19Q37 21 50 8Z" fill-rule="evenodd" fill="url(#c)" stroke="#090520" stroke-width="7"/>
-<path d="M50 8Q63 21 86 19Q89 72 50 92Q11 72 14 19Q37 21 50 8Z" fill="none" stroke="#fff4ac" stroke-width="2.1"/>
-<path d="M50 18V80Q24 62 23 28Q38 29 50 18Z" fill="#fff4ac" stroke="#fff4ac" stroke-width=".7"/>
-<path d="M30 36L50 61L70 36L50 48Z" fill="none" stroke="#160f32" stroke-width="3" opacity=".79"/>
-</g>
-<g transform="translate(50 47) rotate(0) scale(0.52 0.52) translate(-50 -50)">
-<path d="M10 38L27 14H73L90 38L50 90Z" fill-rule="evenodd" fill="url(#i)" stroke="#090520" stroke-width="7"/>
-<path d="M10 38L27 14H73L90 38L50 90Z" fill="none" stroke="#f5ffff" stroke-width="2.1"/>
-<path d="M15 38L37 38L50 22L63 38L85 38L53 78L64 43L36 43L47 78Z" fill="#f5ffff" stroke="#f5ffff" stroke-width=".7"/>
-<path d="M27 19L35 38M73 19L65 38M50 47V75" fill="none" stroke="#160f32" stroke-width="3" opacity=".79"/>
-</g>
+<g stroke="#120f22" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.4" fill="url(#g)">
+<circle cx="50" cy="50" r="32" fill="url(#s)"/>
+    <path d="M22 39Q40 6 73 31L60 49 58 75 42 82 48 57Z" fill="url(#g)"/>
+    <path d="M12 21L36 30 25 43ZM83 13L78 40 64 29ZM88 77L63 74 74 60ZM17 87L22 61 34 73Z" fill="url(#g)"/>
+    <ellipse cx="50" cy="50" rx="27" ry="16" transform="rotate(-19 50 50)" fill="#122242"/>
+    <circle cx="50" cy="50" r="13" fill="url(#t)" stroke="#e9ffff" stroke-width="2"/>
+    <path d="M52 39L55 50 48 61 45 50Z" fill="#12132b" stroke="none"/>
+    <circle cx="44" cy="45" r="3.7" fill="white" stroke="none"/>
 </g>
 <path fill="#eeffff" transform="translate(89 21)" d="M0 -3L1 -1L3 0L1 1L0 3L-1 1L-3 0L-1 -1Z"/>
 <path fill="#eeffff" transform="translate(20 51)" d="M0 -2L1 -1L2 0L1 1L0 2L-1 1L-2 0L-1 -1Z"/>

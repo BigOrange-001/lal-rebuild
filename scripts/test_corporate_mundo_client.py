@@ -40,7 +40,7 @@ function mkUnit(props) {
     hp: 100000, hpMax: 100000, ap: 5000, dePh: 0, deMa: 0, range: 350,
     team: 1, otherTeam: 2, line: 0, pos: 1500, offset: 0,
     avatarData: {id: 'A_1001_5'},
-    buffs: {}, abilityState: {}, abilitySerial: 0, abilityIndex: 1,
+    buffs: {}, skillB: null, abilityState: {}, abilitySerial: 0, abilityIndex: 1,
     isBoss: false, isManualSummonUnit: false, camilleWild: false,
     initializingFightAttributes: false, manualFocusTarget: null,
     fightRes: {scaleX: 1, scaleY: 1},
@@ -48,6 +48,9 @@ function mkUnit(props) {
     heroFx106() {}, queueVitalBar104() {}, removeBuff() {}, queueRangePreview() {},
     heroQueueSound106(key, at) { assert.equal(key, 'u:steel'); steelSounds.push(at); },
     ftcTauntTarget106() { return null; },
+    linkHidden107() { return false; },
+    passiveEffect106() { return ""; },
+    vowControlTarget() { return this; },
     s2AnnieImmune() { return false; },
     getRange() { return this.range; },
     getType() { return 1; },
@@ -66,6 +69,9 @@ function mkUnit(props) {
   u.ftaOpening106 = () => {};
   u.ftbOpening106 = () => {};
   u.rangedOpening106 = () => {};
+  u.siegeOpening107 = () => {};
+  u.laughingBatmanShield = () => {};
+  u.skinReworkOpening = () => {};
   u.voliOpening = () => {};
   attach(u, avatar);
   return u;
@@ -97,7 +103,7 @@ mundo.ftHit106 = (target, ratio, kind, effect, bonus, rawOverride) => {
   target.hp = Math.max(0, target.hp - dmg);
   return true;
 };
-mundo.getDamage = () => mundo.ap + mundo.mundoAttackBonus();
+mundo.getDamage = () => mundo.ap;
 
 const front = mkUnit({team: 2, otherTeam: 1, pos: 1400, hp: 300000, hpMax: 300000, abilityIndex: 2});
 const mid = mkUnit({team: 2, otherTeam: 1, pos: 1000, hp: 300000, hpMax: 300000, abilityIndex: 3});
@@ -161,6 +167,7 @@ mundo.hp = 55000;
 mundo.hpMax = 115000;
 assert.equal(mundo.mundoCast('corporate_mundo_ult', mundo.skill1), true);
 assert.equal(mundo.hpMax, 145000);
+assert.equal(mundo.ap, 5000+int(145000*.098));
 assert.ok(Math.abs(mundo.getScale() - (1.12 + 0.04 * 6 + 0.10)) < 1e-6);
 const nearBefore = front.hp;
 battle.roundNum = 5;
@@ -224,6 +231,21 @@ assert.equal(mundo.hp, 0);
 assert.equal(mundo.abilityState.mundoStacks, 7);
 assert.equal(mundo.hpMax, 120000);
 
+// Sharing starts locally. The fourth hit is already a team-wide gain.
+const localHolder=mkUnit({line:mundo.line,hp:4000,hpMax:5000});
+const remoteHolder=mkUnit({line:1,hp:4000,hpMax:5000});
+mundo.abilityState.mundoStacks=2;
+mundo.hp=100000;
+mundo.ftHit106=()=>true;
+passiveAction.push(.2);
+battle.getAliveList=()=>[mundo,localHolder,remoteHolder];
+battle.roundNum=20;
+mundo.mundoTryHeartsteel(front);
+assert.deepEqual([localHolder.hp,localHolder.hpMax,remoteHolder.hp],[5000,6000,4000]);
+battle.roundNum=22;
+mundo.mundoTryHeartsteel(front);
+assert.deepEqual([localHolder.hp,localHolder.hpMax,remoteHolder.hp],[6000,7000,5000]);
+
 // 8. ftOpening106 initializes Senna's opening bond before any unit moves or dies
 const lucian = mkUnit({team: 1, otherTeam: 2, line: 0, pos: 1400, avatarData: {id: 'A_1136_5'}, abilityIndex: 20});
 const closerTank = mkUnit({team: 1, otherTeam: 2, line: 0, pos: 1480, avatarData: {id: 'A_1001_5'}, abilityIndex: 21});
@@ -245,6 +267,7 @@ class CorporateMundoClientTests(unittest.TestCase):
         avatar = (ROOT / 'client/src/stages/137_Avatar.as').read_text(encoding='utf-8')
         game_map = (ROOT / 'client/src/stages/175_GameMap.as').read_text(encoding='utf-8')
         avatar = (avatar.replace('candidate:Avatar', 'candidate')
+                .replace('stockAlly:Avatar', 'stockAlly')
                 .replace('steelCandidate:Avatar', 'steelCandidate')
                 .replace('readyCandidate:Avatar', 'readyCandidate'))
         avatar_methods = {
@@ -256,6 +279,7 @@ class CorporateMundoClientTests(unittest.TestCase):
             'mundoSyncScale': [],
             'mundoStart': [],
             'mundoAttackBonus': [],
+            'mundoPanel107': [],
             'mundoInterceptControl': ['kind'],
             'rangedState106': ['target', 'key', 'rounds', 'data', 'debuff = false'],
             'mundoHeartsteelReady': ['target'],

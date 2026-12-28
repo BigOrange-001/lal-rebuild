@@ -256,7 +256,7 @@ class SixStarNextBattle:
 
     def six_next_spawn_mirror(self, owner, dodger, passive):
         generation = dodger.get('next_mirror_generation', 0)
-        if form_c(owner)==1 or generation >= int(passive[6]):
+        if generation >= int(passive[6]):
             return
         clone = self._spawn_summon(owner, owner['aid'], passive[4], 4 if form_c(owner)==2 else 3, position_anchor=dodger, action_type=1)
         if clone is None:
@@ -316,7 +316,7 @@ class SixStarNextBattle:
                     ally = self.ranged_low([u for u in self.ranged_allies(owner) if u is not owner
                                             and self.hero(u) and abs(u['pos']-owner['pos']) <= 500])
                     if ally: self.ranged_heal(owner, ally, owner['hp_max']*.2)
-        if owner.get('battle_form') != 'spec1' and (passive := self.six_next_passive(owner, 'sivir')):
+        if passive := self.six_next_passive(owner, 'sivir'):
             captain = owner.get('leader_skill')
             if captain is None:
                 avatar = self._config.get('avatar', {}).get(owner['aid'], {})
@@ -342,7 +342,7 @@ class SixStarNextBattle:
                         self._native_damage(owner, target, ratio, ricochet[4])
 
     def six_next_stun(self, target):
-        for ally in self.opponents(target):
+        for ally in self.opponent_observers(target):
             if (ally['line'] != target['line'] or self._buff(ally, 'camille_wild')
                     or not (passive := self.six_next_passive(ally, 'lux'))):
                 continue
@@ -462,7 +462,7 @@ class SixStarNextBattle:
                         self.control(source, target, 'silence', 1)
                     self.six_next_command_void(source, target)
         if lost and (kind==7 or dot_kind=='burn'):
-            for dragon in self.opponents(target):
+            for dragon in self.opponent_observers(target):
                 if (not self._buff(dragon, 'camille_wild') and self.state(dragon).get('next_dragon')
                         and (passive := self.six_next_passive(dragon, 'shyvana'))):
                     self.six_next_stack_shield(dragon, 'next_dragon_shield', lost*passive[4])

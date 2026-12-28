@@ -77,7 +77,7 @@ for (const [win,pve] of [[1,false],[2,false],[1,true],[0,false]]) {
   GlobalData.$isPVE=pve;
   const ended=[], acted=[];
   function fighter(team) {
-    return {line:0,hp:1,getEffectiveActionType:()=>1,sixBatchKayleRoundStart105(){},
+    return {line:0,hp:1,learnStart107(){},learnEndRound107(){},linkEndRound107(){},refreshFormBadges107(){},getEffectiveActionType:()=>1,sixBatchKayleRoundStart105(){},
       summitRoundStart() {
         if (win!==team) return;
         map.getLineAliveList(3-team)[0].hp=0;
@@ -87,7 +87,7 @@ for (const [win,pve] of [[1,false],[2,false],[1,true],[0,false]]) {
   }
   const map={winner:0,winnerList:[0],relineList:[0],gameMapData:{line:1,win:[pve?-1:-3]},
     team1List:[fighter(1)],team2List:[fighter(2)],team1Num:1,team2Num:1,
-    roundNum:win?2:0,firstTeam:1,roundTeam:2,actionDelay:0,
+    settledFormRound107:-1,roundNum:win?2:0,firstTeam:1,roundTeam:2,actionDelay:0,
     getLineAliveList(team){return (team===1?this.team1List:this.team2List).filter(u=>u.hp>0)},
     endFight(){ended.push(this.winner)}};
 ''' + native + r'''
@@ -188,12 +188,14 @@ fmvp(600);assert.equal(calls.length,1);
             'summitWave': 'targets,ratio,fx,wave=null', 'summitGuard': 'rounds',
             'summitBlades': 'a', 'summitRelief': '', 'summitCast': 'kind,skill',
             'summitAfter': 'source,before,taken,counter',
+            'summitImage': 'lane,place,extra=0',
         }
         native = '\n'.join(f'unit.{k}=function({args}){{with(this){{{method(KIT.replace(':*', ''), k)}}}}};'
                            for k,args in methods.items())
         run_node(r'''
 const assert=require("node:assert/strict");
-const int=n=>n|0,GameMap={currentMap:{}},Tools={toInt:int};
+const int=n=>n|0,GameMap={currentMap:{getFinalPos:(team,lane,pos)=>pos}},Tools={toInt:int};
+const GameMapConfig={lineOffset:500};
 const GlobalData={$mConfig_skill:{"S_98618142_6":{skill:[[0,0,0,0,1.8]]}}};
 const skill=(k,...v)=>({skills:[["manual_ability","summit_"+k,1,"",...v]]});
 let turn=1,fx=[],hits=[],stuns=[],batch=0;
@@ -269,11 +271,30 @@ assert.deepEqual(fx,["z:counter","z:return","z:counter"]);
 enemies.pop();
 hits=[];fx=[];turn++;
 for(const line of [1,2])unit.abilityState.summitImages[line]={line,pos:450,expires:turn+2,panel:{ap:750,base:675}};
-unit.summitImage=lane=>unit.abilityState.summitImages[lane];
 assert(unit.summitCast("tour",skill("tour",3)));
 assert.deepEqual(hits.slice(0,3),[[2,3,2],[1,3*.3,2],[2,3*.3,2]]);
 assert.equal(hits.length,5);assert.equal(batch,0);
 assert.deepEqual(fx,["z:tour","z:finale","z:finale"]);
+enemies=enemies.slice(0,1);
+Object.assign(unit,{offset:0,ap:675,getDamage:()=>750,getSummonPanelSnapshot:()=>({})});
+for(const [duration,rate,tour] of [[1,1.8,7.2],[2,1.8,4.4],[3,3.2,3]]){
+  unit.abilityState={};unit.skillB=skill("mirrors",duration,rate);
+  hits=[];fx=[];turn++;
+  const visuals=[];
+  unit.heroFx106=(kind,t,opt)=>visuals.push([kind,opt]);
+  assert(unit.summitCast("tour",skill("tour",tour)));
+  const [copy]=unit.summitOrigins();
+  assert.equal(copy.line,0);assert.equal(copy.expires,turn+duration);
+  assert.notEqual(copy.offset,0);
+  assert.equal(visuals.find(([k])=>k==="z:shade0")[1].groundOffset,copy.offset);
+  assert.equal(visuals.find(([k])=>k==="z:finale")[1].launchOffset,copy.offset);
+  assert.deepEqual(hits,[[0,tour,2],[0,tour*.3,2],[0,rate*(2-.8),2]]);
+  for(let n=1;n<=duration;n++){
+    turn++;unit.summitRoundStart();
+    assert.equal(unit.summitOrigins().length,Number(n<duration));
+  }
+  assert.equal(hits.length,2+duration);
+}
 ''')
 
 

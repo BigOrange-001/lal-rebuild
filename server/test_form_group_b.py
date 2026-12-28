@@ -149,6 +149,14 @@ class DamageFormsTests(unittest.TestCase):
         self.cast(b, unit)
         self.assertEqual([b._buff_value(u, 'shield') for u in b.a], [90000, 45000, 0])
 
+    def test_charged_jax_still_counterattacks_on_dodge(self):
+        battle, owner, foes = self.arena(1008, 2, leader=False)
+        self.cast(battle, owner)
+        before = owner['hp'], foes[0]['hp']
+        battle._emit_mod_event(owner, 'dodge', foes[0], owner)
+        self.assertGreater(owner['hp'], before[0])
+        self.assertLess(foes[0]['hp'], before[1])
+
     def test_jax_checks_the_original_shield_on_his_next_action(self):
         for broken in (False, True):
             b, unit, enemies = self.arena(1008, 2, leader=False)

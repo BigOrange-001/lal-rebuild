@@ -23,7 +23,7 @@ class BattleFormsTest(unittest.TestCase):
     def test_definitions_and_fallback(self):
         heroes = self.cfg['avatar']
         forms = {aid: row['battleForms'] for aid, row in heroes.items() if row.get('battleForms')}
-        self.assertEqual(len(forms), 138)
+        self.assertEqual(len(forms), 141)
         self.assertFalse(set(forms).intersection({'A_19999_6','A_1224_6','A_1997_6','A_1999_6'}))
         for aid, rows in forms.items():
             self.assertEqual(len(rows), 3, aid)
@@ -76,7 +76,7 @@ class BattleFormsTest(unittest.TestCase):
                   if a.get('packageId') == 'builtin.roster-forms'}
         frames = json.loads((MEDIA / 'manifest.json').read_text('utf8'))['frames']
         self.assertEqual(len(sheets), 6)
-        self.assertEqual(len(frames), 411)
+        self.assertEqual(len(frames), 420)
         locations = set()
         for row in sheets.values():
             data, mime = builtin_asset(self.cfg, row['contentDigest'], row['path'])
@@ -96,7 +96,7 @@ class BattleFormsTest(unittest.TestCase):
                 self.assertTrue(x+w < sheets[alias]['width'] and y+h < sheets[alias]['height'])
                 self.assertNotIn((alias, x, y), locations)
                 locations.add((alias, x, y))
-        self.assertEqual(len(locations), 411)
+        self.assertEqual(len(locations), 420)
 
     def test_every_specialization_has_private_skills_including_equipment(self):
         from battle_forms import form_snapshot

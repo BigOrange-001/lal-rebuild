@@ -1,0 +1,101 @@
+{
+  "digest": "42feda856d6310a558ef0a012584ef26ba50cb489aca4bc7b19b08204de862d9",
+  "assets": [
+    {
+      "alias": "MOD_CHAMPION_FIORA_6",
+      "kind": "image",
+      "path": "portraits/A_1812_6.png",
+      "role": "portrait",
+      "packageId": "builtin.champion-trio",
+      "version": "1.0.7",
+      "sha256": "b4cc86e50857afa6295b4108ad98ce99577a3d118e803c27ccba3343b5fe7624",
+      "bytes": 323408,
+      "width": 600,
+      "height": 300,
+      "contentDigest": "42feda856d6310a558ef0a012584ef26ba50cb489aca4bc7b19b08204de862d9"
+    },
+    {
+      "alias": "MOD_CHAMPION_FIORA_6_icon0000",
+      "kind": "image",
+      "path": "cards/A_1812_6.png",
+      "role": "icon",
+      "packageId": "builtin.champion-trio",
+      "version": "1.0.7",
+      "cardFrame": [
+        24,
+        16,
+        112,
+        128
+      ],
+      "sha256": "a536f475826857026c2379dafebf3f93851a30ffb4dde8743b62ded9223c4953",
+      "bytes": 29528,
+      "width": 160,
+      "height": 160,
+      "contentDigest": "42feda856d6310a558ef0a012584ef26ba50cb489aca4bc7b19b08204de862d9"
+    },
+    {
+      "alias": "MOD_CHAMPION_IRELIA_6",
+      "kind": "image",
+      "path": "portraits/A_1813_6.png",
+      "role": "portrait",
+      "packageId": "builtin.champion-trio",
+      "version": "1.0.7",
+      "sha256": "918171e2bc730fc65b7dce27ab8ac68e967f17e0be4b8e62138689c213dfdfcb",
+      "bytes": 329271,
+      "width": 600,
+      "height": 300,
+      "contentDigest": "42feda856d6310a558ef0a012584ef26ba50cb489aca4bc7b19b08204de862d9"
+    },
+    {
+      "alias": "MOD_CHAMPION_IRELIA_6_icon0000",
+      "kind": "image",
+      "path": "cards/A_1813_6.png",
+      "role": "icon",
+      "packageId": "builtin.champion-trio",
+      "version": "1.0.7",
+      "cardFrame": [
+        24,
+        16,
+        112,
+        128
+      ],
+      "sha256": "4e4ceb3f3c8b49e24a20cf9b68d32855a3f3b5f7af1e10c97f2f25a999de49ee",
+      "bytes": 28254,
+      "width": 160,
+      "height": 160,
+      "contentDigest": "42feda856d6310a558ef0a012584ef26ba50cb489aca4bc7b19b08204de862d9"
+    },
+    {
+      "alias": "MOD_CHAMPION_LEBLANC_6",
+      "kind": "image",
+      "path": "portraits/A_1814_6.png",
+      "role": "portrait",
+      "packageId": "builtin.champion-trio",
+      "version": "1.0.7",
+      "sha256": "d438f8d7bc4858538a00e291efeb5d2de58f8a97dd528ab935bf4ee3a16fa459",
+      "bytes": 366778,
+      "width": 600,
+      "height": 300,
+      "contentDigest": "42feda856d6310a558ef0a012584ef26ba50cb489aca4bc7b19b08204de862d9"
+    },
+    {
+      "alias": "MOD_CHAMPION_LEBLANC_6_icon0000",
+      "kind": "image",
+      "path": "cards/A_1814_6.png",
+      "role": "icon",
+      "packageId": "builtin.champion-trio",
+      "version": "1.0.7",
+      "cardFrame": [
+        24,
+        16,
+        112,
+        128
+      ],
+      "sha256": "6ea19e2b170d19fa5d3c1fcdd08d1117186fb6dde657761f3f13912ef30a1943",
+      "bytes": 29505,
+      "width": 160,
+      "height": 160,
+      "contentDigest": "42feda856d6310a558ef0a012584ef26ba50cb489aca4bc7b19b08204de862d9"
+    }
+  ]
+}

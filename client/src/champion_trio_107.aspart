@@ -1,0 +1,474 @@
+// The six-star champions share the normal action, hit and lane pipelines.
+      private function summitAction(skill:SkillSet, name:String) : Array
+      {
+         var a:Array = skill && skill.skills && skill.skills.length ? skill.skills[0] as Array : null;
+         return a && a[0]=="manual_ability" && a[1]=="summit_"+name ? a : null;
+      }
+
+      private function summitLine(count:int = -1) : Array
+      {
+         return abilityCandidates(otherTeam,line,pos,3001,count,false,"front");
+      }
+
+      private function summitSolo() : Boolean
+      {
+         return abilityCandidates(team,line,pos,3001,1,true,"nearest",[this]).length==0;
+      }
+
+      private function summitHero() : Boolean
+      {
+         return getType()==1 && !isManualSummonUnit;
+      }
+
+      private function summitCan(kind:String) : Boolean
+      {
+         if(hp<=0 || camilleWild || !GameMap.currentMap) return false;
+         if(kind=="tour" || kind=="chains")
+         {
+            for each(var foe:Avatar in abilityAllEnemies()) if(foe.summitHero()) return true;
+            return false;
+         }
+         return (kind=="duel" || kind=="crown" || kind=="blades" || kind=="encore") && summitLine(1).length>0;
+      }
+
+      private function summitImmune(kind:String) : Boolean
+      {
+         return abilityState && int(abilityState.summitImmune)>rangedRound106() &&
+            (kind=="stun" || kind=="charm" || kind=="silence" || kind=="root");
+      }
+
+      private function summitPreAction() : void
+      {
+         var a:Array = summitAction(skillB,"solo");
+         var turn:int = rangedRound106();
+         if(!a || camilleWild || hp<=0 || turn<int(abilityState.summitReady) ||
+            !(buffs.stun || buffs.charm || buffs.silence || buffs.root || abilityState.root) || !summitSolo()) return;
+         for each(var k:String in ["stun","charm","silence","root"]) removeBuff(k);
+         delete abilityState.root;
+         abilityState.summitImmune = Math.max(int(abilityState.summitImmune),turn+int(a[5]));
+         abilityState.summitReady = turn+int(a[4]);
+         heroFx106("z:cleanse",this);
+      }
+
+      private function summitAlarm(victim:Avatar, before:int, a:Array) : void
+      {
+         if(!victim.summitHero() || victim.line!=line || victim.hp<=0 ||
+            before<=victim.hpMax*Number(a[6]) || victim.hp>victim.hpMax*Number(a[6]) ||
+            rangedRound106()<int(abilityState.summitAlarm) || !summitSolo()) return;
+         var groups:Object = {};
+         for each(var foe:Avatar in abilityAllEnemies()) if(foe.summitHero())
+         {
+            if(!groups[foe.line]) groups[foe.line]=[];
+            groups[foe.line].push(foe);
+         }
+         if(!groups[line] || groups[line].length!=1) return;
+         var chosen:int=-1;
+         for(var key:String in groups)
+         {
+            var lane:int=int(key);
+            if(lane==line || groups[lane].length<2) continue;
+            if(chosen<0 || groups[lane].length>groups[chosen].length ||
+               groups[lane].length==groups[chosen].length &&
+               (Math.abs(lane-line)<Math.abs(chosen-line) ||
+                Math.abs(lane-line)==Math.abs(chosen-line) && lane<chosen)) chosen=lane;
+         }
+         if(chosen<0) return;
+         var helper:Avatar=abilityCandidates(otherTeam,chosen,pos,3001,1,true,"front")[0] as Avatar;
+         if(!helper) return;
+         helper.reline(line,helper.pos,0,0,0,true);
+         if(helper.line!=line) return;
+         abilityState.summitAlarm=rangedRound106()+int(a[7]);
+         addPurifyCharges(int(skinBondNumber104("summit_purify")));
+         heroFx106("z:alarm",helper);
+      }
+
+      private function summitCounter(source:Avatar, context:Object) : Array
+      {
+         if(!source || !context || context.owner!==source || (context.kind!="active" && context.kind!="basic") ||
+            source.team==team || source.line!=line || !source.summitHero() || camilleWild || hp<=0 ||
+            int(abilityState.summitGuard)<=rangedRound106()) return null;
+         var a:Array=summitAction(skillB,"relief");
+         if(!a) return null;
+         if(!abilityState.summitSeen) abilityState.summitSeen={};
+         var seen:Object=abilityState.summitSeen;
+         if(seen[source.abilityIndex]===rangedRound106()) return null;
+         seen[source.abilityIndex]=rangedRound106();
+         return a;
+      }
+
+      private function summitAfter(source:Avatar, before:int, taken:Number, counter:Array) : void
+      {
+         if(!source || source.team==team || source.hp<=0) return;
+         var lost:int=Math.max(0,before-Math.max(0,hp));
+         var outer:Object=currentAbilityAttack();
+         if(lost && !source.camilleWild)
+         {
+            var p:Array=source.summitAction(source.skillB,"relief");
+            if(p)
+            {
+               var bonus:Number=outer && outer.owner===source && outer.summitDrain ? Number(outer.summitDrain) : 0;
+               source.rangedHeal106(source,lost*(Number(p[4])+bonus),true);
+            }
+            p=source.summitAction(source.skillB,"solo");
+            if(p) source.summitAlarm(this,before,p);
+         }
+         if(!counter || hp<=0 || taken<=0 || source.hp<=0) return;
+         var wave:Object=abilityState.summitEncore;
+         if(wave) wave.counts[source.abilityIndex]=int(wave.counts[source.abilityIndex])+1;
+         var ctx:Object=beginAbilityAttack(this,"response");
+         try
+         {
+            heroFx106("z:counter",source);
+            abilityHit(source,Number(counter[7]),1,"FX_SUMMIT");
+         }
+         finally { endAbilityAttack(ctx); }
+      }
+
+      private function summitRelief() : void
+      {
+         var a:Array=summitAction(skill0,"blades");
+         if(!a || abilityState.summitRelief===rangedRound106()) return;
+         abilityState.summitRelief=rangedRound106();
+         removeAllDebuff();
+         clearManualSkillDots(false);
+         for(var key:String in abilityState)
+         {
+            var v:* = abilityState[key];
+            if(v && typeof v=="object" && v.hasOwnProperty("debuff") && v.debuff) delete abilityState[key];
+         }
+         var ctx:Object=beginAbilityAttack(this,"active");
+         ctx.summitDrain=skinBondNumber104("summit_drain");
+         try
+         {
+            heroFx106("z:relief",this);
+            summitBlades(a);
+         }
+         finally { endAbilityAttack(ctx); }
+      }
+
+      private function summitDeparture(old:int, oldPos:int, forced:Boolean, died:Boolean=false) : void
+      {
+         if(!summitHero() || !GameMap.currentMap) return;
+         if(died)
+         {
+            if(abilityState.summitLinks) for each(var link:Object in abilityState.summitLinks) link.target.heroFxStop106("z:shackle");
+            if(abilityState.summitGuard) heroFxStop106("z:orbit");
+            if(abilityState.summitImages) for(var lane:String in abilityState.summitImages) heroFxStop106("z:shade"+lane);
+            delete abilityState.summitImages;
+            delete abilityState.summitLinks;
+            delete abilityState.summitEncore;
+            delete abilityState.summitImmune;
+            delete abilityState.summitGuard;
+         }
+         else summitDismiss(line);
+         var friends:Array=[];
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team)) friends.push(ally);
+         for each(var owner:Avatar in friends)
+         {
+            if(!owner || owner.hp<=0 || owner.camilleWild || !owner.summitHero()) continue;
+            if(owner!==this && owner.line==old && owner.summitAction(owner.skillB,"relief"))
+               owner.summitRelief();
+            if(forced || died || hp<=0 || !owner.summitAction(owner.skillB,"mirrors")) continue;
+            var extra:int=owner!==this && ["A_1810_6","A_1806_6","A_1805_6","A_1812_6","A_1813_6","A_1814_6"].indexOf(String(avatarData.id))>=0 ?
+               int(owner.skinBondNumber104("summit_image")) : 0;
+            var copy:Object=owner.summitImage(owner.line==old ? line : old,owner.line==old ? pos : oldPos,extra);
+            if(copy && owner!==this) owner.summitFinale(copy);
+         }
+      }
+
+      private function summitDismiss(lane:int) : void
+      {
+         if(!abilityState.summitImages || !abilityState.summitImages[lane]) return;
+         delete abilityState.summitImages[lane];
+         heroFxStop106("z:shade"+lane);
+      }
+
+      private function summitImage(lane:int, place:int, extra:int=0) : Object
+      {
+         var a:Array=summitAction(skillB,"mirrors");
+         if(!a || lane==line || hp<=0) return null;
+         if(!abilityState.summitImages) abilityState.summitImages={};
+         var images:Object=abilityState.summitImages;
+         var expires:int=rangedRound106()+int(a[4])+extra;
+         var copy:Object=images[lane];
+         if(copy && int(copy.expires)>rangedRound106())
+         {
+            copy.expires=Math.max(int(copy.expires),expires);
+            return copy;
+         }
+         place=GameMap.currentMap.getFinalPos(team,lane,place);
+         var panel:Object=getSummonPanelSnapshot();
+         panel.ap=getDamage();
+         panel.base=ap;
+         copy={line:lane,pos:place,panel:panel,expires:expires,last:-1};
+         images[lane]=copy;
+         heroFx106("z:mirror",this,{lane:lane,pos:place});
+         heroFx106("z:shade"+lane,this,{lane:lane,pos:place,soundHandled:true});
+         return copy;
+      }
+
+      private function summitWeak(lane:int, remote:Boolean=false) : Avatar
+      {
+         var best:Avatar=null;
+         for each(var foe:Avatar in abilityAllEnemies())
+         {
+            if(!foe.summitHero() || (foe.line!=lane)!=remote) continue;
+            if(!best || foe.hp/foe.hpMax<best.hp/best.hpMax ||
+               foe.hp/foe.hpMax==best.hp/best.hpMax && foe.abilityIndex<best.abilityIndex) best=foe;
+         }
+         return best;
+      }
+
+      private function summitMagic(target:Avatar, ratio:Number, copy:Object, fx:String, audible:Boolean=true) : Boolean
+      {
+         if(!target || target.hp<=0 || hp<=0) return false;
+         var opt:Object={hitLane:target.line,hitPos:target.pos,hitOffset:target.offset,soundHandled:!audible};
+         if(copy)
+         {
+            opt.fixedLaunch=true;
+            opt.launchLane=copy.line;
+            opt.launchPos=copy.pos;
+            opt.launchOffset=0;
+         }
+         heroFx106("z:"+fx,target,opt);
+         if(!copy) return abilityHit(target,ratio,2,"FX_SUMMIT");
+         var ctx:Object=beginAbilityAttack(this,"mirror");
+         ctx.summitPanel=copy.panel;
+         try
+         {
+            return ftHit106(target,ratio,2,"FX_SUMMIT",0,ratio*heroSkillOutputRate104()*copy.panel.ap,copy.panel.base);
+         }
+         finally { endAbilityAttack(ctx); }
+         return false;
+      }
+
+      private function summitFinale(copy:Object) : void
+      {
+         if(!copy || copy.last===rangedRound106() || hp<=0) return;
+         copy.last=rangedRound106();
+         var target:Avatar=summitWeak(copy.line);
+         var row:Object=GlobalData.$mConfig_skill["S_98618142_6"];
+         var passive:Array=summitAction(skillB,"mirrors");
+         if(target && row)
+         {
+            var rate:Number=passive && passive.length>5 ? Number(passive[5]) : Number(row.skill[0][4]);
+            summitMagic(target,rate*(2-target.hp/target.hpMax),copy,"finale");
+         }
+      }
+
+      private function summitOrigins() : Array
+      {
+         var result:Array=[];
+         if(!abilityState.summitImages) return result;
+         for each(var copy:Object in abilityState.summitImages)
+            if(copy && copy.expires>rangedRound106()) result.push(copy);
+         result.sortOn("line",Array.NUMERIC);
+         return result;
+      }
+
+      private function summitChainTarget(origin:Object, used:Array) : Avatar
+      {
+         var best:Avatar=null;
+         var score:Number=Number.MAX_VALUE;
+         for each(var foe:Avatar in abilityAllEnemies())
+         {
+            if(!foe.summitHero()) continue;
+            var d:Number=(used.indexOf(foe)>=0 ? 1000000 : 0)+Math.abs(origin.line-foe.line)*10000+Math.abs(origin.pos-foe.pos);
+            if(!best || d<score || d==score && foe.abilityIndex<best.abilityIndex) { best=foe; score=d; }
+         }
+         return best;
+      }
+
+      private function summitChains(a:Array) : Boolean
+      {
+         var origins:Array=summitOrigins();
+         origins.unshift(null);
+         var used:Array=[];
+         if(!abilityState.summitLinks) abilityState.summitLinks=[];
+         var links:Array=abilityState.summitLinks;
+         for each(var old:Object in links) used.push(old.target);
+         var planned:Array=[];
+         for each(var copy:Object in origins)
+         {
+            var enemy:Avatar=summitChainTarget(copy || this,used);
+            if(!enemy) break;
+            used.push(enemy);
+            planned.push({copy:copy,target:enemy,ratio:a[5],stun:a[6],due:rangedRound106()+1});
+         }
+         var batch:Object=beginParallelVisualBatch();
+         try
+         {
+            var audible:Boolean=true;
+            for each(var link:Object in planned)
+            {
+               setParallelVisualWave(batch,0);
+               if(summitMagic(link.target,a[4],link.copy,"chain",audible) && link.target.hp>0)
+               {
+                  links.push(link);
+                  link.target.heroFx106("z:shackle",link.target,{soundHandled:true});
+               }
+               audible=false;
+            }
+         }
+         finally { endParallelVisualBatch(batch); }
+         return planned.length>0;
+      }
+
+      public function summitRoundStart() : void
+      {
+         if(hp<=0 || !abilityState) return;
+         var turn:int=rangedRound106();
+         if(abilityState.summitGuard && int(abilityState.summitGuard)<=turn)
+         {
+            heroFxStop106("z:orbit");
+            delete abilityState.summitGuard;
+         }
+         var ctx:Object;
+         var batch:Object;
+         var wave:Object=abilityState.summitEncore;
+         if(wave && turn>=wave.due)
+         {
+            delete abilityState.summitEncore;
+            ctx=beginAbilityAttack(this,"active");
+            ctx.manualDamageMultiplier=wave.factor;
+            try { summitWave(summitLine(),wave.ratio,"repeat",wave); }
+            finally { endAbilityAttack(ctx); }
+         }
+         var links:Array=abilityState.summitLinks as Array;
+         if(links && links.length)
+         {
+            var remaining:Array=[];
+            abilityState.summitLinks=remaining;
+            batch=beginParallelVisualBatch();
+            try
+            {
+               var audible:Boolean=true;
+               for each(var link:Object in links)
+               {
+                  if(link.due>turn) {remaining.push(link);continue;}
+                  setParallelVisualWave(batch,0);
+                  link.target.heroFxStop106("z:shackle");
+                  if(link.target.hp<=0 || hp<=0) continue;
+                  ctx=beginAbilityAttack(this,"active");
+                  try
+                  {
+                     if(summitMagic(link.target,link.ratio,link.copy,"snap",audible) && link.target.hp>0)
+                        abilityControl(link.target,"stun",link.stun);
+                     audible=false;
+                  }
+                  finally {endAbilityAttack(ctx);}
+               }
+            }
+            finally {endParallelVisualBatch(batch);}
+         }
+         if(abilityState.summitImages)
+         {
+            for(var lane:String in abilityState.summitImages)
+               if(int(lane)==line || abilityState.summitImages[lane].expires<=turn) summitDismiss(int(lane));
+            for each(var copy:Object in summitOrigins()) summitFinale(copy);
+         }
+      }
+
+      private function summitWave(targets:Array, ratio:Number, fx:String, wave:Object=null) : void
+      {
+         var batch:Object=beginParallelVisualBatch();
+         var first:Boolean=true;
+         try
+         {
+            for each(var target:Avatar in targets)
+            {
+               if(hp<=0 || target.hp<=0) continue;
+               setParallelVisualWave(batch,0);
+               var extra:Number=wave ? int(wave.counts[target.abilityIndex])*Number(wave.bonus) : 0;
+               heroFx106("z:"+fx,target,{soundHandled:!first});
+               first=false;
+               abilityHit(target,ratio+extra,1,"FX_SUMMIT");
+            }
+         }
+         finally {endParallelVisualBatch(batch);}
+      }
+
+      private function summitGuard(rounds:int) : void
+      {
+         if(hp<=0) return;
+         abilityState.summitGuard=rangedRound106()+rounds;
+         heroFx106("z:orbit",this,{soundHandled:true});
+      }
+
+      private function summitBlades(a:Array) : void
+      {
+         summitWave(summitLine(3),a[4],"blades");
+         var target:Avatar=summitLine(1)[0] as Avatar;
+         if(target && hp>0)
+         {
+            heroFx106("z:return",target);
+            abilityHit(target,a[4],1,"FX_SUMMIT");
+         }
+         summitGuard(a[5]);
+      }
+
+      private function summitCast(kind:String, skill:SkillSet) : Boolean
+      {
+         var a:Array=summitAction(skill,kind);
+         if(!a || !summitCan(kind)) return false;
+         var target:Avatar;
+         if(kind=="duel")
+         {
+            summitWave(summitLine(a.length>9 ? int(a[9]) : 2),a[4],"duel");
+            if(hp<=0) return true;
+            addBuff("shield",a[8],Tools.toInt(hpMax*a[5]),0,-1,this);
+            target=summitLine(1)[0] as Avatar;
+            if(target)
+            {
+               heroFx106("z:pierce",target);
+               if(abilityHit(target,a[6],summitSolo() ? 3 : 1,"FX_SUMMIT")) rangedHeal106(this,hpMax*a[7]);
+            }
+         }
+         else if(kind=="crown")
+         {
+            addBuff("strong",a[5],a[4],0,-1,this);
+            abilityState.summitImmune=rangedRound106()+int(a[5]);
+            var batch:Object=beginParallelVisualBatch();
+            try
+            {
+               for(var i:int=0;i<int(a[6]) && hp>0;i++)
+               {
+                  target=summitLine(1)[0] as Avatar;
+                  if(!target) break;
+                  setParallelVisualWave(batch,i,.135);
+                  heroFx106("z:crown",target,{p:{step:i},soundHandled:i>0});
+                  if(abilityHit(target,a[7],1,"FX_SUMMIT") && i==int(a[6])-1 && target.hp>0)
+                     target.injured(Tools.toInt((target.hpMax-target.hp)*a[8]),1,null,3,this,false,this);
+               }
+            }
+            finally {endParallelVisualBatch(batch);}
+         }
+         else if(kind=="blades") summitBlades(a);
+         else if(kind=="encore")
+         {
+            addBuff("taunt",a[4]);
+            summitGuard(a[5]);
+            var attack:Object=currentAbilityAttack();
+            abilityState.summitEncore={due:rangedRound106()+int(a[5]),counts:{},ratio:a[6],bonus:a[7],
+               factor:attack ? attack.manualDamageMultiplier : 1};
+            summitWave(summitLine(),a[6],"encore");
+         }
+         else if(kind=="tour")
+         {
+            target=summitWeak(line,true);
+            var proxy:Object=null;
+            if(!target) target=summitWeak(line);
+            else if(summitSolo()) proxy=summitImage(target.line,pos);
+            else
+            {
+               reline(target.line,pos);
+               if(line!=target.line || ftCastInterrupted106()) return false;
+            }
+            if(!target) return false;
+            summitMagic(target,a[4],proxy,"tour");
+            for each(var image:Object in summitOrigins()) summitFinale(image);
+         }
+         else if(kind=="chains") return summitChains(a);
+         else return false;
+         return true;
+      }

@@ -1,5 +1,5 @@
 {
-  "digest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c",
+  "digest": "41160d519d9037826eae5bb33216a90e713bcd718e8485f6301565124fcea8f9",
   "assets": [
     {
       "alias": "MOD_ROSTER_FORMS_0",
@@ -12,7 +12,7 @@
       "role": "battleForm",
       "packageId": "builtin.roster-forms",
       "version": "1.0.7",
-      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+      "contentDigest": "41160d519d9037826eae5bb33216a90e713bcd718e8485f6301565124fcea8f9"
     },
     {
       "alias": "MOD_ROSTER_FORMS_1",
@@ -25,7 +25,7 @@
       "role": "battleForm",
       "packageId": "builtin.roster-forms",
       "version": "1.0.7",
-      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+      "contentDigest": "41160d519d9037826eae5bb33216a90e713bcd718e8485f6301565124fcea8f9"
     },
     {
       "alias": "MOD_ROSTER_FORMS_2",
@@ -38,7 +38,7 @@
       "role": "battleForm",
       "packageId": "builtin.roster-forms",
       "version": "1.0.7",
-      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+      "contentDigest": "41160d519d9037826eae5bb33216a90e713bcd718e8485f6301565124fcea8f9"
     },
     {
       "alias": "MOD_ROSTER_FORMS_3",
@@ -51,7 +51,7 @@
       "role": "battleForm",
       "packageId": "builtin.roster-forms",
       "version": "1.0.7",
-      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+      "contentDigest": "41160d519d9037826eae5bb33216a90e713bcd718e8485f6301565124fcea8f9"
     },
     {
       "alias": "MOD_ROSTER_FORMS_4",
@@ -64,20 +64,20 @@
       "role": "battleForm",
       "packageId": "builtin.roster-forms",
       "version": "1.0.7",
-      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+      "contentDigest": "41160d519d9037826eae5bb33216a90e713bcd718e8485f6301565124fcea8f9"
     },
     {
       "alias": "MOD_ROSTER_FORMS_5",
       "path": "forms-5.png",
-      "sha256": "b6ffaaed7dd94b28497ab0ae1e6bcc57970d5c7d6edb95469c39915c7965c39b",
-      "bytes": 84143,
+      "sha256": "46a9f36249c71516b327fd6229a03460e39882f46d1997dfe96625ed72b09ee5",
+      "bytes": 210292,
       "width": 1008,
-      "height": 112,
+      "height": 224,
       "kind": "image",
       "role": "battleForm",
       "packageId": "builtin.roster-forms",
       "version": "1.0.7",
-      "contentDigest": "1501bab4d3a8ea0e6fb2a6d7c41f5da53205cd677c0e0b7ebbef045e1bb21a4c"
+      "contentDigest": "41160d519d9037826eae5bb33216a90e713bcd718e8485f6301565124fcea8f9"
     }
   ],
   "frames": {
@@ -2937,24 +2937,87 @@
       110,
       110
     ],
-    "MOD_FORM_A_1998_6_0": [
+    "MOD_FORM_A_1812_6_0": [
       "MOD_ROSTER_FORMS_5",
       337,
       1,
       110,
       110
     ],
-    "MOD_FORM_A_1998_6_1": [
+    "MOD_FORM_A_1812_6_1": [
       "MOD_ROSTER_FORMS_5",
       449,
       1,
       110,
       110
     ],
-    "MOD_FORM_A_1998_6_2": [
+    "MOD_FORM_A_1812_6_2": [
       "MOD_ROSTER_FORMS_5",
       561,
       1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1813_6_0": [
+      "MOD_ROSTER_FORMS_5",
+      673,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1813_6_1": [
+      "MOD_ROSTER_FORMS_5",
+      785,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1813_6_2": [
+      "MOD_ROSTER_FORMS_5",
+      897,
+      1,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1814_6_0": [
+      "MOD_ROSTER_FORMS_5",
+      1,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1814_6_1": [
+      "MOD_ROSTER_FORMS_5",
+      113,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1814_6_2": [
+      "MOD_ROSTER_FORMS_5",
+      225,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1998_6_0": [
+      "MOD_ROSTER_FORMS_5",
+      337,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1998_6_1": [
+      "MOD_ROSTER_FORMS_5",
+      449,
+      113,
+      110,
+      110
+    ],
+    "MOD_FORM_A_1998_6_2": [
+      "MOD_ROSTER_FORMS_5",
+      561,
+      113,
       110,
       110
     ]

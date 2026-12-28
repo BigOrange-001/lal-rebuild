@@ -2798,6 +2798,15 @@ package com.meng52.game.module.map
             roundNum = roundNum + 1;
             for each(var unit:Avatar in team1List.concat(team2List))
                if(unit) unit.sixBatchKayleRoundStart105();
+            for each(unit in team1List.concat(team2List))
+               if(unit) unit.summitRoundStart();
+            // A delayed hit can finish the battle without an action to call endAction().
+            if(winner)
+            {
+               retireClosedLineSummons();
+               endFight();
+               return;
+            }
             team1Num = 0;
             team2Num = 0;
             roundTeam = firstTeam;

@@ -855,7 +855,7 @@
       "index": 142,
       "class": "com.meng52.game.module.skill.SkillSet",
       "source": "client/src/stages/139_SkillSet.as",
-      "source_sha256": "15d895f135da3cdea0719fee5e15ea1c4a69f97689f403be849c3f49ffbc1626"
+      "source_sha256": "9168f661975726a26e7286955ca48a124ed98c610d95d07a3135b688e54bef50"
     },
     {
       "index": 143,
@@ -879,7 +879,7 @@
       "index": 146,
       "class": "com.meng52.game.ui.element.LOL_DetailAvatar",
       "source": "client/src/stages/143_LOL_DetailAvatar.as",
-      "source_sha256": "b539db8bf1f2d63ca730635e3f43d2d97d9de751a3e6b3fe017d585212a5fe87"
+      "source_sha256": "9c7e91d6fae9001e514aaec9a224532b3173dc9a5cb08c5cfec3de42a785ef19"
     },
     {
       "index": 147,

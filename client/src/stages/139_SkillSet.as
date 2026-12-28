@@ -54,11 +54,12 @@ package com.meng52.game.module.skill
       private var activeNativeSettings:Object;
       private var activeNativeAction:Array;
 
-      public function SkillSet(param1:String, param2:Avatar, param3:int = 1, param4:Boolean = false)
+      public function SkillSet(param1:String, param2:Avatar, param3:int = 1, param4:Boolean = false, previewForm:Object = null)
       {
          super();
          avatar = param2;
-         var variants:Object = avatar && avatar.battleForm ? avatar.battleForm.skillOverrides : null;
+         var selected:Object = previewForm || (avatar ? avatar.battleForm : null);
+         var variants:Object = selected ? selected.skillOverrides : null;
          var base:Object = GlobalData.$mConfig_skill ? GlobalData.$mConfig_skill[param1] : null;
          privateFormRow = variants ? variants[param1] : null;
          if(!privateFormRow && variants && base && base.relic_source_skill && variants[base.relic_source_skill])
@@ -365,14 +366,49 @@ package com.meng52.game.module.skill
          return getLevelInfo();
       }
 
+      // Render a candidate with the same skill id (bonds, gear and relics)
+      // and rank as the equipped card. Never switch the live avatar to preview.
+      private var previewTemplate:String;
+
+      public static function formValues(hero:Avatar, form:Object) : String
+      {
+         if(!hero || !form.descriptionTemplate || !hero.skill0) return form.description;
+         var text:String = form.descriptionTemplate;
+         var preview:SkillSet = new SkillSet(hero.skill0.skillSetData.id,hero,hero.slv,false,form);
+         preview.previewTemplate = text;
+         text = preview.getLevelInfo();
+         if(text.indexOf("{passive:") >= 0 && hero.skillB)
+         {
+            preview = new SkillSet(hero.skillB.skillSetData.id,hero,1,false,form);
+            preview.previewTemplate = text.split("{passive:").join("{rank:");
+            text = preview.getLevelInfo();
+         }
+         // Match the skill popup's precision and leave whole percentages compact.
+         return text.replace(/(\d+\.\d+)%/g,function(...parts):String
+         {
+            return Number(Number(parts[1]).toFixed(1)).toString()+"%";
+         });
+      }
+
       private function getLevelInfo() : String
       {
          var row:Object = formDefinition();
-         if(!row || (!row.formInfo && (!row.rankInfoTemplate || (isSuper && !row.modEffectSequence && !row.calibration_104 && !row.rankGrowth104)))) return skillSetData.info;
+         if(!row || (!this.previewTemplate && !row.formInfo && (!row.rankInfoTemplate || (isSuper && !row.modEffectSequence && !row.calibration_104 && !row.rankGrowth104)))) return skillSetData.info;
          var actions:Array = skills;
          var manualRankDisplay:Number = row.rankManualDisplay104 ? (1+(Math.max(1,Math.min(10,lv))-1)/9)/(row.rankGrowth104.slot==10 ? 2 : 1) : 1;
          var textRank:Number = 1+(Math.max(1,Math.min(10,lv))-1)/9;
-         var rankText:String = String(row.formInfo || row.rankInfoTemplate).replace(/\{linear:([0-9.]+)\}/g,function(...matches):String {return (Math.round(Number(matches[1])*textRank*100)/100).toString()+"%";});
+         var rankText:String = String(this.previewTemplate || row.formInfo || row.rankInfoTemplate).replace(/\{linear:([0-9.]+)\}/g,function(...matches):String {return (Math.round(Number(matches[1])*textRank*100)/100).toString()+"%";});
+         rankText = rankText.replace(/\{wave:(\d+)\}/g,function(...matches):String
+         {
+            var extra:Number = Number(actions[int(matches[1])][1])*Number(row.steelWavePierce107);
+            return (Math.round(extra*10000)/100).toString()+"%";
+         });
+         rankText = rankText.replace(/\{part:([a-z_]+):([\d.]+)\}/g,function(...matches):String
+         {
+            var parts:Object = row.equipment_parts_104;
+            var factor:Number = parts && parts[matches[1]] != null ? Number(parts[matches[1]]) : 1;
+            return (Math.round(Number(matches[2])*factor*100)/100).toString()+"%";
+         });
          rankText = rankText.replace(/\{(?:rankSum|half):(\d+):([\d.]+)(?::(\d+))?\}/g,function(...matches):String
          {
             var action:Array=actions[int(matches[1])];

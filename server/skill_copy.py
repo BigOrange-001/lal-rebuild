@@ -379,6 +379,16 @@ def _decorate(row, field):
         preview = dict(row, rankInfoTemplate=template, info=template)
         _render_base_info(preview)
         info = preview['info']
+        if '{wave:' in info:
+            def wave(m):
+                extra = row['skill'][int(m[1])][1] * row['steelWavePierce107']
+                return f'{round(extra*100, 2):g}%'
+            info = re.sub(r'\{wave:(\d+)\}', wave, info)
+        if '{part:' in info:
+            def part(m):
+                factor = row.get('equipment_parts_104', {}).get(m[1], 1)
+                return f'{round(float(m[2])*factor, 2):g}%'
+            info = re.sub(r'\{part:([a-z_]+):([\d.]+)\}', part, info)
         if '{rankSum:' in info or '{half:' in info:
             def coefficient(m):
                 value = row['skill'][int(m[1])]

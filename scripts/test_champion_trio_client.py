@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from champion_trio_sound import CUES
 from test_champion_kaisa_fx_106 import functions
+from test_dragonmancer_kaisa_native import strip_as_comments
 from test_nightbringer_yasuo_effects import method
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,41 @@ assert.equal(calls.includes("fallback"), false);
 assert.equal(claim("native", "unclaimed"), false);
 assert.equal(calls.at(-1), "fallback");
 '''.replace('BODY', method(CORE, 'heroFxClaim106')))
+
+    def test_round_start_kill_settles_before_turn_or_timeout(self):
+        source = strip_as_comments((SRC / 'stages/175_GameMap.as').read_text('utf8'))
+        actions = {'nextAction': '', 'checkLineLose': 'param1,param2', 'signLineWin': 'param1,param2',
+                   'checkWin': '', 'retireClosedLineSummons': ''}
+        native = '\n'.join(f'map.{name}=function({args}){{with(this){{{method(source, name)}}}}};'
+                           for name, args in actions.items())
+        run_node(r'''
+const assert=require("node:assert/strict"), int=Math.trunc, trace=()=>{}, ROUND_MAX=3;
+const GlobalData={$isPVE:false,$userData:{},$mConfig_simple:{battle:[0,0,0,0,0,20]}};
+const GameMapLayer={gl:{uiLayer:{refreashRound(){}},delayCall(fn){fn()}}};
+for (const [win,pve] of [[1,false],[2,false],[1,true],[0,false]]) {
+  GlobalData.$isPVE=pve;
+  const ended=[], acted=[];
+  function fighter(team) {
+    return {line:0,hp:1,getEffectiveActionType:()=>1,sixBatchKayleRoundStart105(){},
+      summitRoundStart() {
+        if (win!==team) return;
+        map.getLineAliveList(3-team)[0].hp=0;
+        map.checkLineLose(3-team,0);
+      },
+      checkAction(){if(map.winner)return false;acted.push(team);return true}};
+  }
+  const map={winner:0,winnerList:[0],relineList:[0],gameMapData:{line:1,win:[pve?-1:-3]},
+    team1List:[fighter(1)],team2List:[fighter(2)],team1Num:1,team2Num:1,
+    roundNum:win?2:0,firstTeam:1,roundTeam:2,actionDelay:0,
+    getLineAliveList(team){return (team===1?this.team1List:this.team2List).filter(u=>u.hp>0)},
+    endFight(){ended.push(this.winner)}};
+''' + native + r'''
+  map.nextAction();
+  if (win) map.nextAction();
+  assert.deepEqual(ended,win?[win]:[]);
+  assert.deepEqual(acted,win?[]:[1]);
+}
+''')
 
     def test_paint_timeline_budget(self):
         run_node(timeline() + '\nconst cues=' + json.dumps(CUES) + r''';

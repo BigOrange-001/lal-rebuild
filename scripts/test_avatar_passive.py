@@ -91,6 +91,7 @@ const unit = {
   get camilleWild() { return !!this.buffs.camille_wild; },
   isLeader: false, skill0: null, skill1: null, skill2: null, skillB: passive,
   fightRes: {parent: null},
+  summitAction: noop, summitPreAction: noop,
   laughingBatmanShield: noop, baobaoGuard: noop, laughingBatmanAction: noop, passiveEffect106: () => "", camilleAction: noop, champKaisaAction: noop, ftaRenekPreControl106: noop, ftbPreControl106: noop,
   advanceManualOwnerAction: noop, kaisaTryCaptain104: noop, sennaTryDawn: noop, getScale() { return 1; },
   emitModEvent: noop, sixFollowupTurn105: noop,

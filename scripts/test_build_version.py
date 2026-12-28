@@ -84,6 +84,24 @@ class BuildRuntimeVersionTest(unittest.TestCase):
 
 
 class AndroidPackagingTest(unittest.TestCase):
+    def test_release_label_and_upgrade_code(self):
+        metadata = build_client.release_metadata("1.09B", "0"*64)
+        self.assertEqual(metadata["version_name"], "1.09B")
+        self.assertEqual(metadata["air_version_label"], "1.09B")
+        self.assertEqual(metadata["air_version_number"], "1.0.9")
+        self.assertEqual(metadata["version_code"], 1000009)
+        self.assertEqual(build_client.release_metadata("1.0.10", "0"*64)["version_code"], 1000010)
+        with self.assertRaises(ValueError):
+            build_client.release_metadata("1.0.bad", "0"*64)
+
+    def test_air_descriptor_tracks_project_release(self):
+        version = (ROOT / "VERSION").read_text("utf8").strip()
+        expected = build_client.release_metadata(version, "0"*64)
+        descriptor = ET.parse(ROOT / "client/air/application.xml")
+        self.assertEqual(descriptor.findtext("{*}versionNumber"), expected["air_version_number"])
+        self.assertEqual(descriptor.findtext("{*}versionLabel"), expected["air_version_label"])
+
+
     def test_gradle_staging_preserves_original_identity_and_sdk_values(self):
         with tempfile.TemporaryDirectory() as directory:
             sdk=Path(directory);(sdk/'platforms/android-36').mkdir(parents=True)

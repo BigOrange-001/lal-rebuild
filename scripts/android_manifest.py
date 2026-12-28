@@ -12,9 +12,15 @@ _AXML_START_ELEMENT = 0x0102
 _UTF8_FLAG = 0x00000100
 
 
+def air_version_number(version: str) -> str:
+    """Keep the 1.09B display label on the existing Android 1000009 release."""
+    return "1.0.9" if version == "1.09B" else version
+
+
 def release_metadata(version: str, swf_sha256: str) -> dict[str, str | int]:
     """Return the fixed AIR/Android version values used by ADT packaging."""
-    match = _SEMVER.fullmatch(version)
+    numeric = air_version_number(version)
+    match = _SEMVER.fullmatch(numeric)
     if not match:
         raise ValueError(f"unsupported project version: {version!r}")
     major, minor, patch = (int(value) for value in match.groups())
@@ -28,7 +34,7 @@ def release_metadata(version: str, swf_sha256: str) -> dict[str, str | int]:
         "config_version": version,
         "version_code": version_code,
         "version_name": version,
-        "air_version_number": version,
+        "air_version_number": numeric,
         "air_version_label": version,
     }
 

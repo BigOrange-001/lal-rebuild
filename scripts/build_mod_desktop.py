@@ -11,6 +11,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
+from android_manifest import air_version_number
 from build_client import checked_run, cli_command, read_build_config, sha256_file
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -165,10 +166,10 @@ def main():
     shutil.copytree(sdk / "runtimes/air/win64", package / "air/runtimes/air/win64")
     (app / "application.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
 <application xmlns="http://ns.adobe.com/air/application/51.4"><id>org.bigorange.lal.mods.desktop</id>
-<filename>LALModGame</filename><name>最强王者 Mod 游戏端</name><versionNumber>VERSION_VALUE</versionNumber>
+<filename>LALModGame</filename><name>最强王者 Mod 游戏端</name><versionNumber>AIR_NUMBER</versionNumber><versionLabel>VERSION_VALUE</versionLabel>
 <supportedProfiles>extendedDesktop</supportedProfiles><initialWindow><content>MainLLOL.swf</content>
 <title>最强王者 Mod 游戏端 - 免费开源</title><visible>true</visible><width>640</width><height>960</height>
-<renderMode>direct</renderMode><depthAndStencil>true</depthAndStencil></initialWindow></application>'''.replace("VERSION_VALUE", version), "utf-8")
+<renderMode>direct</renderMode><depthAndStencil>true</depthAndStencil></initialWindow></application>'''.replace("AIR_NUMBER", air_version_number(version)).replace("VERSION_VALUE", version), "utf-8")
     checked_run([str(runtime / "python.exe"), "-B", "-c", "import sqlite3,ssl,pyamf,defusedxml; from zoneinfo import ZoneInfo; print(ZoneInfo('Asia/Shanghai'))"], label="Portable Python")
     record = {"version": version, "source_swf_sha256": sha256_file(args.swf), "desktop_swf_sha256": sha256_file(app / "MainLLOL.swf"), "adapters": adapted,
               "mod_install_root": "data/mods", "database": "data/local.sqlite3", "contains_personal_saves": False}

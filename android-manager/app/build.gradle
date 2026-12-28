@@ -20,7 +20,9 @@ if (!lalVersionFile.isFile()) {
     throw new GradleException("VERSION not found at ${lalVersionFile}; it is the single source of the release version.")
 }
 def lalVersion = lalVersionFile.text.trim()
-def lalParts = lalVersion.tokenize('.')
+// The public 1.09B label keeps AIR 1.0.9's upgrade code (see android_manifest.py).
+def lalNumericVersion = lalVersion == '1.09B' ? '1.0.9' : lalVersion
+def lalParts = lalNumericVersion.tokenize('.')
 if (lalParts.size() != 3 || !lalParts.every { it ==~ /\d+/ }) {
     throw new GradleException("VERSION must be MAJOR.MINOR.PATCH, found '${lalVersion}'.")
 }

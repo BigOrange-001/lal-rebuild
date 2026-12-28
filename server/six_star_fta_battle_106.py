@@ -54,7 +54,7 @@ class SixStarFtaBattle:
     def six_fta_renek_enemy_sustain(self, enemy_unit):
         if enemy_unit is None or enemy_unit.get('hp', 0) <= 0:
             return
-        for renek in self.opponents(enemy_unit):
+        for renek in self.opponent_observers(enemy_unit):
             if (renek.get('battle_form')=='spec1' or renek.get('hp', 0) <= 0 or renek['line'] != enemy_unit['line']
                     or self._buff(renek, 'camille_wild')):
                 continue
@@ -488,7 +488,8 @@ class SixStarFtaBattle:
                     if owner.get('battle_form')!='spec2': self.six_fta_heal(owner, .12*owner['hp_max'] if owner.get('battle_form')=='spec1' else self._get_damage(owner) * ctx['fta_trynd_heal'])
             elif ctx.get('kind') == 'basic' and (passive := self.six_fta_passive(owner, 'trynd')):
                 self._tick_slot_cd(owner, '_skill_cd')
-                if owner.get('battle_form')!='spec2': self.six_fta_heal(owner, .12*owner['hp_max'] if owner.get('battle_form')=='spec1' else max(0, owner['hp_max'] - owner['hp']) * passive[8])
+                healing_base = owner['hp_max'] if owner.get('battle_form') == 'spec1' else max(0, owner['hp_max'] - owner['hp'])
+                self.six_fta_heal(owner, healing_base * passive[8])
             return
         if event == 'hit' and target is not None and ctx and ctx.get('kind') == 'basic' and not ctx.get('six_derived') and not ctx.get('fta_basic_proc'):
             st = self.state(owner)
@@ -516,7 +517,7 @@ class SixStarFtaBattle:
                     slam_ratio = n_actions[0][4] if n_actions and n_actions[0][:2] == ['manual_ability', 'six_fta_illaoi_n'] else 1.8
                     extra = self.six_next_radius(owner, target, 250, 2 if target.get('hp', 0) > 0 else 3, (target,))
                     group = ([target] if target.get('hp', 0) > 0 else []) + extra
-                    self.six_fta_illaoi_slam(owner, group[:3], 5 if form_c(owner)==1 else slam_ratio)
+                    self.six_fta_illaoi_slam(owner, group[:3], 2.65 if form_c(owner)==1 else slam_ratio)
                 finally:
                     ctx.pop('fta_basic_proc', None)
             return

@@ -1,0 +1,232 @@
+      // Temporary slots are restored even when a cast interrupts itself or changes lanes.
+      private static var extraCastDepth107:int = 0;
+      private static var extraNormalDepth107:int = 0;
+
+      private function learnLive107() : Boolean
+      {
+         return hp>0 && skinReworkHero(this) && !camilleWild && GameMap.currentMap &&
+                !GameMap.currentMap.isEnd(line);
+      }
+
+      private function learnSlot107(slot:SkillSet, captain:Boolean = false, copied:Object = null) : Boolean
+      {
+         if(!slot || !learnLive107()) return false;
+         var normal:SkillSet=skill0;
+         var leader:SkillSet=skill1;
+         var form:Object=battleForm;
+         var cooldown:int=slot.m_cooldownNum;
+         var overrideCd:int=slot.abilityCooldownOverride;
+         var used:Boolean=slot.abilityHasCast;
+         if(copied) battleForm=copied.form;
+         if(captain) skill1=slot; else skill0=slot;
+         ++extraCastDepth107;
+         if(!captain) ++extraNormalDepth107;
+         try
+         {
+            return slot.useSkill();
+         }
+         finally
+         {
+            if(!captain) --extraNormalDepth107;
+            --extraCastDepth107;
+            skill0=normal;
+            skill1=leader;
+            battleForm=form;
+            slot.m_cooldownNum=cooldown;
+            slot.abilityCooldownOverride=overrideCd;
+            slot.abilityHasCast=used;
+         }
+      }
+
+      public function rangedRepeat106() : Boolean
+      {
+         if(extraNormalDepth107 || !learnLive107() || !rangedFoes106().length) return false;
+         return learnSlot107(skill0);
+      }
+
+      private function learnDevourer107() : Boolean
+      {
+         return skillB && skillB.skills.length && skillB.skills[0][1]=="six_ranged_khazix_p";
+      }
+
+      private function learnTake107(victim:Avatar) : Object
+      {
+         if(!skinReworkHero(victim) || !victim.skill0 || !victim.skill0.skills.length) return null;
+         var key:String=victim.avatarData.skill0 || victim.skill0.skillSetData.id;
+         var list:Array=abilityState.learnedSkills;
+         if(!list) abilityState.learnedSkills=list=[];
+         for each(var entry:Object in list) if(entry.key==key) return entry;
+         var learned:Object={key:key,form:victim.battleForm,portrait:victim.avatarData.res};
+         learned.slot=new SkillSet(victim.skill0.skillSetData.id,this,victim.skill0.lv,false,victim.battleForm || {});
+         list.push(learned);
+         heroFx106("d:rawake",this);
+         return learned;
+      }
+
+      private function learnCast107(entry:Object) : void
+      {
+         if(!entry || abilityState.copyingSkill || !learnLive107() || !rangedFoes106().length) return;
+         abilityState.copyingSkill=true;
+         try { learnSlot107(entry.slot,false,entry); }
+         finally { delete abilityState.copyingSkill; }
+      }
+
+      private function learnKha107(slot:int, action:Array) : void
+      {
+         var target:Avatar;
+         var entry:Object;
+         if(slot==1)
+         {
+            target=rangedPick106(rangedFoes106(),"attack",true);
+            if(!target) return;
+            addPurifyCharges(1);
+            addBuff("fleeup",1,6000);
+            entry=learnTake107(target);
+            skinReworkHit(target,action[4],1,String(action[3]));
+            learnCast107(entry);
+            if(target.hp<=0)
+            {
+               rangedReduce106(skill0);
+               rangedReduce106(skill1);
+            }
+            return;
+         }
+         var front:Avatar=skinReworkFront(0,1)[0] as Avatar;
+         if(!front || !abilityDash(front)) return;
+         target=front;
+         for each(var foe:Avatar in rangedFoes106(this,450))
+            if(skinReworkIsolated(foe)) {target=foe;break;}
+         var alone:Boolean=skinReworkIsolated(target);
+         skinReworkHit(target,alone ? action[5] : action[4],1,String(action[3]),false,false,alone ? .45 : 0);
+         if(abilityState.learnedSkills)
+            for each(entry in abilityState.learnedSkills.concat()) learnCast107(entry);
+      }
+
+      private function learnDraw107(action:Array, effect:String) : Boolean
+      {
+         var used:Object=abilityState.drawnTeammates || {};
+         var teamMates:Array=[];
+         var pool:Array=[];
+         var local:Array=[];
+         var ally:Avatar;
+         for each(ally in GameMap.currentMap.getAliveList(team))
+         {
+            if(ally===this || !ally.learnLive107() || !ally.avatarData.skill1) continue;
+            teamMates.push(ally);
+            if(!used[ally.abilityIndex]) pool.push(ally);
+         }
+         if(!extraCastDepth107 && teamMates.length)
+         {
+            if(!pool.length) {pool=teamMates;used={};}
+            abilityState.drawnTeammates=used;
+            if(pool.length>1) pool.sort(function(a:Avatar,b:Avatar):Number {return a.abilityIndex-b.abilityIndex;});
+            for each(ally in pool) if(ally.line==line) local.push(ally);
+            while(pool.length)
+            {
+               var active:Array=local.length ? local : pool;
+               ally=active[active.length>1 ? int(Random.getRandom(active.length)) : 0];
+               pool.splice(pool.indexOf(ally),1);
+               if(local.length) local.splice(local.indexOf(ally),1);
+               used[ally.abilityIndex]=true;
+               var ultimate:SkillSet=ally.skill1 || new SkillSet(ally.avatarData.skill1,ally,1,true);
+               if(ally.learnSlot107(ultimate,true))
+               {
+                  heroFx106("b:ryze_growth",ally);
+                  break;
+               }
+            }
+         }
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam,true).concat())
+            for(var i:int=0;i<3 && foe.hp>0 && hp>0;i++)
+               rangedHit106(foe,action[i ? 5 : 4],2,effect);
+         return true;
+      }
+
+      public function learnStart107() : void
+      {
+         delete abilityState.clockRepeat;
+         delete abilityState.clockDue;
+         if(hp>0 && skinReworkHero(this)) abilityState.clockHp=hp;
+      }
+
+      private function learnRecord107(action:String) : void
+      {
+         if(extraCastDepth107 || !learnLive107()) return;
+         abilityState.clockLast=action;
+         if(action!="skill") return;
+         for each(var clock:Avatar in GameMap.currentMap.getAliveList(team))
+         {
+            if(clock.line!=line || !clock.hasSpecialization(2) || clock.rangedKind106()!="zilean" ||
+               clock.abilityState.clockRepeat || !clock.learnLive107()) continue;
+            if((rangedPick106(clock.rangedFriends106(true),"attack") || clock)===this)
+            {
+               clock.abilityState.clockRepeat=this;
+               abilityState.clockDue=rangedRound106();
+            }
+         }
+      }
+
+      public function learnEndRound107() : void
+      {
+         var ally:Avatar=abilityState.clockRepeat as Avatar;
+         if(!ally) return;
+         delete abilityState.clockRepeat;
+         delete ally.abilityState.clockDue;
+         if(ally.line==line && learnLive107()) ally.rangedRepeat106();
+      }
+
+      private function learnClock107(captain:Boolean, action:Array, effect:String) : Boolean
+      {
+         var ally:Avatar;
+         if(!captain)
+         {
+            var target:Avatar=rangedFoes106()[0] as Avatar;
+            if(!target) return false;
+            currentAbilityAttack().volleyCenter=target;
+            for each(var unit:Avatar in rangedFoes106(target,300,3))
+               if(rangedHit106(unit,action[4],2,effect)) rangedStatus106(unit,"stun",1);
+            var best:Avatar=null;
+            for each(ally in rangedFriends106(true))
+               if(ally.skill0 && (!best || ally.skill0.m_cooldownNum>best.skill0.m_cooldownNum ||
+                     (ally.skill0.m_cooldownNum==best.skill0.m_cooldownNum && ally.abilityIndex<best.abilityIndex))) best=ally;
+            if(best) rangedReduce106(best.skill0);
+            return true;
+         }
+         var actors:Array=[];
+         for each(ally in GameMap.currentMap.getAliveList(team))
+         {
+            if(ally.hp<=0 || !skinReworkHero(ally)) continue;
+            actors.push(ally);
+            var lost:int=Math.max(0,int(ally.abilityState.clockHp)-ally.hp);
+            ally.hp=int(Math.min(ally.hpMax,ally.hp+int(lost*action[4])));
+            ally.rangedHealthDisplay106();
+            heroFx106("t:master_clock",ally);
+         }
+         for each(ally in actors)
+         {
+            if(!ally.learnLive107()) continue;
+            if(ally.abilityState.clockLast=="skill") ally.rangedRepeat106();
+            else if(ally.abilityState.clockLast=="basic")
+            {
+               target=ally.sixStarLane105(ally.getRange(),true)[0] as Avatar;
+               if(!target) continue;
+               var one:Vector.<Avatar> = new Vector.<Avatar>();
+               one.push(target);
+               ++extraCastDepth107;
+               ++extraNormalDepth107;
+               try { ally.attackAimList(one); }
+               finally { --extraNormalDepth107; --extraCastDepth107; }
+            }
+         }
+         return true;
+      }
+
+      private function learnBadges107(list:Array) : void
+      {
+         if(!abilityState || hp<=0) return;
+         if(abilityState.clockDue===rangedRound106()) list.push("time_echo");
+         // The native atlas contains hero portraits, not spell textures.
+         if(!abilityState.learnedSkills) return;
+         for each(var entry:Object in abilityState.learnedSkills)
+            list.push(entry.portrait ? "skill:"+entry.portrait+"_icon" : "devoured");
+      }

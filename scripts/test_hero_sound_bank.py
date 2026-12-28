@@ -185,7 +185,7 @@ for(let i=0;i<8;i++)heroSound106("ordinary:"+i);
 let events=[],poison=0,connected=true,finished=0,passive=true,observerHp=100;
 let target={hp:100};
 function heroQueueSound106(key,at){events.push([key,at]);heroSound106(key)}
-function abilityAllEnemies(){return [{hp:observerHp,skillB:{},sixBatchPassive105:()=>passive?[0,0,0,"FX60_MAGIC",1.75,.8]:null,
+function rangedObservers106(allLanes){assert.equal(allLanes,true);return [{hp:observerHp,skillB:{},sixBatchPassive105:()=>passive?[0,0,0,"FX60_MAGIC",1.75,.8]:null,
     skinBondNumber104:(key,value)=>value,
     sixFollowupHit105:(victim)=>{assert.equal(victim,target);return connected},getDamage:()=>100}]}
 function beginAbilityAttack(){return {}}

@@ -1,0 +1,256 @@
+      // Alternate Heimerdinger, Ziggs and Orianna kits. State belongs to
+      // units, never to a lane slot or the globally shared skill template.
+      private function siegeBadges107(list:Array) : void
+      {
+         if(!abilityState || !GameMap.currentMap || hp<=0) return;
+         if(abilityState.siegeGrade)
+         {
+            list.push(abilityState.siegeBoost ? "siegeIII" : ["","siegeI","siegeII","siegeIII"][int(abilityState.siegeGrade)]);
+            if(abilityState.siegeBoost) list.push("siegeBoost");
+         }
+         if(abilityState.siegeBomb) list.push("siegeBomb");
+         if(getType()!=1 || isManualSummonUnit || team<1 || team>2) return;
+         for each(var enemy:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         {
+            if(enemy.hp>0 && enemy.line==line && enemy.passiveEffect106()=="siege_orianna_p" && enemy.siegeLink107(false,true)===this)
+               list.push(enemy.abilityState.siegeOver!=null && enemy.abilityState.siegeOver>=enemy.abilitySerial ? "siegeOver" : "siegeBall");
+         }
+      }
+
+      private function siegeOpening107() : void
+      {
+         if(passiveEffect106()=="siege_heimer_p") siegeDeploy107(siegeInheritance107());
+         else if(passiveEffect106()=="siege_orianna_p") siegeLink107();
+      }
+
+      private function siegeInheritance107() : Number
+      {
+         return skillEffect106(skill0)=="siege_heimer_n" ? Number(skill0.skills[0][4]) : 1.1;
+      }
+
+      private function siegeDeploy107(ratio:Number) : Avatar
+      {
+         if(hp<=0 || abilityState.mordeGhost) return null;
+         var tower:Avatar = new Avatar("A_2001_4",{lv:lv,slv:1});
+         tower.goFight(team,line,0,false);
+         tower.sixStarConfigureTurret105();
+         if(!tower.inheritSummonPanel(this,ratio)) return null;
+         tower.manualAttackRangeOverride=GameMapConfig.LINE_POS;
+         tower.abilityState.siegeGrade=1;
+         tower.abilityState.siegeShots=0;
+         tower.abilityState.siegeBoost=0;
+         tower.addBuff("summon",9999);
+         GameMap.currentMap.addAvatar(tower,team,line,pos+(team==1 ? -GameMapConfig.SUMMON_POS : GameMapConfig.SUMMON_POS),false);
+         return tower;
+      }
+
+      private function siegeLaser107(ratio:Number) : void
+      {
+         if(hp<=0) return;
+         var ctx:Object=beginAbilityAttack(this,"response");
+         try
+         {
+            for each(var enemy:Avatar in rangedFoes106())
+               rangedHit106(enemy,ratio,2,"FX60_MAGIC");
+         }
+         finally {endAbilityAttack(ctx);}
+      }
+
+      private function siegeExtra107() : void
+      {
+         if(hp>0 && !camilleWild && !buffs.stun)
+            checkAttack(GameMap.currentMap.getAliveList(otherTeam),getSortOnFun());
+      }
+
+      private function siegeTurretHit107(primary:Avatar) : void
+      {
+         if(!primary || hp<=0 || !abilityState.siegeGrade) return;
+         var grade:int=abilityState.siegeBoost ? 3 : int(abilityState.siegeGrade);
+         if(grade>=2)
+         {
+            var ctx:Object=beginAbilityAttack(this,"response");
+            try
+            {
+               for each(var enemy:Avatar in rangedFoes106())
+                  if(enemy!==primary && (enemy.pos-primary.pos)*(team==1 ? 1 : -1)<=0)
+                     rangedHit106(enemy,.75,2,"FX60_MAGIC");
+            }
+            finally {endAbilityAttack(ctx);}
+         }
+         if(grade==3 && ++abilityState.siegeShots%2==0) siegeLaser107(1.5);
+      }
+
+      private function siegeHeimer107(captain:Boolean, action:Array) : Boolean
+      {
+         var targets:Array=sixStarLane105(3000,true);
+         if(!targets.length) return false;
+         if(!captain)
+            for each(var enemy:Avatar in targets.slice(0,3)) rangedHit106(enemy,Number(action[5]),2,"FX60_MAGIC");
+         if(hp<=0) return true;
+         var towers:Array=[];
+         var tower:Avatar;
+         var low:Avatar;
+         var total:int=0;
+         for each(tower in GameMap.currentMap.getAliveList(team))
+         {
+            if(tower.hp<=0 || tower.statisticsOwner104!==this || !tower.abilityState.siegeGrade) continue;
+            ++total;
+            if(tower.line!=line) continue;
+            towers.push(tower);
+            if(captain) tower.hp=tower.hpMax;
+            else rangedHeal106(tower,int(tower.hpMax*.3));
+            if(!low || tower.abilityState.siegeGrade<low.abilityState.siegeGrade) low=tower;
+         }
+         if(total<2)
+         {
+            for(var i:int=0; i<(captain ? 2-total : 1); ++i)
+            {
+               tower=siegeDeploy107(captain ? siegeInheritance107() : Number(action[4]));
+               if(tower) towers.push(tower);
+            }
+         }
+         else if(!captain)
+         {
+            if(low && low.abilityState.siegeGrade<3)
+            {
+               ++low.abilityState.siegeGrade;
+               low.abilityFeedback("炮台升级","FX60_HEAL",0x77DFFF);
+            }
+            else for each(tower in towers) tower.siegeExtra107();
+         }
+         if(captain)
+            for each(tower in towers)
+            {
+               tower.abilityState.siegeBoost=2;
+               tower.siegeLaser107(Number(action[4]));
+            }
+         return true;
+      }
+
+      private function siegeBlast107(unit:Avatar) : void
+      {
+         if(hp<=0 || camilleWild) return;
+         var bonus:int=int(Math.min(Number(unit.hpMax)*.10,2*getDamage()));
+         var ctx:Object=beginAbilityAttack(this,"response");
+         try
+         {
+            for each(var enemy:Avatar in rangedFoes106(unit,450))
+               rangedHit106(enemy,1.2,2,"FX_A_1125_MAGIC",bonus);
+         }
+         finally {endAbilityAttack(ctx);}
+      }
+
+      private function siegeSummonDeath107() : void
+      {
+         if(hp>0 || !isManualSummonUnit || abilityState.siegeSpent || !GameMap.currentMap) return;
+         abilityState.siegeSpent=true;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team).concat())
+            if(ally.hp>0 && ally.line==line && (abilityState.siegeBomb===ally ||
+               ally.passiveEffect106()=="six_batch_ziggs_p" && ally.hasSpecialization(2)))
+               ally.siegeBlast107(this);
+      }
+
+      private function siegeZiggs107(captain:Boolean, action:Array) : Boolean
+      {
+         var first:Avatar;
+         var enemy:Avatar;
+         var map:GameMap=GameMap.currentMap;
+         if(captain)
+         {
+            for(var lane:int=0; lane<map.gameMapData.line; ++lane)
+            {
+               if(map.isEnd(lane) || !map.getLineAliveList(team,lane).length) continue;
+               first=abilityCandidates(otherTeam,lane,pos,GameMapConfig.LINE_POS,1,false,"front")[0] as Avatar;
+               if(!first) continue;
+               for each(enemy in rangedFoes106(first,400))
+                  rangedHit106(enemy,trueSkillCoefficient104(Number(action[first===enemy ? 4 : 5])),3,"FX_A_1125_MAGIC");
+            }
+            for each(var unit:Avatar in map.getAliveList(team).concat())
+               if(unit.hp>0 && unit.isManualSummonUnit) siegeBlast107(unit);
+            return true;
+         }
+         first=sixStarLane105(3000,true)[0] as Avatar;
+         if(!first) return false;
+         for each(enemy in rangedFoes106(first,400))
+            rangedHit106(enemy,Number(action[enemy===first ? 4 : 5]),2,"FX_A_1125_MAGIC");
+         if(hp>0 && !abilityState.mordeGhost)
+         {
+            var bomb:Avatar=new Avatar("A_2003_3",{lv:lv,slv:1});
+            bomb.goFight(team,line,0,false);
+            bomb.manualActionTypeOverride=3;
+            if(!bomb.inheritSummonPanel(this,.25)) return true;
+            bomb.skill0=bomb.skill1=bomb.skill2=bomb.skillB=null;
+            bomb.abilityState.siegeBomb=this;
+            bomb.abilityState.siegeDue=map.roundNum+1;
+            bomb.addBuff("summon",99);
+            map.addAvatar(bomb,team,line,first.pos+(team==1 ? 125 : -125),false);
+         }
+         return true;
+      }
+
+      private function siegeLink107(refresh:Boolean=false, preview:Boolean=false) : Avatar
+      {
+         var host:Avatar=abilityState.siegeHost as Avatar;
+         if(refresh || !host || host.hp<=0 || host.line!=line)
+         {
+            host=rangedPick106(rangedFoes106(),"attack",true);
+            if(!preview) abilityState.siegeHost=host;
+         }
+         return host;
+      }
+
+      private function siegeCooperate107() : void
+      {
+         if(hp<=0 || isManualSummonUnit || getType()!=1 || !GameMap.currentMap) return;
+         for each(var owner:Avatar in GameMap.currentMap.getAliveList(otherTeam).concat())
+         {
+            if(owner.hp<=0 || owner.line!=line || owner.camilleWild || owner.passiveEffect106()!="siege_orianna_p" || owner.siegeLink107()!==this) continue;
+            var expanded:Boolean=owner.abilityState.siegeOver!=null && owner.abilityState.siegeOver>=owner.abilitySerial;
+            var targets:Array=expanded ? owner.rangedFoes106(this,350) : [this];
+            var ctx:Object=beginAbilityAttack(owner,"response");
+            try
+            {
+               owner.heroFx106("c:ebolt",this);
+               for each(var enemy:Avatar in targets)
+                  owner.rangedHit106(enemy,Number(owner.skillB.skills[0][4]),2,"FX_A_1071_MAGIC");
+            }
+            finally {endAbilityAttack(ctx);}
+         }
+      }
+
+      private function siegeOrianna107(captain:Boolean, action:Array) : Boolean
+      {
+         var previous:Avatar=passiveEffect106()=="siege_orianna_p" ? siegeLink107() : null;
+         var host:Avatar=siegeLink107(!captain);
+         if(!host) host=rangedFoes106()[0] as Avatar;
+         if(!host) return false;
+         var enemy:Avatar;
+         if(captain)
+         {
+            abilityState.siegeOver=abilitySerial+1;
+            for each(enemy in rangedFoes106(host,600))
+            {
+               var distance:int=Math.abs(enemy.pos-host.pos);
+               if(distance) enemy.checkMove((enemy.pos<host.pos)==(enemy.team==2),distance,this,-1,true);
+               if(rangedHit106(enemy,Number(action[4]),2,"FX_A_1071_MAGIC")) rangedStatus106(enemy,"stun",1);
+            }
+         }
+         else
+         {
+            if(rangedHit106(host,Number(action[4]),2,"FX_A_1071_MAGIC") && host.hp>0) rangedStatus106(host,"sunder",2,.30);
+            if(previous===host)
+               for each(enemy in rangedFoes106(host,350)) rangedHit106(enemy,Number(action[5]),2,"FX_A_1071_MAGIC");
+         }
+         return true;
+      }
+
+      private function siegeCast107(kind:String, cast:SkillSet) : Boolean
+      {
+         if(!cast || !cast.skills || !cast.skills.length || hp<=0) return false;
+         var action:Array=cast.skills[0] as Array;
+         var captain:Boolean=kind.substr(-2)=="_c";
+         if(kind.indexOf("siege_heimer_")==0) return siegeHeimer107(captain,action);
+         if(kind.indexOf("siege_ziggs_")==0) return siegeZiggs107(captain,action);
+         if(kind.indexOf("siege_orianna_")==0) return siegeOrianna107(captain,action);
+         return false;
+      }

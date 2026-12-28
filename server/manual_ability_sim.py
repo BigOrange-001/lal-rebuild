@@ -10,6 +10,7 @@ import baobao_battle as baobao
 import champion_rakan_battle as rakan
 import champion_trio_battle as summit
 import corporate_mundo_battle as mundo
+import siege_battle as siege
 import empyrean_varus_battle as empyrean
 import rune_wars_volibear_battle as voli
 import senna_battle as senna
@@ -59,6 +60,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self._kaisa_closed_lanes=set()
         for roster in (self.a,self.b):
             for unit in roster:
+                if '_mundo_panel' in unit:
+                    unit['ap'] -= unit.pop('_mundo_panel')
                 # Combat-only Kai'Sa counters never survive a fresh battle.
                 for key in tuple(unit):
                     if key.startswith(('_vow_', '_kaisa_', '_yasuo_', '_champ_kaisa', '_senna_', '_mundo_', '_voli_', '_rakan_', '_summit_')):unit.pop(key,None)
@@ -87,6 +90,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self._vow_knights = [u for u in self.a + self.b if self.rework_kind(u) == 1201]
         self.six_ftb_battle_start()
         self.ranged_opening()
+        siege.opening(self)
         for unit in self.a + self.b:
             self.rework_opening(unit)
             if unit.get('battle_form') == 'spec1':
@@ -175,6 +179,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         excluded_ids={id(u) for u in (excluded or ())}
         found=[u for u in roster if u.get('hp',0)>0 and u['line']==lane and abs(u['pos']-position)<=distance
                and (not hero or self.hero(u)) and id(u) not in excluded_ids
+               and (team == self._team_number(owner) or not self.state(u).get('carrier'))
                and (not forward or (u['pos']<=position if self._team_number(owner)==1 else u['pos']>=position))]
         def sort_key(u):
             tie=self.state(u)['index']
@@ -310,13 +315,15 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         state['summons_'+key]=units
 
     def _get_damage(self, unit):
+        if '_mundo_panel' in unit:
+            mundo.sync_attack(self, unit)
         value=_to_int(super()._get_damage(unit)*(1+.05*unit.get('_senna_souls',0)+self._get_manual_battle_stack(unit,'attack')+self._get_manual_timed_stack(unit,'attack')))
         state=self.state(unit)
         value=max(0,value+_to_int(state['entry_ap']*state.get('evil_bonus',0)))
         passive=(unit.get('skillB') or {}).get('skills',[])
         stack_rate=float(passive[0][3]) if passive and passive[0][0]=='santa_kill' else .05
         value = self.yasuo_attack(unit, _to_int(value*(1+stack_rate*state.get('santa_stacks',0))))
-        return self.six_ftc_attack(unit, value) + mundo.attack_bonus(self, unit) + voli.attack_bonus(self, unit)
+        return self.six_ftc_attack(unit, value) + voli.attack_bonus(self, unit)
 
     def _get_de_ph(self, unit, ignore_sunder=False):
         base=dict(unit,de_ph=self.six_reaction_defense(unit,'de_ph'))
@@ -347,6 +354,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return value*float(row.get('equipment_parts_104',{}).get(part,1))
 
     def execute(self, owner, kind, scale, skill):
+        if kind.startswith('siege_'):
+            return siege.cast(self, owner, kind, skill['skills'][0][4:])
         if kind.startswith('guard_'):
             from form_group_a import cast
             return cast(self, owner, kind, skill)
@@ -724,8 +733,14 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         self.manual_casts[kind]=self.manual_casts.get(kind,0)+1
         return True
 
+    def opponent_observers(self, owner):
+        # Passive listeners keep working from inside Tahm, even though their
+        # owner cannot be selected as an enemy target.
+        return [u for u in (self.b if self._team_number(owner)==1 else self.a)
+                if u.get('hp',0)>0]
+
     def opponents(self, owner):
-        return [u for u in (self.b if self._team_number(owner)==1 else self.a) if u.get('hp',0)>0]
+        return [u for u in self.opponent_observers(owner) if not u.get('_ability', {}).get('carrier')]
 
     def add_purify_charges(self,owner,count):
         # Ordinary purify layers: each cancels one held debuff, the rest stack.
@@ -804,7 +819,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _on_healing_received(self,target,amount,overheal=0):
         if getattr(self,'_equip_origin',None) in ('relic_lifesteal','relic_regen','relic_triumph'):return
         actions=(target.get('skillB') or {}).get('skills') or []
-        if target.get('battle_form') == 'spec2' or target.get('hp',0)<=0 or amount<=0 or not actions or actions[0][0]!='nurse_healing':return
+        if target.get('hp',0)<=0 or amount<=0 or not actions or actions[0][0]!='nurse_healing':return
         state=self.state(target);pending=state.setdefault('nurse_pending',[])
         overheal=max(0,min(amount,overheal))
         overflow_rate=float(actions[0][2]) if len(actions[0])>2 else 1.0
@@ -1118,6 +1133,10 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _injured(self, target, amount, damage_type=0, source=None, dot_kind=None, receipt=None,
                  fixed_recovery=False, derived=False, is_crit=False, ignore_toughness=False):
         from abyss_equip_passives import DERIVED_ORIGINS
+        if damage_type in (1,2,3,6,7,8) or dot_kind:
+            carrier = self.state(target).get('carrier')
+            if carrier and carrier['hp'] > 0:
+                target = carrier
         if (damage_type in (1,2,3,6,7,8) or dot_kind) and self.state(target).get('kayle_sanctuary_round') == self.round_index:
             return 0
         relic_hit = getattr(self, '_equip_origin', None) in DERIVED_ORIGINS
@@ -1259,7 +1278,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         sign_a=(row_a.get('tl') or [0,0,0])[0];sign_b=(row_b.get('tl') or [0,0,0])[0]
         raw=to_int(self._get_damage(attacker)*float(multiplier) if raw_override is None else raw_override)
         # Damage scaled from another stat may name that stat as the base the target's defense is measured against.
-        base_attack=attacker.get('ap',0) if defense_base is None else defense_base
+        if raw_override is not None and '_mundo_panel' in attacker:
+            mundo.sync_attack(self, attacker)
+        # Defense-derived attack contributes to the same comparison as panel
+        # attack. Preserve explicit bases on armor strikes and chain damage.
+        base_attack = defense_base
+        if base_attack is None:
+            base_attack = self.six_ftc_attack(attacker, attacker.get('ap', 0)) + voli.attack_bonus(self, attacker)
         armor = self._defense_against(attacker, target, 1)
         resistance = self._defense_against(attacker, target, 2)
         from abyss_equip_passives import conversion
@@ -1380,6 +1405,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             if victim is not target:
                 senna.assist(self, attacker, victim, True)
         self.ranged_basic_finished(attacker, target, id(target) in ctx['targets'])
+        self.twin_attack107(attacker, target)
         self.six_ftc_basic_attack(attacker)
         self.polar_basic_attack(attacker,target)
         if len(riven_targets) > (1 if attacker.get('battle_form')=='spec2' else 3) and attacker['hp'] > 0:
@@ -1422,6 +1448,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return result
 
     def _check_move(self, unit, forward, distance=0, forced=False):
+        if self.state(unit).get('carrier'):
+            return 0
         if not forced and (self.state(unit).get('empyrean_channel') or self.state(unit).get('janna_channel')):
             return False
         if skill_effect(unit.get('skill')) == 'dec_fiddle_n' and not forced:return False
@@ -1446,9 +1474,14 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         return result
 
     def _reline(self, unit, line, pos=None, offset=None, forced=False, *, through_front=False):
+        if self.state(unit).get('carrier') and not forced:
+            return False
         if not forced and (self.state(unit).get('empyrean_channel') or self.state(unit).get('janna_channel')):
             return False
-        if unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
+        if unit.get('_siege_grade'):
+            if not forced or pos is not None or line != siege.victory_target(self, unit):
+                return False
+        elif unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
             return False
         if forced and (mundo.blocks_forced_move(self, unit)
                        or int(line) == unit['line'] and voli.unstoppable(self, unit)):
@@ -1539,6 +1572,8 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             return False
         skill=attacker.get(slot)
         if not isinstance(skill,dict) or not skill.get('skills'):return False
+        # Some combat events pass a raw team roster instead of opponents().
+        enemies = [u for u in enemies if not u.get('_ability', {}).get('carrier')]
         with self.context(attacker,'active',skill) as ctx:
             state = self.state(attacker)
             charge = slot != 'skillB' and state.get('dj_crit', 0) > 0 and not ctx.get('dj_blessed')
@@ -1567,6 +1602,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             self.six_ftb_finished(attacker, slot)
         if result and slot=='skill':
             attacker['_ability_normal_cast']=True
+            self.learn_record(attacker, 'skill')
             state=self.state(attacker)
             if attacker['hp']>0 and state.get('next_dragon') and attacker.get('battle_form') != 'spec1' and not state.get('next_dragon_recast'):
                 state['next_dragon_recast']=True
@@ -1620,6 +1656,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             for victim in targets:self.hit(owner,victim,bomb['coefficient'],2)
 
     def death(self, unit, killer=None):
+        self.link_exit107(unit)
         if self.rework_state(unit).get('skin_removed'):
             return
         if self.state(unit).get('fiddle_drain') or self.state(unit).get('fiddle_ghost'):
@@ -1634,6 +1671,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         state=self.state(unit)
         if state.get('death_handled'):return
         state['death_handled']=True
+        siege.summon_death(self, unit)
         summit.departed(self, unit, unit['line'], unit['pos'], death=True)
         for key,entry in list(state.items()):
             if not isinstance(key,tuple):continue
@@ -1649,8 +1687,13 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                     self.state(targets[0])[key]=entry
                     self._status_received(targets[0],'poison')
 
+    def _on_round_end(self):
+        self.learn_end_round107()
+        self.link_end_round107()
+
     def _on_round_start(self):
         super()._on_round_start()
+        self.learn_start107()
         summit.round_start(self)
 
     def turn_start(self, owner):
@@ -1698,7 +1741,12 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
 
     def _run_unit_turn(self, attacker, sides, side):
         self._skin_action = getattr(self, '_skin_action', 0) + 1
-        return super()._run_unit_turn(attacker, sides, side)
+        result = super()._run_unit_turn(attacker, sides, side)
+        if attacker.get('_siege_boost'):
+            siege.after_turret_action(self, attacker)
+        if getattr(self, '_has_siege_towers', False):
+            siege.end_action(self)
+        return result
 
     def _run_unit_turn_base(self, attacker, sides, side):
         from champion_camille_battle import kit_action
@@ -1735,6 +1783,12 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
                 else:
                     self.six_ftc_event(attacker, 'death')
                     self.six_batch_notify_death(attacker, None)
+                    siege.summon_death(self, attacker)
+            return True
+        if '_siege_due' in attacker:
+            if self.round_index >= attacker['_siege_due']:
+                attacker['hp'] = 0
+                self.death(attacker)
             return True
         net = self.state(attacker).get('reaction_elise_net')
         if net and net.pop('skip', False):

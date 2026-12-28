@@ -269,7 +269,7 @@
                if(captain)
                {
                   var cross:Array = [];
-                  for each(unit in GameMap.currentMap.getAliveList(otherTeam))
+                  for each(unit in GameMap.currentMap.getAliveList(otherTeam,true))
                      if(unit.line != line) cross.push(unit);
                   var pursuit:Avatar = rangedPick106(cross,"ratio",true);
                   if(pursuit) foes.push(pursuit);

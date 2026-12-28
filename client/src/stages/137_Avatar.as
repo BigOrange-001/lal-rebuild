@@ -227,7 +227,7 @@ package com.meng52.game.module.avatar
             var equipment:Object = GlobalData.$mConfig_equip[row.equipment];
             var label:String = (equipment ? equipment.name : row.equipment)+" · "+row.name;
             var info:String = label+"（"+(active.indexOf(row)>=0 ? "已激活" : "未激活")+"）<br/>"+row.info;
-            if(row.kind=="ordinary" && row.reworks) for(var rewriteName:String in row.reworks) info += "<br/>羁绊重做后："+row.reworks[rewriteName].info;
+            if(row.kind=="ordinary" && row.reworks) for(var rewriteName:String in row.reworks) info += "<br/>"+row.reworks[rewriteName].info;
             if(row.kind=="exclusive") info += "<br/>新增伤害、护盾、治疗系数另按全局80%结算。";
             text += "<br/>"+Tools.formatHtmlText(info,active.indexOf(row)>=0 ? 0x00CCFF : 0x888888,false,15,"",0);
          }
@@ -1039,7 +1039,7 @@ package com.meng52.game.module.avatar
          {
             delete abilityState.sixTahmGrey105;
             var tahm:Array=sixFollowupPassive105("tahm");
-            if(tahm) sixFollowupHeal105(this,grey*(specializationIndex()==2 && skinBondNumber104("tahm_grey_heal_ratio",0)>0 ? .9 : skinBondNumber104("tahm_grey_heal_ratio",Number(tahm[4]))));
+            if(tahm) sixFollowupHeal105(this,grey*skinBondNumber104("tahm_grey_heal_ratio",Number(tahm[4])));
          }
          var link:Object=abilityState.sixMorganaLinks105;
          if(link && --link.turns<=0)
@@ -1197,7 +1197,7 @@ package com.meng52.game.module.avatar
       private function sixStarLowestEnemy105() : Avatar
       {
          var result:Avatar = null;
-         for each(var enemy:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         for each(var enemy:Avatar in GameMap.currentMap.getAliveList(otherTeam,true))
          {
             if(enemy.hp<=0) continue;
             if(!result || enemy.hp/enemy.hpMax < result.hp/result.hpMax ||
@@ -1298,7 +1298,7 @@ package com.meng52.game.module.avatar
          for each(dot in abyssDots104)
             if(dot.kind=="burn" && dot.left>0 && dot.amount>0) { ++layers; pending+=dot.amount*dot.left; }
          if(layers<4) return;
-         for each(var observer:Avatar in abilityAllEnemies())
+         for each(var observer:Avatar in rangedObservers106(true))
          {
             var passive:Array=observer.skillB && !observer.hasSpecialization(1) ? observer.sixReactionPassive105("annie") : null;
             if(!passive) continue;
@@ -1457,10 +1457,9 @@ package com.meng52.game.module.avatar
 
       private function sixBatchKayleStage105() : int
       {
-         if(sixBatchPassive105("kayle") && hasSpecialization(1)) return 0;
-         if(sixBatchPassive105("kayle") && hasSpecialization(2)) return 2;
-         return GameMap.currentMap && sixBatchPassive105("kayle") ?
-            Math.min(4,int(GameMap.currentMap.roundNum/(isLeader ? 4 : 5))) : 0;
+         if(!GameMap.currentMap || !sixBatchPassive105("kayle")) return 0;
+         var stage:int = Math.min(4,int(GameMap.currentMap.roundNum/(isLeader ? 4 : 5)));
+         return hasSpecialization(2) ? Math.max(2,stage) : stage;
       }
 
       private static function sixBatchKayleCommonDebuff105(kind:String) : Boolean
@@ -1660,7 +1659,7 @@ package com.meng52.game.module.avatar
          if(hp>0 || abilityState.sixBatchDeath105 || !GameMap.currentMap) return;
          abilityState.sixBatchDeath105=true;
          if(skillB && !camilleWild) sixReactionZyraDeath105();
-         for each(var observer:Avatar in abilityAllEnemies())
+         for each(var observer:Avatar in rangedObservers106(true))
          {
             if(observer.camilleWild) continue;
             var sameLane:Boolean=observer.line==line;
@@ -1688,7 +1687,7 @@ package com.meng52.game.module.avatar
 
       private function sixBatchCurse105() : void
       {
-         for each(var observer:Avatar in abilityAllEnemies())
+         for each(var observer:Avatar in rangedObservers106(true))
          {
             var passive:Array=!observer.camilleWild && observer.skillB ? observer.sixBatchPassive105("shaco") : null;
             if(!passive || hp<=0 || observer.hp<=0) continue;
@@ -1881,6 +1880,23 @@ package com.meng52.game.module.avatar
          return abilityCandidates(otherTeam,center.line,center.pos,radius,maximum,false,"nearest",null,forward);
       }
 
+      // Passive listeners still act from inside Tahm. They are not being targeted.
+      private function rangedObservers106(allLanes:Boolean = false) : Array
+      {
+         var result:Array = [];
+         if(!GameMap.currentMap || team < 1 || team > 2) return result;
+         for each(var observer:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+            if(observer && observer.hp > 0 && (allLanes || observer.line==line)) result.push(observer);
+         if(!allLanes)
+         {
+            var center:int = pos;
+            result.sort(function(a:Avatar,b:Avatar):Number {
+               return Math.abs(a.pos-center)-Math.abs(b.pos-center) || a.abilityIndex-b.abilityIndex;
+            });
+         }
+         return result;
+      }
+
       private function rangedFriends106(exclude:Boolean = false) : Array
       {
          if(!GameMap.currentMap || team < 1 || team > 2) return [];
@@ -1906,6 +1922,7 @@ package com.meng52.game.module.avatar
 
       private function rangedLink106(kind:String, refresh:Boolean = false) : Avatar
       {
+         if(kind == "taric" && hasSpecialization(2)) return linkTwin107();
          var host:Avatar = abilityState.rangedLink as Avatar;
          if(refresh || !host || host.hp <= 0 || host.line != line)
          {
@@ -2026,7 +2043,7 @@ package com.meng52.game.module.avatar
             kind == "six_ranged_nidalee_n" && abilityState.rangedCougar)
             return !abilityState.root && !buffs["root"] && rangedFoes106().length > 0;
          if(kind == "six_ranged_fiddlesticks_n") return specializationIndex()==1 ? rangedPick106(rangedFoes106(this,550,-1,true),"ratio",true)!=null : rangedFoes106(this,specializationIndex()==2 ? 750 : 550,1,specializationIndex()!=2).length > 0;
-         if(kind == "six_ranged_vladimir_c") return rangedFoes106(this,450,1,true).length > 0;
+         if(kind == "six_ranged_vladimir_c" && !hasSpecialization(2)) return rangedFoes106(this,450,1,true).length > 0;
          if(kind == "six_ranged_cassiopeia_n" && specializationIndex() == 2) return rangedFoes106(this,500,1).length > 0;
          if(kind == "six_ranged_cassiopeia_c") return rangedFoes106(this,650,1,true).length > 0;
          if(["six_ranged_orianna_n","six_ranged_orianna_c","six_ranged_nidalee_c","six_ranged_lulu_n",
@@ -2069,6 +2086,15 @@ package com.meng52.game.module.avatar
       {
          var action:Array = sourceSkill.getNativeAction();
          if(!action || !rangedCanCast106(kind)) return false;
+         if(kind=="six_ranged_carrier_n" || kind=="six_ranged_carrier_c")
+            return linkCarrier107(kind.substr(-2)=="_c",action,effect);
+         if(hasSpecialization(2))
+         {
+            if(kind=="six_ranged_taric_n" || kind=="six_ranged_taric_c")
+               return linkTwinCast107(kind.substr(-2)=="_c",action,effect);
+            if(kind=="six_ranged_vladimir_n" || kind=="six_ranged_vladimir_c")
+               return linkContract107(kind.substr(-2)=="_c",action,effect);
+         }
          var context:Object = currentAbilityAttack();
          var lane:Array = rangedFoes106();
          var front:Avatar = sixStarLane105(3000,true)[0] as Avatar;
@@ -2190,16 +2216,21 @@ package com.meng52.game.module.avatar
                for each(unit in targets)
                {
                   if(!rangedHit106(unit,action[4+i],2,effect)) continue;
-                  if(i == 0 && specializationIndex()!=2) rangedStatus106(unit,"stun",1);
+                  if(i == 0) rangedStatus106(unit,"stun",1);
                   if(i == 1) rangedStatus106(unit,"sunder",2,.30);
                }
-               if(i == 2) rangedReduce106(skill1,1);
+               if(i == 2 && hasSpecialization(2))
+               {
+                  for each(ally in rangedFriends106()) rangedReduce106(ally.skill0,1);
+               }
+               else if(i == 2) rangedReduce106(skill1,1);
                return true;
             case "six_ranged_twistedfate_c":
+               if(hasSpecialization(2)) return learnDraw107(action,effect);
                for each(ally in GameMap.currentMap.getAliveList(team)) ally.addBuff("hitup",2,4000);
                targets = [];
                if(rangedFriends106(true).length)
-                  for each(unit in GameMap.currentMap.getAliveList(otherTeam))
+                  for each(unit in GameMap.currentMap.getAliveList(otherTeam,true))
                      if(unit.line != line) targets.push(unit);
                unit = rangedPick106(targets,"ratio",true);
                if(unit)
@@ -2395,6 +2426,7 @@ package com.meng52.game.module.avatar
                abilityState.rangedBravado = 2;
                return true;
             case "six_ranged_zilean_n":
+               if(hasSpecialization(2)) return learnClock107(false,action,effect);
                context.volleyCenter=target;
                for each(unit in rangedFoes106(target,300,3))
                {
@@ -2416,6 +2448,7 @@ package com.meng52.game.module.avatar
                }
                return true;
             case "six_ranged_zilean_c":
+               if(hasSpecialization(2)) return learnClock107(true,action,effect);
                ally = rangedPick106(rangedFriends106(),"ratio");
                if(!ally) return false;
                ally.removeAllDebuff();
@@ -2706,7 +2739,7 @@ package com.meng52.game.module.avatar
             }
          }
          if(getType() != 1 || isManualSummonUnit) return;
-         for each(var owner:Avatar in rangedFoes106())
+         for each(var owner:Avatar in rangedObservers106())
          {
             if(owner.camilleWild) continue;
             var kind:String = owner.rangedKind106();
@@ -2735,12 +2768,18 @@ package com.meng52.game.module.avatar
       {
          heroFx106("b:ryze_growth",this);
          var count:int = kill ? 6 : 3+int(Random.getRandom(4));
-         addBuff("strong",2,(specializationIndex()==2 ? .15 : .07)*count);
-         addBuff("critup",2,(specializationIndex()==2 ? 2000 : 700)*count);
+         addBuff("strong",2,.07*count);
+         addBuff("critup",2,700*count);
+         if(count==6 && hasSpecialization(2))
+         {
+            var recipient:Avatar=rangedPick106(rangedFriends106(true),"attack") || this;
+            recipient.rangedRepeat106();
+         }
       }
 
       private function rangedEvent106(event:String, source:Avatar, target:Avatar, amount:Number, overheal:Number) : void
       {
+         if(event=="basic_attack") learnRecord107("basic");
          var kind:String = rangedKind106();
          masterEvent106(kind,event,source,target);
          if(!camilleWild) promotedEvent106(event,source,target,amount,overheal);
@@ -2749,14 +2788,14 @@ package com.meng52.game.module.avatar
             if(getType() == 1 && !isManualSummonUnit)
                for each(var contributor:Avatar in abilityState.rangedContributors)
                   if(contributor !== source && contributor.hp > 0 && !contributor.camilleWild)
-                     contributor.rangedTakedown106();
+                     contributor.rangedTakedown106(this);
             delete abilityState.rangedContributors;
             return;
          }
          if(hp <= 0 || camilleWild) return;
          var context:Object = currentAbilityAttack();
-         if(event == "kill" && target && target.getType() == 1 && !target.isManualSummonUnit) rangedTakedown106();
-         else if(event == "damage_dealt" && target && target.team != team && target.getType() == 1 &&
+         if(event == "kill" && target && target.getType() == 1 && !target.isManualSummonUnit) rangedTakedown106(target);
+         else if(event == "damage_dealt" && skinReworkHero(this) && target && target.team != team && target.getType() == 1 &&
                  !target.isManualSummonUnit && ["fizz","twistedfate","khazix","tristana","veigar"].indexOf(kind) >= 0)
          {
             if(!target.abilityState.rangedContributors) target.abilityState.rangedContributors = {};
@@ -2783,17 +2822,25 @@ package com.meng52.game.module.avatar
             }
             promotedBasic106(target,Boolean(abilityState.rangedBasicHit));
             masterBasic106(target,Boolean(abilityState.rangedBasicHit),kind);
+            linkTwinAttack107(target);
+            if(abilityState.rangedBasicHit && abilityState.siegeGrade) siegeTurretHit107(target);
             rangedCooperate106(abilityState.rangedBasicHit ? target : null);
          }
       }
 
-      private function rangedTakedown106() : void
+      private function rangedTakedown106(victim:Avatar) : void
       {
          var kind:String = rangedKind106();
          if(kind == "fizz") rangedFizzRecovery106();
          else if(kind == "twistedfate") rangedDice106(true);
          else if(kind == "khazix")
          {
+            if(learnDevourer107())
+            {
+               learnTake107(victim);
+               rangedHeal106(this,hpMax*.25);
+               return;
+            }
             if(int(abilityState.rangedEvolution) < 2) heroFx106("d:rawake",this);
             abilityState.rangedEvolution = Math.min(2,int(abilityState.rangedEvolution)+1);
             if(abilityState.rangedEvolution == 2)
@@ -2862,6 +2909,7 @@ package com.meng52.game.module.avatar
 
       private function rangedCooperate106(target:Avatar) : void
       {
+         siegeCooperate107();
          for each(var owner:Avatar in rangedFriends106())
          {
             var kind:String = owner.rangedKind106();
@@ -2956,7 +3004,7 @@ package com.meng52.game.module.avatar
 
       private function rangedMushroom106() : void
       {
-         for each(var owner:Avatar in rangedFoes106())
+         for each(var owner:Avatar in rangedObservers106())
          {
             if(owner.camilleWild) continue;
             var pool:Object = owner.abilityState.rangedMushrooms;
@@ -2977,11 +3025,13 @@ package com.meng52.game.module.avatar
       private function rangedMoved106(oldLine:int, oldPos:int, forced:Boolean, forward:Boolean) : void
       {
          if(oldLine == line && oldPos == pos) return;
+         if(oldLine != line) linkExit107();
+         else if(abilityState.passenger107) abilityState.passenger107.pos = pos;
          if(oldLine != line && rangedKind106() == "twistedfate") rangedDice106();
          abilityState.rangedAdvance = rangedRound106();
          if(!forced && forward && isResolvingSkill()) rangedMushroom106();
          if(getType() != 1 || isManualSummonUnit || hp <= 0) return;
-         for each(var owner:Avatar in rangedFoes106())
+         for each(var owner:Avatar in rangedObservers106())
          {
             if(owner.rangedKind106() != "janna" || owner.camilleWild || owner.hasSpecialization(2)) continue;
             var stormRadius:int=owner.hasSpecialization(1)?550:350;
@@ -3026,8 +3076,8 @@ package com.meng52.game.module.avatar
                var kind:String = owner.rangedKind106();
                if(kind == "orianna" && owner.abilityState.rangedLink === this && owner.abilityState.rangedBallDefense)
                   factor += Number(owner.abilityState.rangedBallDefense);
-               else if(kind == "taric" && (owner === this || owner.abilityState.rangedLink === this))
-                  base += (owner.hasSpecialization(2)?1:.45)*owner.dePh;
+               else if(kind == "taric" && !owner.hasSpecialization(2) && (owner === this || owner.abilityState.rangedLink === this))
+                  base += .45*owner.dePh;
             }
          if(physical && manualSkillDots)
          {
@@ -3078,7 +3128,7 @@ package com.meng52.game.module.avatar
          {
             for(key in abilityState)
                if(key.indexOf("rangedWound_") == 0) maximum = Math.max(maximum,abilityState[key].reduction);
-            if(rangedKind106() == "vladimir" && hp <= .60*hpMax) amount *= 1.35;
+            if(rangedKind106() == "vladimir" && !hasSpecialization(2) && hp <= .60*hpMax) amount *= 1.35;
             return amount*(1-maximum);
          }
          if(kind != 1 && kind != 2 && kind != 3 && kind != 6 && kind != 7 && kind != 8) return amount;
@@ -3087,7 +3137,7 @@ package com.meng52.game.module.avatar
             var context:Object = currentAbilityAttack();
             var hero:String = source.rangedKind106();
             if(hero == "fiddlesticks" && (buffs["silence"] || buffs["stun"])) amount *= 1.30;
-            if(hero == "vladimir" && source.hp > .60*source.hpMax &&
+            if(hero == "vladimir" && !source.hasSpecialization(2) && source.hp > .60*source.hpMax &&
                (dotKind || context && context.owner === source && context.kind != "basic")) amount *= 1.20;
             var bound:Object = abilityState["rangedGround_"+source.abilityIndex];
             if(bound) amount *= 1+.10*int(Number(bound.removed)/1000);
@@ -3097,6 +3147,7 @@ package com.meng52.game.module.avatar
          if(!dotKind && kind <= 3)
          {
             if(abilityState.rangedPool) maximum = abilityState.rangedPool.reduction;
+            if(abilityState.twinTurns107) maximum = Math.max(maximum,.40);
             for(key in abilityState)
                if(key.indexOf("rangedSanctuary_") == 0 || key.indexOf("rangedMonsoon_") == 0)
                   maximum = Math.max(maximum,abilityState[key].reduction);
@@ -3111,7 +3162,7 @@ package com.meng52.game.module.avatar
          var source:Avatar = context ? context.owner as Avatar : null;
          if(source && source.passiveEffect106() == "leona_sunlight")
             rangedState106(this,"masterSunlight_"+source.abilityIndex,3,{owner:source});
-         for each(var owner:Avatar in rangedFoes106())
+         for each(var owner:Avatar in rangedObservers106())
             if(owner.rangedKind106() == "anivia" && !owner.camilleWild)
             {
                var state:Object = owner.abilityState.rangedFrost;
@@ -3403,7 +3454,7 @@ package com.meng52.game.module.avatar
                if(captain)
                {
                   var cross:Array = [];
-                  for each(unit in GameMap.currentMap.getAliveList(otherTeam))
+                  for each(unit in GameMap.currentMap.getAliveList(otherTeam,true))
                      if(unit.line != line) cross.push(unit);
                   var pursuit:Avatar = rangedPick106(cross,"ratio",true);
                   if(pursuit) foes.push(pursuit);
@@ -3456,13 +3507,13 @@ package com.meng52.game.module.avatar
       private function masterCage106() : void
       {
          var front:Avatar = sixStarLane105(3000,true)[0] as Avatar;
-         if(specializationIndex()==2 || !front || hp <= 0) return;
+         if(!front || hp <= 0) return;
          heroFx106("t:master_cage",front);
          var attack:Object = beginAbilityAttack(this,"response");
          try
          {
             for each(var unit:Avatar in rangedFoes106(front,320))
-               if(rangedHit106(unit,specializationIndex()==1 ? 4 : 2.30,2,"FX_A_1027_MAGIC")) rangedStatus106(unit,"stun",1);
+               if(rangedHit106(unit,specializationIndex()==1 ? 4 : specializationIndex()==2 ? 1.15 : 2.30,2,"FX_A_1027_MAGIC")) rangedStatus106(unit,"stun",1);
          }
          finally {endAbilityAttack(attack);}
       }
@@ -3634,7 +3685,7 @@ package com.meng52.game.module.avatar
          var owner:Avatar = abilityState.masterOwner as Avatar;
          if(owner && abilityState.masterPet == "wolf")
             return base*(1+.08*int(owner.abilityState.masterMarks))/(1+.08*int(abilityState.masterSpawnMarks))*(owner.abilityState.masterRespite ? 1.4 : 1);
-         return base*(1+.08*int(abilityState.masterMarks)+(specializationIndex()==1 ? 0 : specializationIndex()==2 ? .30 : .06)*int(abilityState.masterEvil)+.07*int(abilityState.masterCharge));
+         return base*(1+.08*int(abilityState.masterMarks)+(specializationIndex()==1 ? .03 : specializationIndex()==2 ? .10 : .06)*int(abilityState.masterEvil)+.07*int(abilityState.masterCharge));
       }
 
       public function masterTurretCount106(laneOnly:Boolean = false) : int
@@ -3696,7 +3747,7 @@ package com.meng52.game.module.avatar
          }
          else if(effect == "jax_counter" && sourceSkill === skill0)
          {
-            if(!hasSpecialization(2)) addBuff("fleeup",hasSpecialization(1) ? 2 : 1,hasSpecialization(1) ? 25000 : 5000);
+            addBuff("fleeup",hasSpecialization(1) ? 2 : 1,hasSpecialization(1) ? 25000 : hasSpecialization(2) ? 2500 : 5000);
          }
          else if(effect == "akali_dodge" && sourceSkill === skill0) addBuff("fleeup",1,5000);
          else if(effect == "xin_guard" && sourceSkill === skill1) rangedState106(this,"masterDuelGuard",2,{reduction:.55*Number(sourceSkill.getNativeSetting("captainMagnitude106",1))});
@@ -3823,7 +3874,7 @@ package com.meng52.game.module.avatar
                   data = target.abilityState[key];
                   unit = data.owner as Avatar;
                   if(unit && unit.team == team && unit.hp > 0 && (key.indexOf("masterSunlight_") != 0 || target.buffs["stun"]))
-                     unit.promotedResponse106(target,0,2,(key.indexOf("masterConductive_")==0 && unit.hasSpecialization(2) ? Number(unit.skill0.skills[0][6]) : .06)*unit.hpMax);
+                     unit.promotedResponse106(target,0,2,(data.ratio != null ? Number(data.ratio) : .06)*unit.hpMax);
                }
          }
          else if(event == "crit" && target)
@@ -4065,6 +4116,7 @@ package com.meng52.game.module.avatar
          ftaOpening106();
          ftbOpening106();
          rangedOpening106();
+         siegeOpening107();
          sennaOpening();
          voliOpening();
          laughingBatmanShield();
@@ -4517,7 +4569,7 @@ package com.meng52.game.module.avatar
             else if(attack.kind == "basic" && (passive = ftPassive106("six_fta_trynd_p")))
             {
                if(skill0) skill0.cooldown();
-               if(!hasSpecialization(2)) ftFixedHeal106((hasSpecialization(1) ? hpMax : hpMax-hp) * Number(passive[8]));
+               ftFixedHeal106((hasSpecialization(1) ? hpMax : hpMax-hp) * Number(passive[8]));
             }
          }
          if(event == "hit" && target && attack && attack.owner === this && attack.kind == "basic" && !attack.sixDerived105 && !attack.ftaProc)
@@ -4547,7 +4599,7 @@ package com.meng52.game.module.avatar
                   {
                      var extra:Array = abilityCandidates(otherTeam,line,target.pos,250,target.hp > 0 ? 2 : 3,false,"nearest",[target]);
                      if(target.hp > 0) extra.unshift(target);
-                     ftaSlam106(extra,specializationIndex()==1 ? 5 : Number(normal[4]),"FX_FT_ILLAOI_SLAM");
+                     ftaSlam106(extra,specializationIndex()==1 ? 2.65 : Number(normal[4]),"FX_FT_ILLAOI_SLAM");
                   }
                }
             }
@@ -5690,7 +5742,7 @@ package com.meng52.game.module.avatar
       private function sixNextMirror105(owner:Avatar, passive:Array) : void
       {
          var generation:int=int(abilityState.nextMirrorGeneration);
-         if(owner.specializationIndex()==1 || !GameMap.currentMap || generation>=int(passive[6])) return;
+         if(!GameMap.currentMap || generation>=int(passive[6])) return;
          var clone:Avatar=new Avatar(GlobalData.modDefinitionId(owner.avatarData.id,"summoned"),{lv:owner.lv,slv:owner.slv});
          clone.goFight(team,line,0,false);
          clone.manualActionTypeOverride=1;
@@ -6047,7 +6099,7 @@ package com.meng52.game.module.avatar
                if(hasSpecialization(1)) rangedHeal106(guardAlly("ratio",500),hpMax*.2);
             }
          }
-         if(!hasSpecialization(1) && (passive=sixNextPassive105("sivir")))
+         if((passive=sixNextPassive105("sivir")))
          {
             var captain:SkillSet=skill1;
             if(!captain && avatarData && avatarData.skill1) captain=new SkillSet(avatarData.skill1,this,1,true);
@@ -6629,7 +6681,7 @@ package com.meng52.game.module.avatar
                if(!hasSpecialization(1)) checkMove(false,500);
                var netB:Boolean=sixFollowupHit105(primary,ratio,2,effect);
                if(primary.hp>0 && hasSpecialization(1) && netB) sixStarHit105(primary,Number(action[5]),1,effect);
-               else if(primary.hp>0 && !hasSpecialization(1) && !hasSpecialization(2)) abilityState.sixCaitlyn105={target:primary,ratio:Number(action[5]),effect:effect,debuff:false};
+               else if(primary.hp>0 && !hasSpecialization(1)) abilityState.sixCaitlyn105={target:primary,ratio:Number(action[5]),effect:effect,debuff:false};
                break;
             default:
                return false;
@@ -6703,6 +6755,7 @@ package com.meng52.game.module.avatar
 
       public function sixStarSkillFinished105(attack:Object, sourceSkill:SkillSet) : void
       {
+         if(sourceSkill===skill0 && hp>0) learnRecord107("skill");
          abilityState.suppressTurretReserveC = specializationIndex()==1 && sourceSkill===skill0 && skillEffect106(sourceSkill)=="turret_volley";
          if(sourceSkill===skill1 && skillEffect106(sourceSkill)=="kassadin_clone" && hp>0) decemberRight106();
          if(hp<=0 || sourceSkill === skillB) return;
@@ -6952,6 +7005,7 @@ package com.meng52.game.module.avatar
          for each(var candidate:Avatar in list)
          {
             if(!candidate || candidate.hp <= 0 || candidate.line != lane || Math.abs(candidate.pos-position) > distance) continue;
+            if(whichTeam != team && candidate.abilityState && candidate.abilityState.carrier107) continue;
             if(heroOnly && (candidate.getType() != 1 || candidate.isManualSummonUnit)) continue;
             if(excluded && excluded.indexOf(candidate) >= 0) continue;
             if(forward && (team == 1 ? candidate.pos > position : candidate.pos < position)) continue;
@@ -7210,6 +7264,8 @@ package com.meng52.game.module.avatar
       {
          if(abilityState.deathHandled) return;
          abilityState.deathHandled = true;
+         linkExit107();
+         siegeSummonDeath107();
          summitDeparture(line,pos,false,true);
          ftDeath106();
          sixBatchDeath105(null);
@@ -7376,7 +7432,7 @@ package com.meng52.game.module.avatar
       {
          if(skillEffect106(skill1)!="dragon_kaisa_c" || kaisaRoot104 || !isLeader || hp<=0 || !GameMap.currentMap) return null;
          var single:Boolean=kaisaSingleLane104();
-         for each(var unit:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         for each(var unit:Avatar in GameMap.currentMap.getAliveList(otherTeam,true))
             if(unit.hp>0 && !GameMap.currentMap.isEnd(unit.line) && (unit.line!=line || single) && unit.getType()==1 && !unit.isManualSummonUnit && unit.buffs.stun) return unit;
          return null;
       }
@@ -9950,6 +10006,7 @@ package com.meng52.game.module.avatar
          six_ranged_brand_c:"bounce",six_ranged_brand_n:"pillar",
          six_batch_jinx_n:"rocket",six_batch_jinx_c:"deathRocket",
          jinx_n:"rocket",jinx_c:"deathRocket",six_batch_ziggs_n:"bomb",six_batch_ziggs_c:"bomb",
+         siege_heimer_n:"rocket",siege_ziggs_n:"bomb",siege_ziggs_c:"bomb",siege_orianna_c:"magnet",siege_orianna_n:"pulse",
          six_ranged_twitch_n:"cask",six_ranged_orianna_c:"magnet",six_ranged_orianna_n:"pulse",
          orianna_c:"magnet",six_ranged_lulu_c:"growth",six_ranged_taric_n:"gem",
          six_ranged_fiddlesticks_c:"crows",six_ranged_zilean_n:"clocks",
@@ -23044,7 +23101,7 @@ package com.meng52.game.module.avatar
       private function summitImage(lane:int, place:int, extra:int=0) : Object
       {
          var a:Array=summitAction(skillB,"mirrors");
-         if(!a || lane==line || hp<=0) return null;
+         if(!a || hp<=0) return null;
          if(!abilityState.summitImages) abilityState.summitImages={};
          var images:Object=abilityState.summitImages;
          var expires:int=rangedRound106()+int(a[4])+extra;
@@ -23058,10 +23115,11 @@ package com.meng52.game.module.avatar
          var panel:Object=getSummonPanelSnapshot();
          panel.ap=getDamage();
          panel.base=ap;
-         copy={line:lane,pos:place,panel:panel,expires:expires,last:-1};
+         var side:Number=lane==line ? GameMapConfig.lineOffset*(offset>0 ? -.30 : .30) : 0;
+         copy={line:lane,pos:place,offset:side,panel:panel,expires:expires,last:-1};
          images[lane]=copy;
-         heroFx106("z:mirror",this,{lane:lane,pos:place});
-         heroFx106("z:shade"+lane,this,{lane:lane,pos:place,soundHandled:true});
+         heroFx106("z:mirror",this,{lane:lane,pos:place,groundOffset:side});
+         heroFx106("z:shade"+lane,this,{lane:lane,pos:place,groundOffset:side,soundHandled:true});
          return copy;
       }
 
@@ -23086,7 +23144,7 @@ package com.meng52.game.module.avatar
             opt.fixedLaunch=true;
             opt.launchLane=copy.line;
             opt.launchPos=copy.pos;
-            opt.launchOffset=0;
+            opt.launchOffset=copy.offset;
          }
          heroFx106("z:"+fx,target,opt);
          if(!copy) return abilityHit(target,ratio,2,"FX_SUMMIT");
@@ -23222,7 +23280,7 @@ package com.meng52.game.module.avatar
          if(abilityState.summitImages)
          {
             for(var lane:String in abilityState.summitImages)
-               if(int(lane)==line || abilityState.summitImages[lane].expires<=turn) summitDismiss(int(lane));
+               if(abilityState.summitImages[lane].expires<=turn) summitDismiss(int(lane));
             for each(var copy:Object in summitOrigins()) summitFinale(copy);
          }
       }
@@ -23322,7 +23380,11 @@ package com.meng52.game.module.avatar
          {
             target=summitWeak(line,true);
             var proxy:Object=null;
-            if(!target) target=summitWeak(line);
+            if(!target)
+            {
+               target=summitWeak(line);
+               if(target) summitImage(line,pos);
+            }
             else if(summitSolo()) proxy=summitImage(target.line,pos);
             else
             {
@@ -23717,6 +23779,871 @@ package com.meng52.game.module.avatar
          return true;
       }
 
+      // BEGIN SPECIAL FORMS 107
+      // Temporary slots are restored even when a cast interrupts itself or changes lanes.
+      private static var extraCastDepth107:int = 0;
+      private static var extraNormalDepth107:int = 0;
+
+      private function learnLive107() : Boolean
+      {
+         return hp>0 && skinReworkHero(this) && !camilleWild && GameMap.currentMap &&
+                !GameMap.currentMap.isEnd(line);
+      }
+
+      private function learnSlot107(slot:SkillSet, captain:Boolean = false, copied:Object = null) : Boolean
+      {
+         if(!slot || !learnLive107()) return false;
+         var normal:SkillSet=skill0;
+         var leader:SkillSet=skill1;
+         var form:Object=battleForm;
+         var cooldown:int=slot.m_cooldownNum;
+         var overrideCd:int=slot.abilityCooldownOverride;
+         var used:Boolean=slot.abilityHasCast;
+         if(copied) battleForm=copied.form;
+         if(captain) skill1=slot; else skill0=slot;
+         ++extraCastDepth107;
+         if(!captain) ++extraNormalDepth107;
+         try
+         {
+            return slot.useSkill();
+         }
+         finally
+         {
+            if(!captain) --extraNormalDepth107;
+            --extraCastDepth107;
+            skill0=normal;
+            skill1=leader;
+            battleForm=form;
+            slot.m_cooldownNum=cooldown;
+            slot.abilityCooldownOverride=overrideCd;
+            slot.abilityHasCast=used;
+         }
+      }
+
+      public function rangedRepeat106() : Boolean
+      {
+         if(extraNormalDepth107 || !learnLive107() || !rangedFoes106().length) return false;
+         return learnSlot107(skill0);
+      }
+
+      private function learnDevourer107() : Boolean
+      {
+         return skillB && skillB.skills.length && skillB.skills[0][1]=="six_ranged_khazix_p";
+      }
+
+      private function learnTake107(victim:Avatar) : Object
+      {
+         if(!skinReworkHero(victim) || !victim.skill0 || !victim.skill0.skills.length) return null;
+         var key:String=victim.avatarData.skill0 || victim.skill0.skillSetData.id;
+         var list:Array=abilityState.learnedSkills;
+         if(!list) abilityState.learnedSkills=list=[];
+         for each(var entry:Object in list) if(entry.key==key) return entry;
+         var learned:Object={key:key,form:victim.battleForm,portrait:victim.avatarData.res};
+         learned.slot=new SkillSet(victim.skill0.skillSetData.id,this,victim.skill0.lv,false,victim.battleForm || {});
+         list.push(learned);
+         heroFx106("d:rawake",this);
+         return learned;
+      }
+
+      private function learnCast107(entry:Object) : void
+      {
+         if(!entry || abilityState.copyingSkill || !learnLive107() || !rangedFoes106().length) return;
+         abilityState.copyingSkill=true;
+         try { learnSlot107(entry.slot,false,entry); }
+         finally { delete abilityState.copyingSkill; }
+      }
+
+      private function learnKha107(slot:int, action:Array) : void
+      {
+         var target:Avatar;
+         var entry:Object;
+         if(slot==1)
+         {
+            target=rangedPick106(rangedFoes106(),"attack",true);
+            if(!target) return;
+            addPurifyCharges(1);
+            addBuff("fleeup",1,6000);
+            entry=learnTake107(target);
+            skinReworkHit(target,action[4],1,String(action[3]));
+            learnCast107(entry);
+            if(target.hp<=0)
+            {
+               rangedReduce106(skill0);
+               rangedReduce106(skill1);
+            }
+            return;
+         }
+         var front:Avatar=skinReworkFront(0,1)[0] as Avatar;
+         if(!front || !abilityDash(front)) return;
+         target=front;
+         for each(var foe:Avatar in rangedFoes106(this,450))
+            if(skinReworkIsolated(foe)) {target=foe;break;}
+         var alone:Boolean=skinReworkIsolated(target);
+         skinReworkHit(target,alone ? action[5] : action[4],1,String(action[3]),false,false,alone ? .45 : 0);
+         if(abilityState.learnedSkills)
+            for each(entry in abilityState.learnedSkills.concat()) learnCast107(entry);
+      }
+
+      private function learnDraw107(action:Array, effect:String) : Boolean
+      {
+         var used:Object=abilityState.drawnTeammates || {};
+         var teamMates:Array=[];
+         var pool:Array=[];
+         var local:Array=[];
+         var ally:Avatar;
+         for each(ally in GameMap.currentMap.getAliveList(team))
+         {
+            if(ally===this || !ally.learnLive107() || !ally.avatarData.skill1) continue;
+            teamMates.push(ally);
+            if(!used[ally.abilityIndex]) pool.push(ally);
+         }
+         if(!extraCastDepth107 && teamMates.length)
+         {
+            if(!pool.length) {pool=teamMates;used={};}
+            abilityState.drawnTeammates=used;
+            if(pool.length>1) pool.sort(function(a:Avatar,b:Avatar):Number {return a.abilityIndex-b.abilityIndex;});
+            for each(ally in pool) if(ally.line==line) local.push(ally);
+            while(pool.length)
+            {
+               var active:Array=local.length ? local : pool;
+               ally=active[active.length>1 ? int(Random.getRandom(active.length)) : 0];
+               pool.splice(pool.indexOf(ally),1);
+               if(local.length) local.splice(local.indexOf(ally),1);
+               used[ally.abilityIndex]=true;
+               var ultimate:SkillSet=ally.skill1 || new SkillSet(ally.avatarData.skill1,ally,1,true);
+               if(ally.learnSlot107(ultimate,true))
+               {
+                  heroFx106("b:ryze_growth",ally);
+                  break;
+               }
+            }
+         }
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam,true).concat())
+            for(var i:int=0;i<3 && foe.hp>0 && hp>0;i++)
+               rangedHit106(foe,action[i ? 5 : 4],2,effect);
+         return true;
+      }
+
+      public function learnStart107() : void
+      {
+         delete abilityState.clockRepeat;
+         delete abilityState.clockDue;
+         if(hp>0 && skinReworkHero(this)) abilityState.clockHp=hp;
+      }
+
+      private function learnRecord107(action:String) : void
+      {
+         if(extraCastDepth107 || !learnLive107()) return;
+         abilityState.clockLast=action;
+         if(action!="skill") return;
+         for each(var clock:Avatar in GameMap.currentMap.getAliveList(team))
+         {
+            if(clock.line!=line || !clock.hasSpecialization(2) || clock.rangedKind106()!="zilean" ||
+               clock.abilityState.clockRepeat || !clock.learnLive107()) continue;
+            if((rangedPick106(clock.rangedFriends106(true),"attack") || clock)===this)
+            {
+               clock.abilityState.clockRepeat=this;
+               abilityState.clockDue=rangedRound106();
+            }
+         }
+      }
+
+      public function learnEndRound107() : void
+      {
+         var ally:Avatar=abilityState.clockRepeat as Avatar;
+         if(!ally) return;
+         delete abilityState.clockRepeat;
+         delete ally.abilityState.clockDue;
+         if(ally.line==line && learnLive107()) ally.rangedRepeat106();
+      }
+
+      private function learnClock107(captain:Boolean, action:Array, effect:String) : Boolean
+      {
+         var ally:Avatar;
+         if(!captain)
+         {
+            var target:Avatar=rangedFoes106()[0] as Avatar;
+            if(!target) return false;
+            currentAbilityAttack().volleyCenter=target;
+            for each(var unit:Avatar in rangedFoes106(target,300,3))
+               if(rangedHit106(unit,action[4],2,effect)) rangedStatus106(unit,"stun",1);
+            var best:Avatar=null;
+            for each(ally in rangedFriends106(true))
+               if(ally.skill0 && (!best || ally.skill0.m_cooldownNum>best.skill0.m_cooldownNum ||
+                     (ally.skill0.m_cooldownNum==best.skill0.m_cooldownNum && ally.abilityIndex<best.abilityIndex))) best=ally;
+            if(best) rangedReduce106(best.skill0);
+            return true;
+         }
+         var actors:Array=[];
+         for each(ally in GameMap.currentMap.getAliveList(team))
+         {
+            if(ally.hp<=0 || !skinReworkHero(ally)) continue;
+            actors.push(ally);
+            var lost:int=Math.max(0,int(ally.abilityState.clockHp)-ally.hp);
+            ally.hp=int(Math.min(ally.hpMax,ally.hp+int(lost*action[4])));
+            ally.rangedHealthDisplay106();
+            heroFx106("t:master_clock",ally);
+         }
+         for each(ally in actors)
+         {
+            if(!ally.learnLive107()) continue;
+            if(ally.abilityState.clockLast=="skill") ally.rangedRepeat106();
+            else if(ally.abilityState.clockLast=="basic")
+            {
+               target=ally.sixStarLane105(ally.getRange(),true)[0] as Avatar;
+               if(!target) continue;
+               var one:Vector.<Avatar> = new Vector.<Avatar>();
+               one.push(target);
+               ++extraCastDepth107;
+               ++extraNormalDepth107;
+               try { ally.attackAimList(one); }
+               finally { --extraNormalDepth107; --extraCastDepth107; }
+            }
+         }
+         return true;
+      }
+
+      private function learnBadges107(list:Array) : void
+      {
+         if(!abilityState || hp<=0) return;
+         if(abilityState.clockDue===rangedRound106()) list.push("time_echo");
+         // The native atlas contains hero portraits, not spell textures.
+         if(!abilityState.learnedSkills) return;
+         for each(var entry:Object in abilityState.learnedSkills)
+            list.push(entry.portrait ? "skill:"+entry.portrait+"_icon" : "devoured");
+      }
+
+      // Mirrored by server/link_forms.py. These effects never create combat units.
+      private function linkBadges107(list:Array) : void
+      {
+         if(!abilityState || hp <= 0) return;
+         if(abilityState.passenger107) list.push("tahmHost");
+         if(abilityState.carrier107) list.push("tahmGuest");
+         if(abilityState.twin107) list.push("twinStars");
+         if(hasSpecialization(2) && rangedKind106()=="vladimir") list.push("bloodPact");
+      }
+
+      public function linkHidden107() : Boolean
+      {
+         return abilityState && abilityState.carrier107 && abilityState.carrier107.hp > 0;
+      }
+
+      public function linkEndRound107() : void
+      {
+         if(!abilityState || hp <= 0) return;
+         if(abilityState.carryTurns107 && --abilityState.carryTurns107 == 0) linkRelease107();
+         if(abilityState.twinTurns107) --abilityState.twinTurns107;
+         if(hasSpecialization(2) && rangedKind106()=="vladimir") linkBlood107(false);
+      }
+
+      private function linkBlood107(allLanes:Boolean) : void
+      {
+         var units:Array = [];
+         var total:Number = 0;
+         var capacity:Number = 0;
+         var unit:Avatar;
+         for each(unit in GameMap.currentMap.getAliveList(team))
+         {
+            if(!unit || unit.hp<=0 || unit.getType()!=1 || unit.isManualSummonUnit || (!allLanes && unit.line!=line)) continue;
+            units.push(unit);
+            total += unit.hp;
+            capacity += unit.hpMax;
+         }
+         if(units.length < 2) return;
+         units.sort(function(a:Avatar,b:Avatar):Number { return a.abilityIndex-b.abilityIndex; });
+         var remaining:int = units.length;
+         for each(unit in units)
+         {
+            --remaining;
+            // Redistribute directly; no heal, damage, death or life-steal events.
+            unit.hp = Math.max(1,Math.min(unit.hpMax,total-remaining,Math.floor(total*unit.hpMax/capacity)));
+            total -= unit.hp;
+            capacity -= unit.hpMax;
+            unit.rangedHealthDisplay106();
+         }
+      }
+
+      private function linkContract107(captain:Boolean, action:Array, effect:String) : Boolean
+      {
+         var foes:Array = rangedFoes106();
+         if(!foes.length) return false;
+         var unit:Avatar;
+         if(captain)
+         {
+            var lost:Number = 0;
+            for each(unit in foes)
+            {
+               if(hp <= 0) break;
+               var before:int = unit.hp;
+               rangedHit106(unit,action[4],2,effect,Math.min(action[5]*before,5*getDamage()));
+               lost += Math.max(0,before-Math.max(0,unit.hp));
+            }
+            if(hp > 0)
+            {
+               rangedHeal106(this,lost*.5);
+               linkBlood107(true);
+            }
+         }
+         else
+         {
+            var target:Avatar;
+            for each(unit in foes)
+               if(unit.getType()==1 && !unit.isManualSummonUnit && (!target || unit.hp/unit.hpMax>target.hp/target.hpMax))
+                  target = unit;
+            if(rangedHit106(target || foes[0],action[4],2,effect))
+            {
+               var recipient:Avatar = hp < hpMax ? this : rangedPick106(rangedFriends106(),"ratio");
+               if(recipient) rangedHeal106(recipient,getDamage()*action[5]+(recipient.hpMax-recipient.hp)*action[6]);
+            }
+         }
+         return true;
+      }
+
+      private function linkClearTwin107() : void
+      {
+         var mate:Avatar = abilityState.twin107 as Avatar;
+         if(!mate) return;
+         for each(var member:Avatar in [this,mate])
+         {
+            var state:Object = member.abilityState;
+            for(var stat:String in state.twinGain107)
+               member[stat] = Math.max(0,member[stat]-state.twinGain107[stat]);
+            delete state.twin107;
+            delete state.twinGain107;
+            delete state.twinTurns107;
+            if(member.rangedKind106()=="taric") delete state.rangedLink;
+         }
+      }
+
+      private function linkTwin107() : Avatar
+      {
+         var mate:Avatar = abilityState.twin107 as Avatar;
+         if(mate && mate.hp>0 && mate.line==line) return mate;
+         if(mate) linkClearTwin107();
+         var options:Array = [];
+         for each(var ally:Avatar in rangedFriends106(true))
+         {
+            // Finish Vladimir's one-time panel conversion before comparing
+            // attacks. The result must not depend on the formation order.
+            if(ally.rangedKind106()=="vladimir") ally.rangedOpening106();
+            if(!ally.abilityState.twin107) options.push(ally);
+         }
+         mate = rangedPick106(options,"attack");
+         if(!mate || hp<=0) return this;
+         abilityState.rangedLink = mate;
+         abilityState.twin107 = mate;
+         mate.abilityState.twin107 = this;
+         abilityState.twinGain107 = {};
+         mate.abilityState.twinGain107 = {};
+         for each(var stat:String in ["ap","dePh","deMa","hit","flee","crit","tough"])
+         {
+            var difference:int = this[stat]-mate[stat];
+            if(!difference) continue;
+            var low:Avatar = difference>0 ? mate : this;
+            low.abilityState.twinGain107[stat] = Math.abs(difference);
+            low[stat] += Math.abs(difference);
+         }
+         return mate;
+      }
+
+      private function linkTwinCast107(captain:Boolean, action:Array, effect:String) : Boolean
+      {
+         var mate:Avatar = rangedKind106()=="taric" ? linkTwin107() : this;
+         var pair:Array = mate === this ? [this] : [this,mate];
+         var member:Avatar;
+         if(captain)
+         {
+            for each(member in pair)
+            {
+               member.removeAllDebuff();
+               rangedShield106(member,hpMax*action[4]);
+               member.abilityState.twinTurns107 = 2;
+            }
+         }
+         else
+         {
+            var defense:Number = getDePh()+getDeMa();
+            var previous:Avatar;
+            for each(member in pair)
+            {
+               if(hp <= 0 || member.hp <= 0) continue;
+               var enemy:Avatar = member.rangedFoes106()[0] as Avatar;
+               if(!enemy) continue;
+               volleyField106(currentAbilityAttack(),"gem",enemy);
+               if(rangedHit106(enemy,0,2,effect,0,defense*action[4],defense))
+               {
+                  rangedStatus106(enemy,"stun",1);
+                  if(previous === enemy) rangedStatus106(enemy,"sunder",2,.35);
+                  previous = enemy;
+               }
+            }
+            if(hp > 0)
+               for each(member in pair) rangedHeal106(member,hpMax*action[5]);
+         }
+         return true;
+      }
+
+      private function linkTwinAttack107(target:Avatar) : void
+      {
+         if(!abilityState.twinTurns107 || !target || target.hp <= 0) return;
+         var mate:Avatar = abilityState.twin107 as Avatar;
+         if(!mate || mate.hp<=0 || mate.line!=target.line || mate.buffs["stun"] || mate.camilleWild ||
+            abilityState.twinBusy107 || mate.abilityState.twinBusy107) return;
+         var one:Vector.<Avatar> = new Vector.<Avatar>();
+         one.push(target);
+         abilityState.twinBusy107 = mate.abilityState.twinBusy107 = true;
+         try { mate.attackAimList(one,-1,1,0,null,false,null,GameMapConfig.LINE_POS+1,1,null,-1,-1,true); }
+         finally
+         {
+            delete abilityState.twinBusy107;
+            delete mate.abilityState.twinBusy107;
+         }
+      }
+
+      private function linkRelease107() : void
+      {
+         var guest:Avatar = abilityState.passenger107 as Avatar;
+         if(!guest) return;
+         delete abilityState.passenger107;
+         delete abilityState.carryTurns107;
+         delete guest.abilityState.carrier107;
+         dePh = Math.max(0,dePh-int(abilityState.carryPh107));
+         deMa = Math.max(0,deMa-int(abilityState.carryMa107));
+         delete abilityState.carryPh107;
+         delete abilityState.carryMa107;
+         if(abilityState.carryBuffs107) for(var key:String in abilityState.carryBuffs107)
+            if(guest.buffs[key] && guest.buffs[key] === abilityState.carryBuffs107[key]) guest.removeBuff(key);
+         delete abilityState.carryBuffs107;
+         if(fightRes) fightRes.scaleX = fightRes.scaleY = getScale();
+         if(guest.fightRes && guest.hp > 0)
+         {
+            guest.fightRes.visible = true;
+            // Return at the host's last position, including when the host transferred away.
+            guest.fightRes.x = GameMapConfig.offsetToPixel(guest.offset);
+            guest.fightRes.y = GameMapConfig.posToPixel(guest.pos);
+         }
+      }
+
+      private function linkExit107() : void
+      {
+         if(!abilityState) return;
+         if(abilityState.carrier107) Avatar(abilityState.carrier107).linkRelease107();
+         if(abilityState.passenger107) linkRelease107();
+         if(abilityState.twin107) linkClearTwin107();
+      }
+
+      private function linkCarrier107(captain:Boolean, action:Array, effect:String) : Boolean
+      {
+         var guest:Avatar = abilityState.passenger107 as Avatar;
+         if(captain)
+         {
+            removeAllDebuff();
+            rangedShield106(this,hpMax*.40);
+            addBuff("armor",2,action[4],0,-1,this);
+            addBuff("taunt",2,0,0,-1,this);
+            heroFxB106("tahm_gold",this);
+            if(guest && guest.hp>0)
+            {
+               abilityState.carryBuffs107 = {};
+               for each(var key:String in ["strong","critup"])
+               {
+                  var previous:Buff = guest.buffs[key];
+                  guest.addBuff(key,2,key=="strong" ? .40 : 5000,0,-1,this);
+                  if(guest.buffs[key]!==previous) abilityState.carryBuffs107[key] = guest.buffs[key];
+               }
+               guest.rangedRepeat106();
+            }
+            return true;
+         }
+         if(!guest && !abilityState.carrier107)
+         {
+            var options:Array = [];
+            for each(var ally:Avatar in rangedFriends106(true))
+               if(!ally.abilityState.carrier107 && !ally.abilityState.passenger107) options.push(ally);
+            guest = rangedPick106(options,"attack");
+            if(guest)
+            {
+               abilityState.passenger107 = guest;
+               guest.abilityState.carrier107 = this;
+               abilityState.carryTurns107 = 2;
+               abilityState.carryPh107 = int(.30*guest.dePh);
+               abilityState.carryMa107 = int(.30*guest.deMa);
+               dePh += int(abilityState.carryPh107);
+               deMa += int(abilityState.carryMa107);
+               heroFxB106("tahm_tongue",guest);
+               guest.pos = pos;
+               if(guest.fightRes) guest.fightRes.visible = false;
+               if(fightRes) fightRes.scaleX = fightRes.scaleY = 1.2*getScale();
+               return true;
+            }
+         }
+         var target:Avatar = rangedFoes106()[0] as Avatar;
+         if(!target) return false;
+         if(rangedHit106(target,action[4],2,effect)) rangedStatus106(target,"silence",2);
+         rangedHeal106(this,.10*hpMax);
+         return true;
+      }
+
+      // Alternate Heimerdinger, Ziggs and Orianna kits. State belongs to
+      // units, never to a lane slot or the globally shared skill template.
+      private function siegeBadges107(list:Array) : void
+      {
+         if(!abilityState || !GameMap.currentMap || hp<=0) return;
+         if(abilityState.siegeGrade)
+         {
+            list.push(abilityState.siegeBoost ? "siegeIII" : ["","siegeI","siegeII","siegeIII"][int(abilityState.siegeGrade)]);
+            if(abilityState.siegeBoost) list.push("siegeBoost");
+         }
+         if(abilityState.siegeBomb) list.push("siegeBomb");
+         if(getType()!=1 || isManualSummonUnit || team<1 || team>2) return;
+         for each(var enemy:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         {
+            if(enemy.hp>0 && enemy.line==line && enemy.passiveEffect106()=="siege_orianna_p" && enemy.siegeLink107(false,true)===this)
+               list.push(enemy.abilityState.siegeOver!=null && enemy.abilityState.siegeOver>=enemy.abilitySerial ? "siegeOver" : "siegeBall");
+         }
+      }
+
+      private function siegeOpening107() : void
+      {
+         if(passiveEffect106()=="siege_heimer_p") siegeDeploy107(siegeInheritance107());
+         else if(passiveEffect106()=="siege_orianna_p") siegeLink107();
+      }
+
+      private function siegeInheritance107() : Number
+      {
+         return skillEffect106(skill0)=="siege_heimer_n" ? Number(skill0.skills[0][4]) : 1.1;
+      }
+
+      private function siegeDeploy107(ratio:Number) : Avatar
+      {
+         if(hp<=0 || abilityState.mordeGhost) return null;
+         var tower:Avatar = new Avatar("A_2001_4",{lv:lv,slv:1});
+         tower.goFight(team,line,0,false);
+         tower.sixStarConfigureTurret105();
+         if(!tower.inheritSummonPanel(this,ratio)) return null;
+         tower.manualAttackRangeOverride=GameMapConfig.LINE_POS;
+         tower.abilityState.siegeGrade=1;
+         tower.abilityState.siegeShots=0;
+         tower.abilityState.siegeBoost=0;
+         tower.addBuff("summon",9999);
+         GameMap.currentMap.addAvatar(tower,team,line,pos+(team==1 ? -GameMapConfig.SUMMON_POS : GameMapConfig.SUMMON_POS),false);
+         return tower;
+      }
+
+      private function siegeLaser107(ratio:Number) : void
+      {
+         if(hp<=0) return;
+         var ctx:Object=beginAbilityAttack(this,"response");
+         try
+         {
+            for each(var enemy:Avatar in rangedFoes106())
+               rangedHit106(enemy,ratio,2,"FX60_MAGIC");
+         }
+         finally {endAbilityAttack(ctx);}
+      }
+
+      private function siegeExtra107() : void
+      {
+         if(hp>0 && !camilleWild && !buffs.stun)
+            checkAttack(GameMap.currentMap.getAliveList(otherTeam),getSortOnFun());
+      }
+
+      private function siegeTurretHit107(primary:Avatar) : void
+      {
+         if(!primary || hp<=0 || !abilityState.siegeGrade) return;
+         var grade:int=abilityState.siegeBoost ? 3 : int(abilityState.siegeGrade);
+         if(grade>=2)
+         {
+            var ctx:Object=beginAbilityAttack(this,"response");
+            try
+            {
+               for each(var enemy:Avatar in rangedFoes106())
+                  if(enemy!==primary && (enemy.pos-primary.pos)*(team==1 ? 1 : -1)<=0)
+                     rangedHit106(enemy,.75,2,"FX60_MAGIC");
+            }
+            finally {endAbilityAttack(ctx);}
+         }
+         if(grade==3 && ++abilityState.siegeShots%2==0) siegeLaser107(1.5);
+      }
+
+      private function siegeHeimer107(captain:Boolean, action:Array) : Boolean
+      {
+         var targets:Array=sixStarLane105(3000,true);
+         if(!targets.length) return false;
+         if(!captain)
+            for each(var enemy:Avatar in targets.slice(0,3)) rangedHit106(enemy,Number(action[5]),2,"FX60_MAGIC");
+         if(hp<=0) return true;
+         var towers:Array=[];
+         var tower:Avatar;
+         var low:Avatar;
+         var total:int=0;
+         for each(tower in GameMap.currentMap.getAliveList(team))
+         {
+            if(tower.hp<=0 || tower.statisticsOwner104!==this || !tower.abilityState.siegeGrade) continue;
+            ++total;
+            if(tower.line!=line) continue;
+            towers.push(tower);
+            if(captain) tower.hp=tower.hpMax;
+            else rangedHeal106(tower,int(tower.hpMax*.3));
+            if(!low || tower.abilityState.siegeGrade<low.abilityState.siegeGrade) low=tower;
+         }
+         if(total<2)
+         {
+            for(var i:int=0; i<(captain ? 2-total : 1); ++i)
+            {
+               tower=siegeDeploy107(captain ? siegeInheritance107() : Number(action[4]));
+               if(tower) towers.push(tower);
+            }
+         }
+         else if(!captain)
+         {
+            if(low && low.abilityState.siegeGrade<3)
+            {
+               ++low.abilityState.siegeGrade;
+               low.abilityFeedback("炮台升级","FX60_HEAL",0x77DFFF);
+            }
+            else for each(tower in towers) tower.siegeExtra107();
+         }
+         if(captain)
+            for each(tower in towers)
+            {
+               tower.abilityState.siegeBoost=2;
+               tower.siegeLaser107(Number(action[4]));
+            }
+         return true;
+      }
+
+      private function siegeBlast107(unit:Avatar) : void
+      {
+         if(hp<=0 || camilleWild) return;
+         var bonus:int=int(Math.min(Number(unit.hpMax)*.10,2*getDamage()));
+         var ctx:Object=beginAbilityAttack(this,"response");
+         try
+         {
+            for each(var enemy:Avatar in rangedFoes106(unit,450))
+               rangedHit106(enemy,1.2,2,"FX_A_1125_MAGIC",bonus);
+         }
+         finally {endAbilityAttack(ctx);}
+      }
+
+      private function siegeSummonDeath107() : void
+      {
+         if(hp>0 || !isManualSummonUnit || abilityState.siegeSpent || !GameMap.currentMap) return;
+         abilityState.siegeSpent=true;
+         for each(var ally:Avatar in GameMap.currentMap.getAliveList(team).concat())
+            if(ally.hp>0 && ally.line==line && (abilityState.siegeBomb===ally ||
+               ally.passiveEffect106()=="six_batch_ziggs_p" && ally.hasSpecialization(2)))
+               ally.siegeBlast107(this);
+      }
+
+      private function siegeZiggs107(captain:Boolean, action:Array) : Boolean
+      {
+         var first:Avatar;
+         var enemy:Avatar;
+         var map:GameMap=GameMap.currentMap;
+         if(captain)
+         {
+            for(var lane:int=0; lane<map.gameMapData.line; ++lane)
+            {
+               if(map.isEnd(lane) || !map.getLineAliveList(team,lane).length) continue;
+               first=abilityCandidates(otherTeam,lane,pos,GameMapConfig.LINE_POS,1,false,"front")[0] as Avatar;
+               if(!first) continue;
+               for each(enemy in rangedFoes106(first,400))
+                  rangedHit106(enemy,trueSkillCoefficient104(Number(action[first===enemy ? 4 : 5])),3,"FX_A_1125_MAGIC");
+            }
+            for each(var unit:Avatar in map.getAliveList(team).concat())
+               if(unit.hp>0 && unit.isManualSummonUnit) siegeBlast107(unit);
+            return true;
+         }
+         first=sixStarLane105(3000,true)[0] as Avatar;
+         if(!first) return false;
+         for each(enemy in rangedFoes106(first,400))
+            rangedHit106(enemy,Number(action[enemy===first ? 4 : 5]),2,"FX_A_1125_MAGIC");
+         if(hp>0 && !abilityState.mordeGhost)
+         {
+            var bomb:Avatar=new Avatar("A_2003_3",{lv:lv,slv:1});
+            bomb.goFight(team,line,0,false);
+            bomb.manualActionTypeOverride=3;
+            if(!bomb.inheritSummonPanel(this,.25)) return true;
+            bomb.skill0=bomb.skill1=bomb.skill2=bomb.skillB=null;
+            bomb.abilityState.siegeBomb=this;
+            bomb.abilityState.siegeDue=map.roundNum+1;
+            bomb.addBuff("summon",99);
+            map.addAvatar(bomb,team,line,first.pos+(team==1 ? 125 : -125),false);
+         }
+         return true;
+      }
+
+      private function siegeLink107(refresh:Boolean=false, preview:Boolean=false) : Avatar
+      {
+         var host:Avatar=abilityState.siegeHost as Avatar;
+         if(refresh || !host || host.hp<=0 || host.line!=line)
+         {
+            host=rangedPick106(rangedFoes106(),"attack",true);
+            if(!preview) abilityState.siegeHost=host;
+         }
+         return host;
+      }
+
+      private function siegeCooperate107() : void
+      {
+         if(hp<=0 || isManualSummonUnit || getType()!=1 || !GameMap.currentMap) return;
+         for each(var owner:Avatar in GameMap.currentMap.getAliveList(otherTeam).concat())
+         {
+            if(owner.hp<=0 || owner.line!=line || owner.camilleWild || owner.passiveEffect106()!="siege_orianna_p" || owner.siegeLink107()!==this) continue;
+            var expanded:Boolean=owner.abilityState.siegeOver!=null && owner.abilityState.siegeOver>=owner.abilitySerial;
+            var targets:Array=expanded ? owner.rangedFoes106(this,350) : [this];
+            var ctx:Object=beginAbilityAttack(owner,"response");
+            try
+            {
+               owner.heroFx106("c:ebolt",this);
+               for each(var enemy:Avatar in targets)
+                  owner.rangedHit106(enemy,Number(owner.skillB.skills[0][4]),2,"FX_A_1071_MAGIC");
+            }
+            finally {endAbilityAttack(ctx);}
+         }
+      }
+
+      private function siegeOrianna107(captain:Boolean, action:Array) : Boolean
+      {
+         var previous:Avatar=passiveEffect106()=="siege_orianna_p" ? siegeLink107() : null;
+         var host:Avatar=siegeLink107(!captain);
+         if(!host) host=rangedFoes106()[0] as Avatar;
+         if(!host) return false;
+         var enemy:Avatar;
+         if(captain)
+         {
+            abilityState.siegeOver=abilitySerial+1;
+            for each(enemy in rangedFoes106(host,600))
+            {
+               var distance:int=Math.abs(enemy.pos-host.pos);
+               if(distance) enemy.checkMove((enemy.pos<host.pos)==(enemy.team==2),distance,this,-1,true);
+               if(rangedHit106(enemy,Number(action[4]),2,"FX_A_1071_MAGIC")) rangedStatus106(enemy,"stun",1);
+            }
+         }
+         else
+         {
+            if(rangedHit106(host,Number(action[4]),2,"FX_A_1071_MAGIC") && host.hp>0) rangedStatus106(host,"sunder",2,.30);
+            if(previous===host)
+               for each(enemy in rangedFoes106(host,350)) rangedHit106(enemy,Number(action[5]),2,"FX_A_1071_MAGIC");
+         }
+         return true;
+      }
+
+      private function siegeCast107(kind:String, cast:SkillSet) : Boolean
+      {
+         if(!cast || !cast.skills || !cast.skills.length || hp<=0) return false;
+         var action:Array=cast.skills[0] as Array;
+         var captain:Boolean=kind.substr(-2)=="_c";
+         if(kind.indexOf("siege_heimer_")==0) return siegeHeimer107(captain,action);
+         if(kind.indexOf("siege_ziggs_")==0) return siegeZiggs107(captain,action);
+         if(kind.indexOf("siege_orianna_")==0) return siegeOrianna107(captain,action);
+         return false;
+      }
+
+      private static var formBadgeTextures107:Object = {};
+      private var formBadgeKey107:String = "";
+
+      private static function formBadgeTexture107(key:String) : starling.textures.Texture
+      {
+         var tex:starling.textures.Texture;
+         if(key.indexOf("skill:")==0)
+         {
+            var res:String = key.substr(6);
+            tex = GlobalFunction.getTexture(res+"0000");
+            if(!tex) tex = GlobalData.$assetManager.getTexture(res);
+            if(tex) return tex;
+            key = "devoured";
+         }
+         if(formBadgeTextures107[key]) return formBadgeTextures107[key];
+         var colors:Object = {time_echo:0x76f8ff,tahmHost:0x66ffb4,tahmGuest:0xffdf72,twinStars:0xd7a4ff,bloodPact:0xff6683,
+            siegeI:0x9cebff,siegeII:0x62d9ff,siegeIII:0xfbd364,siegeBall:0x85dfff,siegeOver:0xff993e,siegeBomb:0xff7745,
+            siegeBoost:0xffcf49,noPurify:0xff5f67,devoured:0xe396ff};
+         var color:uint = uint(colors[key]);
+         var art:flash.display.Shape = new flash.display.Shape();
+         var g:flash.display.Graphics = art.graphics;
+         g.lineStyle(2,color);
+         g.beginFill(0x0c162c,.96);g.drawCircle(18,18,16);g.endFill();
+         g.lineStyle(3,0xffffff);
+         if(key=="time_echo")
+         {
+            g.drawCircle(18,18,10);g.moveTo(18,11);g.lineTo(18,18);g.lineTo(24,21);
+         }
+         else if(key=="twinStars")
+         {
+            g.drawCircle(13,20,6);g.drawCircle(23,15,6);
+         }
+         else if(key=="tahmHost" || key=="tahmGuest")
+         {
+            g.moveTo(7,14);g.curveTo(18,35,29,14);g.lineTo(7,14);
+            if(key=="tahmGuest") {g.beginFill(color);g.drawCircle(18,11,4);g.endFill();}
+            else {g.moveTo(12,15);g.lineTo(14,20);g.moveTo(24,15);g.lineTo(22,20);}
+         }
+         else if(key=="bloodPact" || key=="noPurify")
+         {
+            g.beginFill(key=="noPurify" ? 0x60e8eb : color);
+            g.moveTo(18,7);g.curveTo(3,26,18,28);g.curveTo(33,26,18,7);g.endFill();
+            if(key=="noPurify") {g.lineStyle(5,color);g.moveTo(7,29);g.lineTo(29,7);}
+         }
+         else if(key=="siegeBall" || key=="siegeOver" || key=="siegeBomb")
+         {
+            g.drawCircle(18,19,8);
+            if(key=="siegeBomb") {g.moveTo(18,10);g.lineTo(21,6);g.lineTo(25,7);}
+            else {g.beginFill(color);g.drawCircle(18,19,3);g.endFill();g.moveTo(6,19);g.lineTo(10,19);g.moveTo(26,19);g.lineTo(30,19);}
+         }
+         else if(key=="siegeBoost")
+         {
+            g.moveTo(22,7);g.lineTo(12,19);g.lineTo(24,17);g.lineTo(14,29);
+         }
+         else if(key=="devoured")
+         {
+            g.moveTo(8,10);g.lineTo(14,26);g.lineTo(18,17);g.lineTo(22,26);g.lineTo(28,10);
+         }
+         else
+         {
+            var bars:int = key=="siegeIII" ? 3 : key=="siegeII" ? 2 : 1;
+            for(var i:int=0;i<bars;i++)
+            {
+               var x:int = 18 + 6*i - 3*(bars-1);
+               g.moveTo(x,11);g.lineTo(x,25);
+            }
+         }
+         var bmp:flash.display.BitmapData = new flash.display.BitmapData(36,36,true,0);
+         bmp.draw(art);
+         tex=starling.textures.Texture.fromBitmapData(bmp,false,false);
+         formBadgeTextures107[key]=tex;
+         return tex;
+      }
+
+      public function refreshFormBadges107() : void
+      {
+         if(!m_buff || !abilityState || hp<=0) return;
+         var keys:Array = [];
+         learnBadges107(keys);
+         linkBadges107(keys);
+         siegeBadges107(keys);
+         if(abilityState.noPurifyUntil107>GameMap.currentMap.roundNum) keys.push("noPurify");
+         var key:String = keys.join("|");
+         var holder:Sprite = m_buff.getChildByName("formBadges107") as Sprite;
+         if(key==formBadgeKey107 && (holder || !keys.length)) return;
+         formBadgeKey107=key;
+         if(holder) holder.removeFromParent(true);
+         if(!keys.length) return;
+         holder = new Sprite();
+         holder.name="formBadges107";
+         holder.touchable=false;
+         m_buff.addChild(holder);
+         for(var i:int=0;i<keys.length;i++)
+         {
+            var icon:Image=new Image(formBadgeTexture107(keys[i]));
+            icon.width=20;icon.height=20;
+            icon.x=17-i%4*19;icon.y=20-int(i/4)*20;
+            icon.addEventListener("removedFromStage",limitBreakPulse);
+            holder.addChild(icon);
+            startLimitBreakPulse(icon);
+         }
+      }
+      // END SPECIAL FORMS 107
       private function mundoSkill(skill:SkillSet, kind:String) : Boolean
       {
          return skill && skill.skills && skill.skills.length && skill.skills[0][1] == "corporate_mundo_" + kind;
@@ -23750,6 +24677,7 @@ package com.meng52.game.module.avatar
 
       private function mundoSyncScale() : void
       {
+         mundoPanel107();
          if(!fightRes) return;
          var targetScale:Number = getScale();
          if(GameMapLayer.isFastest || !GameMapLayer.gl)
@@ -23772,7 +24700,15 @@ package com.meng52.game.module.avatar
          abilityState.mundoEntryHp = Math.max(1,int(hpMax));
          abilityState.mundoStacks = 0;
          abilityState.mundoSteelCd = {};
+         mundoPanel107();
          if(fightRes) fightRes.scaleX = fightRes.scaleY = getScale();
+      }
+
+      private function mundoPanel107() : void
+      {
+         var bonus:int = mundoAttackBonus();
+         ap += bonus - (abilityState.mundoPanel107 ? int(abilityState.mundoPanel107) : 0);
+         abilityState.mundoPanel107 = bonus;
       }
 
       private function mundoAttackBonus() : int
@@ -23882,6 +24818,19 @@ package com.meng52.game.module.avatar
             hpMax += gain;
             hp = Math.min(hpMax,hp + gain);
             queueVitalBar104();
+            var share:int = action.length>14 ? int(gain * Number(action[14])) : 0;
+            if(share>0)
+            {
+               for each(var stockAlly:Avatar in GameMap.currentMap.getAliveList(team))
+               {
+                  if(stockAlly===this || stockAlly.getType()!=1 || stockAlly.isManualSummonUnit) continue;
+                  if(stockAlly.line!=line && !mundoListed()) continue;
+                  stockAlly.hpMax+=share;
+                  stockAlly.hp+=share;
+                  if(stockAlly.mundoPassive()) stockAlly.mundoPanel107();
+                  stockAlly.queueVitalBar104();
+               }
+            }
          }
          mundoSyncScale();
          return true;
@@ -24638,7 +25587,7 @@ package com.meng52.game.module.avatar
          var laneOnly:Boolean=health ? camilleSoloInLane() : hasSpecialization(2);
          var bestHero:Avatar=null;
          var bestAny:Avatar=null;
-         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam,true))
          {
             if(!foe || foe.hp<=0) continue;
             if(laneOnly && foe.line!=line) continue;
@@ -24759,7 +25708,7 @@ package com.meng52.game.module.avatar
          if(!camilleTrophy(String(action[4]),int(skinBondNumber104("camille_trophy_lifetime",int(action[12]))))) return false;
          var direction:int=team==1 ? 1 : -1;
          var front:Avatar=target;
-         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         for each(var foe:Avatar in GameMap.currentMap.getAliveList(otherTeam,true))
             if(foe.hp>0 && foe.line==target.line && direction*foe.pos>direction*front.pos) front=foe;
          fxPulse104("champ_camille_hook",target);
          reline(target.line,Math.max(0,Math.min(GameMapConfig.LINE_POS,front.pos+direction*250)));
@@ -26566,6 +27515,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCanCast(kind.substr(16));
          if(kind.indexOf("champion_camille_")==0) return camilleCanCast(kind.substr(17));
          if(kind.indexOf("empyrean_")==0) return empyreanCan(kind);
+         if(kind.indexOf("siege_")==0) return kind.substr(-2)!="_p" && sixStarLane105().length>0;
          if(kind.indexOf("corporate_mundo_")==0) return mundoCanCast(kind);
          if(kind.indexOf("rune_wars_volibear_")==0) return voliCanCast(kind);
          if(kind.indexOf("summit_")==0) return summitCan(kind.substr(7));
@@ -26708,7 +27658,7 @@ package com.meng52.game.module.avatar
                unit.removeAllDebuff();
                unit.skin2.anniePurifyUntil=Math.max(Number(unit.skin2.anniePurifyUntil || 0),unit.manualOwnerActionSerial+int(spec.purify_rounds));
             }
-            var enemies:Vector.<Avatar> = hasSpecialization(1) ? new Vector.<Avatar>() : GameMap.currentMap.getAliveList(otherTeam).concat();
+            var enemies:Vector.<Avatar> = hasSpecialization(1) ? new Vector.<Avatar>() : GameMap.currentMap.getAliveList(otherTeam,true).concat();
             if(GameMapLayer.gl && !GameMapLayer.isFastest) s2AnnieRetaliationVisual(enemies);
             if(hasSpecialization(1)) for each(unit in GameMap.currentMap.getAliveList(team))
             {
@@ -27082,6 +28032,7 @@ package com.meng52.game.module.avatar
 
       private function skinReworkKha(slot:int, v:Array) : void
       {
+         if(hasSpecialization(2)) {learnKha107(slot,v);return;}
          var flags:int = int(abilityState.skinEvolutions);
          var target:Avatar;
          var foe:Avatar;
@@ -27114,11 +28065,6 @@ package com.meng52.game.module.avatar
          var front:Avatar = skinReworkFront(0,1)[0] as Avatar;
          if(!front) return;
          abilityDash(front);
-         if(hasSpecialization(2))
-         {
-            for each(foe in rangedFoes106(this,450,3,true)) skinReworkHit(foe,v[4],1,String(v[3]));
-            return;
-         }
          var close:Array = rangedFoes106(this,450);
          target = close[0] as Avatar;
          for each(foe in close) if(skinReworkIsolated(foe)) {target=foe;break;}
@@ -27204,12 +28150,14 @@ package com.meng52.game.module.avatar
             return;
          }
          var record:Object = abilityState.skinEkkoPrevious || abilityState.skinEkkoRecord || {lane:line,pos:pos,lost:0};
-         reline(record.lane,record.pos);
+         if(record.lane==line || (!GameMap.currentMap.isEnd(record.lane) &&
+               abilityCandidates(otherTeam,record.lane,pos,GameMapConfig.LINE_POS+1,1).length))
+            reline(record.lane,record.pos);
          removeAllDebuff();
          var restore:Number = Math.min(.45*hpMax,Math.max(0,Number(abilityState.skinEkkoLost || 0)-record.lost)*v[6]);
          rangedShield106(this,.5*rangedHeal106(this,restore));
          var key:String = "skinEkkoRing_"+abilityIndex;
-         for each(target in skinReworkFront(600,-1,record.lane))
+         for each(target in skinReworkFront(600,-1,line))
          {
             var marked:Boolean = Boolean(target.abilityState[key]);
             if(skinReworkHit(target,v[4]))
@@ -28732,6 +29680,7 @@ package com.meng52.game.module.avatar
          if(kind.indexOf("laughing_batman_")==0) return laughingBatmanCast(kind.substr(16),sourceSkill as SkillSet);
          if(kind.indexOf("champion_camille_")==0) return camilleExecute(kind.substr(17),sourceSkill as SkillSet);
          if(kind.indexOf("empyrean_")==0) return empyreanCast(kind,sourceSkill as SkillSet);
+         if(kind.indexOf("siege_")==0) return siegeCast107(kind,sourceSkill as SkillSet);
          if(kind.indexOf("corporate_mundo_")==0) return mundoCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("rune_wars_volibear_")==0) return voliCast(kind,sourceSkill as SkillSet);
          if(kind.indexOf("summit_")==0) return summitCast(kind.substr(7),sourceSkill as SkillSet);
@@ -29190,7 +30139,27 @@ package com.meng52.game.module.avatar
          var foes:Array=s2Lane();
          if(!foes.length) return false;
          first=foes[0];
-         if(kind=="guard_conduct" || kind=="guard_repel")
+         if(kind=="guard_judgement")
+         {
+            first=rangedPick106(foes,"attack",true) || first;
+            var enhancedHook:Boolean=Boolean(first.buffs["purify"] || first.buffs["root"] || first.abilityState.root);
+            if(rangedHit106(first,v[4],2,"FX_A_1032_MAGIC"))
+            {
+               if(skinReworkHero(first)) addManualBattleStack("defense",v[5],-1);
+               if(first.hp>0)
+               {
+                  if(enhancedHook)
+                  {
+                     first.abilityState.noPurifyUntil107=GameMap.currentMap.roundNum+3;
+                     first.removeBuff("purify");
+                     first.dispelGoodBuffsForSkill();
+                  }
+                  first.checkMove(true,Math.max(0,Math.abs(pos-first.pos)-125),this,-1,true);
+                  abilityControl(first,"stun",enhancedHook?3:1);
+               }
+            }
+         }
+         else if(kind=="guard_conduct" || kind=="guard_repel")
          {
             if(kind=="guard_repel")
             {
@@ -29200,7 +30169,7 @@ package com.meng52.game.module.avatar
             }
             rangedStatus106(first,"weak",1,v[4]);
             rangedStatus106(first,"sunder",1,v[5]);
-            rangedState106(first,"masterConductive_"+abilityIndex,2,{owner:this},true);
+            rangedState106(first,"masterConductive_"+abilityIndex,2,{owner:this,ratio:kind=="guard_conduct" ? Number(v[6]) : .06},true);
          }
          else if(kind=="guard_spin" || kind=="guard_sun")
          {
@@ -29272,7 +30241,7 @@ package com.meng52.game.module.avatar
 
       private function queueNurseHealing(amount:int, overheal:int = 0) : void
       {
-         if(hasSpecialization(2) || camilleWild || hp <= 0 || amount <= 0 || !skillB || !skillB.skills || !skillB.skills.length || skillB.skills[0][0] != "nurse_healing") return;
+         if(camilleWild || hp <= 0 || amount <= 0 || !skillB || !skillB.skills || !skillB.skills.length || skillB.skills[0][0] != "nurse_healing") return;
          if(!abilityState.nursePending) abilityState.nursePending = [];
          overheal = Math.max(0,Math.min(amount,overheal));
          var overflowRate:Number = skillB.skills[0].length > 2 ? Number(skillB.skills[0][2]) : 1;
@@ -29403,7 +30372,7 @@ package com.meng52.game.module.avatar
       {
          var result:Array = [];
          if(!GameMap.currentMap) return result;
-         for each(var enemy:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         for each(var enemy:Avatar in GameMap.currentMap.getAliveList(otherTeam,true))
             if(enemy && enemy.hp > 0) result.push(enemy);
          return result;
       }
@@ -30255,7 +31224,8 @@ package com.meng52.game.module.avatar
             trace(param2.getDePh() + "|||||||||||||||||||||||||||||||" + param2.id + "|||||||||||||||||||||||||||||||||" + param2.getDefenseAgainst(param1,1));
             trace(param2.getDeMa() + "|||||||||||||||||||||||||||||||" + param2.id + "|||||||||||||||||||||||||||||||||" + param2.getDefenseAgainst(param1,2));
          }
-         var baseAttack:Number = defenseBase >= 0 ? defenseBase : param1.ap;
+         if(param1.abilityState && param1.abilityState.mundoEntryHp) param1.mundoPanel107();
+         var baseAttack:Number = defenseBase >= 0 ? defenseBase : param1.ftcAttack106(param1.ap) + param1.voliAttackBonus();
          var abyssTrue104:Number = (param4 == 1 || param4 == 2) ? param1.abyssConversion104() : 0;
          if(abyssTrue104 > 0)
          {
@@ -31747,6 +32717,7 @@ package com.meng52.game.module.avatar
          var stacked106:Boolean = false;
          if(param1 == "purify")
          {
+            if(abilityState && abilityState.noPurifyUntil107 > GameMap.currentMap.roundNum) return;
             // Each new layer cancels the earliest debuff held; the rest stack.
             var purifyLayers106:int = Math.max(1,int(_loc11_.value));
             while(purifyLayers106 > 0 && cancelEarliestDebuff106()) --purifyLayers106;
@@ -32739,6 +33710,7 @@ package com.meng52.game.module.avatar
          var _loc5_:Buff = null;
          if(hpMax)
          {
+            if(!initializingFightAttributes && abilityState && abilityState.mundoEntryHp) mundoPanel107();
             _loc6_ = ap;
          }
          else
@@ -32794,6 +33766,8 @@ package com.meng52.game.module.avatar
          _loc6_ = Tools.toInt(bondPanel104("ap",_loc6_));
          if(param3) _loc6_ = applyAbyssRelic104("ap",_loc6_);
          _loc6_ = formStat("ap",_loc6_);
+         if(!initializingFightAttributes && !hpMax && skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="corporate_mundo_passive")
+            _loc6_ += int(getHpMax(param1,param2,param3) * Number(skillB.skills[0][7]));
          }
          var _loc4_:Number = 1;
          if(buffs)
@@ -32819,7 +33793,7 @@ package com.meng52.game.module.avatar
          if(hpMax && !initializingFightAttributes)
          {
             _loc6_ = int(ftcAttack106(ftaAttack106(_loc6_)));
-            if(GameMap.currentMap) _loc6_ = int(rangedAttack106(_loc6_) + mundoAttackBonus() + voliAttackBonus());
+            if(GameMap.currentMap) _loc6_ = int(rangedAttack106(_loc6_) + voliAttackBonus());
          }
          return Math.max(_loc6_,0);
       }
@@ -33292,7 +34266,7 @@ package com.meng52.game.module.avatar
             }
          }
          if(GameMap.currentMap && !initializingFightAttributes)
-            _loc2_ += (specializationIndex()==2 ? 500 : 180)*int(abilityState.masterEvil)+800*int(abilityState.masterCharge);
+            _loc2_ += (specializationIndex()==2 ? 260 : 180)*int(abilityState.masterEvil)+800*int(abilityState.masterCharge);
          return laughingBatmanSecondary(_loc2_ + yasuoCritBonus104 + (initializingFightAttributes ? 0 : teamTalentFlat("team_crit") + ftaCrit106()+djAura106(1)+200*int(abilityState.sennaSouls)+int(abilityState.lucianSennaCrit107)));
       }
 
@@ -33973,7 +34947,7 @@ package com.meng52.game.module.avatar
                GameMap.actionDelay += .32;
             }
          }
-         _focusAliveList = _currentMap.getAliveList(otherTeam) as Vector.<Avatar>;
+         _focusAliveList = _currentMap.getAliveList(otherTeam,true) as Vector.<Avatar>;
          if(manualFocusTarget && (manualFocusTarget.hp <= 0 || manualFocusTarget.team == team || !_focusAliveList || _focusAliveList.indexOf(manualFocusTarget) < 0))
          {
             manualFocusTarget = null;
@@ -34094,6 +35068,16 @@ package com.meng52.game.module.avatar
             _gl.delayCall(_currentMap.endAction,GameMap.actionDelay);
             return true;
          }
+         if(abilityState.siegeBomb)
+         {
+            if(_currentMap.roundNum>=abilityState.siegeDue)
+            {
+               hp=0;
+               dead();
+            }
+            _gl.delayCall(_currentMap.endAction,GameMap.actionDelay);
+            return true;
+         }
          var cocoon:Object=abilityState.sixReactionElise105;
          if(abilityState.jannaChannel107 && hp>0)
          {
@@ -34154,7 +35138,7 @@ package com.meng52.game.module.avatar
          {
             GameMapTools.gameTrace("隊伍:" + team + "  " + id + "開始行動，位置：" + pos + "line:" + line);
             _avatarData = avatarData;
-            _checkList = _currentMap.getAliveList(otherTeam) as Vector.<Avatar>;
+            _checkList = _currentMap.getAliveList(otherTeam,true) as Vector.<Avatar>;
             _hasBack = false;
             GlobalData.skillBoo = false;
             if(skillB && skillB.skills && skillB.skills.length && skillB.skills[0][1]=="rune_wars_volibear_passive")
@@ -34250,6 +35234,11 @@ package com.meng52.game.module.avatar
                checkSkillB();
             }
             GameMapTools.gameTrace("隊伍:" + team + "  " + id + "結束行動，位置：" + pos + "line:" + line);
+         }
+         if(abilityState.siegeBoost)
+         {
+            siegeExtra107();
+            --abilityState.siegeBoost;
          }
          GameMap.actionDelay = Math.max(GameMap.actionDelay,0.3);
          _fun = function():void
@@ -34416,7 +35405,7 @@ package com.meng52.game.module.avatar
 
       public function checkMove(param1:Boolean, param2:int = 0, param3:Avatar = null, param4:Number = -1, param5:Boolean = false, param6:String = null) : Number
       {
-         if(abilityState.sixTurret105 || param5 && abilityState.channel) return 0;
+         if(linkHidden107() || abilityState.sixTurret105 || param5 && abilityState.channel) return 0;
          if(param5 && mundoPassive()) return 0;
          if(param5 && voliUnstoppable()) return 0;
          if(!param5 && (abilityState.empyreanChannel || skillEffect106(skill0)=="dec_fiddle_n")) return 0;
@@ -34645,7 +35634,9 @@ package com.meng52.game.module.avatar
 
       public function reline(param1:int, param2:int = -2147483648, param3:int = -2147483648, param4:Number = 0, param5:Number = 0, forced:Boolean = false, glideTime:Number = 0, throughFront:Boolean = false) : void
       {
-         if(abilityState && abilityState.sixTurret105) return;
+         if(!forced && linkHidden107()) return;
+         if(abilityState && abilityState.sixTurret105 && !(abilityState.siegeGrade && forced && param2==-2147483648 &&
+            GameMap.currentMap && GameMap.currentMap.winnerList[line]==team && !GameMap.currentMap.isEnd(param1))) return;
          if(!forced && abilityState && abilityState.empyreanChannel)
          {
             // Older map stages omit the forced argument on victory transfers.
@@ -35870,6 +36861,8 @@ package com.meng52.game.module.avatar
 
       public function injured(param1:int, param2:Number = 1, param3:* = null, param4:int = -1, param5:Avatar = null, param6:Boolean = false, param7:Avatar = null, param8:Buff = null, dotKind:String = "", derivedDamage104:Boolean = false, fixedRecovery105:Boolean = false, originalFighterDamageType:int = -1, healReceipt:Object = null, vowShare:Boolean = false) : int
       {
+         if(linkHidden107() && (param4>=1 && param4<=3 || param4>=6 && param4<=8 || dotKind!=""))
+            return Avatar(abilityState.carrier107).injured(param1,param2,param3,param4,param5,param6,param7,param8,dotKind,derivedDamage104,fixedRecovery105,originalFighterDamageType,healReceipt,vowShare);
          if(abilityState && abilityState.kayleSanctuaryRound!=null && GameMap.currentMap &&
             abilityState.kayleSanctuaryRound==GameMap.currentMap.roundNum &&
             (param4>=1 && param4<=3 || param4>=6 && param4<=8 || dotKind!="")) return 0;
@@ -36915,7 +37908,7 @@ package com.meng52.game.module.avatar
                {
                   if(!(param4 && _loc5_.getEffectiveActionType() == 3))
                   {
-                     if(_loc5_.hp > 0 && Math.abs(pos - _loc5_.pos) <= param3)
+                     if(_loc5_.hp > 0 && (_loc5_.team == team || !_loc5_.abilityState || !_loc5_.abilityState.carrier107) && Math.abs(pos - _loc5_.pos) <= param3)
                      {
                         _loc6_.push(_loc5_);
                      }

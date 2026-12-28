@@ -354,6 +354,8 @@ def apple_incoming(battle, source, target, amount):
     if mark:
         owner = mark[0]
         battle.state(source).pop('apple_exposed', None)
+        if not has_passive(owner, 'skin2_1204_2'):
+            return amount
         values = battle.master_skin_values(owner['skillB'])
         recipients = allies(battle, owner, True) if owner.get('battle_form') == 'spec1' else [target]
         for ally in recipients:
@@ -366,6 +368,8 @@ def apple_death(battle, unit):
     if mark:
         owner = mark[0]
         battle.state(unit).pop('apple_exposed', None)
+        if not has_passive(owner, 'skin2_1204_2'):
+            return
         ally = battle.ranged_low(allies(battle, owner, True))
         if ally:
             values = battle.master_skin_values(owner['skillB'])

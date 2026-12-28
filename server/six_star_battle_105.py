@@ -120,7 +120,7 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
             if primary['hp'] > 0:
                 if owner.get('battle_form') == 'spec1':
                     if self._ability_last_hit: self._native_damage(owner, primary, action[5], 1)
-                elif owner.get('battle_form')!='spec2':
+                else:
                     state['six_caitlyn_shot'] = dict(target=primary, ratio=action[5], debuff=False)
         else:
             return False
@@ -190,7 +190,7 @@ class SixStarBattleMixin(SixStarFtbBattle, SixStarFollowupBattle, SixStarExtende
             state.pop('six_katarina_recast',None)
 
     def six_star_stun_applied(self, target):
-        opposition = self.opponents(target)
+        opposition = self.opponent_observers(target)
         allies = self.b if self._team_number(target)==2 else self.a
         for opponent in opposition:
             if opponent['line'] != target['line'] or passive_kind(opponent) != 'six_kennen_p':

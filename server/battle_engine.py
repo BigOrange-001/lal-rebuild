@@ -527,6 +527,8 @@ class ReferenceBattle:
 
     def _gain_purify(self, unit, incoming):
         """Each new layer cancels the earliest debuff; the rest stack up."""
+        if unit.get('_no_purify_until107', 0) > self.round_index:
+            return
         layers = max(1, int(incoming.value or 0))
         while layers > 0 and self._cancel_earliest_debuff(unit):
             layers -= 1
@@ -3981,12 +3983,17 @@ class ReferenceBattle:
                 for attacker in (x for x in sides[side] if x["hp"] > 0):
                     if not self._run_unit_turn(attacker, sides, side):
                         break
+            if any(x["hp"] > 0 for x in self.a) and any(x["hp"] > 0 for x in self.b):
+                self._on_round_end()
             if not any(x["hp"] > 0 for x in self.a) or not any(x["hp"] > 0 for x in self.b):
                 break
         aa, bb = sum(x["hp"] > 0 for x in self.a), sum(x["hp"] > 0 for x in self.b)
         sa, sb = sum(x["hp"] for x in self.a), sum(x["hp"] for x in self.b)
         winner = 1 if aa and (not bb or sa >= sb) else 2
         return {"winner": winner, "rounds": rounds, "team_a": self.a, "team_b": self.b, "rng_calls": self.rng.calls}
+
+    def _on_round_end(self):
+        pass
 
     def _on_round_start(self):
         pass

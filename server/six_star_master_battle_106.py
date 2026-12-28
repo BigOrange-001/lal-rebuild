@@ -260,10 +260,10 @@ class MasterRangedKits(MasterPromotedKits):
 
     def master_cage(self, owner):
         front = next(iter(self.six_star_lane(owner, front=True)), None)
-        if form_c(owner)!=2 and front and owner['hp'] > 0:
+        if front and owner['hp'] > 0:
             with self.context(owner, 'response'):
                 for target in self.ranged_foes(owner, front, 320):
-                    if self.ranged_hit(owner, target, 4 if form_c(owner)==1 else 2.30):
+                    if self.ranged_hit(owner, target, (2.30, 4, 1.15)[form_c(owner)]):
                         self.ranged_status(owner, target, 'stun', 1)
 
     def master_turn(self, owner, kind):

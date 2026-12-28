@@ -94,7 +94,7 @@ console.log('Native config writes remain supported without changing the selected
         self.run_js(runtime()+'const rows='+json.dumps(rows)+';'+'''
 for(const [legacy,raw,ap,defense,kind,sign,share,expected] of rows){
  methods.setLegacyDamage104(legacy);methods.beginDamageRules104();
- let a={abyssConversion104:()=>0,ap,id:1,avatarData:{signType:1}},b={id:2,avatarData:{signType:sign},checkTalent:()=>0,getDePh:()=>defense,getDeMa:()=>defense,getDefenseAgainst:()=>defense};
+ let a={ftcAttack106:x=>x,voliAttackBonus:()=>0,abyssConversion104:()=>0,ap,id:1,avatarData:{signType:1}},b={id:2,avatarData:{signType:sign},checkTalent:()=>0,getDePh:()=>defense,getDeMa:()=>defense,getDefenseAgainst:()=>defense};
  assert.equal(methods.countDamage(a,b,raw,kind,share)[0],expected,JSON.stringify({legacy,raw,ap,defense,kind,sign,share}));
 }
 methods.setLegacyDamage104(false);methods.beginDamageRules104();assert.equal(methods.trueSkillCoefficient104(),1);
@@ -104,12 +104,16 @@ console.log(rows.length+' native damage cases match the Python ratio/legacy mode
 
     def test_diana_native_lunar_damage_ignores_derived_hits_and_uses_local_defense_base(self):
         damage = runtime() + '''
-const source={ap:5000,avatarData:{signType:1},abyssConversion104:()=>0};
+const source={ftcAttack106:x=>x,voliAttackBonus:()=>0,ap:5000,avatarData:{signType:1},abyssConversion104:()=>0};
 const target={avatarData:{signType:1},checkTalent:()=>0,getDePh:()=>0,getDeMa:()=>30000,getDefenseAgainst:()=>30000};
 methods.beginDamageRules104();
 const standard=methods.countDamage(source,target,100000,2)[0];
 assert(methods.countDamage(source,target,100000,2,1,80000)[0]>standard*2);
 assert.equal(methods.countDamage(source,target,100000,2)[0],standard);
+source.voliAttackBonus=()=>2500;
+source.ftcAttack106=x=>x+1500;
+assert.equal(methods.countDamage(source,target,100000,2)[0],methods.countDamage(source,target,100000,2,1,9000)[0]);
+assert.equal(methods.countDamage(source,target,100000,2,1,5000)[0],standard);
 '''
         reaction = method('client/src/stages/137_Avatar.as', 'sixNextAfterDamage105').replace(
             'for each(var dragon in GameMap.currentMap.getAliveList(otherTeam))',
@@ -120,7 +124,7 @@ assert.equal(methods.countDamage(source,target,100000,2)[0],standard);
 GameMap.currentMap={};
 const attacker={team:1,sixNextRage105(){},sixNextPassive105:key=>key==='diana'?[0,0,0,'lunar',1.75]:null,
  getDePh:()=>40000,getDeMa:()=>40000};
-const victim={team:2,hp:200000,sixNextRage105(){},demonHurtTaken105(){},sixNextPassive105(){return null}};
+const victim={camilleWild:false,team:2,hp:200000,sixNextRage105(){},demonHurtTaken105(){},sixNextPassive105(){return null}};
 const lunar=[];
 attacker.sixNextRaw105=(...args)=>{lunar.push(args);reaction.call(victim,attacker,2,500,0,'')};
 attackContext={owner:attacker,kind:'basic',sixDerived105:true};
@@ -133,13 +137,13 @@ assert.deepEqual(lunar,[[victim,140000,2,'lunar',80000]]);
 
     def test_native_probabilities_and_legacy_fallback(self):
         self.run_js(runtime()+'''
-let a={id:1,checkTalent:()=>0,getCrit:()=>6000,getHit:()=>3000,demonCritBonus105:()=>0,demonCritDamageRate105:()=>1,emitModEvent(){}},b={id:2,buffs:{},checkTalent:()=>0,getTough:()=>3000,getFlee:()=>6000,getEffectiveActionType:()=>1,emitModEvent(){}};
+let a={id:1,abilityState:{},rangedKind106:()=>"",checkTalent:()=>0,getCrit:()=>6000,getHit:()=>3000,rangedGrowth106:()=>0,skinReworkCritDamage:()=>1,demonCritBonus105:()=>0,demonCritDamageRate105:()=>1,emitModEvent(){}},b={id:2,buffs:{},abilityState:{},rakanDodgePoints:()=>0,skinReworkDodge:()=>0,skinReworkWanted:()=>false,checkTalent:()=>0,getTough:()=>3000,getFlee:()=>6000,getEffectiveActionType:()=>1,emitModEvent(){}};
 b.abyssOnDodge104=()=>{};
 methods.beginDamageRules104();
 roll=0;assert(Math.abs(methods.checkCrit(a,b)-2*methods.opposedPower105(3000))<1e-10);
 roll=99;assert.equal(methods.checkCrit(a,b),1);
 roll=24;assert(methods.checkMiss(a,b));roll=1624;assert(!methods.checkMiss(a,b));
-a.skillB={};a.sixFollowupPassive105=()=>[null,null,null,null,1.5];
+a.skillB={};a.passiveEffect106=()=>'';a.sixFollowupPassive105=()=>[null,null,null,null,1.5];
 const activeCutoff=Math.round(methods.opposedCritChance105(3000)*150);
 const nativeDraw=bucket=>bucket%100*100+Math.floor(bucket/100);
 attackContext={owner:a,kind:'active'};

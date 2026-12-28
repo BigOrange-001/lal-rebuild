@@ -197,7 +197,7 @@
       private function summitImage(lane:int, place:int, extra:int=0) : Object
       {
          var a:Array=summitAction(skillB,"mirrors");
-         if(!a || lane==line || hp<=0) return null;
+         if(!a || hp<=0) return null;
          if(!abilityState.summitImages) abilityState.summitImages={};
          var images:Object=abilityState.summitImages;
          var expires:int=rangedRound106()+int(a[4])+extra;
@@ -211,10 +211,11 @@
          var panel:Object=getSummonPanelSnapshot();
          panel.ap=getDamage();
          panel.base=ap;
-         copy={line:lane,pos:place,panel:panel,expires:expires,last:-1};
+         var side:Number=lane==line ? GameMapConfig.lineOffset*(offset>0 ? -.30 : .30) : 0;
+         copy={line:lane,pos:place,offset:side,panel:panel,expires:expires,last:-1};
          images[lane]=copy;
-         heroFx106("z:mirror",this,{lane:lane,pos:place});
-         heroFx106("z:shade"+lane,this,{lane:lane,pos:place,soundHandled:true});
+         heroFx106("z:mirror",this,{lane:lane,pos:place,groundOffset:side});
+         heroFx106("z:shade"+lane,this,{lane:lane,pos:place,groundOffset:side,soundHandled:true});
          return copy;
       }
 
@@ -239,7 +240,7 @@
             opt.fixedLaunch=true;
             opt.launchLane=copy.line;
             opt.launchPos=copy.pos;
-            opt.launchOffset=0;
+            opt.launchOffset=copy.offset;
          }
          heroFx106("z:"+fx,target,opt);
          if(!copy) return abilityHit(target,ratio,2,"FX_SUMMIT");
@@ -375,7 +376,7 @@
          if(abilityState.summitImages)
          {
             for(var lane:String in abilityState.summitImages)
-               if(int(lane)==line || abilityState.summitImages[lane].expires<=turn) summitDismiss(int(lane));
+               if(abilityState.summitImages[lane].expires<=turn) summitDismiss(int(lane));
             for each(var copy:Object in summitOrigins()) summitFinale(copy);
          }
       }
@@ -475,7 +476,11 @@
          {
             target=summitWeak(line,true);
             var proxy:Object=null;
-            if(!target) target=summitWeak(line);
+            if(!target)
+            {
+               target=summitWeak(line);
+               if(target) summitImage(line,pos);
+            }
             else if(summitSolo()) proxy=summitImage(target.line,pos);
             else
             {

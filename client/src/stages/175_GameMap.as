@@ -1287,7 +1287,7 @@ package com.meng52.game.module.map
          return _loc2_;
       }
 
-      public function getAliveList(param1:int) : Vector.<Avatar>
+      public function getAliveList(param1:int, targetsOnly:Boolean = false) : Vector.<Avatar>
       {
          var _loc2_:* = undefined;
          if(param1 == 1)
@@ -1297,6 +1297,19 @@ package com.meng52.game.module.map
          else
          {
             _loc2_ = alive2List;
+         }
+         // Passengers still act, contest lanes and receive allied skills. Only
+         // hide them when taking an enemy skill's target snapshot.
+         if(targetsOnly && _loc2_)
+         {
+            var filtered:Vector.<Avatar>;
+            for(var i:int = _loc2_.length - 1; i >= 0; --i)
+               if(_loc2_[i] && _loc2_[i].linkHidden107())
+               {
+                  if(!filtered) filtered = _loc2_.concat();
+                  filtered.splice(i,1);
+               }
+            if(filtered) return filtered;
          }
          return _loc2_;
       }
@@ -2293,6 +2306,7 @@ package com.meng52.game.module.map
             autoSort();
          }
          roundTeam = firstTeam;
+         settledFormRound107 = -1;
          abyssPassivesReady104 = false;
          roundNum = 0;
          team1Num = 0;
@@ -2321,6 +2335,7 @@ package com.meng52.game.module.map
             abyssPassivesReady104 = true;
             for each(var fighter:Avatar in team1List.concat(team2List)) fighter.ftOpening106();
             Avatar.abyssInitialize104(team1List,team2List);
+            for each(fighter in team1List.concat(team2List)) if(fighter && fighter.hp>0) fighter.learnStart107();
          }
          for each(var statisticsUnit104:Avatar in team1List.concat(team2List)) Avatar.statisticsRow104(statisticsUnit104);
          Avatar.statisticsRunning104 = true;
@@ -2784,6 +2799,8 @@ package com.meng52.game.module.map
          _loc1_.delayCall(nextAction,actionDelay);
       }
 
+      private var settledFormRound107:int = -1;
+
       public function nextAction() : void
       {
          var _loc3_:int = 0;
@@ -2793,13 +2810,32 @@ package com.meng52.game.module.map
          }
          var _loc1_:Boolean = false;
          var _loc2_:GameMapLayer = GameMapLayer.gl;
+         if(!GameMapLayer.isFastest)
+            for each(var badgeUnit:Avatar in team1List.concat(team2List))
+               if(badgeUnit && badgeUnit.hp>0) badgeUnit.refreshFormBadges107();
          if(team1Num >= team1List.length && team2Num >= team2List.length)
          {
+            if(settledFormRound107 != roundNum)
+            {
+               settledFormRound107 = roundNum;
+               actionDelay = 0;
+               for each(var endUnit:Avatar in team1List.concat(team2List))
+                  if(!winner && endUnit && endUnit.hp>0) endUnit.learnEndRound107();
+               for each(endUnit in team1List.concat(team2List))
+                  if(!winner && endUnit && endUnit.hp>0) endUnit.linkEndRound107();
+               if(actionDelay > 0 || winner)
+               {
+                  _loc2_.delayCall(endAction,actionDelay);
+                  return;
+               }
+            }
             roundNum = roundNum + 1;
             for each(var unit:Avatar in team1List.concat(team2List))
                if(unit) unit.sixBatchKayleRoundStart105();
             for each(unit in team1List.concat(team2List))
                if(unit) unit.summitRoundStart();
+            for each(unit in team1List.concat(team2List))
+               if(unit && unit.hp>0) unit.learnStart107();
             // A delayed hit can finish the battle without an action to call endAction().
             if(winner)
             {

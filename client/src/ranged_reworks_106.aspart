@@ -17,6 +17,23 @@
          return abilityCandidates(otherTeam,center.line,center.pos,radius,maximum,false,"nearest",null,forward);
       }
 
+      // Passive listeners still act from inside Tahm. They are not being targeted.
+      private function rangedObservers106(allLanes:Boolean = false) : Array
+      {
+         var result:Array = [];
+         if(!GameMap.currentMap || team < 1 || team > 2) return result;
+         for each(var observer:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+            if(observer && observer.hp > 0 && (allLanes || observer.line==line)) result.push(observer);
+         if(!allLanes)
+         {
+            var center:int = pos;
+            result.sort(function(a:Avatar,b:Avatar):Number {
+               return Math.abs(a.pos-center)-Math.abs(b.pos-center) || a.abilityIndex-b.abilityIndex;
+            });
+         }
+         return result;
+      }
+
       private function rangedFriends106(exclude:Boolean = false) : Array
       {
          if(!GameMap.currentMap || team < 1 || team > 2) return [];
@@ -42,6 +59,7 @@
 
       private function rangedLink106(kind:String, refresh:Boolean = false) : Avatar
       {
+         if(kind == "taric" && hasSpecialization(2)) return linkTwin107();
          var host:Avatar = abilityState.rangedLink as Avatar;
          if(refresh || !host || host.hp <= 0 || host.line != line)
          {
@@ -159,7 +177,7 @@
             kind == "six_ranged_nidalee_n" && abilityState.rangedCougar)
             return !abilityState.root && !buffs["root"] && rangedFoes106().length > 0;
          if(kind == "six_ranged_fiddlesticks_n") return rangedFoes106(this,550,1,true).length > 0;
-         if(kind == "six_ranged_vladimir_c") return rangedFoes106(this,450,1,true).length > 0;
+         if(kind == "six_ranged_vladimir_c" && !hasSpecialization(2)) return rangedFoes106(this,450,1,true).length > 0;
          if(kind == "six_ranged_cassiopeia_c") return rangedFoes106(this,650,1,true).length > 0;
          if(["six_ranged_orianna_n","six_ranged_orianna_c","six_ranged_nidalee_c","six_ranged_lulu_n",
              "six_ranged_lulu_c","six_ranged_taric_n","six_ranged_taric_c","six_ranged_zilean_c",
@@ -201,6 +219,15 @@
       {
          var action:Array = sourceSkill.getNativeAction();
          if(!action || !rangedCanCast106(kind)) return false;
+         if(kind=="six_ranged_carrier_n" || kind=="six_ranged_carrier_c")
+            return linkCarrier107(kind.substr(-2)=="_c",action,effect);
+         if(hasSpecialization(2))
+         {
+            if(kind=="six_ranged_taric_n" || kind=="six_ranged_taric_c")
+               return linkTwinCast107(kind.substr(-2)=="_c",action,effect);
+            if(kind=="six_ranged_vladimir_n" || kind=="six_ranged_vladimir_c")
+               return linkContract107(kind.substr(-2)=="_c",action,effect);
+         }
          var context:Object = currentAbilityAttack();
          var lane:Array = rangedFoes106();
          var front:Avatar = sixStarLane105(3000,true)[0] as Avatar;
@@ -301,7 +328,7 @@
                }
                return true;
             case "six_ranged_twistedfate_n":
-               i = int(abilityState.rangedCard);
+               i = specializationIndex()==1 && abilityState.rangedCard===undefined ? 1 : int(abilityState.rangedCard);
                abilityState.rangedCard = (i+1)%3;
                context.volleyCenter=target;
                context.volleyColor=i;
@@ -312,13 +339,18 @@
                   if(i == 0) rangedStatus106(unit,"stun",1);
                   if(i == 1) rangedStatus106(unit,"sunder",2,.30);
                }
-               if(i == 2) rangedReduce106(skill1,1);
+               if(i == 2 && hasSpecialization(2))
+               {
+                  for each(ally in rangedFriends106()) rangedReduce106(ally.skill0,1);
+               }
+               else if(i == 2) rangedReduce106(skill1,1);
                return true;
             case "six_ranged_twistedfate_c":
+               if(hasSpecialization(2)) return learnDraw107(action,effect);
                for each(ally in GameMap.currentMap.getAliveList(team)) ally.addBuff("hitup",2,4000);
                targets = [];
                if(rangedFriends106(true).length)
-                  for each(unit in GameMap.currentMap.getAliveList(otherTeam))
+                  for each(unit in GameMap.currentMap.getAliveList(otherTeam,true))
                      if(unit.line != line) targets.push(unit);
                unit = rangedPick106(targets,"ratio",true);
                if(unit)
@@ -516,6 +548,7 @@
                abilityState.rangedBravado = 2;
                return true;
             case "six_ranged_zilean_n":
+               if(hasSpecialization(2)) return learnClock107(false,action,effect);
                context.volleyCenter=target;
                for each(unit in rangedFoes106(target,300,3))
                {
@@ -537,6 +570,7 @@
                }
                return true;
             case "six_ranged_zilean_c":
+               if(hasSpecialization(2)) return learnClock107(true,action,effect);
                ally = rangedPick106(rangedFriends106(),"ratio");
                if(!ally) return false;
                ally.removeAllDebuff();
@@ -769,7 +803,7 @@
             abilityState.rangedTick = round;
             if(kind == "teemo")
                abilityState.rangedMushrooms[line] = Math.min(6,1+int(abilityState.rangedMushrooms[line]));
-            else if(kind == "zilean")
+            else if(kind == "zilean" && !hasSpecialization(2))
             {
                var target:Avatar = rangedPick106(rangedFriends106(true),"attack") || this;
                var slot:SkillSet = target.skill0;
@@ -826,7 +860,7 @@
             }
          }
          if(getType() != 1 || isManualSummonUnit) return;
-         for each(var owner:Avatar in rangedFoes106())
+         for each(var owner:Avatar in rangedObservers106())
          {
             if(owner.camilleWild) continue;
             var kind:String = owner.rangedKind106();
@@ -855,10 +889,16 @@
          var count:int = kill ? 6 : 3+int(Random.getRandom(4));
          addBuff("strong",2,.07*count);
          addBuff("critup",2,700*count);
+         if(count==6 && hasSpecialization(2))
+         {
+            var recipient:Avatar=rangedPick106(rangedFriends106(true),"attack") || this;
+            recipient.rangedRepeat106();
+         }
       }
 
       private function rangedEvent106(event:String, source:Avatar, target:Avatar, amount:Number, overheal:Number) : void
       {
+         if(event=="basic_attack") learnRecord107("basic");
          var kind:String = rangedKind106();
          masterEvent106(kind,event,source,target);
          if(!camilleWild) promotedEvent106(event,source,target,amount,overheal);
@@ -867,14 +907,14 @@
             if(getType() == 1 && !isManualSummonUnit)
                for each(var contributor:Avatar in abilityState.rangedContributors)
                   if(contributor !== source && contributor.hp > 0 && !contributor.camilleWild)
-                     contributor.rangedTakedown106();
+                     contributor.rangedTakedown106(this);
             delete abilityState.rangedContributors;
             return;
          }
          if(hp <= 0 || camilleWild) return;
          var context:Object = currentAbilityAttack();
-         if(event == "kill" && target && target.getType() == 1 && !target.isManualSummonUnit) rangedTakedown106();
-         else if(event == "damage_dealt" && target && target.team != team && target.getType() == 1 &&
+         if(event == "kill" && target && target.getType() == 1 && !target.isManualSummonUnit) rangedTakedown106(target);
+         else if(event == "damage_dealt" && skinReworkHero(this) && target && target.team != team && target.getType() == 1 &&
                  !target.isManualSummonUnit && ["fizz","twistedfate","khazix","tristana","veigar"].indexOf(kind) >= 0)
          {
             if(!target.abilityState.rangedContributors) target.abilityState.rangedContributors = {};
@@ -901,17 +941,25 @@
             }
             promotedBasic106(target,Boolean(abilityState.rangedBasicHit));
             masterBasic106(target,Boolean(abilityState.rangedBasicHit),kind);
+            linkTwinAttack107(target);
+            if(abilityState.rangedBasicHit && abilityState.siegeGrade) siegeTurretHit107(target);
             rangedCooperate106(abilityState.rangedBasicHit ? target : null);
          }
       }
 
-      private function rangedTakedown106() : void
+      private function rangedTakedown106(victim:Avatar) : void
       {
          var kind:String = rangedKind106();
          if(kind == "fizz") rangedFizzRecovery106();
          else if(kind == "twistedfate") rangedDice106(true);
          else if(kind == "khazix")
          {
+            if(learnDevourer107())
+            {
+               learnTake107(victim);
+               rangedHeal106(this,hpMax*.25);
+               return;
+            }
             if(int(abilityState.rangedEvolution) < 2) heroFx106("d:rawake",this);
             abilityState.rangedEvolution = Math.min(2,int(abilityState.rangedEvolution)+1);
             if(abilityState.rangedEvolution == 2)
@@ -980,6 +1028,7 @@
 
       private function rangedCooperate106(target:Avatar) : void
       {
+         siegeCooperate107();
          for each(var owner:Avatar in rangedFriends106())
          {
             var kind:String = owner.rangedKind106();
@@ -1064,7 +1113,7 @@
 
       private function rangedMushroom106() : void
       {
-         for each(var owner:Avatar in rangedFoes106())
+         for each(var owner:Avatar in rangedObservers106())
          {
             if(owner.camilleWild) continue;
             var pool:Object = owner.abilityState.rangedMushrooms;
@@ -1085,11 +1134,13 @@
       private function rangedMoved106(oldLine:int, oldPos:int, forced:Boolean, forward:Boolean) : void
       {
          if(oldLine == line && oldPos == pos) return;
+         if(oldLine != line) linkExit107();
+         else if(abilityState.passenger107) abilityState.passenger107.pos = pos;
          if(oldLine != line && rangedKind106() == "twistedfate") rangedDice106();
          abilityState.rangedAdvance = rangedRound106();
          if(!forced && forward && isResolvingSkill()) rangedMushroom106();
          if(getType() != 1 || isManualSummonUnit || hp <= 0) return;
-         for each(var owner:Avatar in rangedFoes106())
+         for each(var owner:Avatar in rangedObservers106())
          {
             if(owner.rangedKind106() != "janna" || owner.camilleWild) continue;
             for each(var ally:Avatar in owner.rangedFriends106())
@@ -1132,7 +1183,7 @@
             {
                var kind:String = owner.rangedKind106();
                if(kind == "orianna" && owner.abilityState.rangedLink === this) factor += .45;
-               else if(kind == "taric" && (owner === this || owner.abilityState.rangedLink === this))
+               else if(kind == "taric" && !owner.hasSpecialization(2) && (owner === this || owner.abilityState.rangedLink === this))
                   base += .45*owner.dePh;
             }
          if(physical && manualSkillDots)
@@ -1184,7 +1235,7 @@
          {
             for(key in abilityState)
                if(key.indexOf("rangedWound_") == 0) maximum = Math.max(maximum,abilityState[key].reduction);
-            if(rangedKind106() == "vladimir" && hp <= .60*hpMax) amount *= 1.35;
+            if(rangedKind106() == "vladimir" && !hasSpecialization(2) && hp <= .60*hpMax) amount *= 1.35;
             return amount*(1-maximum);
          }
          if(kind != 1 && kind != 2 && kind != 3 && kind != 6 && kind != 7 && kind != 8) return amount;
@@ -1193,7 +1244,7 @@
             var context:Object = currentAbilityAttack();
             var hero:String = source.rangedKind106();
             if(hero == "fiddlesticks" && (buffs["silence"] || buffs["stun"])) amount *= 1.30;
-            if(hero == "vladimir" && source.hp > .60*source.hpMax &&
+            if(hero == "vladimir" && !source.hasSpecialization(2) && source.hp > .60*source.hpMax &&
                (dotKind || context && context.owner === source && context.kind != "basic")) amount *= 1.20;
             var bound:Object = abilityState["rangedGround_"+source.abilityIndex];
             if(bound) amount *= 1+.10*int(Number(bound.removed)/1000);
@@ -1203,6 +1254,7 @@
          if(!dotKind && kind <= 3)
          {
             if(abilityState.rangedPool) maximum = abilityState.rangedPool.reduction;
+            if(abilityState.twinTurns107) maximum = Math.max(maximum,.40);
             for(key in abilityState)
                if(key.indexOf("rangedSanctuary_") == 0 || key.indexOf("rangedMonsoon_") == 0)
                   maximum = Math.max(maximum,abilityState[key].reduction);
@@ -1217,7 +1269,7 @@
          var source:Avatar = context ? context.owner as Avatar : null;
          if(source && source.passiveEffect106() == "leona_sunlight")
             rangedState106(this,"masterSunlight_"+source.abilityIndex,3,{owner:source});
-         for each(var owner:Avatar in rangedFoes106())
+         for each(var owner:Avatar in rangedObservers106())
             if(owner.rangedKind106() == "anivia" && !owner.camilleWild)
             {
                var state:Object = owner.abilityState.rangedFrost;

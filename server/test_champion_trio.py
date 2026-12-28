@@ -474,6 +474,66 @@ class SummitTests(unittest.TestCase):
         self.b._injured(self.us[3],9999999,3,source=self.foes[0])
         self.assertEqual(len(self.events('summit_relief')),2)
 
+    def test_single_lane_tour_summons_one_image_in_each_form(self):
+        for form, duration, tour, finale in (('balanced',2,4.4,1.8), ('spec1',1,7.2,1.8), ('spec2',3,3.,3.2)):
+            for bond in (False, True):
+                with self.subTest(form=form, bond=bond):
+                    h = self.setup_fight(LEBLANC, (0,0), allies=[(FOE,0)] if bond else [],
+                                         bond=bond, form=form)
+                    weak = self.foes[1]
+                    weak['hp'] //= 2
+                    with patch.object(self.b, 'hit', return_value=True) as hit:
+                        self.assertTrue(self.cast())
+                        clone = h['_summit_images'][0]
+                        self.assertEqual((h['line'], clone['expires'], clone['panel']['ap']),
+                                         (0, duration, h['ap']))
+                        self.assertEqual([u['aid'] for u in self.us], [LEBLANC, FOE] if bond else [LEBLANC])
+                        rates = [tour, tour*.3, finale*1.5] if bond else [tour, finale*1.5]
+                        self.assertEqual(hit.call_count, len(rates))
+                        for call, ratio in zip(hit.call_args_list, rates):
+                            self.assertIs(call.args[1], weak)
+                            self.assertAlmostEqual(call.args[2], ratio)
+                        self.assertTrue(self.cast(True))
+                        self.assertEqual(len({id(x['target']) for x in h['_summit_chains']}), 2)
+                        self.assertFalse(any(self.b._buff(u,'stun') for u in self.foes))
+                        self.tick()
+                        self.assertTrue(all(self.b._buff(u,'stun') for u in self.foes))
+                        self.assertFalse(h['_summit_chains'])
+                        for _ in range(duration - 1):
+                            self.tick()
+                        self.assertFalse(h['_summit_images'])
+                        self.assertEqual(len(self.events('summit_finale')), duration)
+
+    def test_single_lane_refresh_keeps_snapshot_then_arrival_dismisses_image(self):
+        h = self.setup_fight(LEBLANC, form='spec2')
+        with patch.object(self.b, 'hit', return_value=True):
+            self.assertTrue(self.cast())
+            clone = h['_summit_images'][0]
+            self.tick()
+            self.tick()
+            h['ap'] *= 2
+            self.assertTrue(self.cast())
+            self.assertIs(h['_summit_images'][0], clone)
+            self.assertEqual((clone['expires'], clone['panel']['ap']), (5, h['ap']//2))
+            self.assertEqual(len(self.events('summit_image')), 1)
+            self.assertEqual(len(self.events('summit_finale')), 3)
+            self.assertTrue(self.b._reline(h, 1, 1800, forced=True))
+            self.assertIn(0, h['_summit_images'])
+            self.assertTrue(self.b._reline(h, 0, 1800, forced=True))
+            self.assertFalse(h['_summit_images'])
+
+    def test_tour_falls_back_when_the_other_lane_is_eliminated(self):
+        h = self.setup_fight(LEBLANC, (0,1), side=2)
+        self.assertTrue(self.cast())
+        self.assertEqual(set(h['_summit_images']), {1})
+        self.foes[1]['hp'] = 0
+        self.assertTrue(self.cast())
+        self.assertEqual(set(h['_summit_images']), {0,1})
+        self.foes[0]['hp'] = 0
+        self.tick()
+        self.assertFalse(self.cast())
+        self.assertEqual(h['_summit_images'][0]['expires'], 2)
+
     def test_tour_solo_and_snapshot(self):
         h=self.setup_fight(LEBLANC,(0,1,2))
         h['new_4attrs'].update(hit=10000, crit=3200, flee=250, tough=500)

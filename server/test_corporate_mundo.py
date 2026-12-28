@@ -79,6 +79,54 @@ class CorporateMundoTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             builtin_asset(cfg, assets[0]['contentDigest'], 'missing.png')
 
+    def test_heartsteel_share_extends_to_other_lanes_on_listing(self):
+        from corporate_mundo_battle import try_heartsteel
+        owner = base_unit(self.cfg, AID, 60, 10, 0, .5, True, 1, overrides={'battle_form': 'spec2'})
+        owner.update(hp=100000, hp_max=100000)
+        allies = [base_unit(self.cfg, 'A_1001_5', 60, 1, lane, .5, False, 1) for lane in (0, 1)]
+        battle = self.battle(allies=[owner, *allies])
+        owner, local, remote = battle.a
+        target = battle.b[0]
+        target.update(hp=1000000, hp_max=1000000)
+        start = [(u['hp'], u['hp_max']) for u in (local, remote)]
+        for action in range(4):
+            battle.round_index = action * 2
+            self.assertTrue(try_heartsteel(battle, owner, target))
+            for i, ally in enumerate((local, remote)):
+                increase = 1000 * (action+1 if i == 0 else int(action == 3))
+                self.assertEqual((ally['hp'], ally['hp_max']), tuple(x+increase for x in start[i]))
+        self.assertEqual(owner['hp_max'], 120000)
+        self.assertEqual(owner['_mundo_panel'], int(120000 * .07))
+
+    def test_conversions_enter_defense_comparison_exactly_once(self):
+        from rune_wars_volibear import AID as bear
+        from combat_math import damage_before_final
+        for aid in (AID, bear, 'A_1090_6'):
+            for form in ('balanced', 'spec1', 'spec2'):
+                with self.subTest(hero=aid, form=form):
+                    unit = base_unit(self.cfg, aid, 60, 10, 0, .5, True, 1, overrides={'battle_form': form})
+                    unit.update(hp=100000, hp_max=100000, ap=5000, de_ph=6000, de_ma=6000)
+                    battle = self.battle(allies=[unit])
+                    source, target = battle.a[0], battle.b[0]
+                    target.update(hp=1000000, hp_max=1000000, de_ph=30000, de_ma=30000)
+                    power = battle._get_damage(source)
+                    self.assertGreater(power, 5000)
+                    self.assertEqual(power, battle._get_damage(source))
+                    if aid == AID:
+                        self.assertEqual(source['ap'], power)
+                    def strike(base):
+                        start = target['hp']
+                        with patch('manual_ability_sim.damage_before_final', wraps=damage_before_final) as formula:
+                            battle._native_damage(source, target, 1, 1, raw_override=20000,
+                                                  guaranteed=True, no_crit=True, defense_base=base)
+                            self.assertEqual(formula.call_args_list[0].kwargs['base_attack'],
+                                             power if base is None else base)
+                        return start-target['hp']
+                    # At extreme armor both hits may reach the mitigation cap.
+                    self.assertGreaterEqual(strike(None), strike(5000))
+                    target.update(de_ph=11000, de_ma=11000)
+                    self.assertGreater(strike(None), strike(5000))
+
     def test_hp_to_attack_and_heartsteel_growth_and_scale(self):
         mundo_tpl = base_unit(self.cfg, AID, 60, 1, 0, .5, True, 1)
         mundo_tpl.update(hp=100000, hp_max=100000, ap=5000, pos=1500)
@@ -92,6 +140,7 @@ class CorporateMundoTests(unittest.TestCase):
 
         self.assertEqual(mundo['_mundo_entry_hp'], 100000)
         self.assertEqual(attack_bonus(b, mundo), 7000)
+        self.assertEqual(mundo['ap'], 12000)
         self.assertEqual(b._get_damage(mundo), 12000)
         self.assertAlmostEqual(scale_factor(b, mundo), 1.12)
 
@@ -129,6 +178,7 @@ class CorporateMundoTests(unittest.TestCase):
             b._basic_attack(mundo, hero_foe)
             self.assertEqual(stacks(mundo), 4)
             self.assertEqual(attack_bonus(b, mundo), int(120000 * 0.098))
+            self.assertEqual(mundo['ap'], 5000 + int(120000 * .098))
             self.assertAlmostEqual(scale_factor(b, mundo), 1.28)
 
             # Verify scale caps at 1.55 while HP grows.
@@ -344,6 +394,7 @@ class CorporateMundoTests(unittest.TestCase):
         # 2 enemies in lane -> mult = 1.5 -> instant heal = (60000*0.16 + 130000*0.10)*1.5 = 33900 -> hp=103900.
         self.assertTrue(b._apply_native_skill(mundo, b.b, 'leader_skill'))
         self.assertEqual(mundo['hp_max'], 130000)
+        self.assertEqual(mundo['ap'], mundo_tpl['ap'] + attack_bonus(b, mundo))
         self.assertEqual(mundo['hp'], 103900)
         # Ally receives zero buffs or heals.
         self.assertEqual(ally['hp'], 10000)
@@ -373,6 +424,7 @@ class CorporateMundoTests(unittest.TestCase):
         # 4th turn start expires ult: removes temp_hp (30000) and clamps hp <= 105000.
         b.turn_start(mundo)
         self.assertNotIn('_mundo_ult', mundo)
+        self.assertEqual(mundo['ap'], mundo_tpl['ap'] + attack_bonus(b, mundo))
         self.assertEqual(mundo['hp_max'], 105000)
         self.assertEqual(mundo['hp'], 105000)
         self.assertAlmostEqual(scale_factor(b, mundo), 1.16)

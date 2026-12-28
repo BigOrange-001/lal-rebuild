@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 100 100" stroke-linejoin="round" stroke-linecap="round">
-<title>基兰 · 炸弹专家</title>
+<title>基兰 · 时间悖论</title>
 <defs>
 <radialGradient id="bg" cx=".45" cy=".45" r=".62"><stop offset="0" stop-color="#ff5751"/><stop offset="0.33" stop-color="#b71c35"/><stop offset="0.67" stop-color="#270b19"/><stop offset="1" stop-color="#04051c"/></radialGradient>
 <linearGradient id="g" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#301222"/><stop offset="0.33" stop-color="#b45913"/><stop offset="0.67" stop-color="#ffc332"/><stop offset="1" stop-color="#ffffd7"/></linearGradient><linearGradient id="r" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#270b19"/><stop offset="0.33" stop-color="#b71c35"/><stop offset="0.67" stop-color="#ff5751"/><stop offset="1" stop-color="#fff193"/></linearGradient><linearGradient id="s" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="#121835"/><stop offset="0.33" stop-color="#637699"/><stop offset="0.67" stop-color="#d4f0ff"/><stop offset="1" stop-color="#fffeff"/></linearGradient>
@@ -21,13 +21,13 @@
 <path transform="rotate(309 50 50)" d="M47 30L39 -9L51 -5Z" fill="#ff5751" opacity=".2"/>
 <path transform="rotate(336 50 50)" d="M47 34L35 -9L51 -5Z" fill="#ff5751" opacity=".1"/>
 <ellipse cx="50" cy="50" rx="52" ry="29" transform="rotate(-49 50 50)" stroke="#ff5751" stroke-width="1.4" fill="none" opacity=".65"/>
-<g transform="translate(5 5) scale(.9)">
-<g transform="translate(47 50) rotate(0) scale(0.96 0.96) translate(-50 -50)">
-<path d="M26 37A32 32 0 1 0 68 36L64 24H30Z" fill-rule="evenodd" fill="url(#r)" stroke="#090520" stroke-width="7"/>
-<path d="M26 37A32 32 0 1 0 68 36L64 24H30Z" fill="none" stroke="#fff193" stroke-width="2.1"/>
-<path d="M27 56Q29 41 48 40L41 49Z M49 23Q53 5 69 16L78 4L82 17L94 22L82 25L73 33L72 23Z" fill="#fff193" stroke="#fff193" stroke-width=".7"/>
-<path d="M33 32H61M63 74L70 63" fill="none" stroke="#160f32" stroke-width="3" opacity=".79"/>
-</g>
+<g stroke="#120f22" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.4" fill="url(#g)">
+<circle cx="50" cy="51" r="33" fill="url(#g)"/>
+    <circle cx="50" cy="51" r="26" fill="url(#r)"/>
+    <path d="M49 28V34M49 68V74M26 51H32M66 51H72" stroke="#fff6be" stroke-width="4"/>
+    <path d="M36 41L48 55 66 35 48 46Z" fill="white" stroke-width="1.6"/>
+    <path d="M22 35Q44 4 77 33L74 40 93 37 84 17 81 24Q48 -5 22 35ZM77 65Q56 97 23 67L26 60 7 63 16 83 19 76Q54 105 77 65Z" fill="url(#g)" stroke-width="2"/>
+    <circle cx="49" cy="51" r="4" fill="white" stroke-width="1"/>
 </g>
 <path fill="#fff193" transform="translate(82 34)" d="M0 -4L1 -1L4 0L1 1L0 4L-1 1L-4 0L-1 -1Z"/>
 <path fill="#fff193" transform="translate(18 28)" d="M0 -4L1 -1L4 0L1 1L0 4L-1 1L-4 0L-1 -1Z"/>

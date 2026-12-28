@@ -1,0 +1,270 @@
+      // Mirrored by server/link_forms.py. These effects never create combat units.
+      private function linkBadges107(list:Array) : void
+      {
+         if(!abilityState || hp <= 0) return;
+         if(abilityState.passenger107) list.push("tahmHost");
+         if(abilityState.carrier107) list.push("tahmGuest");
+         if(abilityState.twin107) list.push("twinStars");
+         if(hasSpecialization(2) && rangedKind106()=="vladimir") list.push("bloodPact");
+      }
+
+      public function linkHidden107() : Boolean
+      {
+         return abilityState && abilityState.carrier107 && abilityState.carrier107.hp > 0;
+      }
+
+      public function linkEndRound107() : void
+      {
+         if(!abilityState || hp <= 0) return;
+         if(abilityState.carryTurns107 && --abilityState.carryTurns107 == 0) linkRelease107();
+         if(abilityState.twinTurns107) --abilityState.twinTurns107;
+         if(hasSpecialization(2) && rangedKind106()=="vladimir") linkBlood107(false);
+      }
+
+      private function linkBlood107(allLanes:Boolean) : void
+      {
+         var units:Array = [];
+         var total:Number = 0;
+         var capacity:Number = 0;
+         var unit:Avatar;
+         for each(unit in GameMap.currentMap.getAliveList(team))
+         {
+            if(!unit || unit.hp<=0 || unit.getType()!=1 || unit.isManualSummonUnit || (!allLanes && unit.line!=line)) continue;
+            units.push(unit);
+            total += unit.hp;
+            capacity += unit.hpMax;
+         }
+         if(units.length < 2) return;
+         units.sort(function(a:Avatar,b:Avatar):Number { return a.abilityIndex-b.abilityIndex; });
+         var remaining:int = units.length;
+         for each(unit in units)
+         {
+            --remaining;
+            // Redistribute directly; no heal, damage, death or life-steal events.
+            unit.hp = Math.max(1,Math.min(unit.hpMax,total-remaining,Math.floor(total*unit.hpMax/capacity)));
+            total -= unit.hp;
+            capacity -= unit.hpMax;
+            unit.rangedHealthDisplay106();
+         }
+      }
+
+      private function linkContract107(captain:Boolean, action:Array, effect:String) : Boolean
+      {
+         var foes:Array = rangedFoes106();
+         if(!foes.length) return false;
+         var unit:Avatar;
+         if(captain)
+         {
+            var lost:Number = 0;
+            for each(unit in foes)
+            {
+               if(hp <= 0) break;
+               var before:int = unit.hp;
+               rangedHit106(unit,action[4],2,effect,Math.min(action[5]*before,5*getDamage()));
+               lost += Math.max(0,before-Math.max(0,unit.hp));
+            }
+            if(hp > 0)
+            {
+               rangedHeal106(this,lost*.5);
+               linkBlood107(true);
+            }
+         }
+         else
+         {
+            var target:Avatar;
+            for each(unit in foes)
+               if(unit.getType()==1 && !unit.isManualSummonUnit && (!target || unit.hp/unit.hpMax>target.hp/target.hpMax))
+                  target = unit;
+            if(rangedHit106(target || foes[0],action[4],2,effect))
+            {
+               var recipient:Avatar = hp < hpMax ? this : rangedPick106(rangedFriends106(),"ratio");
+               if(recipient) rangedHeal106(recipient,getDamage()*action[5]+(recipient.hpMax-recipient.hp)*action[6]);
+            }
+         }
+         return true;
+      }
+
+      private function linkClearTwin107() : void
+      {
+         var mate:Avatar = abilityState.twin107 as Avatar;
+         if(!mate) return;
+         for each(var member:Avatar in [this,mate])
+         {
+            var state:Object = member.abilityState;
+            for(var stat:String in state.twinGain107)
+               member[stat] = Math.max(0,member[stat]-state.twinGain107[stat]);
+            delete state.twin107;
+            delete state.twinGain107;
+            delete state.twinTurns107;
+            if(member.rangedKind106()=="taric") delete state.rangedLink;
+         }
+      }
+
+      private function linkTwin107() : Avatar
+      {
+         var mate:Avatar = abilityState.twin107 as Avatar;
+         if(mate && mate.hp>0 && mate.line==line) return mate;
+         if(mate) linkClearTwin107();
+         var options:Array = [];
+         for each(var ally:Avatar in rangedFriends106(true))
+         {
+            // Finish Vladimir's one-time panel conversion before comparing
+            // attacks. The result must not depend on the formation order.
+            if(ally.rangedKind106()=="vladimir") ally.rangedOpening106();
+            if(!ally.abilityState.twin107) options.push(ally);
+         }
+         mate = rangedPick106(options,"attack");
+         if(!mate || hp<=0) return this;
+         abilityState.rangedLink = mate;
+         abilityState.twin107 = mate;
+         mate.abilityState.twin107 = this;
+         abilityState.twinGain107 = {};
+         mate.abilityState.twinGain107 = {};
+         for each(var stat:String in ["ap","dePh","deMa","hit","flee","crit","tough"])
+         {
+            var difference:int = this[stat]-mate[stat];
+            if(!difference) continue;
+            var low:Avatar = difference>0 ? mate : this;
+            low.abilityState.twinGain107[stat] = Math.abs(difference);
+            low[stat] += Math.abs(difference);
+         }
+         return mate;
+      }
+
+      private function linkTwinCast107(captain:Boolean, action:Array, effect:String) : Boolean
+      {
+         var mate:Avatar = rangedKind106()=="taric" ? linkTwin107() : this;
+         var pair:Array = mate === this ? [this] : [this,mate];
+         var member:Avatar;
+         if(captain)
+         {
+            for each(member in pair)
+            {
+               member.removeAllDebuff();
+               rangedShield106(member,hpMax*action[4]);
+               member.abilityState.twinTurns107 = 2;
+            }
+         }
+         else
+         {
+            var defense:Number = getDePh()+getDeMa();
+            var previous:Avatar;
+            for each(member in pair)
+            {
+               if(hp <= 0 || member.hp <= 0) continue;
+               var enemy:Avatar = member.rangedFoes106()[0] as Avatar;
+               if(!enemy) continue;
+               volleyField106(currentAbilityAttack(),"gem",enemy);
+               if(rangedHit106(enemy,0,2,effect,0,defense*action[4],defense))
+               {
+                  rangedStatus106(enemy,"stun",1);
+                  if(previous === enemy) rangedStatus106(enemy,"sunder",2,.35);
+                  previous = enemy;
+               }
+            }
+            if(hp > 0)
+               for each(member in pair) rangedHeal106(member,hpMax*action[5]);
+         }
+         return true;
+      }
+
+      private function linkTwinAttack107(target:Avatar) : void
+      {
+         if(!abilityState.twinTurns107 || !target || target.hp <= 0) return;
+         var mate:Avatar = abilityState.twin107 as Avatar;
+         if(!mate || mate.hp<=0 || mate.line!=target.line || mate.buffs["stun"] || mate.camilleWild ||
+            abilityState.twinBusy107 || mate.abilityState.twinBusy107) return;
+         var one:Vector.<Avatar> = new Vector.<Avatar>();
+         one.push(target);
+         abilityState.twinBusy107 = mate.abilityState.twinBusy107 = true;
+         try { mate.attackAimList(one,-1,1,0,null,false,null,GameMapConfig.LINE_POS+1,1,null,-1,-1,true); }
+         finally
+         {
+            delete abilityState.twinBusy107;
+            delete mate.abilityState.twinBusy107;
+         }
+      }
+
+      private function linkRelease107() : void
+      {
+         var guest:Avatar = abilityState.passenger107 as Avatar;
+         if(!guest) return;
+         delete abilityState.passenger107;
+         delete abilityState.carryTurns107;
+         delete guest.abilityState.carrier107;
+         dePh = Math.max(0,dePh-int(abilityState.carryPh107));
+         deMa = Math.max(0,deMa-int(abilityState.carryMa107));
+         delete abilityState.carryPh107;
+         delete abilityState.carryMa107;
+         if(abilityState.carryBuffs107) for(var key:String in abilityState.carryBuffs107)
+            if(guest.buffs[key] && guest.buffs[key] === abilityState.carryBuffs107[key]) guest.removeBuff(key);
+         delete abilityState.carryBuffs107;
+         if(fightRes) fightRes.scaleX = fightRes.scaleY = getScale();
+         if(guest.fightRes && guest.hp > 0)
+         {
+            guest.fightRes.visible = true;
+            // Return at the host's last position, including when the host transferred away.
+            guest.fightRes.x = GameMapConfig.offsetToPixel(guest.offset);
+            guest.fightRes.y = GameMapConfig.posToPixel(guest.pos);
+         }
+      }
+
+      private function linkExit107() : void
+      {
+         if(!abilityState) return;
+         if(abilityState.carrier107) Avatar(abilityState.carrier107).linkRelease107();
+         if(abilityState.passenger107) linkRelease107();
+         if(abilityState.twin107) linkClearTwin107();
+      }
+
+      private function linkCarrier107(captain:Boolean, action:Array, effect:String) : Boolean
+      {
+         var guest:Avatar = abilityState.passenger107 as Avatar;
+         if(captain)
+         {
+            removeAllDebuff();
+            rangedShield106(this,hpMax*.40);
+            addBuff("armor",2,action[4],0,-1,this);
+            addBuff("taunt",2,0,0,-1,this);
+            heroFxB106("tahm_gold",this);
+            if(guest && guest.hp>0)
+            {
+               abilityState.carryBuffs107 = {};
+               for each(var key:String in ["strong","critup"])
+               {
+                  var previous:Buff = guest.buffs[key];
+                  guest.addBuff(key,2,key=="strong" ? .40 : 5000,0,-1,this);
+                  if(guest.buffs[key]!==previous) abilityState.carryBuffs107[key] = guest.buffs[key];
+               }
+               guest.rangedRepeat106();
+            }
+            return true;
+         }
+         if(!guest && !abilityState.carrier107)
+         {
+            var options:Array = [];
+            for each(var ally:Avatar in rangedFriends106(true))
+               if(!ally.abilityState.carrier107 && !ally.abilityState.passenger107) options.push(ally);
+            guest = rangedPick106(options,"attack");
+            if(guest)
+            {
+               abilityState.passenger107 = guest;
+               guest.abilityState.carrier107 = this;
+               abilityState.carryTurns107 = 2;
+               abilityState.carryPh107 = int(.30*guest.dePh);
+               abilityState.carryMa107 = int(.30*guest.deMa);
+               dePh += int(abilityState.carryPh107);
+               deMa += int(abilityState.carryMa107);
+               heroFxB106("tahm_tongue",guest);
+               guest.pos = pos;
+               if(guest.fightRes) guest.fightRes.visible = false;
+               if(fightRes) fightRes.scaleX = fightRes.scaleY = 1.2*getScale();
+               return true;
+            }
+         }
+         var target:Avatar = rangedFoes106()[0] as Avatar;
+         if(!target) return false;
+         if(rangedHit106(target,action[4],2,effect)) rangedStatus106(target,"silence",2);
+         rangedHeal106(this,.10*hpMax);
+         return true;
+      }

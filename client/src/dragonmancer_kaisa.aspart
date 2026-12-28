@@ -14,7 +14,7 @@
       {
          if(skillEffect106(skill1)!="dragon_kaisa_c" || kaisaRoot104 || !isLeader || hp<=0 || !GameMap.currentMap) return null;
          var single:Boolean=kaisaSingleLane104();
-         for each(var unit:Avatar in GameMap.currentMap.getAliveList(otherTeam))
+         for each(var unit:Avatar in GameMap.currentMap.getAliveList(otherTeam,true))
             if(unit.hp>0 && !GameMap.currentMap.isEnd(unit.line) && (unit.line!=line || single) && unit.getType()==1 && !unit.isManualSummonUnit && unit.buffs.stun) return unit;
          return null;
       }

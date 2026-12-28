@@ -26,11 +26,8 @@ class SixStarExtendedBattle:
 
     def six_batch_kayle_stage(self, owner):
         if self.six_batch_passive(owner, 'kayle'):
-            if owner.get('battle_form') == 'spec1':
-                return 0
-            if owner.get('battle_form') == 'spec2':
-                return 2
-            return min(4, self.round_index // (4 if owner.get('leader') else 5))
+            stage = min(4, self.round_index // (4 if owner.get('leader') else 5))
+            return max(2, stage) if owner.get('battle_form') == 'spec2' else stage
         return 0
 
     def six_batch_kayle_immune(self, owner, kind):

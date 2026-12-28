@@ -224,7 +224,7 @@
       "index": 37,
       "class": "com.meng52.game.ui.panel.PanelBetterStart",
       "source": "client/src/stages/035_PanelBetterStart.as",
-      "source_sha256": "582aedf7ae4d69918089426cdb2d8f48a9c2658805c50b7debc0a7db7bf00633"
+      "source_sha256": "07ebe71895255b33ed48b2887df61f42d14d5d2a79e4497eaa7e04ec6660a5c5"
     },
     {
       "index": 38,
@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "d476c0ce16a666891e3875d667d30ed3446f7d7ae9288bbf3878ef24e4095eaf"
+      "source_sha256": "35f3ad5e15cea60709503e9530cb911b807f8862af8ea233da278f75f54504e0"
     },
     {
       "index": 141,
@@ -855,7 +855,7 @@
       "index": 142,
       "class": "com.meng52.game.module.skill.SkillSet",
       "source": "client/src/stages/139_SkillSet.as",
-      "source_sha256": "e58ecd7b8425b88e68c68de3383e33789691719c80b4f6d3d70fb0e062ce55b8"
+      "source_sha256": "15d895f135da3cdea0719fee5e15ea1c4a69f97689f403be849c3f49ffbc1626"
     },
     {
       "index": 143,
@@ -867,7 +867,7 @@
       "index": 144,
       "class": "com.meng52.game.ui.panel.PanelDetailAll",
       "source": "client/src/stages/141_PanelDetailAll.as",
-      "source_sha256": "08cec0d591f468a5f1d3a6e7c09ecfef06c44189cbee7eaf844420af2d38d1c7"
+      "source_sha256": "dd6795fccf05ed43cfa5d0c22c49073f842cd18ea985702cf492107fb2b08b2e"
     },
     {
       "index": 145,
@@ -879,7 +879,7 @@
       "index": 146,
       "class": "com.meng52.game.ui.element.LOL_DetailAvatar",
       "source": "client/src/stages/143_LOL_DetailAvatar.as",
-      "source_sha256": "42ea3b85492342696fbb2b4b502d877c23dcbf0d71a31f9fe09952172563b8aa"
+      "source_sha256": "b539db8bf1f2d63ca730635e3f43d2d97d9de751a3e6b3fe017d585212a5fe87"
     },
     {
       "index": 147,
@@ -1058,7 +1058,7 @@
       "index": 175,
       "source": "client/src/stages/174_LOL_DetailEquip.as",
       "class": "com.meng52.game.ui.element.LOL_DetailEquip",
-      "source_sha256": "1636c144e67994e553ad43f7fa444c8da3cdaf8d6c385eaa5337f7015902f9d9"
+      "source_sha256": "8a4f660e00ef1d93a60cd0a521419f334b30ceb990907225b5da59a7f461eac4"
     },
     {
       "index": 176,

@@ -194,11 +194,9 @@ package com.meng52.game.module.skill
       {
          if(!value) return "";
          var rules:Array = [
-            [/[^。；\n]*一次释放内完成[^。；\n]*[。；]?/g, ""],
-            [/已?经?阵亡的?目标跳过[，,]?(?:不补选)?[。；，]?/g, ""],
-            [/没有合法(?:敌人|目标)时结束[。；]?/g, ""],
-            [/[^。；\n]*不触发[^。；\n]*击杀追加[。；]?/g, ""],
-            [/释放距离[：:]\s*\d+[。；]?/g, ""],
+            [/全部射击在一次释放内完成。/g, ""],
+            [/已经阵亡的目标跳过/g, "跳过阵亡目标"],
+            [/没有合法(?:敌人|目标)时结束/g, "没有目标时结束"],
             [/(^|\n)(?:普通技能|队长技能|队长技)[：:]/g, "$1"],
             [/随后以自身攻击加10(?:\.0)?%最大生命为基础，/g, "随后"],
             [/按(\d+(?:\.\d+)?)%原生治疗倍率自疗[^。；\n]*/g, polishHeal104],
@@ -239,14 +237,12 @@ package com.meng52.game.module.skill
             var line:String = String(lines[l]).replace(/^\s+|\s+$/g, "");
             if(line.length > 0 && out.indexOf(line) < 0) out.push(line);
          }
-         return out.join("\n");
+         return out.join("");
       }
 
       public static function conciseInfo104(value:String) : String
       {
          if(!value) return "";
-         value = value.replace(/穿透上限\d+(?:\.\d+)?%[；;。]?/g, "");
-         value = value.replace(/与其他破甲、穿透效果只取最高值，不叠加[。；]?/g, "");
          value = value.replace(/[，,；;]?(?:中毒|灼烧)?(?:并)?沿用原版(?:附加|结算|触发)?规则/g, "");
          value = value.replace(/(?:强化每级|两项倍率每级)[^。；\n]*[。；]?/g, "");
          value = value.replace(/(^|[。；\n])[^。；\n]*线性成长[^。；\n]*[。；]?/g, "$1");
@@ -270,10 +266,7 @@ package com.meng52.game.module.skill
          value = value.replace(/作为独立乘区结算/g, "");
          value = value.replace(/层内加算，与其他攻击增益独立乘算[。；]?/g, "");
          value = value.replace(/该部分按技能等效收益的[^。]*。/g, "");
-         value = value.replace(/每回合最多触发(?:一|1)次[，；、。]?\s*/g, "");
-         value = value.replace(/被动不连锁触发[，；、。]?\s*/g, "");
          value = value.replace(/准备(?:时间)?[：:]?\s*\d+\s*(?:回合)?[，,；;]\s*冷却(?:时间)?[：:]?\s*\d+\s*(?:回合)?[。；;]?/g, "");
-         value = value.replace(/(?:本分路内不受施法距离限制|可以攻击处于坚守状态的单位|可攻击全场范围内的目标)[。；]?/g, "");
          value = value.replace(/[，；]?(?:专克多核心后排|适合多路承压后的反攻|压制密集阵容|以持续伤害压制厚血阵容|形成反突进屏障|延缓前排推进|压制多核心爆发|保护分路残血核心|用于多路消耗战后的恢复|专克同路密集增益阵容|为猎团打开火力窗口|收割分散的残血目标|配合夜巡队压制后排|为法师队打开厚甲阵线|支援后续集火|适合对抗单路强敌|集中压制敌方主核)[。；]?/g, "。");
          value = value.replace(/伤害、护盾、治疗按下述技能基准的80%结算；属性增减益及控制不变。/g, "");
          value = value.replace(/(\d+(?:\.\d+)?)%/g,function(...parts):String { return Number(parts[1]).toFixed(1)+"%"; });
@@ -380,10 +373,12 @@ package com.meng52.game.module.skill
          var manualRankDisplay:Number = row.rankManualDisplay104 ? (1+(Math.max(1,Math.min(10,lv))-1)/9)/(row.rankGrowth104.slot==10 ? 2 : 1) : 1;
          var textRank:Number = 1+(Math.max(1,Math.min(10,lv))-1)/9;
          var rankText:String = String(row.formInfo || row.rankInfoTemplate).replace(/\{linear:([0-9.]+)\}/g,function(...matches):String {return (Math.round(Number(matches[1])*textRank*100)/100).toString()+"%";});
-         rankText = rankText.replace(/\{rankSum:(\d+):(\d+):(\d+)\}/g,function(...matches):String
+         rankText = rankText.replace(/\{(?:rankSum|half):(\d+):([\d.]+)(?::(\d+))?\}/g,function(...matches):String
          {
             var action:Array=actions[int(matches[1])];
-            var total:Number=Number(action[int(matches[2])])+Number(action[int(matches[3])]);
+            var component:* = action;
+            for each(var field:String in String(matches[2]).split(".")) component = component[int(field)];
+            var total:Number = matches[3] ? Number(component) + Number(action[int(matches[3])]) : Number(component) / 2;
             return (Math.round(total*10000)/100).toString()+"%";
          });
          return rankText.replace(/\{rank:(\d+):([0-9.]+)\}|\{scale:([0-9.]+):([0-9.]+)\}|\{flat:(\d+):([0-9.]+)\}/g,function(...parts):String
@@ -409,9 +404,7 @@ package com.meng52.game.module.skill
       }
 
       // BEGIN SKILL TIPS 105
-      // Skill detail popup in the original layout: green preparation and
-      // cooldown, white effect text with the coefficients, gray range notes,
-      // then yellow notes. Hero mechanic names keep their own color.
+      // One timing line, one paragraph, then one blank line before the glossary.
       // Markup is the native COLOR_W_W_Y_G scheme: () gray, [] yellow, {} green.
       private static const TIP_LINE_UNITS105:int = 21;
       private static const TIP_LINE_BUDGET105:int = 18;
@@ -440,16 +433,26 @@ package com.meng52.game.module.skill
          var terms:Array = tipHeroTerms105();
          tipTerms105 = terms;
          var lines:Array = ["{准备:" + data.warmup + "  冷却:" + data.cooldown + "}"];
-         if(data.hpType > 0) lines.push(GlobalLanguageStr.getLanguageStr(24030,GameMapTools.toPercentage(data.hpType)));
-         else if(data.hpType < 0) lines.push(GlobalLanguageStr.getLanguageStr(24031,GameMapTools.toPercentage(-data.hpType)));
-         var range:Array = [];
-         var body:String = tipSplitRange105(tipPlain105(getInfo()),range);
-         if(body) lines.push(body);
-         if(range.length) lines.push("(" + range.join("，") + ")");
-         var used:int = 0;
-         for each(var line:String in lines) used += tipLineCount105(line);
+         var body:String = tipParagraph105(getInfo());
+         // A few older kits store named effects inline. Separate them only
+         // after rank substitution so their coefficients stay current.
          var notes:Array = [];
          var scanned:String = body;
+         body = body.replace(/(?:命中旋律|暴击旋律|韧性旋律|闪避旋律|决斗突破|利刃续战|沙兵整备|护援先锋|暗影收割|怒吼)：[^。]+。|提伯斯伙伴：[^。]+。[^。]+。/g,function(... parts):String
+         {
+            // A heading must start a sentence (e.g. 怒吼 vs 凯旋怒吼).
+            if(int(parts[1]) > 0 && scanned.charAt(int(parts[1])-1) != "。") return parts[0];
+            notes.push("[" + parts[0] + "]");
+            return "";
+         });
+         if(data.hpType != 0)
+         {
+            var condition:String = GlobalLanguageStr.getLanguageStr(data.hpType > 0 ? 24030 : 24031,GameMapTools.toPercentage(Math.abs(data.hpType)));
+            body = tipParagraph105(condition + "\n" + body);
+         }
+         if(body) lines.push(body);
+         var used:int = 0;
+         for each(var line:String in lines) used += tipLineCount105(line);
          var row:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          if(row && row.tipNotes105 is Array)
             for each(var own:Array in row.tipNotes105)
@@ -457,7 +460,8 @@ package com.meng52.game.module.skill
                var revised:Object = avatar && avatar.battleForm ? avatar.battleForm.termNotes : null;
                var detail:String = revised && revised.hasOwnProperty(own[0]) ? String(revised[own[0]]) : String(own[1]);
                if(!detail) continue;
-               var note:String = tipPlain105(String(own[0]) + "：" + detail);
+               var note:String = tipParagraph105(String(own[0]) + "：" + detail);
+               if(notes.indexOf("[" + note + "]") >= 0) continue;
                notes.push("[" + note + "]");
                scanned += note;
             }
@@ -480,12 +484,12 @@ package com.meng52.game.module.skill
 
       public static function formatTip105(text:String) : String
       {
-         var html:String = Tools.formatLineX(text,GlobalTextStyle.COLOR_W_W_Y_G);
+         var html:String = Tools.formatLineX(tipWrap105(text),GlobalTextStyle.COLOR_W_W_Y_G,10000);
          for each(var term:Array in tipTerms105)
          {
             var color:String = uint(term[1]).toString(16);
             while(color.length < 6) color = "0" + color;
-            // formatLineX may wrap a name across lines; match through the break.
+            // The popup may wrap a name across lines; match through the break.
             var source:String = String(term[0]).replace(/[.*+?^${}()|[\]\\]/g,"\\$&").split("").join("\n?");
             html = html.replace(new RegExp(source,"g"),function(... parts):String
             {
@@ -536,22 +540,54 @@ package com.meng52.game.module.skill
             .replace(/\]/g,"】").replace(/\{/g,"｛").replace(/\}/g,"｝").replace(/^\s+|\s+$/g,"");
       }
 
-      private static function tipSplitRange105(body:String, range:Array) : String
+      private static function tipParagraph105(value:String) : String
       {
-         var sentences:Array = [];
-         for each(var sentence:String in body.split("。"))
+         return tipPlain105(value).replace(/([^。！？；，：、\s])[\t ]*[\r\n]+/g,"$1。").replace(/\s*[\r\n]+\s*/g,"");
+      }
+
+      // Use the native 21-unit width, but wrap whole percentages and keep
+      // trailing punctuation with the preceding word. No hard breaks in copy.
+      private static function tipWrap105(text:String) : String
+      {
+         var output:Array = [];
+         for each(var paragraph:String in text.split("\n"))
          {
-            var keep:Array = [];
-            for each(var clause:String in sentence.split("；"))
+            var tokens:Array = paragraph.match(/[{\[]?[（《【“]?(?:\d+(?:\.\d+)?%?(?:回合|次|层|名|点)?|物理伤害|魔法伤害|真实伤害|攻击力|最大生命|敌方英雄|友方英雄|英雄|敌人|目标|造成|提高|回复|施加|获得|冷却|持续|最多|每次|每层|自身|本路|提供|生命|额外|护盾|眩晕|沉默|净化|驱散|暴击|闪避|命中|伤害|回合|友军|.)[，。；、：！？）》】”]*[\]}]?/g);
+            var line:String = "";
+            var width:Number = 0;
+            var lastToken:String = "";
+            for(var tokenIndex:int = 0; tokens && tokenIndex < tokens.length; ++tokenIndex)
             {
-               var trimmed:String = clause.replace(/^\s+|\s+$/g,"");
-               // Only short clauses that are purely about reach move to the gray line.
-               if(trimmed.length && trimmed.length <= 16 && /施法距离|可跨路|全屏生效/.test(trimmed)) range.push(trimmed);
-               else keep.push(clause);
+               var token:String = tokens[tokenIndex];
+               var units:Number = 0;
+               for(var i:int = 0; i < token.length; ++i)
+               {
+                  if("[]{}".indexOf(token.charAt(i)) >= 0) continue;
+                  units += token.charCodeAt(i) <= 126 ? 0.5 : 1;
+               }
+               if(width + units > TIP_LINE_UNITS105 && line.length)
+               {
+                  // If the very last token would sit alone, move one more
+                  // token down with it instead of leaving a one-character line.
+                  if(tokenIndex == tokens.length - 1 && units <= 3.5 && lastToken.length)
+                  {
+                     output.push(line.slice(0,line.length - lastToken.length));
+                     line = lastToken;
+                  }
+                  else
+                  {
+                     output.push(line);
+                     line = "";
+                  }
+                  width = 0;
+               }
+               lastToken = token;
+               line += token;
+               width += units;
             }
-            sentences.push(keep.join("；"));
+            output.push(line);
          }
-         return sentences.join("。").replace(/[；]+。/g,"。").replace(/。{2,}/g,"。").replace(/^[。\s]+|\s+$/g,"");
+         return output.join("\n");
       }
 
       private static function tipMentions105(text:String, aliases:Array, terms:Array) : Boolean
@@ -577,19 +613,7 @@ package com.meng52.game.module.skill
 
       private static function tipLineCount105(text:String) : int
       {
-         var count:int = 0;
-         for each(var line:String in text.split("\n"))
-         {
-            var units:Number = 0;
-            for(var i:int = 0; i < line.length; i++)
-            {
-               var code:int = line.charCodeAt(i);
-               if("()[]{}".indexOf(line.charAt(i)) >= 0) continue;
-               units += code >= 32 && code <= 126 ? 0.5 : 1;
-            }
-            count += Math.max(1,Math.ceil(units / TIP_LINE_UNITS105));
-         }
-         return count;
+         return tipWrap105(text).split("\n").length;
       }
       // END SKILL TIPS 105
 

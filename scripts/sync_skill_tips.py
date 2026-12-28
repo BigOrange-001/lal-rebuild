@@ -72,7 +72,7 @@ for path, count in CALLERS.items():
 manifest = ROOT / 'client/build.json'
 cfg = json.loads(manifest.read_text('utf-8'))
 for stage in cfg['stages']:
-    if stage['source'] == skill_path or stage['source'] in CALLERS:
+    if stage['source'] in (skill_path, 'client/src/stages/137_Avatar.as', 'client/src/stages/174_LOL_DetailEquip.as') or stage['source'] in CALLERS:
         stage['source_sha256'] = hashlib.sha256((ROOT / stage['source']).read_bytes()).hexdigest()
 manifest.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 print('Synchronized skill detail popup layout')

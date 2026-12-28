@@ -1,6 +1,4 @@
-      // Skill detail popup in the original layout: green preparation and
-      // cooldown, white effect text with the coefficients, gray range notes,
-      // then yellow notes. Hero mechanic names keep their own color.
+      // One timing line, one paragraph, then one blank line before the glossary.
       // Markup is the native COLOR_W_W_Y_G scheme: () gray, [] yellow, {} green.
       private static const TIP_LINE_UNITS105:int = 21;
       private static const TIP_LINE_BUDGET105:int = 18;
@@ -29,16 +27,26 @@
          var terms:Array = tipHeroTerms105();
          tipTerms105 = terms;
          var lines:Array = ["{准备:" + data.warmup + "  冷却:" + data.cooldown + "}"];
-         if(data.hpType > 0) lines.push(GlobalLanguageStr.getLanguageStr(24030,GameMapTools.toPercentage(data.hpType)));
-         else if(data.hpType < 0) lines.push(GlobalLanguageStr.getLanguageStr(24031,GameMapTools.toPercentage(-data.hpType)));
-         var range:Array = [];
-         var body:String = tipSplitRange105(tipPlain105(getInfo()),range);
-         if(body) lines.push(body);
-         if(range.length) lines.push("(" + range.join("，") + ")");
-         var used:int = 0;
-         for each(var line:String in lines) used += tipLineCount105(line);
+         var body:String = tipParagraph105(getInfo());
+         // A few older kits store named effects inline. Separate them only
+         // after rank substitution so their coefficients stay current.
          var notes:Array = [];
          var scanned:String = body;
+         body = body.replace(/(?:命中旋律|暴击旋律|韧性旋律|闪避旋律|决斗突破|利刃续战|沙兵整备|护援先锋|暗影收割|怒吼)：[^。]+。|提伯斯伙伴：[^。]+。[^。]+。/g,function(... parts):String
+         {
+            // A heading must start a sentence (e.g. 怒吼 vs 凯旋怒吼).
+            if(int(parts[1]) > 0 && scanned.charAt(int(parts[1])-1) != "。") return parts[0];
+            notes.push("[" + parts[0] + "]");
+            return "";
+         });
+         if(data.hpType != 0)
+         {
+            var condition:String = GlobalLanguageStr.getLanguageStr(data.hpType > 0 ? 24030 : 24031,GameMapTools.toPercentage(Math.abs(data.hpType)));
+            body = tipParagraph105(condition + "\n" + body);
+         }
+         if(body) lines.push(body);
+         var used:int = 0;
+         for each(var line:String in lines) used += tipLineCount105(line);
          var row:Object = GlobalData.$mConfig_skill ? formDefinition() : null;
          if(row && row.tipNotes105 is Array)
             for each(var own:Array in row.tipNotes105)
@@ -46,7 +54,8 @@
                var revised:Object = avatar && avatar.battleForm ? avatar.battleForm.termNotes : null;
                var detail:String = revised && revised.hasOwnProperty(own[0]) ? String(revised[own[0]]) : String(own[1]);
                if(!detail) continue;
-               var note:String = tipPlain105(String(own[0]) + "：" + detail);
+               var note:String = tipParagraph105(String(own[0]) + "：" + detail);
+               if(notes.indexOf("[" + note + "]") >= 0) continue;
                notes.push("[" + note + "]");
                scanned += note;
             }
@@ -69,12 +78,12 @@
 
       public static function formatTip105(text:String) : String
       {
-         var html:String = Tools.formatLineX(text,GlobalTextStyle.COLOR_W_W_Y_G);
+         var html:String = Tools.formatLineX(tipWrap105(text),GlobalTextStyle.COLOR_W_W_Y_G,10000);
          for each(var term:Array in tipTerms105)
          {
             var color:String = uint(term[1]).toString(16);
             while(color.length < 6) color = "0" + color;
-            // formatLineX may wrap a name across lines; match through the break.
+            // The popup may wrap a name across lines; match through the break.
             var source:String = String(term[0]).replace(/[.*+?^${}()|[\]\\]/g,"\\$&").split("").join("\n?");
             html = html.replace(new RegExp(source,"g"),function(... parts):String
             {
@@ -125,22 +134,54 @@
             .replace(/\]/g,"】").replace(/\{/g,"｛").replace(/\}/g,"｝").replace(/^\s+|\s+$/g,"");
       }
 
-      private static function tipSplitRange105(body:String, range:Array) : String
+      private static function tipParagraph105(value:String) : String
       {
-         var sentences:Array = [];
-         for each(var sentence:String in body.split("。"))
+         return tipPlain105(value).replace(/([^。！？；，：、\s])[\t ]*[\r\n]+/g,"$1。").replace(/\s*[\r\n]+\s*/g,"");
+      }
+
+      // Use the native 21-unit width, but wrap whole percentages and keep
+      // trailing punctuation with the preceding word. No hard breaks in copy.
+      private static function tipWrap105(text:String) : String
+      {
+         var output:Array = [];
+         for each(var paragraph:String in text.split("\n"))
          {
-            var keep:Array = [];
-            for each(var clause:String in sentence.split("；"))
+            var tokens:Array = paragraph.match(/[{\[]?[（《【“]?(?:\d+(?:\.\d+)?%?(?:回合|次|层|名|点)?|物理伤害|魔法伤害|真实伤害|攻击力|最大生命|敌方英雄|友方英雄|英雄|敌人|目标|造成|提高|回复|施加|获得|冷却|持续|最多|每次|每层|自身|本路|提供|生命|额外|护盾|眩晕|沉默|净化|驱散|暴击|闪避|命中|伤害|回合|友军|.)[，。；、：！？）》】”]*[\]}]?/g);
+            var line:String = "";
+            var width:Number = 0;
+            var lastToken:String = "";
+            for(var tokenIndex:int = 0; tokens && tokenIndex < tokens.length; ++tokenIndex)
             {
-               var trimmed:String = clause.replace(/^\s+|\s+$/g,"");
-               // Only short clauses that are purely about reach move to the gray line.
-               if(trimmed.length && trimmed.length <= 16 && /施法距离|可跨路|全屏生效/.test(trimmed)) range.push(trimmed);
-               else keep.push(clause);
+               var token:String = tokens[tokenIndex];
+               var units:Number = 0;
+               for(var i:int = 0; i < token.length; ++i)
+               {
+                  if("[]{}".indexOf(token.charAt(i)) >= 0) continue;
+                  units += token.charCodeAt(i) <= 126 ? 0.5 : 1;
+               }
+               if(width + units > TIP_LINE_UNITS105 && line.length)
+               {
+                  // If the very last token would sit alone, move one more
+                  // token down with it instead of leaving a one-character line.
+                  if(tokenIndex == tokens.length - 1 && units <= 3.5 && lastToken.length)
+                  {
+                     output.push(line.slice(0,line.length - lastToken.length));
+                     line = lastToken;
+                  }
+                  else
+                  {
+                     output.push(line);
+                     line = "";
+                  }
+                  width = 0;
+               }
+               lastToken = token;
+               line += token;
+               width += units;
             }
-            sentences.push(keep.join("；"));
+            output.push(line);
          }
-         return sentences.join("。").replace(/[；]+。/g,"。").replace(/。{2,}/g,"。").replace(/^[。\s]+|\s+$/g,"");
+         return output.join("\n");
       }
 
       private static function tipMentions105(text:String, aliases:Array, terms:Array) : Boolean
@@ -166,17 +207,5 @@
 
       private static function tipLineCount105(text:String) : int
       {
-         var count:int = 0;
-         for each(var line:String in text.split("\n"))
-         {
-            var units:Number = 0;
-            for(var i:int = 0; i < line.length; i++)
-            {
-               var code:int = line.charCodeAt(i);
-               if("()[]{}".indexOf(line.charAt(i)) >= 0) continue;
-               units += code >= 32 && code <= 126 ? 0.5 : 1;
-            }
-            count += Math.max(1,Math.ceil(units / TIP_LINE_UNITS105));
-         }
-         return count;
+         return tipWrap105(text).split("\n").length;
       }

@@ -74,7 +74,7 @@ class OutputTuningTests(TestCase):
 
     def test_display_and_replacement_skills(self):
         for hero, slot, text in ((1011, 10, "{linear:180}"), (1086, 10, "盾量65%"),
-                                 (1098, 10, "160%至320%"), (1124, 13, "每名造成100%")):
+                                 (1098, 10, "{rank:0:4}"), (1124, 13, "每名造成100%")):
             self.assertIn(text, self.cfg["skill"][self.skill_id(hero, slot)]["rankInfoTemplate"])
         self.assertEqual(self.cfg["skill"][self.skill_id(1129)]["rankDisplayFactors104"]["0:5"], .8)
         variants = self.cfg["system_simple"]["bond_skill_variants_104"]

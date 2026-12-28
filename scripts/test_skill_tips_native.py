@@ -57,9 +57,9 @@ function skill(id,info,warmup,cooldown,aid){
  return s;
 }
 let cases=0;
-{ // Header, body, gray range clause and a glossary note in the native markup.
+{ // Timing, inline range and a glossary note in the native markup.
  const text=skill('S1','对目标造成150%攻击力物理伤害并施加破甲2回合。本分路内不受施法距离限制。',1,3).getInfoDetails();
- assert.equal(text,'{准备:1  冷却:3}\n对目标造成150%攻击力物理伤害并施加破甲2回合。\n(本分路内不受施法距离限制)\n\n[破甲：物防和法防降低]');
+ assert.equal(text,'{准备:1  冷却:3}\n对目标造成150%攻击力物理伤害并施加破甲2回合。本分路内不受施法距离限制。\n\n[破甲：物防和法防降低]');
  cases++;
 }
 { // An effect clause that also mentions reach stays in the main text.
@@ -106,6 +106,23 @@ let cases=0;
   assert.ok(text.includes('若有净化则消耗1层，本回合所有持续伤害减半'),text);
   assert.ok(methods.tipLineCount105(text)<=methods.TIP_LINE_BUDGET105,text);
  }
+}
+{ // Embedded line breaks, blank lines and multi-line authored definitions.
+ GlobalData.$mConfig_skill.S7={tipNotes105:[['魂契','友军普攻后追击。\n双方回血。'],['赦魂','每层攻击力提高5%。']]};
+ const text=skill('S7','对目标造成100%物理伤害。\n\n每回合限1次。',0,1).getInfoDetails();
+ assert.equal(text,'{准备:0  冷却:1}\n对目标造成100%物理伤害。每回合限1次。\n\n[魂契：友军普攻后追击。双方回血。]\n[赦魂：每层攻击力提高5%。]');
+ const roar=skill('S8','每受到3次攻击触发凯旋怒吼：为友军回复生命。',0,2).getInfoDetails();
+ assert.ok(roar.includes('凯旋怒吼：为友军回复生命。'));
+ const melody=skill('S9','依次触发已激活的旋律。命中旋律：回复90%攻击力的生命。暴击旋律：下次普攻必定暴击。',1,1).getInfoDetails();
+ assert.equal(melody.split('\n\n')[1],'[命中旋律：回复90%攻击力的生命。]\n[暴击旋律：下次普攻必定暴击。]');
+ for(let i=0;i<22;i++) {
+   const line='甲'.repeat(i)+'123.4%物理伤害，持续2回合。';
+   const wrapped=methods.tipWrap105(line);
+   assert.equal(wrapped.replaceAll('\n',''),line);
+   assert.ok(wrapped.includes('123.4%') && wrapped.includes('2回合。'),wrapped);
+   assert.ok(!/\n[，。]/.test(wrapped),wrapped);
+ }
+ cases++;
 }
 { // Skills without a hero leave no stale colors behind.
  methods.formatTip105(skill('S6','造成伤害。',0,0).getInfoDetails());
@@ -211,10 +228,10 @@ for(const [sid,lv,skills] of casesToCheck){
  assert.ok(text.startsWith('{准备:'+row.pl[0]+'  冷却:'+row.pl[1]+'}\\n'));
  assert.ok(panel.getInfo().split('\\n').length>=2);
  assert.ok(!text.includes('{rank:') && !row.info.includes('{rank:'));
- assert.ok(html.includes('<font color="#d17aff">至高裁决印记</font>'));
+ assert.ok(html.replaceAll('\\n','').includes('<font color="#d17aff">至高裁决印记</font>'));
  assert.ok(methods.tipLineCount105(text)<=methods.TIP_LINE_BUDGET105, text);
- if(sid===q) assert.ok(text.includes((lv===1?'900%':'1800%')+'攻击力的物理伤害'));
- if(sid===r) assert.ok(text.includes('\\n(可跨路)'));
+ if(sid===q) assert.ok(text.includes((lv===1?'900%':'1800%')+'物理伤害'));
+ if(sid===r) assert.ok(text.split('\\n')[1].includes('可跨路'));
  if(sid===p) assert.ok(text.includes('\\n\\n[至高裁决印记：') && html.includes('<font color="#67f8ff">虹烬觉醒</font>'));
 }
 const conciseInfo104 = s=>s;
@@ -255,6 +272,7 @@ for(const form of forms) for(const [sid,lv,skills] of casesToCheck){
             text = (ROOT / f'client/src/stages/{path}.as').read_text('utf-8')
             self.assertEqual(text.count('_loc2_ = SkillSet.formatTip105(_loc2_);'), count, path)
             self.assertNotIn('Tools.formatLineX(_loc2_,GlobalTextStyle.COLOR_W_W_Y_G)', text)
+            self.assertEqual(len(re.findall(r'SkillSet\.formatTip105\(_loc2_\);\s*GlobalFunction\.popAlert\([^\n]+,false\);', text)), count)
 
     def test_config_enables_popup_art_and_carries_tryndamere_notes(self):
         from gateway import load_game_config

@@ -314,7 +314,7 @@ def annie_status(battle, owner, kind):
 def exposed(battle, target):
     state = battle.state(target)
     mark = state.get('apple_exposed')
-    return mark if mark and state['serial'] < mark[1] else None
+    return mark if mark and mark[0]['hp'] > 0 and state['serial'] < mark[1] else None
 
 
 def apple_cast(battle, owner, kind, skill):

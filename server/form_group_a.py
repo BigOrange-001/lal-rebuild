@@ -184,7 +184,8 @@ def configure(cfg, hero, forms):
         row.update(skill=[row['skill'][0], ['heal_damage_sum', .9, [0], 'FX60_HEAL'], ['purify', 1, 'FX60_PURIFY']],
                    actionTargetPolicies=['enemy_lane_all_in_radius','ally_lane_all','ally_all_lowest_hp_ratio'],
                    actionTargetPolicyArgs=[{'radius': 1200}, {'effectRange': 3000}, {'effectRange': 3000, 'laneFilter': 'same_as_caster'}],
-                   actionTargetMaxTargets=[-1, -1, 1], skillUp=[[0,1,2.5/18]], formActionIndices=[0,2,2])
+                   actionTargetMaxTargets=[-1, -1, 1], actionTargetGroups=[None]*3,
+                   skillUp=[[0,1,2.5/18]], formActionIndices=[0,2,2])
     elif family == 1029:
         row = edit(1, values={2: 2}, replace=[('全图', '本路')])
         row['actionTargetPolicyArgs'][0] = None
@@ -211,6 +212,7 @@ def configure(cfg, hero, forms):
         edit(1, 13, replace=[('普攻沿用大招的弹射规则，额外弹射2次；', '')])
         row = sequence(edit(2, info='对本路前排敌人造成{rank:0:1}物理伤害。回程为本路所有友方提供{rank:1:1}攻击护盾及40%力量，持续1回合。'), 0, 1, 1)
         row['skill'][1:] = [['caster_ap_shield',1.25,1,'FX60_SHIELD'],['strong',.4,1,'FX60_STRONG']]
+        row['actionTargetGroups'] = [None]*3
         row['actionTargetPolicies'][1:] = ['ally_lane_all','ally_lane_all']
         row['actionTargetMaxTargets'][1:] = [-1, -1]
         row['actionTargetPolicyArgs'][1:] = [None, None]

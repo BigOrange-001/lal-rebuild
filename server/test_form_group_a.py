@@ -188,6 +188,55 @@ for(const [method,id,kind,reach,distance,expected] of cases){
                              text=True, capture_output=True, encoding='utf8')
         self.assertEqual(run.returncode, 0, run.stderr)
 
+    def test_ally_effects_do_not_reuse_the_enemy_group(self):
+        for aid in (1022, 1078):
+            battle, owner = self.battle(aid, 2)
+            self.cast(battle, owner)
+            for i, ally in enumerate(battle.a[1:3]):
+                if aid == 1022:
+                    self.assertGreater(ally['hp'], 50000 - 1000*i)
+                else:
+                    self.assertTrue(battle._buff(ally, 'shield') and battle._buff(ally, 'strong'))
+            hero = self.cfg['avatar'][f'A_{aid}_6']
+            base = hero['pl'][10]
+            self.assertTrue(self.cfg['skill'][base]['actionTargetGroups'][0])
+            # The native client intersects targets with the first action in a group.
+            for sid, row in hero['battleForms'][2]['skillOverrides'].items():
+                if row['skill'][1:2] and row['skill'][1][0] in ('heal_damage_sum', 'caster_ap_shield'):
+                    with self.subTest(aid=aid, sid=sid):
+                        self.assertFalse(any(row['actionTargetGroups'][:3]))
+
+    def test_exposure_ends_when_the_caster_dies(self):
+        from winter_skin_battle_106 import exposed, apple_incoming, apple_death
+        battle, owner = self.battle(1204, 2)
+        ally = battle.a[1]
+        self.cast(battle, owner)
+        target, = [u for u in battle.b if exposed(battle, u)]
+        self.assertEqual(apple_incoming(battle, ally, target, 100), 150)
+        owner['hp'] = 0
+        self.assertIsNone(exposed(battle, target))
+        self.assertEqual(apple_incoming(battle, ally, target, 100), 100)
+        apple_incoming(battle, target, ally, 100)
+        self.assertFalse(battle._buff(ally, 'shield'))
+        before = [u['hp'] for u in battle.a]
+        apple_death(battle, target)
+        self.assertEqual([u['hp'] for u in battle.a], before)
+
+    def test_annie_equipment_scales_both_burns_once(self):
+        aid = 'A_1029_6'
+        hero = self.cfg['avatar'][aid]
+        form = hero['battleForms'][2]
+        base = hero['pl'][10]
+        variants = self.cfg['system_simple']['equipment_skill_variants_104'][aid][base]
+        for level in (1, 10):
+            plain = form_snapshot(self.cfg, form, base, level)['skills']
+            self.assertEqual(plain[0][2], plain[1][2])
+            for key, sid in variants.items():
+                if 'E_1022_6' in key.split('|'):
+                    buffs = form_snapshot(self.cfg, form, sid, level)['skills']
+                    for index in (0, 1):
+                        self.assertAlmostEqual(buffs[index][2], plain[index][2] * 1.24)
+
     def test_poppy_guard_needs_no_enemy_in_range(self):
         for spec in (1, 2):
             battle, poppy = self.battle(1108, spec)

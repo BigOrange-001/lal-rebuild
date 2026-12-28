@@ -81,35 +81,37 @@ def _equip_component(base, row, effect):
     from equipment_bonds_104 import apply_part, part_for_skill
     from skill_balance_overlay import _get
     part = part_for_skill(row, effect)
-    rework = part is not effect
-    index = part['index']
-    if isinstance(index, int) and not part.get('passive_extra_105'):
-        old = index
-        if not rework:
-            kept = row.get('formActionIndices')
-            if kept is not None:
-                if old not in kept:
-                    return False
-                index = kept.index(old)
-            if index >= len(row['skill']) or old >= len(base['skill']):
-                return False
-            action = row['skill'][index]
+    old = part['index']
+    if not isinstance(old, int) or part.get('passive_extra_105'):
+        return apply_part(row, part)
+
+    indices = [old]
+    if part is effect and 'formActionIndices' in row:
+        # One source action may survive multiple times. Scale each copy, but
+        # report a single equipment bonus and never boost its replacement.
+        indices = [i for i, source in enumerate(row['formActionIndices']) if source == old]
+    applied = False
+    for index in indices:
+        if index >= len(row['skill']):
+            continue
+        action = row['skill'][index]
+        mapped = part
+        if part is effect:
+            if old >= len(base['skill']):
+                continue
             original = base['skill'][old]
-            # Manual skills share an opcode but have different parameter layouts.
             prefix = 2 if original[0] == 'manual_ability' else 1
             if action[:prefix] != original[:prefix]:
-                return False
-            part = dict(part, index=index, signature=[a[0] for a in row['skill'][:index+1]])
-        if index >= len(row['skill']):
-            return False
-        for path in (part['path'], *part.get('extra_paths', ())):
-            try:
-                value = _get(row['skill'][index], path)
-            except (IndexError, TypeError, KeyError):
-                return False
-            if type(value) not in (int, float) or value <= 0:
-                return False
-    return apply_part(row, part)
+                continue
+            mapped = dict(part, index=index, signature=[a[0] for a in row['skill'][:index+1]])
+        try:
+            values = [_get(action, path) for path in (part['path'], *part.get('extra_paths', ()))]
+        except (IndexError, TypeError, KeyError):
+            continue
+        if all(type(v) in (int, float) and v > 0 for v in values):
+            if apply_part(row, mapped):
+                applied = True
+    return applied
 
 
 def _equipment_forms(cfg, hero, form):

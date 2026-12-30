@@ -1478,13 +1478,11 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
             return False
         if not forced and (self.state(unit).get('empyrean_channel') or self.state(unit).get('janna_channel')):
             return False
-        if unit.get('_siege_grade'):
-            if not forced or pos is not None or line != siege.victory_target(self, unit):
-                return False
-        elif unit.get('_six_star_turret') or forced and self.state(unit).get('channel'):
+        victory = forced and pos is None and line == siege.victory_target(self, unit)
+        if unit.get('_six_star_turret') and not (unit.get('_siege_grade') and victory):
             return False
-        if forced and (mundo.blocks_forced_move(self, unit)
-                       or int(line) == unit['line'] and voli.unstoppable(self, unit)):
+        if forced and not victory and (self.state(unit).get('channel') or mundo.blocks_forced_move(self, unit)
+                                       or int(line) == unit['line'] and voli.unstoppable(self, unit)):
             return False
         previous = (unit['line'], unit['pos'])
         cross_lane = previous[0] != int(line)
@@ -1690,6 +1688,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
     def _on_round_end(self):
         self.learn_end_round107()
         self.link_end_round107()
+        siege.end_action(self)
 
     def _on_round_start(self):
         super()._on_round_start()
@@ -1744,8 +1743,7 @@ class SkillCompleteBattle(SkinReworkBattle, SixStarRangedBattle, SixStarFtaBattl
         result = super()._run_unit_turn(attacker, sides, side)
         if attacker.get('_siege_boost'):
             siege.after_turret_action(self, attacker)
-        if getattr(self, '_has_siege_towers', False):
-            siege.end_action(self)
+        siege.end_action(self)
         return result
 
     def _run_unit_turn_base(self, attacker, sides, side):

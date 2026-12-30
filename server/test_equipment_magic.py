@@ -12,6 +12,7 @@ from equipment_magic import apply_equipment_magic_config, enchantment_stage, mai
 from equipment_growth_v2 import main_stat
 from gameplay_roster import GameplayRosterEquipment
 from player_store import GameplayFault, PlayerStore
+from squad_roster import equipment_rows, mirror_equipment
 
 
 class EquipmentMagicTest(unittest.TestCase):
@@ -136,10 +137,15 @@ class EquipmentMagicTest(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'RuneAtMaximum')
         self.assertEqual(self.store.profile_raw(self.uid)['mark'], after['mark'])
 
+    @staticmethod
+    def equip_leader(profile, items):
+        profile["squad_equips"][0] = equipment_rows([items])
+        mirror_equipment(profile)
+
     def test_rune_flat_bonus_in_battle_snapshot(self):
         profile = self.store.profile_raw(self.uid)
         hero_id = profile['team'][0][0]
-        profile['as_equips'] = [[self.eqid]] + [[] for _ in range(5)]
+        self.equip_leader(profile, [self.eqid])
         item = profile['my_equips'][self.eqid]
         item['symp'] = 3
         without = self.roster.battle_attributes(profile, hero_id)
@@ -174,7 +180,7 @@ class EquipmentMagicTest(unittest.TestCase):
     def test_level_100_and_rune_10_contribute_independently_to_battle(self):
         profile = self.store.profile_raw(self.uid)
         hero_id = profile["team"][0][0]
-        profile["as_equips"] = [[self.eqid]] + [[] for _ in range(5)]
+        self.equip_leader(profile, [self.eqid])
         item = profile["my_equips"][self.eqid]
         item.update({"magic": [99, 99, 99, 99], "magic_stage5": 1,
                      "symp": 2, "rune_lv": 0})
@@ -212,7 +218,7 @@ class EquipmentMagicTest(unittest.TestCase):
         for eid in equipped:
             profile["my_equips"][eid] = {"eid": "E_1001_3", "lv": 1,
                                           "magic": [1, 1, 0, 0], "symp": -1}
-        profile["as_equips"] = [equipped] + [[] for _ in range(5)]
+        self.equip_leader(profile, equipped)
         no_rune = self.roster.battle_attributes(profile, hero_id)
         for eid in equipped:
             profile["my_equips"][eid]["symp"] = 0
@@ -231,7 +237,7 @@ class EquipmentMagicTest(unittest.TestCase):
     def test_fifth_stage_increases_only_main_stat_before_rounding(self):
         profile = self.store.profile_raw(self.uid)
         hero_id = profile['team'][0][0]
-        profile['as_equips'] = [[self.eqid]] + [[] for _ in range(5)]
+        self.equip_leader(profile, [self.eqid])
         item = profile['my_equips'][self.eqid]
         item['magic'] = [1, 1, 1, 1]
         item['stat_roll_ppm'] = 1_000_000

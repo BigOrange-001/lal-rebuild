@@ -13,6 +13,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which('node'), 'Node is required for the AS behavior harness')
 class EquipmentSaleClientTests(unittest.TestCase):
+    def test_paid_rise_gold_legacy_levels_and_book_catalog_price(self):
+        source = (ROOT / 'client/src/stages/084_Equip.as').read_text('utf8')
+        script = '''const int=v=>Math.trunc(Number(v))||0;
+const GlobalData={$mConfig_simple:{equip_rise_cost:[0,9,36,83],equip_config:[0,0,0,0,0,0,1],skill_book_exp:[10,20,30,10,1,10,1]}};
+const GlobalFunction={checkEquipIsBook:id=>id.startsWith("E_6")};
+const unit={equipData:{id:"E_1001_3"},baseData:{dataObj:{gold:150}},lv:4,slv:10,sexp:0,my_data:{}};
+'''
+        for name in ('getRiseGold', 'getSellGold'):
+            script += 'unit.' + name + '=function(param1=-1){with(this){' + method_body(source, name) + '}};\n'
+        script += '''const rows=[unit.getSellGold()];
+unit.my_data.rise_gold_paid=9;rows.push(unit.getSellGold());
+unit.equipData.id="E_6504_5";unit.baseData.dataObj.gold=250;rows.push(unit.getSellGold());
+console.log(JSON.stringify(rows));'''
+        self.assertEqual(harness.PlaytestClientTests.run_js(self, script), [278, 159, 250])
+
     def test_dust_preview_matches_each_supported_type_and_star(self):
         cfg = json.loads((ROOT / 'config/reconstruction/full-config.json').read_text('utf8'))['cfg']['system_simple']
         body = method_body((ROOT / 'client/src/stages/084_Equip.as').read_text('utf8'), 'getSellDust')

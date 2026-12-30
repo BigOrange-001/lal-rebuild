@@ -706,7 +706,11 @@ class GameplayCompetition:
     def _fragment_energy(self,p,now=None):
         now=int(self.store.clock.now() if now is None else now); attrs=p.setdefault("attrs",{})
         cap=int(self.simple.get("capacity_config",[self.rules.get("fragment_energy_cap",12),self.rules.get("fragment_regen_minutes",30)])[0]); minutes=int(self.simple.get("capacity_config",[12,30])[1])
-        interval=max(60,minutes*60); last=self._date_seconds(attrs.get("fragment_energy"),now-cap*interval)
+        interval=max(60,minutes*60)
+        # Discard time spent at the cap, including any partial tick. Otherwise
+        # an old timestamp buys more raids than the visible balance.
+        oldest=now-cap*interval
+        last=max(oldest,self._date_seconds(attrs.get("fragment_energy",p.get("fragment_energy")),oldest))
         count=max(0,(now-last)//interval)
         extra=max(0,int(attrs.get("fragment_energy_extra",0)))
         energy=min(count,cap)+extra if count>=cap else count
@@ -718,6 +722,7 @@ class GameplayCompetition:
             attrs["fragment_energy_extra"]=state["extra"]-1
         else:
             attrs["fragment_energy"]={"$date":state["last"]+state["interval"]}
+            p["fragment_energy"]=attrs["fragment_energy"]
     def _finish(self,uid,params):
         kind=params.get("fight_kind")
         if kind=='formation': return self.formations.finish(uid,params)

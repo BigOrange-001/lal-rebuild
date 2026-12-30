@@ -53,9 +53,14 @@ MYSTERY_TIERS = {
 }
 
 # --------------------------------------------------------------- lottery
-ROULETTE_POOL = ({"coin": 30}, {"gold": 5}, {"coin": 60}, {"medal": 3},
-                 {"coin": 100}, {"gold": 15}, {"coin": 300}, {"medal": 10})
-ROULETTE_FIXED = {"1": {"coin": 200}, "5": {"gold": 30}, "10": {"coin": 1000}, "30": {"gold": 200}}
+# L-coin drops straddle the first material stage (100,000). Keep the original
+# ratios for both drops and milestones. The introductory cycle is uniform.
+ROULETTE_POOL = ({"coin": 30}, {"gold": 50_000}, {"coin": 60}, {"medal": 3},
+                 {"coin": 100}, {"gold": 150_000}, {"coin": 300}, {"medal": 10})
+ROULETTE_FIXED = {"1": {"coin": 200}, "5": {"gold": 300_000}, "10": {"coin": 1000}, "30": {"gold": 2_000_000}}
+# Repeated cycles already pay 1,200 / 30 = 40 bricks per draw in milestones.
+# Random prizes add 6.1, leaving a 3.9-brick average cost on a paid draw.
+ROULETTE_REPEAT_WEIGHTS = (3, 30, 2, 20, 1, 30, 1, 13)
 # [cost, payout]; row 0 is the display baseline. Each attempt now pays back more.
 GAMBLE_LADDER = [[0, 0], [20, 30], [40, 65], [60, 100], [80, 140], [100, 200]]
 # Advanced summon: guaranteed orange on the Nth draw without one.
@@ -210,6 +215,11 @@ def _lottery(cfg):
         roulette["pool"] = [dict(row) for row in ROULETTE_POOL]
         roulette["random_gift"] = {"6": [[dict(row)] for row in ROULETTE_POOL]}
         roulette["fixed_gift"] = copy.deepcopy(ROULETTE_FIXED)
+        roulette["repeat_weights"] = list(ROULETTE_REPEAT_WEIGHTS)
+        roulette["reward_info"] = (
+            "每天首抽免费，累计奖励每30抽一轮。首轮8种奖品等概率。\n"
+            "此后30、60、100、300金砖概率依次为3%、2%、1%、1%。\n"
+            "5万、15万L币各30%，3枚、10枚勋章分别为20%、13%。")
     gamble = ploy.get("gamble")
     if isinstance(gamble, dict):
         gamble["return_coin"] = copy.deepcopy(GAMBLE_LADDER)

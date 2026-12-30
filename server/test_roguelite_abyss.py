@@ -66,7 +66,10 @@ class AbyssTests(unittest.TestCase):
     def test_config_decks_unique_and_initial_pool_twenty_five(self):
         plan = rules(self.cfg)
         self.assertEqual(len(plan['initial_purple']),25)
-        self.assertEqual(len(plan['eligible_ordinary_purple']),63)
+        # Kha'Zix belongs to the T2 skin pool despite its A_10xx id.
+        self.assertEqual(len(plan['eligible_ordinary_purple']), 62)
+        self.assertNotIn('A_1097_5', plan['eligible_ordinary_purple'])
+        self.assertIn('A_1097_5', plan['skin_purple'])
         self.assertTrue(set(plan['initial_purple'])<=set(plan['eligible_ordinary_purple']))
         unlocked = self.call('query')['unlocked']
         self.assertTrue({a[:-1]+'6' for a in plan['initial_purple']}<=set(unlocked['orange']))

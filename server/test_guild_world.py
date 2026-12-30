@@ -11,9 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import guild_chat
 from game_calendar import game_day
+from gameplay_energy import energy_state
 from gameplay_guild_boss import GameplayGuildBoss
 from guild_llm import GuildLLM, parse_events
-from player_store import PlayerStore
+from player_store import GameplayFault, PlayerStore
 
 
 class FakeClock:
@@ -70,6 +71,45 @@ class GuildWorldBase(unittest.TestCase):
 
 
 class GuildWorldTests(GuildWorldBase):
+    def test_member_worship_credits_the_shown_amount_at_vip_cap(self):
+        self.create_guild()
+        members = self.call("user.association_is")["member_list"]
+        targets = [u["uid"] for u in members if u["uid"] != self.uid]
+        now = self.store.clock.now()
+        self.edit(lambda p: p.update(vip_lv=15, energy={"$date": now-105*300-299}))
+        coin = self.profile()["coin"]
+        spent = self.profile()["attrs"].get("spend_total", 0)
+        request = {"type": 2, "target_uid": targets[0], "actionID": "vip-credit"}
+        self.call("user.member_worship", request)
+        self.call("user.member_worship", request)
+        self.assertEqual(self.profile()["coin"], coin - 100)
+        self.assertEqual(self.profile()["attrs"]["spend_total"], spent + 100)
+        self.assertEqual(energy_state(self.profile(), self.config, now)["current"], 125)
+        self.assertEqual(energy_state(self.profile(), self.config, now+1)["current"], 126)
+
+        self.store.clock.advance(1)
+        gold = self.profile()["gold"]
+        result = self.call("user.member_worship", {"type": 1, "target_uid": targets[1]})
+        self.assertEqual(self.profile()["gold"], gold - 10)
+        self.assertEqual(self.profile()["attrs"]["spend_total"], spent + 100)
+        self.assertEqual(result["user_dict"]["energy_extra"], 6)
+        self.assertEqual(energy_state(self.profile(), self.config, now+1)["current"], 136)
+
+    def test_member_worship_filling_during_confirmation_costs_nothing(self):
+        self.create_guild()
+        target = next(u["uid"] for u in self.call("user.association_is")["member_list"] if u["uid"] != self.uid)
+        now = self.store.clock.now()
+        self.edit(lambda p: p.update(vip_lv=0, energy={"$date": now-100*300+1}))
+        self.store.clock.advance(1)
+        before = self.profile()
+        with self.assertRaises(GameplayFault) as failed:
+            self.call("user.member_worship", {"type": 2, "target_uid": target})
+        self.assertEqual(failed.exception.code, "EnergyFull")
+        self.assertEqual(self.profile(), before)
+        self.edit(lambda p: p.update(energy={"$date": now-50*300}))
+        self.call("user.member_worship", {"type": 0, "target_uid": target})
+        self.assertEqual(energy_state(self.profile(), self.config, now+1)["current"], 55)
+
     def test_new_guild_has_real_ai_founders_not_static_members(self):
         self.create_guild()
         members = self.call("user.association_is")["member_list"]

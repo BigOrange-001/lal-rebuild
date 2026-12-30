@@ -4,7 +4,7 @@ from __future__ import annotations
 from squad_roster import all_equipment_rows
 
 
-def lock_preset_assets(profile, preset):
+def _preset_assets(preset):
     teams = preset.get('team')
     teams = teams if isinstance(teams, list) else []
     equips = all_equipment_rows(preset)
@@ -16,8 +16,20 @@ def lock_preset_assets(profile, preset):
     equipment_ids = {eid for row in equips if isinstance(row, list)
                      for eid in row[:6] if isinstance(eid, str)}
     relic_ids = {row[6] for row in equips if isinstance(row, list) and len(row) > 6 and isinstance(row[6], str)}
+    return {'avatars': hero_ids, 'my_equips': equipment_ids, 'abyss_relics': relic_ids}
+
+
+def preset_ids(profile, field):
+    """Retain the identity of a missing item until the last referring preset is replaced."""
+    presets = profile.get('attrs', {}).get('team_presets')
+    for preset in presets if isinstance(presets, list) else []:
+        if isinstance(preset, dict):
+            yield from _preset_assets(preset)[field]
+
+
+def lock_preset_assets(profile, preset):
     changed = False
-    for field, keys in (('avatars', hero_ids), ('my_equips', equipment_ids), ('abyss_relics', relic_ids)):
+    for field, keys in _preset_assets(preset).items():
         for key in keys:
             row = profile.get(field, {}).get(key)
             if isinstance(row, dict) and row.get('lock') != 1:
@@ -41,7 +53,7 @@ def migrate_preset_locks(profile):
 
 ACTIONS = {
     'sell': '出售', 'swallow': '当作吞噬材料', 'upgrade': '当作升阶材料',
-    'book': '当作技能书材料', 'alchemy': '当作炼金材料',
+    'expedition': '派遣远征', 'book': '当作技能书材料', 'alchemy': '当作炼金材料',
 }
 
 

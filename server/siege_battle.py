@@ -24,7 +24,6 @@ def _deploy(b, owner, ratio):
         configure_turret(tower)
         tower.update(_siege_grade=1, _siege_shots=0, _siege_boost=0, _turret=True,
                      manual_attack_range=b._LINE_POS)
-        b._has_siege_towers = True
     return tower
 
 
@@ -43,13 +42,33 @@ def victory_target(b, unit):
 
 
 def end_action(b):
-    # Mirror GameMap.endAction: retain the same units and settle a victory before
-    # the next actor, even if neither the engineer nor his turret acts next.
+    # GameMap.checkLineLose runs on death, not on an ordinary lane change.
+    # Check after reactions and revives, including natural summon expiration.
+    if len(b._kaisa_lane_sides) < 2:
+        return
+    fallen = set()
     for unit in b.a + b.b:
-        if unit.get('_siege_grade') and unit['hp'] > 0:
-            line = victory_target(b, unit)
-            if line is not None:
-                b._reline(unit, line, forced=True)
+        if unit['hp'] <= 0 and not unit.get('_lane_loss_checked'):
+            unit['_lane_loss_checked'] = True
+            fallen.add((unit['line'], b._team_number(unit)))
+    for origin, losing_team in sorted(fallen):
+        winners = b.a if losing_team == 2 else b.b
+        survivors = [u for u in winners if u['hp'] > 0 and u['line'] == origin]
+        if not survivors:
+            continue
+        destination = victory_target(b, survivors[0])
+        if destination is None:
+            continue
+        # GameMap.relineAvatar transfers the whole winning lane together, before
+        # another hero can act or release a queued skill on an empty lane.
+        b._kaisa_closed_lanes.add(origin)
+        for unit in survivors:
+            if unit['hp'] > 0 and b._get_action_type(unit) != 3:
+                b._reline(unit, destination, forced=True)
+        # GameMap.retireClosedLineSummons removes stationary leftovers silently.
+        for unit in survivors:
+            if unit['line'] == origin and (unit.get('summon_owner') or b._get_action_type(unit) == 3):
+                unit['hp'] = 0
 
 
 def _laser(b, tower, ratio):

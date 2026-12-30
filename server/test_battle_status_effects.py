@@ -59,7 +59,8 @@ class BattleStatusEffectTests(unittest.TestCase):
     def test_live_buff_and_dot_paths_read_the_overlaid_keys(self):
         buff = (STAGES / "140_Buff.as").read_text(encoding="utf-8")
         avatar = (STAGES / "137_Avatar.as").read_text(encoding="utf-8")
-        self.assertIn("DisplayTools.getAttrs(type)", buff)
+        self.assertIn('DisplayTools.getAttrs(type == "charm" ? BUFF_STUN : '
+                      'type == "baobaoGift" ? BUFF_STRONG : type)', buff)
         self.assertIn('DisplayTools.getAttrs("BURN_EFF")', avatar)
         self.assertIn('DisplayTools.getAttrs("POISON_EFF")', avatar)
         self.assertIn('manualDot.kind == "burn" ? "BURN_EFF" : "POISON_EFF"', avatar)

@@ -244,6 +244,8 @@ def build_static_config(path):
  apply_panel_balance(document,authored_avatars)
  from game_calendar import apply_daily_reset_config
  apply_daily_reset_config(document)
+ from adventure_tasks import apply_chapter_task_ids
+ apply_chapter_task_ids(document)
  from stage_sweep import apply_stage_sweep
  apply_stage_sweep(document)
  from hero_challenge import apply_hero_challenge

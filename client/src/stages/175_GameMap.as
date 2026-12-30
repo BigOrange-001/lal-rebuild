@@ -2534,12 +2534,15 @@ package com.meng52.game.module.map
          var self:GameMap = this;
          var snapshotCountA:int = team1List.length;
          var snapshotCountB:int = team2List.length;
-         if(re.data.fight_kind == "abyss" || re.data.multi_wave)
+         // All settled modes append summons after the starting roster. Keep
+         // dead originals and same-aid teammates, but never count a summon
+         // toward stars or send its full replacement history on retries.
+         if(re.data.orgin_team_a is Array)
          {
-            // initByOrgin puts the frozen roster first; addAvatar only appends
-            // summons. Keep original heroes (including dead ones and duplicate
-            // aids) without sending the unbounded history of replaced summons.
             snapshotCountA = Math.min(snapshotCountA,re.data.orgin_team_a.length);
+         }
+         if(re.data.orgin_team_b is Array)
+         {
             snapshotCountB = Math.min(snapshotCountB,re.data.orgin_team_b.length);
          }
          while(i < snapshotCountA)

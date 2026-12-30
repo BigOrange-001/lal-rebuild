@@ -62,6 +62,32 @@ def _preview(roster, profile, team):
     return result
 
 
+def promote_card(roster, profile, old_id, new_id):
+    """Upgrade just this instance, including offline slots with other missing cards."""
+    presets = profile.get('attrs', {}).get('team_presets')
+    aid = new_id.split('|')[0]
+    for preset in presets if isinstance(presets, list) else []:
+        if not isinstance(preset, dict):
+            continue
+        for team in preset.get('team') or []:
+            if isinstance(team, list) and old_id in team:
+                team[team.index(old_id)] = new_id
+        bindings = preset.get('dn_bindings')
+        if isinstance(bindings, dict):
+            for key, bound in bindings.items():
+                if bound == old_id:
+                    bindings[key] = new_id
+        forms = preset.get('battle_forms')
+        if isinstance(forms, dict) and old_id in forms:
+            forms[new_id] = forms.pop(old_id)
+        previews = preset.get('preview_squads')
+        for row in [preset.get('preview'), *(previews if isinstance(previews, list) else [])]:
+            if isinstance(row, list):
+                for member in row:
+                    if isinstance(member, dict) and member.get('id') == old_id:
+                        member.update(id=new_id, aid=aid, name=roster.heroes.get(aid, {}).get('name', aid))
+
+
 def mutate(roster, profile, method, params):
     slot = params.get('slot')
     if type(slot) is not int or not 1 <= slot <= LIMIT:

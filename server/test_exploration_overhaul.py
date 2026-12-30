@@ -13,6 +13,7 @@ from gameplay_roster import GameplayRosterEquipment
 from pve_modes import exploration_stages
 from pve_display_power_58 import exploration_opponent_power
 from player_store import PlayerStore
+from squad_roster import equipment_rows, mirror_equipment
 from solo_progression import exploration_difficulty, exploration_encounter, _native_team_power
 
 
@@ -37,14 +38,16 @@ class ExplorationOverhaulTests(unittest.TestCase):
                       "hp": 0, "ap": 0, "de_ph": 0, "de_ma": 0,
                       "phase": 0, "morph": 0, "equips": []}
                 for iid in ids}
-            profile["team"] = [ids + [None] * 3 for _ in range(3)]
+            profile["team"] = [ids + [None] * 3, [None] * 6, [None] * 6]
+            profile["attrs"]["team_num"] = 0
             profile["my_equips"] = {}
-            profile["as_equips"] = [[] for _ in range(6)]
+            profile["squad_equips"] = [equipment_rows([]) for _ in range(3)]
             for slot in range(3):
                 for item_index, eid in enumerate(gear_ids):
                     key = f"medium-{slot}-{item_index}"
                     profile["my_equips"][key] = {"eid": eid, "lv": 60}
-                    profile["as_equips"][slot].append(key)
+                    profile["squad_equips"][0][slot][(0, 2)[item_index]] = key
+            mirror_equipment(profile)
             return profile, {}
         store.atomic_update(uid, update)
         return store, login, store.profile_raw(uid), ids
@@ -115,7 +118,8 @@ class ExplorationOverhaulTests(unittest.TestCase):
         self.assertGreater(geared["hp_max"], personal["hp_max"])
         self.assertGreater(geared["ap"], personal["ap"])
         unarmed = copy.deepcopy(profile)
-        unarmed["as_equips"] = [[] for _ in range(6)]
+        unarmed["squad_equips"][0] = equipment_rows([])
+        mirror_equipment(unarmed)
         self.assertEqual(exploration_difficulty(profile, ids, self.config)["team_power"],
                          exploration_difficulty(unarmed, ids, self.config)["team_power"])
         trained = copy.deepcopy(unarmed)
@@ -165,7 +169,8 @@ class ExplorationOverhaulTests(unittest.TestCase):
         self.assertAlmostEqual(state["difficulty"]["team_power"], _native_team_power(self.config, team),
                                delta=state["difficulty"]["team_power"] * .05)
         unarmed = copy.deepcopy(profile)
-        unarmed["as_equips"] = [[] for _ in range(6)]
+        unarmed["squad_equips"][0] = equipment_rows([])
+        mirror_equipment(unarmed)
         self.assertEqual(exploration_difficulty(unarmed, ids, self.config)["team_power"],
                          state["difficulty"]["team_power"])
         stages = exploration_stages(self.config)

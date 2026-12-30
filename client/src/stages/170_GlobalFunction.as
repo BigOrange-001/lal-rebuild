@@ -4243,7 +4243,7 @@ package com.meng52.game.global
          GlobalFunction.popAlert(GlobalLanguageStr.getLanguageStr(20095),_loc4_,_loc5_);
       }
 
-      private static function getEnergyPurchaseCountToday() : int
+      private static function getEnergyPurchaseCountToday(fragment:Boolean = false) : int
       {
          var records:Object = GlobalData.$userData.records;
          var now:Date = new Date(SendAndSelect.$systemTimer_nowSecond * 1000 + 28800000);
@@ -4252,8 +4252,9 @@ package com.meng52.game.global
          if(month.length < 2) month = "0" + month;
          if(day.length < 2) day = "0" + day;
          var today:String = now.getUTCFullYear() + "-" + month + "-" + day;
-         if(records.energy_purchase_day && String(records.energy_purchase_day) != today) return 0;
-         return Math.max(0,int(records.energy_times));
+         var purchaseDay:* = fragment ? records.shared_daily_day : records.energy_purchase_day;
+         if(purchaseDay && String(purchaseDay) != today) return 0;
+         return Math.max(0,int(fragment ? records.fragment_energy_times : records.energy_times));
       }
 
       public static function popAskMorph(param1:Boolean = false) : void
@@ -4610,6 +4611,7 @@ package com.meng52.game.global
             }
             GlobalData.$userData.attrs.fragment_energy_extra = param1.data.attr_fragment_energy_extra;
             GlobalData.$userData.records.fragment_energy_times = param1.data.fragment_energy_times;
+            GlobalData.$userData.records.shared_daily_day = param1.data.shared_daily_day;
             GlobalData.$mGameClassObject.mLayoutUITop.mPanelTopMain.updateFragmentEn(param1.data.fragment_energy as Date);
             if(_reFun != null)
             {
@@ -4623,11 +4625,12 @@ package com.meng52.game.global
          };
          var _cfg:Array = GlobalData.$mConfig_simple.capacity_config as Array;
          var _max:int = int(_cfg[4]);
-         var _times:int = _max - GlobalData.$userData.records.fragment_energy_times;
-         var _coin:int = _cfg[6] + GlobalData.$userData.records.fragment_energy_times * _cfg[5];
+         var _used:int = getEnergyPurchaseCountToday(true);
+         var _times:int = _max - _used;
+         var _coin:int = _cfg[6] + _used * _cfg[5];
          var _data:Object = GlobalData.$userData.records;
          var _obj:Object = GlobalFunction.getFragmentPower();
-         if(GlobalData.$userData.records.fragment_energy_times >= _cfg[4])
+         if(_used >= _cfg[4])
          {
             GlobalFunction.popError(GlobalLanguageStr.getLanguageStr(10075));
             return;
@@ -4636,7 +4639,7 @@ package com.meng52.game.global
          {
             if(GlobalData.$userData.coin >= _coin)
             {
-               if(GlobalData.$userData.records.fragment_energy_times < _cfg[4])
+               if(_used < _cfg[4])
                {
                   _fun = {
                      "ok":sendService,

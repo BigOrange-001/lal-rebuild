@@ -343,4 +343,4 @@ class NextSixStarTests(TestCase):
         self.assertEqual(passive['skill'][0][:2], ['locked_sequence', 5])
         for hit in passive['skill'][0][2:7]:
             self.assertAlmostEqual(hit, 1.0421459472, places=7)
-        self.assertIn('104.2%', passive['info'])
+        self.assertIn('104.21%', passive['info'])

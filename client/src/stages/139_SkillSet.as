@@ -1442,7 +1442,7 @@ package com.meng52.game.module.skill
             snapshotIndex++;
          }
          GameMap.actionDelay += 0.5 / 2;
-         _loc16_.delayCall((avatar.fightRes.parent as AvatarLayer).setFirst,GameMap.actionDelay,avatar.fightRes);
+         _loc16_.delayCall(Avatar.bringToFront,GameMap.actionDelay,avatar.fightRes);
          if(avatar && avatar.avatarData.actionType != 3)
          {
             _loc16_.delayCall(avatar.resSwing,GameMap.actionDelay,0.12,0.12 * 3);
@@ -2840,7 +2840,7 @@ package com.meng52.game.module.skill
                   {
                      _loc22_ = _loc22_.slice(0,1);
                      _loc1_ = _loc22_[0];
-                     _loc16_.delayCall((_loc1_.fightRes.parent as AvatarLayer).setFirst,GameMap.actionDelay,_loc1_.fightRes);
+                     _loc16_.delayCall(Avatar.bringToFront,GameMap.actionDelay,_loc1_.fightRes);
                      GameMap.actionDelay += 0.8;
                      _loc12_ = DisplayTools.getAttrs("GANK");
                      _loc12_.a1 = _loc1_;

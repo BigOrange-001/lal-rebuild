@@ -26,7 +26,10 @@ class EquipmentRebindingTests(unittest.TestCase):
         # The historical table predates the skin reworks. Compare both sides
         # at that stage, then use the full current kit for combat/slot checks.
         from output_tuning import apply_output_tuning
-        with patch('skin_reworks.apply_skin_reworks', lambda doc: doc), \
+        # Current forms refer to the reworked skin skills and their text.
+        # Keep them out of both historical tables, then load the live kit below.
+        with patch('battle_forms.install', lambda cfg: None), \
+             patch('skin_reworks.apply_skin_reworks', lambda doc: doc), \
              patch('output_tuning.apply_output_tuning',
                    lambda doc, reworked=False: doc if reworked else apply_output_tuning(doc)):
             cls.rebound = load_game_config(ROOT/'config/reconstruction/full-config.json')['cfg']

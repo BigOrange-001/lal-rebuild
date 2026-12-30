@@ -7,9 +7,10 @@ from new_skin_bonds_104 import mechanic_value
 
 class KaisaBattleMixin:
     def kaisa_lane(self,owner,lane):
-        team=3-self._team_number(owner)
-        units=[u for u in (self.a if team==1 else self.b) if u.get("hp",0)>0 and u.get("line")==lane]
-        return sorted(units,key=lambda u:((u["pos"] if team==1 else -u["pos"]),self.state(u)["index"]))
+        # Match Avatar.kaisaLane104 on every shot. A swallowed hero is alive
+        # but cannot be targeted (or roll a dodge) until Tahm releases them.
+        return self.candidates(owner, 3-self._team_number(owner), lane,
+                               self._LINE_POS/2, self._LINE_POS, -1, order='front')
 
     def kaisa_target(self,owner):
         if skill_effect(owner.get("leader_skill")) != "dragon_kaisa_c" or owner.get("_kaisa_clone") or not owner.get("leader") or not owner.get("skill") or owner.get("hp",0)<=0:return None

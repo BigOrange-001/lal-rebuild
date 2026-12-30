@@ -28,7 +28,11 @@ for(const unit of units){
  Object.assign(unit,{abilityState:{},formationOwner:null,offset:0,rangeMoveEndsAt:0,
   fightRes:{parent:{setFirst:noop}},
   getSpeed(){return this.speed;},getScale(){return 1;},resBounce:noop,
-  s2LiveMark:()=>false,skin2Moved:noop});
+  linkHidden107:()=>false,mundoPassive:()=>false,voliUnstoppable:()=>false,
+  skill0:null,skillEffect106:()=>null,currentAbilityAttack:()=>null,
+  isResolvingSkill:()=>false,bringToFront:noop,
+  s2LiveMark:()=>false,skin2Moved:noop,rangedMoved106:noop,skinReworkMoved:noop,
+  rakanAid:noop,rakanGrantFeather:noop});
  for(const [name,body] of Object.entries(input.methods)){
   const params=name==='checkMove'?'param1,param2=0,param3=null,param4=-1,param5=false,param6=null':'targetPos';
   unit[name]=vm.runInContext('(function('+params+'){with(this){'+body+'\n}})',context);
@@ -54,12 +58,14 @@ attach(map,'getFinalPos','param1,param2,param3');
 const result=[];
 for (const team of [1,2]) {
     const direction=team===1?1:-1;
-    const enemy={line:1,pos:1500,hp:100};
+    const enemy={team:3-team,line:1,pos:1500,hp:100};
     map.alive1List=team===1?[]:[enemy];
     map.alive2List=team===2?[]:[enemy];
-    const actor={line:1,pos:map.getFinalPos(team,1,enemy.pos),hpMax:100,
-                 initializingFightAttributes:false,skillB:null,abilityState:{},
+    const actor={team,line:1,pos:map.getFinalPos(team,1,enemy.pos),hpMax:100,
+                 initializingFightAttributes:false,skillB:null,abilityState:{sennaSouls:0},
+                 ftPassive106:()=>false,rangedKind106:()=>null,
                  range:125,manualAttackRangeOverride:NaN,isManualSummonUnit:true};
+    attach(actor,'rangedRange106','value');
     attach(actor,'getRange','param1=false');
     attach(actor,'findAimList','param1,param2=null,param3=-1,param4=false');
     const hits=(reach=-1)=>actor.findAimList([enemy],null,reach).length;
@@ -142,7 +148,7 @@ class ClientSummonFormationTests(FormationScenarios, unittest.TestCase):
         avatar = (ROOT / 'client/src/stages/137_Avatar.as').read_text(encoding='utf-8')
         game_map = (ROOT / 'client/src/stages/175_GameMap.as').read_text(encoding='utf-8')
         methods = {name: method_body(game_map, name) for name in ('getForwardPos', 'getFinalPos')}
-        methods.update({name: translated(avatar, name) for name in ('getRange', 'findAimList')})
+        methods.update({name: translated(avatar, name) for name in ('getRange', 'rangedRange106', 'findAimList')})
         result = subprocess.run([NODE, '-e', ATTACK_HARNESS], input=json.dumps(methods),
                                 capture_output=True, text=True, encoding='utf-8', timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)

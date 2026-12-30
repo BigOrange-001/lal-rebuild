@@ -43,8 +43,21 @@ def apply_loot_rates_104(document):
         quality = {4: '蓝', 5: '紫', 6: '橙'}[stage['ancient_equip_drop']['quality']]
         note = f'胜利有{chance:g}%概率获得一件随机普通{quality}色装备。'
         if stage.get('ancient_exclusive_drop'):
-            note += '另有2.5%概率额外获得一件专属橙装。'
+            extra = stage['ancient_exclusive_drop']['chance_bp'] / 100
+            note += f'另有{extra:g}%概率额外获得一件专属橙装。'
         stage['reward_note'] = note
-        stage['info'] = stage.get('info', '').split('胜利有')[0] + note
+        # The extended tiers put the original rate before the daily quota.
+        # Replace only that rate, keeping the shared-attempt rules visible.
+        encounter, _, quota = stage.get('info', '').partition('；')
+        encounter = encounter.split('胜利有')[0].rstrip('。')
+        reward = stage.get('reward', {})
+        attrs = reward.get('attrs', {})
+        fixed = [f'第{i}阶洗练粉尘×{n}' for i, n in enumerate(attrs.get('dust', []), 1) if n]
+        if attrs.get('dn_stone'):
+            fixed.append(f"德诺石×{attrs['dn_stone']}")
+        for card in reward.get('heroes', []):
+            fixed.append(f"{cfg['avatar'][card['aid']]['name']}×{card['num']}")
+        materials = '固定获得' + '、'.join(fixed) + '。' if fixed else ''
+        stage['info'] = (encounter + '。' if encounter else '') + materials + note + quota
     cfg['loot_rates_104'] = SCHEMA
     return document

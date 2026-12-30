@@ -869,12 +869,13 @@ package com.meng52.game.module.equip
          var _loc7_:Number = 0;
          if(_loc10_)
          {
-            _loc2_ = equipData.d0;
+            _loc2_ = baseData.dataObj.d0 == undefined ? 0 : Number(baseData.dataObj.d0);
             _loc5_ = Number(GlobalData.$mConfig_simple.skill_book_exp[0]);
             _loc3_ = Number(GlobalData.$mConfig_simple.skill_book_exp[1]);
             _loc4_ = Number(GlobalData.$mConfig_simple.skill_book_exp[2]);
             _loc11_ = _loc2_ * (_loc5_ / 3 * Math.pow(slv,3) + (_loc3_ - _loc5_) / 2 * Math.pow(slv,2) + (_loc5_ / 6 - _loc3_ / 2 + _loc4_) * slv - _loc4_);
-            _loc7_ = (_loc11_ + sexp) * GlobalData.$mConfig_simple.skill_book_exp[6] + equipData.offerGold;
+            var bookGold:Number = baseData.dataObj.offerGold == undefined ? Number(baseData.dataObj.gold) : Number(baseData.dataObj.offerGold);
+            _loc7_ = (_loc11_ + sexp) * GlobalData.$mConfig_simple.skill_book_exp[6] + bookGold;
          }
          else
          {
@@ -882,7 +883,15 @@ package com.meng52.game.module.equip
             _loc8_ = lv - 1;
             _loc6_ = 0;
             _loc9_ = Number(GlobalData.$mConfig_simple.equip_config[6]);
-            _loc12_ = _loc8_;
+            // Legacy items have no paid total. New crits only refund levels actually paid for.
+            if(my_data && my_data.rise_gold_paid != undefined && Number(my_data.rise_gold_paid) >= 0)
+            {
+               _loc6_ = int(my_data.rise_gold_paid);
+            }
+            else
+            {
+               _loc12_ = _loc8_;
+            }
             while(_loc12_ > 0)
             {
                _loc6_ += getRiseGold(_loc12_);

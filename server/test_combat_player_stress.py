@@ -51,6 +51,30 @@ class PlayerBattleStressTest(unittest.TestCase):
         self.assertTrue(b._apply_native_skill(b.a[0], b.b, 'leader_skill'))
         self.assertEqual([bool(b._buff(u, 'stun')) for u in b.b], [True, True, False])
 
+    def test_jarvan_cluster_uses_front_target_in_either_roster_order(self):
+        for side in (1, 2):
+            for distances in ((900, 600, 300), (300, 600, 900)):
+                with self.subTest(side=side, distances=distances):
+                    caster = [self.hero(1007, side, form='balanced', level=1, lead=True)]
+                    opponents = [self.hero(1001, 3 - side, form='balanced') for _ in distances]
+                    b = self.battle(caster, opponents) if side == 1 else self.battle(opponents, caster)
+                    owner, enemies = (b.a[0], b.b) if side == 1 else (b.b[0], b.a)
+                    owner['pos'] = 1000 if side == 1 else 2000
+                    for enemy, distance in zip(enemies, distances):
+                        enemy['pos'] = owner['pos'] + (-distance if side == 1 else distance)
+                    self.assertTrue(b._apply_native_skill(owner, enemies, 'leader_skill'))
+                    self.assertEqual([bool(b._buff(u, 'stun')) for u in enemies],
+                                     [d <= 600 for d in distances])
+
+    def test_jarvan_cluster_uses_taunting_enemy_as_center(self):
+        b = self.battle([self.hero(1007, 1, form='balanced', level=1, lead=True)],
+                        [self.hero(1001, 2, form='balanced') for _ in range(2)])
+        b.a[0]['pos'] = 1000
+        b.b[0]['pos'], b.b[1]['pos'] = 700, 100
+        b._add_buff(b.b[1], 'taunt', 2)
+        self.assertTrue(b._apply_native_skill(b.a[0], b.b, 'leader_skill'))
+        self.assertEqual([bool(b._buff(u, 'stun')) for u in b.b], [False, True])
+
     def test_swallowed_akali_cannot_dodge_and_counter_dragon_kaisa(self):
         # The old volley alternated Tahm and his hidden passenger. Akali
         # could dodge and counter from inside Tahm, winning on round three.

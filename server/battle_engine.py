@@ -1885,13 +1885,17 @@ class ReferenceBattle:
                 lane = [u for u in lane if u is not center
                         and abs(u["pos"] - center["pos"]) <= args.get("radius", 250)]
             else:
-                if group == "cluster" and lane:
-                    primary = lane[0]
-                    lane = [u for u in lane if abs(u["pos"] - primary["pos"]) <= args.get("radius", 300)]
                 reach = args.get("maxRange", self._get_cast_range(attacker, skill))
                 pl = skill.get("pl") or []
                 lane = self._find_aim_list(attacker, lane, reach, len(pl) > 5 and pl[5] == 0)
-            lane.sort(key=lambda u: abs(u["pos"] - center["pos"]))
+            if group == "cluster" and lane:
+                # SkillSet applies Avatar.sortOnPos before picking the cluster center.
+                lane.sort(key=lambda u: (self._buff(u, "taunt") is None,
+                                         abs(u["pos"] - attacker["pos"])))
+                primary = lane[0]
+                lane = [u for u in lane if abs(u["pos"] - primary["pos"]) <= args.get("radius", 300)]
+            else:
+                lane.sort(key=lambda u: abs(u["pos"] - center["pos"]))
             cap = self._policy_max_targets(skill, index, -1)
             locked[group] = lane if cap < 0 else lane[:cap]
         return [u for u in locked[group] if u["hp"] > 0]

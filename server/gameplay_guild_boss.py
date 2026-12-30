@@ -2,7 +2,8 @@
 from __future__ import annotations
 import copy, secrets, time
 from datetime import datetime, timedelta, timezone
-from gameplay_common import grant_reward, game_day
+from gameplay_common import debit_wallet, grant_reward, game_day
+from gameplay_energy import credit_energy, energy_state
 from player_store import GameplayFault
 from battle_intents import create_intent, consume_intent
 from guild_companions import GuildCompanions
@@ -124,7 +125,8 @@ class GameplayGuildBoss:
         if int(p.get(resource,0))<cost: raise GameplayFault('InsufficientResource','Not enough '+resource)
         taken={card['name'] for card in self.world.guild_cards(p)}
         if name in taken: raise GameplayFault('GuildNameTaken','Guild name is already used')
-        p[resource]-=cost; g=self._guild(p,True); g['name']=name; g['icon']=int(x.get('icon',0))
+        debit_wallet(p,resource,cost)
+        g=self._guild(p,True); g['name']=name; g['icon']=int(x.get('icon',0))
         p.setdefault('records',{}).pop('guild_applications',None)
         self.world.on_player_guild_created(p)
         return p,{'res_code':1,'user_dict':self._wallet(p)}
@@ -261,7 +263,8 @@ class GameplayGuildBoss:
         if int(rec.get(count_key,0))>=limit: raise GameplayFault('DailyLimit','Contribution exchange limit reached')
         cost=int(row['cost']); contrib=int(row['contribute']); currency='coin' if expert else 'gold'
         if int(p.get(currency,0))<cost: raise GameplayFault('InsufficientResource','Not enough '+currency)
-        p[currency]-=cost; rec[count_key]=int(rec.get(count_key,0))+1
+        debit_wallet(p,currency,cost)
+        rec[count_key]=int(rec.get(count_key,0))+1
         p.setdefault('attrs',{})['guild_contribute']=int(p['attrs'].get('guild_contribute',0))+contrib
         g['members'][0]['contribute']=p['attrs']['guild_contribute']
         self._append_guild_log(g,f"{self._me(p)['name']}兑换公会贡献{contrib}")
@@ -280,7 +283,7 @@ class GameplayGuildBoss:
             raise GameplayFault('DailyLimit','Free guild worship is already claimed today')
         if currency in ('coin','gold'):
             if int(p.get(currency,0))<cost: raise GameplayFault('InsufficientResource','Not enough '+currency)
-            p[currency]=int(p.get(currency,0))-cost
+            debit_wallet(p,currency,cost)
         rec['guild_worship_count']=count+1
         currency_reward=(int(self.simple.get('guild_worship_currency_reward',option[3] if len(option)>3 else 0)) if typ==0 else 0)
         if currency_reward<0: raise GameplayFault('InvalidReward','Guild worship currency reward cannot be negative')
@@ -315,14 +318,10 @@ class GameplayGuildBoss:
         if count>=int(self.simple.get('member_worship_times',5)):
             raise GameplayFault('DailyLimit','Member worship limit reached')
         typ=max(0,min(2,int(x.get('type',0))))
-        options=self.simple.get('member_worship',[[5,0,'free'],[10,10,'gold'],[20,100,'coin']])
+        options=self.simple.get('member_worship',[[0,5,'free'],[10,10,'gold'],[100,20,'coin']])
         option=options[typ] if typ<len(options) else options[0]
         cost=int(option[0]); amount=int(option[1]) if len(option)>1 else 0
         currency=str(option[2]) if len(option)>2 else ('gold' if typ==1 else 'coin')
-        if currency in ('coin','gold'):
-            if int(p.get(currency,0))<cost: raise GameplayFault('InsufficientResource','Not enough '+currency)
-            p[currency]=int(p.get(currency,0))-cost
-        rec['member_worship_count']=count+1
         target_info=target_member.get('worship_info')
         if not isinstance(target_info,dict):target_info={}
         today=game_day(self.store.clock.now())
@@ -333,18 +332,23 @@ class GameplayGuildBoss:
         actor_uid=str(p.get('uid',''))
         if actor_uid in worshipers:
             raise GameplayFault('AlreadyWorshipped','You already worshipped this guild member today')
+        # PanelMemberWorship offers the full reward below the VIP-adjusted
+        # cap. The meter may fill while the confirmation dialog is open.
+        now=int(self.store.clock.now())
+        state=energy_state(p,self.cfg,now)
+        if state["current"]>=state["max"]:
+            raise GameplayFault("EnergyFull","体力已满")
+        if currency in ('coin','gold'):
+            if int(p.get(currency,0))<cost: raise GameplayFault('InsufficientResource','Not enough '+currency)
+            debit_wallet(p,currency,cost)
+        rec['member_worship_count']=count+1
         worshipers.append(actor_uid)
         target_info['member_worship_count']=len(worshipers)
         target_info['member_worship_user_list']=worshipers
         target_member['worship_info']=target_info
-        attrs=p.setdefault('attrs',{}); stamp=p.get('energy',{'$date':int(self.store.clock.now())}); stamp=int(stamp.get('$date',int(self.store.clock.now()))) if isinstance(stamp,dict) else int(self.store.clock.now())
-        cfg=self.cfg.get('system_simple',{}).get('energy_config',[100,0,5,130])
-        max_energy=min(int(cfg[3]) if len(cfg)>3 else int(cfg[0]),int(cfg[0])+int(p.get('lv',1)*cfg[1] if len(cfg)>1 else 0))+int(attrs.get('energy_extra',0))
-        interval=max(1,int(cfg[2]) if len(cfg)>2 else 5)*60; now=int(self.store.clock.now())
-        current=min(max_energy,max(0,(now-stamp)//interval)); gained=min(amount,max(0,max_energy-current))
-        new_energy=current+gained; p['energy']={'$date':max(0,stamp-gained*interval)}
+        credit_energy(p,amount,state,now)
         self._append_guild_log(g,f"{self._me(p)['name']}供奉了公会成员{target}")
-        user_dict={'energy':copy.deepcopy(p['energy']),'energy_extra':attrs.get('energy_extra',0),**self._wallet(p)}
+        user_dict={'energy':copy.deepcopy(p['energy']),'energy_extra':p['attrs']['energy_extra'],**self._wallet(p)}
         return p,{'res_code':1,'user_dict':user_dict,'target_uid':target}
     def _get_association_worship_gold_info(self,p,x):
         self._guild(p); attrs=p.setdefault('attrs',{})
@@ -383,7 +387,7 @@ class GameplayGuildBoss:
             attrs['association_gold']=wallet-price
         elif currency in ('gold','coin'):
             if int(p.get(currency,0))<price: raise GameplayFault('InsufficientResource','Not enough '+currency)
-            p[currency]=int(p.get(currency,0))-price
+            debit_wallet(p,currency,price)
         else: raise GameplayFault('InvalidShopItem','Unsupported shop currency')
         if hero_exchange:
             from mod_policy import ensure_reward
@@ -470,7 +474,7 @@ class GameplayGuildBoss:
                 raise GameplayFault('InsufficientContribution' if kind==0 else 'InsufficientResource',
                                     'Not enough guild contribution' if kind==0 else 'Not enough coin')
             if kind==0: attrs[currency]=wallet-cost
-            else: p[currency]=wallet-cost
+            else: debit_wallet(p,currency,cost)
         del learned[old_id]
         learned[new_id]=target_level
         self._append_guild_log(g,f"{self._me(p)['name']}调整了公会技能")
@@ -514,7 +518,7 @@ class GameplayGuildBoss:
             attrs['association_gold']=current-price
         elif currency in ('gold','coin'):
             if int(p.get(currency,0))<price: raise GameplayFault('InsufficientResource','Not enough '+currency)
-            p[currency]=int(p.get(currency,0))-price
+            debit_wallet(p,currency,price)
         else: raise GameplayFault('InvalidShopItem','Unsupported shop currency')
         grant_reward(p,reward,self.full); g['shop'][key]=bought+1
         return p,{'res_code':1,'association_gold':p.get('attrs',{}).get('association_gold',0),'gold':p.get('gold',0),'coin':p.get('coin',0),'lv':p.get('lv',1),'exp':p.get('exp',0),'vip_exp':p.get('vip_exp',0),'vip_lv':p.get('vip_lv',0),'attrs':p.get('attrs',{}),'avatars':p.get('avatars',{}),'my_equips':p.get('my_equips',{}),'guild_shop_info':[[str(k),v] for k,v in sorted(g.get('shop',{}).items()) if not str(k).startswith('server:')],**self._user_reward_fields(p)}
@@ -806,7 +810,7 @@ class GameplayGuildBoss:
         if int(attack_log.get('attack_num',0))<=0 or ready<=int(self.store.clock.now()):
             raise GameplayFault('BossNotRecoverable','There is no active attack cooldown to recover')
         if p.get('coin',0)<cost: raise GameplayFault('InsufficientResource','Not enough coin')
-        p['coin']-=cost
+        debit_wallet(p,'coin',cost)
         attack_log['next_attack_time']={'$date':0}
         if super:
             bonus=float(rules.get('super_heal_ratio',rules.get('super_relive',0.5)))
@@ -817,7 +821,8 @@ class GameplayGuildBoss:
         state=self._boss_state(p,'guild_boss'); rules=self.rules.get('guild_boss',{}).get('buy_attack',{}); cost=int(rules.get('coin_cost',10)); limit=int(rules.get('daily_limit',5)); rec=self._day_record(p); bought=int(rec.get('guild_boss_bought_attacks',0))
         if bought>=limit: raise GameplayFault('DailyLimit','Boss attack purchase limit reached')
         if int(p.get('coin',0))<cost: raise GameplayFault('InsufficientResource','Not enough coin')
-        p['coin']=int(p.get('coin',0))-cost; state['free_num']+=1; rec['guild_boss_bought_attacks']=bought+1
+        debit_wallet(p,'coin',cost)
+        state['free_num']+=1; rec['guild_boss_bought_attacks']=bought+1
         return p,{'association_free_num':state['free_num'],'association_vip_free_num':state['vip_free_num'],'coin':p['coin'],'vip_lv':p.get('vip_lv',0),'vip_exp':p.get('vip_exp',0)}
     def _inspire_association_race(self,p,x):
         raise GameplayFault('FeatureUnavailable','公会竞速鼓舞暂未开放。')

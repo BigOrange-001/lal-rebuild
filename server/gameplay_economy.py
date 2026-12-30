@@ -1,8 +1,8 @@
 """Persistent local economy, payment, daily sign-in, and task handlers."""
 from __future__ import annotations
 import calendar, copy, datetime, hashlib, math, random
-from gameplay_common import game_day, grant_reward, skin_acquisition_blocked_ids, equipment_exclusive_ids
-from gameplay_energy import energy_state, normalize_energy_purchase_day, ENERGY_PURCHASE_CAP
+from gameplay_common import game_day, grant_reward, skin_acquisition_blocked_ids, equipment_exclusive_ids, record_coin_spend
+from gameplay_energy import credit_energy, energy_state, normalize_energy_purchase_day, ENERGY_PURCHASE_CAP
 from player_store import GameplayFault, native_dates
 from material_stacks import roster_slots, equipment_slots
 from vip_campaign import credit_vip_gift, normalize_vip_profile
@@ -569,12 +569,7 @@ class GameplayEconomy:
             return int(value)
         return None
 
-    @staticmethod
-    def _record_coin_spend(profile, amount):
-        amount=int(amount)
-        if amount<=0: return
-        attrs=profile.setdefault("attrs",{})
-        attrs["spend_total"]=int(attrs.get("spend_total",0))+amount
+    _record_coin_spend = staticmethod(record_coin_spend)
 
     def get_activity_cd(self, uid, params):
         profile=self.store.profile(uid)
@@ -625,8 +620,7 @@ class GameplayEconomy:
             if int(p.get("coin", 0)) < price: raise GameplayFault("InsufficientCoin", "Not enough coin")
             p["coin"] = int(p.get("coin", 0)) - price
             self._record_coin_spend(p,price)
-            attrs["energy_extra"] = max(0,total-maximum)
-            p["energy"] = {"$date": now - maximum * int(cfg[2]) * 60}
+            credit_energy(p, maximum, state, now)
             records["energy_times"] = used + 1
             return p, {"coin": p["coin"], "attr_energy_extra": attrs['energy_extra'], "energy_times": used + 1, "energy": p["energy"]}
         result, replayed = self.store.atomic_update(uid, mutate, key, {"method": "full_energy"})
@@ -638,21 +632,26 @@ class GameplayEconomy:
         key = self._op_key("user.full_fragment_energy", params)
         def mutate(p):
             attrs, records = p.setdefault("attrs", {}), p.setdefault("records", {})
-            now = self._now(); stamp_obj = attrs.get("fragment_energy", p.get("fragment_energy", {"$date": now}))
-            stamp = stamp_obj.get("$date", now) if isinstance(stamp_obj, dict) else now
-            current = min(int(cfg[0]) + int(attrs.get("fragment_energy_extra", 0)), max(0, int((now - int(stamp)) // max(1, int(cfg[1]) * 60))))
-            if current >= int(cfg[0]): raise GameplayFault("FragmentEnergyFull", "Fragment energy is already full")
+            now = self._now()
+            full_stamp = now - int(cfg[0]) * max(1, int(cfg[1])) * 60
+            value = attrs.get("fragment_energy", p.get("fragment_energy", full_stamp))
+            stamp = value.get("$date", full_stamp) if isinstance(value, dict) else value
+            if int(stamp) <= full_stamp: raise GameplayFault("FragmentEnergyFull", "Fragment energy is already full")
             used = int(records.get("fragment_energy_times", 0))
             if used >= int(cfg[4]): raise GameplayFault("FragmentEnergyPurchaseLimit", "Fragment energy purchase limit reached")
             price = int(cfg[6]) + used * int(cfg[5])
             if int(p.get("coin", 0)) < price: raise GameplayFault("InsufficientCoin", "Not enough coin")
             p["coin"] = int(p.get("coin", 0)) - price
             self._record_coin_spend(p,price)
-            attrs["fragment_energy_extra"] = 0
-            attrs["fragment_energy"] = {"$date": now - int(cfg[0]) * int(cfg[1]) * 60}
+            # A refill activates bonus raids earned below the cap.
+            extra = max(0, int(attrs.get("fragment_energy_extra", 0)))
+            attrs["fragment_energy_extra"] = extra
+            attrs["fragment_energy"] = {"$date": full_stamp}
             records["fragment_energy_times"] = used + 1
             p["fragment_energy"] = attrs["fragment_energy"]
-            return p, {"coin": p["coin"], "attr_fragment_energy_extra": 0, "fragment_energy_times": used + 1, "fragment_energy": attrs["fragment_energy"]}
+            return p, {"coin": p["coin"], "attr_fragment_energy_extra": extra,
+                       "fragment_energy_times": used + 1, "shared_daily_day": records.get("shared_daily_day"),
+                       "fragment_energy": attrs["fragment_energy"]}
         result, replayed = self.store.atomic_update(uid, mutate, key, {"method": "full_fragment_energy"})
         result["replayed"] = replayed
         return result
@@ -1387,14 +1386,24 @@ class GameplayEconomy:
             if int(p.get("coin",0))<cost: raise GameplayFault("InsufficientCoin", "Not enough coin")
             p["coin"]=int(p.get("coin",0))-cost; self._record_coin_spend(p,cost); state["last_time"]={"$date":self._now()}
             avatar_before=set(p.get("avatars",{})); equip_before=set(p.get("my_equips",{}))
-            gift_list=[copy.deepcopy(random.choice(pool)) for _ in range(num)]
+            milestones=sorted(int(k) for k in config.get("fixed_gift",{}))
+            cycle=milestones[-1] if milestones else 0
+            weights=config.get("repeat_weights")
+            if weights is not None and (not isinstance(weights,list) or len(weights)!=len(pool)
+                    or any(type(w) is not int or w<=0 for w in weights)):
+                raise GameplayFault("RouletteUnavailable", "Roulette reward weights are invalid")
+            # A ten-draw crossing the first 30 uses introductory odds only
+            # for the remaining introductory draws, never the whole batch.
+            intro=min(num,max(0,cycle-count)) if weights and cycle else num
+            gifts=[random.choice(pool) for _ in range(intro)]
+            if intro<num:
+                gifts.extend(random.choices(pool,weights=weights,k=num-intro))
+            gift_list=[copy.deepcopy(gift) for gift in gifts]
             for gift in gift_list:grant_reward(p,gift,{"cfg":self.config})
             new_avatars={key:copy.deepcopy(value) for key,value in p.get("avatars",{}).items() if key not in avatar_before}
             new_equips={key:copy.deepcopy(value) for key,value in p.get("my_equips",{}).items() if key not in equip_before}
             previous_count=state["fixed_count"]
             count=previous_count+num; state["fixed_count"]=count
-            milestones=sorted((int(k) for k in config.get("fixed_gift",{})),reverse=False)
-            cycle=milestones[-1] if milestones else 0
             if cycle:
                 old_cycle=previous_count//cycle
                 new_cycle=count//cycle
@@ -1909,8 +1918,16 @@ class GameplayEconomy:
                 progress = int(p.get("lv", 1))
             elif progress_key == "pay":
                 progress = int(p.get("attrs", {}).get("pay_money", 0))
-            elif progress_key == "pass_map_main":
-                progress = int(p.get("records", {}).get("combat_main", {}).get("normal", 0))
+            elif progress_key in ("pass_map_main", "pass_map_main_hard"):
+                # cid/hid point to the next playable stage, including the
+                # chapter after the final boss. Stage visit counts do not.
+                from gameplay_combat import GameplayCombat
+                cursor = "hid" if progress_key == "pass_map_main_hard" else "cid"
+                progress = GameplayCombat._chapter_id(p.get(cursor, "M_001_1"))[0] - 1
+                if isinstance(need, str) and need.startswith("M_") and need[2:].isdigit():
+                    need = int(need[2:])
+                if type(need) is not int or need < 1:
+                    raise GameplayFault("InvalidTask", "Invalid campaign chapter")
             elif progress_key == "hero_score":
                 progress = int(p.get("score", 0))
             else:

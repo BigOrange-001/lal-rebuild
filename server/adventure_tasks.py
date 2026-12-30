@@ -38,6 +38,16 @@ MILESTONES = (
 )
 
 
+def apply_chapter_task_ids(document):
+    """PanelCenterTaskAward compares chapter keys and ItemTaskAward looks up their names."""
+    cfg = document.get("cfg", document)
+    for key in ("pass_map_main", "pass_map_main_hard"):
+        for tier in cfg.get("task", {}).get(key, {}).get("content", []):
+            need = tier.get("need")
+            if type(need) is int and f"M_{need:03d}" in cfg.get("battle_main", {}):
+                tier["need"] = f"M_{need:03d}"
+
+
 class AdventureTasks:
     def __init__(self, store, config):
         self.store = store

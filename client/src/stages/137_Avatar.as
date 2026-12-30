@@ -34979,7 +34979,7 @@ package com.meng52.game.module.avatar
          _gl.addTween(_tween1);
          if(fightRes.parent)
          {
-            (fightRes.parent as AvatarLayer).setFirst(fightRes);
+            bringToFront(fightRes);
          }
          refreshIcon();
          if(!GlobalData.$userData.nnnnnnnnn)
@@ -35497,7 +35497,7 @@ package com.meng52.game.module.avatar
             _loc20_ = GameMapConfig.posToPixel(pos);
             if(_loc7_)
             {
-               _loc8_.delayCall((fightRes.parent as AvatarLayer).setFirst,param4,fightRes);
+               _loc8_.delayCall(bringToFront,param4,fightRes);
                _loc8_.delayCall(resBounce,param4,_loc13_,_loc20_,1.15,0.4 / 2,_loc14_);
                _loc8_.delayCall(SoundManager.getOnlyExample().playSound,param4,"move");
             }
@@ -35554,6 +35554,16 @@ package com.meng52.game.module.avatar
          return _loc14_;
       }
 
+      // A summon can act before its delayed addAvatar, or change lanes before the tween.
+      // Resolve the current layer when the animation runs.
+      public static function bringToFront(view:Sprite) : void
+      {
+         if(view && view.parent is AvatarLayer)
+         {
+            (view.parent as AvatarLayer).setFirst(view);
+         }
+      }
+
       public function resSpeak() : void
       {
          var _loc1_:Tween = null;
@@ -35567,7 +35577,7 @@ package com.meng52.game.module.avatar
          {
             return;
          }
-         (_loc2_.parent as AvatarLayer).setFirst(_loc2_);
+         bringToFront(_loc2_);
          _loc1_ = new Tween(_loc2_,0.2,"easeIn");
          _loc1_.delay = 0.2 * 1;
          _loc1_.scaleTo(_loc2_.scaleX * 1.3);
@@ -36260,7 +36270,7 @@ package com.meng52.game.module.avatar
          if(!volleyMode) GameMap.actionDelay += 0.3;
          if(!volleyMode && playBatchAttack && (!effectSource || effectSource === this) && fightRes.parent)
          {
-            _loc30_.delayCall((fightRes.parent as AvatarLayer).setFirst,GameMap.actionDelay,fightRes);
+            _loc30_.delayCall(bringToFront,GameMap.actionDelay,fightRes);
          }
          _loc27_ = Tools.clone(_loc41_.pre);
          if(_loc27_ && (!effectSource || effectSource === this))
@@ -37165,7 +37175,7 @@ package com.meng52.game.module.avatar
          }
          if(fightRes.parent)
          {
-            _loc19_.delayCall((fightRes.parent as AvatarLayer).setFirst,GameMap.actionDelay,fightRes);
+            _loc19_.delayCall(bringToFront,GameMap.actionDelay,fightRes);
          }
          var _loc20_:String = null;
          if(param2 > 1)

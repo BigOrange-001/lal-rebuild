@@ -4,9 +4,26 @@ import random
 import re
 from game_calendar import LOCAL_TZ, game_day
 from hero_workshop import allows_test_mail, ensure_regular_hero, is_workshop_offer
+from inventory_locks import preset_ids
 from player_store import GameplayFault
 
 CURRENCIES = {"gold", "coin", "score", "medal", "mark"}
+
+
+def record_coin_spend(profile, amount):
+    """Count the gross brick cost once, even when the operation also grants bricks."""
+    amount = int(amount)
+    if amount > 0:
+        attrs = profile.setdefault("attrs", {})
+        attrs["spend_total"] = int(attrs.get("spend_total", 0)) + amount
+
+
+def debit_wallet(profile, currency, amount):
+    """Apply a validated purchase in the caller's profile transaction."""
+    profile[currency] = int(profile.get(currency, 0)) - amount
+    if currency == "coin":
+        record_coin_spend(profile, amount)
+
 
 MOD_HERO_SEQUENCE = "mod_avatar_next_seq"
 _HERO_INSTANCE = re.compile(r"A_[0-9]+_[0-9]+\|([0-9]+)\Z")
@@ -55,9 +72,34 @@ def next_hero_instance_id(profile, aid, config):
         sequence = max([int(value.get("id", "|0").rsplit("|", 1)[-1])
                         for value in profile.setdefault("avatars", {}).values()
                         if "|" in str(value.get("id", ""))] or [-1]) + 1
+        # The last card can be sold, then bought back or promoted into the
+        # same template. Its old preset and exploration HP belong to that copy.
+        references = set(preset_ids(profile, "avatars"))
+        exploration = profile.get("exploration")
+        if isinstance(exploration, dict) and isinstance(exploration.get("health_ledger"), dict):
+            references.update(exploration["health_ledger"])
+        pending = profile.get("pending_limit_break")
+        if isinstance(pending, dict) and isinstance(pending.get("candidate_ids"), list):
+            references.update(iid for iid in pending["candidate_ids"] if isinstance(iid, str))
+        reserved = {iid.rsplit("|", 1)[-1] for iid in references}
+        while str(sequence) in reserved:
+            sequence += 1
     else:
         profile[MOD_HERO_SEQUENCE] = sequence + 1
     return f"{aid}|{sequence}"
+
+
+def equipment_instance_ids(profile):
+    """Allocate the first free numbers, skipping missing items still named by presets."""
+    owned = profile.setdefault("my_equips", {})
+    reserved = set(preset_ids(profile, "my_equips"))
+    index = 0
+    while True:
+        key = f"eq{index}"
+        index += 1
+        if key not in owned and key not in reserved:
+            yield key
+
 
 def skin_acquisition_blocked_ids(config=None):
     """Return the exact configured hero IDs blocked from new player grants."""
@@ -305,13 +347,11 @@ def grant_reward(profile, reward, config=None, *, allow_skin=False, allow_equipm
             if not isinstance(equipment, dict):
                 raise GameplayFault("InvalidProfile", "Equipment inventory has an invalid shape")
             if not isinstance(value, list): raise GameplayFault("InvalidReward", "items reward must be an array of {eid,num} records")
-            total = 0
             for item in value:
                 if not isinstance(item, dict) or not isinstance(item.get("eid"), str): raise GameplayFault("InvalidReward", "Equipment reward requires an eid")
                 eid = item["eid"]; count = item.get("num", 1)
                 if eid not in definitions: raise GameplayFault("UnknownEquipment", "Equipment reward id is not configured: " + eid)
                 if type(count) is not int or not 1 <= count <= 100: raise GameplayFault("InvalidReward", "Equipment reward count must be 1 to 100")
-                total += count
             simple = cfg.get("system_simple", {}) if isinstance(cfg, dict) else {}
             equip_cfg = simple.get("equip_config", [100]) if isinstance(simple, dict) else [100]
             capacity = int(equip_cfg[0]) if isinstance(equip_cfg, (list, tuple)) and equip_cfg and type(equip_cfg[0]) is int else 100
@@ -321,18 +361,18 @@ def grant_reward(profile, reward, config=None, *, allow_skin=False, allow_equipm
                 raise GameplayFault("EquipCapacity", "Equipment inventory has no free slots")
             # Validate the complete reward and available storage before mutating so
             # a multi-item bundle is all-or-nothing even for direct helper callers.
+            instance_ids = equipment_instance_ids(profile)
             for item in value:
                 eid = item["eid"]; count = item.get("num", 1)
                 for _ in range(count):
-                    index = 0
-                    while f"eq{index}" in equipment: index += 1
+                    key_id = next(instance_ids)
                     definition = definitions[eid]
                     is_book = int(definition.get("type", 0)) == 6
                     policy = simple.get("equipment_roll_policy", {}) if isinstance(simple, dict) else {}
                     exclusive = set(policy.get("exclusive_ids", [])) if isinstance(policy, dict) else set()
                     from equipment_growth_v2 import roll_for_new_item, stamp_new_affixes
-                    equipment[f"eq{index}"] = {"eid":eid,"lv":1,"slv":0,"sexp":0,"new_4attrs":{"hit":0,"flee":0,"crit":0,"tough":0},"halo":{"lv":0,"exp":0},"haloLv":0,"haloExp":0,"alchemy":[0,0],"rune_lv":0,"magic_stage5":0,"stat_roll_ppm":1_000_000 if is_book else roll_for_new_item(random.SystemRandom(), eid in exclusive),"equipment_v2_version":1,"wash_schema_version":1}
-                    stamp_new_affixes(equipment[f"eq{index}"], definition)
+                    equipment[key_id] = {"eid":eid,"lv":1,"slv":0,"sexp":0,"new_4attrs":{"hit":0,"flee":0,"crit":0,"tough":0},"halo":{"lv":0,"exp":0},"haloLv":0,"haloExp":0,"alchemy":[0,0],"rune_lv":0,"magic_stage5":0,"stat_roll_ppm":1_000_000 if is_book else roll_for_new_item(random.SystemRandom(), eid in exclusive),"equipment_v2_version":1,"wash_schema_version":1}
+                    stamp_new_affixes(equipment[key_id], definition)
         elif key == "avatar_exp":
             if not isinstance(value, dict) or not isinstance(value.get("hero_id"), str) or type(value.get("amount")) is not int or value["amount"] < 0:
                 raise GameplayFault("InvalidReward", "avatar_exp requires hero_id and a nonnegative amount")

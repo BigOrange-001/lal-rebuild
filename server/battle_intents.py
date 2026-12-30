@@ -4,7 +4,7 @@ Call these functions only from PlayerStore.atomic_update mutators. They do
 not simulate a winner or grant rewards; each gameplay mode owns that policy.
 """
 from __future__ import annotations
-import copy, secrets, time, math
+import copy, secrets, time
 from player_store import GameplayFault
 
 
@@ -80,11 +80,11 @@ def validate_snapshots(snapshots, intent, *, max_units=30):
             if not isinstance(unit, dict) or not isinstance(unit.get("aid"), str):
                 raise GameplayFault("InvalidResult", "Invalid combatant snapshot")
             hp, maximum = unit.get("hp"), unit.get("hp_max")
-            # Avatar.injured subtracts lethal damage without clamping hp to 0,
-            # so native client snapshots may contain a negative final value.
+            # Avatar.hp and hpMax are signed AS3 ints. Baron Ryze can drain
+            # enough life in late elite waves to pass one billion. Lethal
+            # damage can leave negative hp on the final frame.
             if (type(hp) not in (int, float) or type(maximum) not in (int, float)
-                    or not math.isfinite(hp) or not math.isfinite(maximum)
-                    or abs(hp) > 1_000_000_000 or maximum <= 0 or maximum > 1_000_000_000
-                    or hp > maximum):
+                    or not (0 < maximum <= 2_147_483_647)
+                    or not (-2_147_483_648 <= hp <= maximum)):
                 raise GameplayFault("InvalidResult", "Invalid combatant health")
 

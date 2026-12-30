@@ -301,7 +301,8 @@ package com.meng52.game.ui.panel
          _loc26_.x = (GlobalData.$mStageWidth - _loc26_.width) / 2;
          _loc26_.y = mImg_barBg.y + mImg_barBg.height + 30;
          addChild(_loc26_);
-         var _loc16_:TextField = GlobalTextStyle.getTextField(GlobalLanguageStr.getLanguageStr(90492),20,16764006,"center",600,70);
+         var odds:String = GlobalData.$mConfig_ploy_system_simple.roulette.reward_info;
+         var _loc16_:TextField = GlobalTextStyle.getTextField(odds ? odds : GlobalLanguageStr.getLanguageStr(90492),odds ? 18 : 20,16764006,"center",600,86);
          _loc16_.x = _loc26_.x + (_loc26_.width - _loc16_.width) / 2;
          _loc16_.y = _loc26_.y + (_loc26_.height - _loc16_.height) / 2;
          addChild(_loc16_);

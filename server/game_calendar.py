@@ -43,6 +43,7 @@ def normalize_daily_counters(profile, now):
     previous=records.get('shared_daily_day')
     if isinstance(previous,str) and previous != today:
         records['free_wager_count']=0
+        records['fragment_energy_times']=0
         records['help_suids']={}
         records['help_fuids']={}
     records['shared_daily_day']=today

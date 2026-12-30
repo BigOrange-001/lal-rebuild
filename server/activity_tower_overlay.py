@@ -13,6 +13,7 @@ from pathlib import Path
 
 from battle_engine import serialize_stage_team
 from campaign_workbook_overlay import _fit_power
+from resource_drops_104 import MARK_AMOUNTS
 
 TOWER_CHAPTER = "P_200"
 MATERIALS = (
@@ -41,7 +42,7 @@ RESOURCE_AMOUNTS = {
     "hero_exp": (5, 10, 15, 20, 40),
     "gold": (100000, 500000, 1000000, 3000000, 6000000),
     "dust": (30, 60, 100, 160, 320),
-    "mark": (30, 90, 160, 270, 540),
+    "mark": MARK_AMOUNTS,
     "enchant_book": (1, 2, 3, 5, 10),
     "culture_book": (6, 12, 20, 30, 60),
     "talent": (3, 8, 18, 36, 72),

@@ -5,7 +5,7 @@ from vip_campaign import normalize_vip_profile
 from gameplay_energy import normalize_energy_purchase_day
 from cultivation_rules import normalize_profile as normalize_culture_profile
 from game_clock import GameClock
-from game_calendar import game_day, normalize_daily_counters
+from game_calendar import game_day, game_day_number, normalize_daily_counters
 from spending_budget import initial_spending,normalize_spending
 from material_stacks import roster_slots
 from equipment_growth_v2 import stamp_new_affixes
@@ -174,6 +174,12 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
   attrs={'avatar_len':self._default_avatar_capacity(len(avatars)),'friend_len':30,'login_total':0,'pay_money':0,'pay_total':0,'pay_count':0,'pay_first':0,'pay_first_gift':0,'spend_total':0,'spend_rank':{'fixed_gift':[]},'check_in':{'m':int(game_day(now)[5:7]),'n':0,'had_check':[0,0],'day':0,'count':0,'month_key':game_day(now)[:7]},'sign_in':{'k':1,'n':0,'t':None},'team_num':0,'gamble_index':0,'roulette':self._default_roulette_state(),'fund':{'key':'1','money':10,'last_time':None},'fund_add_time':{'$date':now},'energy_extra':0,'fragment_energy_extra':0,'fragment_energy':{'$date':now-12*1800},'guild_contribute':0,'association_id':'','dust':[0,0,0,0],'dn_stone':0,'box_key':0,'culture_book':starter_culture_book,'sp':[0]*self._talent_color_count(),'pvp_rank':99999,'pvp_count':0,'rank_lv':[],'dn':{},'morph':{'chance':0},'lottery_activity':self._default_lottery_state(),'vip_time':{'$date':0},'expedition':{},'culture':{},'guild_id':'','gift':{},'wager':{},'wager_coin_1_count':0,'love':{}}
   records={'guide':{},'current_rank':99999,'energy_times':0,'check_in':{},'pvp':{},'login':{},'combat':{},'battle':{},'gift':{},'task':{},'expedition':{},'pay':{},'ploy':{},'help_suids':{},'help_fuids':{},'exploration_times':{'day':game_day(now),'refresh_count':3,'refresh_buy':0,'relive_buy':0,'mode_buy':0,'vip_relive':1}}
   exploration={'stage':1,'stage_mode':['ap','all',1.05,1],'current_stage_finish':0,'army':{},'combat_army':[]}
+  # The cooldown starts on a free draw, not on account creation. Only
+  # seed new players here so existing saves keep their actual timestamps.
+  cooldowns=simple.get('wager_free',[1440,1440])
+  if not isinstance(cooldowns,list) or len(cooldowns)<2:cooldowns=[1440,1440]
+  for index,key in enumerate(('wager_free_score','wager_free_coin')):
+   attrs[key]={'$date':now-max(0,int(cooldowns[index]))*60}
   attrs['time_pay']={'money':0,'time_key':None}
   attrs['time_pay_loop']={'money':0,'lifetime_money':0,'claimed':0}
   return {'spending':initial_spending(spending_tier,now),'uid':uid,'name':'测试玩家','exploration':exploration,'cid':'M_001_1','hid':'M_001_1','lv':1,'exp':0,'gold':1000,'coin':100,'score':0,'medal':0,'mark':0,'vip_lv':0,'vip_exp':0,'vip_time':{'$date':0},'catena':0,'energy':{'$date':now-100*300},'fragment_energy':{'$date':now-12*1800},'attrs':attrs,'records':records,'avatars':avatars,'my_equips':{},'avatar_soul':{},'equip_soul':{},'team':[list(avatars)+[None]*(6-len(avatars)) for _ in range(3)],'fragment':{'equips':{}},'msg_num':0,'apply_num':0,'pf_info':{'id':account,'pf':'local'},'login_time':{'$date':now},'create_time':{'$date':now},'add_time':{'$date':now},'friends':{},'combat_main':{},'combat_score':{'normal':{},'hard':{},'ploy':{}},'ploy_cids':{},'tasks':{},'association':{},'check_in':{},'title':'','zone':'1-01'}
@@ -189,12 +195,22 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
   return self.context_for(uid)._login_profile(uid,token)
  def _login_profile(self,uid,token):
   def track_login(p):
-   normalize_energy_purchase_day(p,self.clock.now())
+   now=self.clock.now()
+   normalize_energy_purchase_day(p,now)
    self._normalize_saved_vip(uid,p)
-   attrs=p.setdefault('attrs',{});attrs['login_total']=int(attrs.get('login_total',0))+1
+   attrs=p.setdefault('attrs',{})
+   total=int(attrs.get('login_total',0))
+   last=p.get('login_time')
+   if isinstance(last,dict):last=last.get('$date')
+   # A new profile already has today's timestamp. Count its first login,
+   # but never turn same-day reconnects into additional days.
+   gap=game_day_number(now)-game_day_number(last) if total and type(last) in (int,float) else None
+   if gap is None or gap>0:
+    attrs['login_total']=total+1
+    p['catena']=max(1,int(p.get('catena') or 0))+1 if gap==1 else 1
    self.adventure.record_login(p)
    attrs.setdefault('sign_in',{'k':1,'n':0,'t':None})
-   p['login_time']={'$date':self.clock.now()}
+   p['login_time']={'$date':now}
    # Keep profile migrations in this transaction so a client never receives
    # new curve metadata with legacy hero XP (or vice versa). Handlers that do
    # not have an active migration leave the profile untouched.
@@ -802,16 +818,17 @@ INSERT OR IGNORE INTO player_state_revision(uid,revision) SELECT uid,0 FROM play
      capacity=equip_config[0] if isinstance(equip_config,(list,tuple)) and equip_config and type(equip_config[0]) is int else 100
      owned=p.setdefault('my_equips',{})
      if not isinstance(owned,dict):raise GameplayFault('InvalidProfile','Equipment inventory has an invalid shape')
-     total=sum(int(v) for v in equipment_rewards.values())
-     if len(owned)+total>capacity:
+     from gameplay_common import equipment_instance_ids
+     from material_stacks import equipment_slots_after
+     if equipment_slots_after(p,available_equipment,equipment_rewards.items())>capacity:
       raise GameplayFault('EquipCapacity','Equipment inventory does not have enough free space to claim this mail')
-     next_index=0
+     instance_ids=equipment_instance_ids(p)
      for eid,amount in equipment_rewards.items():
       for _ in range(amount):
-       while f'eq{next_index}' in owned:next_index+=1
-       owned[f'eq{next_index}']={'eid':eid,'lv':1,'slv':0,'sexp':0,'new_4attrs':{'hit':0,'flee':0,'crit':0,'tough':0},'halo':{'lv':0,'exp':0},'haloLv':0,'haloExp':0,'alchemy':[0,0],'rune_lv':0,'magic_stage5':0}
-       stamp_new_affixes(owned[f'eq{next_index}'],available_equipment[eid])
-       next_index+=1
+       key_id=next(instance_ids)
+       owned[key_id]={'eid':eid,'lv':1,'slv':0,'sexp':0,'new_4attrs':{'hit':0,'flee':0,'crit':0,'tough':0},'halo':{'lv':0,'exp':0},'haloLv':0,'haloExp':0,'alchemy':[0,0],'rune_lv':0,'magic_stage5':0}
+       if int(available_equipment[eid].get('type',0))==6:owned[key_id]['stat_roll_ppm']=1000000
+       stamp_new_affixes(owned[key_id],available_equipment[eid])
     attrs=p.setdefault('attrs',{})
     for key,value in mail_gifts.items():
      if key in {'equip','avatar'}:continue

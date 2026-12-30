@@ -139,7 +139,7 @@ def apply_tower_rewards_103(document):
         stage['tower_reward_rule']=rule
         stage['win']=[-2]
         if floor>EXTENSION_START:
-            stage['info']='随机化的9名橙色英雄。'
+            stage['info']=f"挑战9名随机橙色英雄，胜利获得{rule['amount']}个随机橙色英雄碎片。"
         for key in ('soul_candidates','soul_amount','tower_hero_candidates','tower_hero_amount','tower_allow_skin'):stage.pop(key,None)
         count+=1
     if count!=MAX_FLOOR:raise ValueError(f'Tower requires exactly {MAX_FLOOR} floors, found {count}')

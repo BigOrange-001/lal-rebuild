@@ -13,7 +13,7 @@ class AbyssReturnTests(unittest.TestCase):
         result = subprocess.run(['node'], input=script, capture_output=True, text=True, encoding='utf-8', cwd=ROOT)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_settlement_snapshots_exclude_accumulated_summons_only_in_abyss(self):
+    def test_settlement_snapshots_exclude_accumulated_summons_in_every_mode(self):
         source = (ROOT / 'client/src/stages/175_GameMap.as').read_text('utf-8')
         script = r'''
 const assert=require('node:assert/strict');
@@ -43,9 +43,13 @@ sent[1].done({return_code:0,data:{sign:2,abyss_run:{battle:null,retries:19}}});
 assert.equal(panel.settlementPending,false);assert.equal(ready,1);
 assert.equal(GlobalData.$abyss104.finish.sign,2);
 assert.equal(GlobalData.$abyss104.finish.abyss_run.battle,null);
-panel.re.data.fight_kind='exploration';panel.submit();
-assert.equal(sent[2].request.teams.team_a.length,83);
-assert.equal(sent[2].request.teams.team_b.length,83);
+for(const kind of ['exploration','main','main_hard','activity','pvp','fragment','formation']){
+ panel.re.data.fight_kind=kind;panel.submit();
+ const req=sent.at(-1).request;
+ assert.deepEqual(req.teams.team_a,originalA.map(u=>u.toDataObj()),kind);
+ assert.deepEqual(req.teams.team_b,originalB.map(u=>u.toDataObj()),kind);
+ assert.equal(req.combat_star,0);
+}
 '''
         self.run_js(script)
 

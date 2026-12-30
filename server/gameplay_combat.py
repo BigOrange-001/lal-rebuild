@@ -5,9 +5,9 @@ from ancient_trial_drop import roll_ancient_trial_drop,roll_ancient_exclusive_dr
 
 import copy, datetime, hashlib, math, random, secrets, time
 from player_store import GameplayFault
-from gameplay_common import grant_reward, game_day
+from gameplay_common import debit_wallet, grant_reward, game_day
 from battle_engine import base_unit, serialize_player_team, serialize_stage_team, validate_team_lane_coverage
-from battle_intents import create_intent, consume_intent
+from battle_intents import create_intent, consume_intent, validate_snapshots
 from pve_modes import exploration_stages, expedition_reward_per_hero
 from solo_progression import expedition_stones, exploration_encounter, exploration_difficulty, _native_team_power
 from gameplay_energy import energy_state, write_energy_after_spend
@@ -23,6 +23,13 @@ import stage_sweep
 import hero_challenge
 import weekly_dungeon
 from squad_roster import active_squad, hero_family
+
+
+def _exploration_health(current, previous_max, new_max):
+    """Carry HP across stat scales without killing a survivor or reviving a casualty."""
+    if current <= 0:
+        return 0
+    return max(1, min(new_max, new_max * current // max(1, previous_max)))
 
 
 class GameplayCombat:
@@ -136,8 +143,12 @@ class GameplayCombat:
                     multi, assist = self._prepare_campaign_waves(profile, params, waves, cid, diff, seed, attr_fn)
                     stage_copy, client_team_a, enemy = self._battle_wave(waves[0], cid, diff, False, multi["teams"][0])
                 else:
-                    own = serialize_player_team(self.config, profile, params.get("team_num", active_squad(profile)), params.get("team", []), attr_fn)
                     assist = self._resolve_assist(profile, params)
+                    # The helper belongs to another roster. Their instance key
+                    # can coincide with one in our own save.
+                    rows = params.get("team", [])
+                    own = serialize_player_team(self.config, profile, params.get("team_num", active_squad(profile)),
+                                                rows[:5] if assist else rows, attr_fn)
                     if assist:
                         own.append(copy.deepcopy(assist["battle_snapshot"]))
                     stage_copy, client_team_a, enemy = self._battle_wave(stage, cid, diff, is_activity, own)
@@ -382,15 +393,13 @@ class GameplayCombat:
         validate_battle_config(self.config, pending)
         waves = stage["waves"]
         status = self._wave_status(multi)
-        self._validate_snapshots(snapshots)
+        validate_snapshots(snapshots, pending)
         multi["stars"].append(score)
         if sign == 1 and wave_index + 1 < len(waves):
             multi["index"] += 1
             return profile, {"sign": 1, "combat_star": score, "multi_wave": {
                 **status, "continued": True, "completed": False, "next_battle": self._next_wave_battle(pending, waves)}}
 
-        if sign == 1 and self._attempts_left(profile, cid, diff, stage, False, None, self.store.clock.now()) <= 0:
-            raise GameplayFault("NoAttempts", "今日挑战次数已用完。")
         current = self._next_wave_battle(pending, waves)
         final_enemy = stage["team2_by_diff"].get(str(diff), stage["team2"])
         pending.update(stage={key: value for key, value in stage.items() if key != "waves"},
@@ -601,7 +610,7 @@ class GameplayCombat:
                 granted_avatars.update(result.get("get_avatars", {}))
                 granted_equips.update(result.get("get_equips", {}))
                 exp_total += int(result.get("exp_reward", 0))
-            profile["coin"] = int(profile.get("coin", 0)) - quote["coin_cost"]
+            debit_wallet(profile, "coin", quote["coin_cost"])
             state = stage_sweep.record(profile, now, times, quote["paid"])
             after = tracked(profile)
             after["coin"] = int(after["coin"]) + quote["coin_cost"]
@@ -645,7 +654,7 @@ class GameplayCombat:
             if bought>=limit:raise GameplayFault('DailyLimit','今日该资源副本购买次数已用完。')
             if int(profile.get('coin',0))<BUY_COST:
                 raise GameplayFault('InsufficientCoin','金砖不足，购买一次需要50金砖。')
-            profile['coin']-=BUY_COST
+            debit_wallet(profile, "coin", BUY_COST)
             daily['buys'][chapter]=bought+1
             return profile,{'coin':profile['coin'],'records':copy.deepcopy(profile['records']),
                             'material_challenge':{'bid':chapter,'remaining':material_remaining(profile,chapter,self.store.clock.now()),
@@ -801,7 +810,7 @@ class GameplayCombat:
             raise GameplayFault("FightAlreadySettled", "Battle has already been settled")
         validate_battle_config(self.config, pending)
         # Snapshots are bounded and validated for consistency, but never treated as server proof.
-        self._validate_snapshots(snapshots)
+        validate_snapshots(snapshots, pending)
         profile.setdefault("combat_score", {"normal":{},"hard":{},"ploy":{}})
         is_activity = pending.get("kind") == "activity"
         score_key = "ploy" if is_activity else "hard" if diff else "normal"
@@ -819,6 +828,13 @@ class GameplayCombat:
             consume_material_win(profile,chapter_key,self.store.clock.now())
         if sign==1 and is_activity and stage.get('activity_kind')==hero_challenge.KIND:
             hero_challenge.consume_win(profile,stage,self.store.clock.now())
+        # Another in-flight fight or sweep may have consumed the last win since
+        # entry. Material and hero challenges consume their own quota above.
+        kind = stage.get("activity_kind") if is_activity else None
+        if sign == 1 and kind not in ("material", hero_challenge.KIND):
+            left = self._attempts_left(profile, cid, diff, stage, is_activity, kind, self.store.clock.now())
+            if left is not None and left <= 0:
+                raise GameplayFault("NoAttempts", "今日挑战次数已用完。")
         try:
             stage_index = int(cid.rsplit("_", 1)[1]) - 1
         except (ValueError, IndexError):
@@ -1175,25 +1191,6 @@ class GameplayCombat:
         seed = int.from_bytes(hashlib.sha256(material).digest(), "big")
         return random.Random(seed)
 
-    @staticmethod
-    def _validate_snapshots(snapshots):
-        for name in ("team_a", "team_b"):
-            values = snapshots.get(name, [])
-            if not isinstance(values, list) or len(values) > 30:
-                raise GameplayFault("InvalidResult", "Invalid result team snapshot")
-            for unit in values:
-                if not isinstance(unit, dict) or not isinstance(unit.get("aid"), str):
-                    raise GameplayFault("InvalidResult", "Invalid combatant snapshot")
-                hp = unit.get("hp"); maximum = unit.get("hp_max")
-                # Avatar.injured subtracts the full lethal hit and does not clamp
-                # its stored hp; native toDataObj() can therefore report a
-                # negative post-mortem value. Snapshots are diagnostics only.
-                if (type(hp) not in (int, float) or type(maximum) not in (int, float)
-                        or not math.isfinite(hp) or not math.isfinite(maximum)
-                        or abs(hp) > 1_000_000_000 or maximum <= 0 or maximum > 1_000_000_000
-                        or hp > maximum):
-                    raise GameplayFault("InvalidResult", "Invalid combatant health")
-
     def _next_stage(self, cid):
         chapters=self._cfg("battle_main"); n, s=self._chapter_id(cid); current=chapters.get(f"M_{n:03d}",{}).get("combat",0)
         if s < int(current): return f"M_{n:03d}_{s+1}"
@@ -1226,7 +1223,10 @@ class GameplayCombat:
             from gameplay_roster import GameplayRosterEquipment
             roster_rules=GameplayRosterEquipment.for_config(self.store,self.full_config)
             for aid in aids:
-                roster_rules._hero(profile, aid)
+                _, hero = roster_rules._hero(profile, aid)
+                roster_rules._check_not_pending_culture(profile, aid)
+                if hero.get("lock"):
+                    roster_rules._locked(profile, "avatars", aid, hero, "expedition")
                 roster_rules._check_not_dn(profile,aid)
                 # Keep the native, localized error used for heroes in an
                 # unfinished mainline battle while sharing the exact live,
@@ -1289,7 +1289,7 @@ class GameplayCombat:
                 old_hp = max(0, min(old_max, int(old.get("current_hp", old_max))))
                 new_max = max(1, int(attributes(profile, iid, hero_only=True)["hp_max"]))
                 hero["max_hp"] = new_max
-                hero["current_hp"] = max(0, min(new_max, int(new_max * old_hp / old_max)))
+                hero["current_hp"] = _exploration_health(old_hp, old_max, new_max)
                 ledger[iid] = {"current_hp": hero["current_hp"], "max_hp": new_max}
             if isinstance(state.get("difficulty"), dict) and state["difficulty"].get("stat_schema") != "hero-only-v1":
                 state.pop("difficulty", None)
@@ -1397,13 +1397,18 @@ class GameplayCombat:
                     prior = previous_army.get(aid, health_ledger.get(aid, {}))
                     prior_max = max(1, int(prior.get("max_hp", maximum))) if isinstance(prior, dict) else maximum
                     current = int(prior.get("current_hp", prior_max)) if isinstance(prior, dict) else maximum
-                    hero["current_hp"] = max(0, min(maximum, int(maximum * current / prior_max)))
+                    hero["current_hp"] = _exploration_health(current, prior_max, maximum)
                     hero["max_hp"] = maximum
                     selected[aid] = hero
                     health_ledger[aid] = {"current_hp": hero["current_hp"], "max_hp": maximum}
                 state["army"] = selected
-                if not state.get("difficulty"):
-                    state["difficulty"] = exploration_difficulty(profile, aids, self.full_config)
+                # A fresh army can raise this map's baseline. Benching a
+                # carry or submitting the same roster cannot lower it.
+                baseline = state.get("difficulty")
+                if not baseline or any(iid not in previous_army for iid in aids):
+                    candidate = exploration_difficulty(profile, aids, self.full_config)
+                    if not baseline or candidate["team_power"] > baseline.get("team_power", 0):
+                        state["difficulty"] = candidate
                 return profile, self._exploration_response(profile)
             if method == "user.exploration_opponent":
                 enemy = self._exploration_enemy_team(stage_cfg)
@@ -1451,7 +1456,7 @@ class GameplayCombat:
                     maximum = max(1, int(raw.get("hp_max", 1)))
                     old_maximum = max(1, int(exploration_hero.get("max_hp", maximum)))
                     old_hp = max(0, min(old_maximum, int(exploration_hero.get("current_hp", old_maximum))))
-                    current_hp = maximum * old_hp // old_maximum
+                    current_hp = _exploration_health(old_hp, old_maximum, maximum)
                     exploration_hero.update(max_hp=maximum, current_hp=current_hp)
                     state.setdefault("health_ledger", {})[iid] = {"current_hp": current_hp, "max_hp": maximum}
                     if current_hp <= 0:
@@ -1557,7 +1562,7 @@ class GameplayCombat:
                     cost = max(0, int(explore_cfg.get("refresh_price", 10)))
                     if int(profile.get("coin", 0)) < cost:
                         raise GameplayFault("InsufficientCoin", "Not enough coins for exploration refresh")
-                    profile["coin"] = int(profile.get("coin", 0)) - cost
+                    debit_wallet(profile, "coin", cost)
                     times["refresh_buy"] = int(times.get("refresh_buy", 0)) + 1
                 state["stage"] = 1
                 state["map_revision"] = int(state.get("map_revision", 0)) + 1
@@ -1588,7 +1593,7 @@ class GameplayCombat:
                 cost = max(0, int(relive[0]) * int(times.get("relive_buy", 0)) + int(relive[1])) if isinstance(relive, list) and len(relive) > 1 else 5
                 if int(profile.get("coin", 0)) < cost:
                     raise GameplayFault("InsufficientCoin", "Not enough coins to revive this hero")
-                profile["coin"] = int(profile.get("coin", 0)) - cost
+                debit_wallet(profile, "coin", cost)
                 times["relive_buy"] = int(times.get("relive_buy", 0)) + 1
                 times["vip_relive"] = int(times.get("vip_relive", 0)) - 1
                 hero["current_hp"] = max(1, int(hero.get("max_hp", 1)))
@@ -1601,7 +1606,7 @@ class GameplayCombat:
                 cost = 0 if int(times.get("mode_buy", 0)) < free_times else max(0, int(price[0]) * int(times.get("mode_buy", 0)) + int(price[1]))
                 if int(profile.get("coin", 0)) < cost:
                     raise GameplayFault("InsufficientCoin", "Not enough coins to change exploration mode")
-                profile["coin"] = int(profile.get("coin", 0)) - cost
+                debit_wallet(profile, "coin", cost)
                 modes = [["ap", "all", 1.05, 1], ["hp", "all", 1.05, 1], ["de_ph", "all", 1.05, 1], ["de_ma", "all", 1.05, 1], ["hit", "all", 5, 0], ["flee", "all", 5, 0], ["crit", "all", 5, 0], ["tough", "all", 5, 0]]
                 state["stage_mode"] = copy.deepcopy(modes[(int(times.get("mode_buy", 0)) + 1) % len(modes)])
                 times["mode_buy"] = int(times.get("mode_buy", 0)) + 1
@@ -1647,13 +1652,11 @@ class GameplayCombat:
                 if final is None:
                     raise GameplayFault("InvalidResult", "探险结算缺少英雄生命记录，请重试结算")
                 if isinstance(hero, dict):
-                    hero["current_hp"] = max(0, int(final.get("hp", 0)))
-                    hero["max_hp"] = max(1, int(final.get("hp_max", hero.get("max_hp", 1))))
+                    final_maximum = max(1, int(final["hp_max"]))
                     # Store the unmodified health scale used by roster selection.
-                    base_maximum = int(state.get("health_ledger", {}).get(iid, {}).get("max_hp", hero["max_hp"]))
-                    fraction = hero["current_hp"] / max(1, hero["max_hp"])
+                    base_maximum = max(1, int(state.get("health_ledger", {}).get(iid, {}).get("max_hp", final_maximum)))
                     hero["max_hp"] = base_maximum
-                    hero["current_hp"] = int(base_maximum * fraction)
+                    hero["current_hp"] = _exploration_health(int(final["hp"]), final_maximum, base_maximum)
                     state.setdefault("health_ledger", {})[iid] = {"current_hp": hero["current_hp"], "max_hp": base_maximum}
             return profile, {"sign": sign, "combat_star": max(0,min(3,int(params.get("combat_star", 3)))) if sign == 1 else 0,
                 "fight_id": intent["fight_id"], "fight_kind": "exploration", "metadata": intent["metadata"],

@@ -70,7 +70,18 @@ def energy_state(profile, config, now):
     intervals = elapsed // interval
     current = maximum + extra if intervals >= maximum else intervals
     return {"max": maximum, "current": current, "extra": extra,
-            "interval": interval, "intervals": intervals}
+            "interval": interval, "intervals": intervals,
+            "progress": elapsed % interval if intervals < maximum else 0}
+
+
+def credit_energy(profile, amount, state, now):
+    """Credit the advertised amount, carrying over any unused recovery time below the cap."""
+    maximum = state["max"]
+    total = min(maximum, state["intervals"]) + amount
+    extra = state["extra"] + max(0, total - maximum)
+    progress = state["progress"] if total < maximum else 0
+    profile.setdefault("attrs", {})["energy_extra"] = extra
+    profile["energy"] = {"$date": int(now) - min(total, maximum) * state["interval"] - progress}
 
 
 def write_energy_after_spend(profile, remaining, state, now):
@@ -88,5 +99,7 @@ def write_energy_after_spend(profile, remaining, state, now):
     else:
         attrs["energy_extra"] = extra
         elapsed_intervals = min(remaining, maximum)
-    profile["energy"] = {"$date": int(now) - elapsed_intervals * interval}
+    # Spending before a recovery tick must not restart the timer. A capped
+    # meter, on the other hand, cannot bank partial ticks while offline.
+    profile["energy"] = {"$date": int(now) - elapsed_intervals * interval - state["progress"]}
     return profile["energy"]

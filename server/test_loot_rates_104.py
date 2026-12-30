@@ -131,7 +131,7 @@ class LootRates104Tests(unittest.TestCase):
         self.assertEqual(len(rows), 9)
         self.assertEqual(rows['P_102_5'], {'gold': 1800000})
         self.assertEqual(rows['P_103_5'], {'attrs': {'dust': [18, 32, 45, 96]}})
-        self.assertEqual(rows['P_104_5'], {'mark': 162})
+        self.assertEqual(rows['P_104_5'], {'mark': 1800})
         self.assertEqual(rows['P_106_5'], {'attrs': {'culture_book': 18}})
         self.assertEqual(rows['P_107_5'], {'attrs': {'sp': [4] * 6}})
         self.assertEqual(rows['P_108_5'], {'attrs': {'dn_stone': 48}})

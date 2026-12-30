@@ -362,7 +362,7 @@
       "index": 60,
       "class": "com.meng52.game.module.equip.Equip",
       "source": "client/src/stages/084_Equip.as",
-      "source_sha256": "902421357bdb00239c0779dc2bdd02325a507775faf16c1e2908a31acaf32299"
+      "source_sha256": "c4939d4d24f6c8d96d089c80b8150714ecdbab9951680c0b332a645dccf63408"
     },
     {
       "index": 61,
@@ -651,7 +651,7 @@
       "index": 108,
       "class": "com.meng52.game.ui.panel.PanelActivityRoulette",
       "source": "client/src/stages/106_PanelActivityRoulette.as",
-      "source_sha256": "5c74211b3b5096c352b35538b4c10b93c4facc55d067e7a69626c4698657548b"
+      "source_sha256": "eb1db95de474d86bb88e239c12019fde513faa30221a5089d0b4c03314613d64"
     },
     {
       "index": 109,
@@ -843,7 +843,7 @@
       "index": 140,
       "class": "com.meng52.game.module.avatar.Avatar",
       "source": "client/src/stages/137_Avatar.as",
-      "source_sha256": "6e69958e84d3bf48a21caa19d78e80b0a31bc7dae0416343231d6f2202612c98"
+      "source_sha256": "0b147b2ef9cdbf9f8d0090fa16c0c6d36c200b73ffc6210ed268475188b27647"
     },
     {
       "index": 141,
@@ -855,7 +855,7 @@
       "index": 142,
       "class": "com.meng52.game.module.skill.SkillSet",
       "source": "client/src/stages/139_SkillSet.as",
-      "source_sha256": "3f825486be6790301a5fdc541d55865ae508fcc5a5788f1b3b39eee40857953c"
+      "source_sha256": "56f6fafcb9c760e16e2d24f7cdcb07c3b3fa76e98ddbf33b19f1885cb6a03602"
     },
     {
       "index": 143,
@@ -1029,7 +1029,7 @@
       "index": 171,
       "source": "client/src/stages/170_GlobalFunction.as",
       "class": "com.meng52.game.global.GlobalFunction",
-      "source_sha256": "669805862bd0d19edca047b1dad482aea8a8dfd3e96eeae56ee331c256c4f01e",
+      "source_sha256": "ed98b65c46de2c1f8b355b4eaa9ba2e95674f86dc816ba3ddb420a8fda36238a",
       "methods": [
         "getTeamPower",
         "getUserCombat"
@@ -1064,7 +1064,7 @@
       "index": 176,
       "class": "com.meng52.game.module.map.GameMap",
       "source": "client/src/stages/175_GameMap.as",
-      "source_sha256": "1ada910ddba749841518898d23f5ae76a8b828bb0b3db6c3a45e0f26c25012b5"
+      "source_sha256": "1d7bba3783a67f6c33041c41ac05bc177c90f8391f880fa1c3aba3aed2e18841"
     },
     {
       "index": 177,

@@ -11,9 +11,10 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
 from player_store import GameplayFault
-from material_stacks import roster_slots
+from material_stacks import equipment_slots_after, roster_slots
 from gameplay_common import (grant_reward, ensure_hero_acquirable, skin_acquisition_blocked_ids,
-                             equipment_exclusive_ids, next_hero_instance_id, preserve_mod_hero_sequence)
+                             equipment_exclusive_ids, equipment_instance_ids, next_hero_instance_id,
+                             preserve_mod_hero_sequence)
 from mod_policy import (runtime as mod_runtime, ensure_available, hero_available,
                         channel_enabled, ensure_channel, draw_categories, definition_id, hero_metadata)
 from pve_modes import exploration_stages
@@ -349,7 +350,9 @@ class GameplayRosterEquipment:
             if mod_runtime(getattr(self, "full_config", {})):
                 ensure_available(self.full_config, heroes[key].get("aid", key))
             return key, heroes[key]
-        matches = [(k, v) for k, v in heroes.items() if v.get("aid", "").split("|")[0] == key.split("|")[0]]
+        # Older panels can send a bare template. An explicit, stale instance
+        # must never resolve to the sole remaining copy of that template.
+        matches = [(k, v) for k, v in heroes.items() if v.get("aid", "").split("|")[0] == key]
         if len(matches) == 1:
             if mod_runtime(getattr(self, "full_config", {})):
                 ensure_available(self.full_config, matches[0][1].get("aid", matches[0][0]))
@@ -447,6 +450,15 @@ class GameplayRosterEquipment:
             self._fail("InvalidConfig", "Equipment rise cost is invalid")
         return price
 
+    def _paid_rise_gold(self, item, definition):
+        # Pre-ledger saves cannot distinguish paid levels from critical jumps.
+        # Preserve their previous sale value, then record only actual charges.
+        paid = item.get("rise_gold_paid")
+        if type(paid) is int and paid >= 0:
+            return paid
+        return sum(self._equip_rise_price(item, definition, lv)
+                   for lv in range(1, int(item.get("lv", 1))))
+
     @staticmethod
     def _equip_to_int(value):
         rounded = Decimal(str(value)).quantize(Decimal("0.00001"), rounding=ROUND_HALF_UP)
@@ -472,10 +484,10 @@ class GameplayRosterEquipment:
             a, b, c = map(float, book[:3])
             d0 = float(definition.get("d0", 0))
             recovered_exp = d0 * (a / 3 * lv ** 3 + (b - a) / 2 * lv ** 2 + (a / 6 - b / 2 + c) * lv - c)
-            gold = (recovered_exp + max(0, int(item.get("sexp", 0)))) * float(book[6]) + float(definition.get("offerGold", 0))
+            base = definition.get("offerGold", definition.get("gold", 0))
+            gold = (recovered_exp + max(0, int(item.get("sexp", 0)))) * float(book[6]) + float(base)
         else:
-            level = max(1, int(item.get("lv", 1)))
-            recovered = sum(self._equip_rise_price(item, definition, lv) for lv in range(level - 1, 0, -1))
+            recovered = self._paid_rise_gold(item, definition)
             gold = recovered * float(cfg[6]) + float(definition.get("gold", 0))
         attrs = item.get("new_4attrs", {}) if isinstance(item.get("new_4attrs"), dict) else item
         attrs_total = sum(int(attrs.get(k, 0)) for k in ("hit", "flee", "crit", "tough"))
@@ -646,6 +658,55 @@ class GameplayRosterEquipment:
     def _check_not_team(self, p, hero_id):
         if self._hero_is_placed(p, hero_id):
             self._fail("HeroInTeam", "Remove the hero from all teams first")
+        talent = p.get("attrs", {}).get("pending_talent")
+        if isinstance(talent, dict) and talent.get("aid") == hero_id:
+            self._fail("PendingOperation", "请先保存或放弃该英雄的待选天赋。")
+
+    def _promote_assignments(self, profile, old_id, replacement):
+        """A star-up changes the instance key, not the hero's assignments or lives."""
+        from team_presets import promote_card
+        from mod_policy import retain_frozen_intent
+
+        new_id = replacement["id"]
+        attrs = profile["attrs"]
+        # An outstanding fight must still settle against its original keys.
+        for battle in profile.get("pending_battles", {}).get("exploration", {}).values():
+            if (isinstance(battle, dict)
+                    and (int(battle.get("expires", 0)) >= self.store.clock.now()
+                         or retain_frozen_intent(self.full_config, battle))
+                    and any(unit.get("instance_id") == old_id for unit in battle.get("team_a", []))):
+                self._fail("ExplorationBattlePending", "请先完成当前探险战斗，再为出战英雄升星。")
+
+        promote_card(self, profile, old_id, new_id)
+        for team in attrs.get("defensive_squad") or []:
+            for member in team:
+                if isinstance(member, list) and member and member[0] == old_id:
+                    member[0] = new_id
+        talent = attrs.get("pending_talent")
+        if isinstance(talent, dict) and talent.get("aid") == old_id and talent.get("id"):
+            talent["aid"] = new_id
+            attrs["avatar_talent"] = f"{new_id}`{talent['id']}"
+        pending = profile.get("pending_limit_break")
+        if isinstance(pending, dict) and isinstance(pending.get("candidate_ids"), list):
+            ids = pending["candidate_ids"]
+            if old_id in ids:
+                ids[ids.index(old_id)] = new_id
+
+        exploration = profile.get("exploration")
+        if isinstance(exploration, dict):
+            # The ledger survives benching. Preserve its HP scale so the
+            # next battle or army selection rescales it exactly as usual.
+            ledger = exploration.get("health_ledger")
+            if isinstance(ledger, dict) and old_id in ledger:
+                ledger[new_id] = ledger.pop(old_id)
+            army = exploration.get("army")
+            if isinstance(army, dict) and isinstance(army.get(old_id), dict):
+                member = army.pop(old_id)
+                member.update(copy.deepcopy(replacement))
+                army[new_id] = member
+            ids = exploration.get("combat_army")
+            if isinstance(ids, list) and old_id in ids:
+                ids[ids.index(old_id)] = new_id
 
     def _check_not_dn(self, p, hero_id):
         # Native getStarUpItems/getPhaseUpItems omit heroes currently assigned
@@ -1788,6 +1849,7 @@ class GameplayRosterEquipment:
             ids = []
             for v in consumed:
                 hid, mat = self._hero(p, v)
+                self._check_not_pending_culture(p, hid)
                 if hid == tid or hid in ids: self._fail("InvalidMaterials", "Target and duplicate heroes cannot be consumed")
                 if mat.get('lock') or mat.get('locked'):
                     self._locked(p, 'avatars', hid, mat, 'upgrade')
@@ -1865,6 +1927,7 @@ class GameplayRosterEquipment:
             # carried raw points using the promoted template once; an already
             # weighted 5->6 hero keeps its actual gains unchanged.
             migrate_weighted_culture_hero(replacement, promoted_row, self.simple)
+            self._promote_assignments(p, tid, replacement)
             p["avatars"][promoted_id] = replacement
             del p["avatars"][tid]
             for squad in p.get("team", []):
@@ -2153,7 +2216,7 @@ class GameplayRosterEquipment:
             owned = p.get("my_equips", {})
             if not isinstance(owned, dict):
                 self._fail("InvalidProfile", "Equipment inventory is invalid")
-            if len(owned) + count > capacity:
+            if equipment_slots_after(p, self.equipment, [(eid, count)]) > capacity:
                 self._fail("EquipCapacity", "Equipment inventory is full")
 
             p["equip_soul"] = souls
@@ -2176,8 +2239,7 @@ class GameplayRosterEquipment:
                 equip_cfg = self.simple.get("equip_config", []) if isinstance(self.simple, dict) else []
                 capacity = self._num(equip_cfg[0] if isinstance(equip_cfg, list) and equip_cfg else 100,
                                      "equipment_capacity", 1, 10_000_000)
-                owned = p.setdefault("my_equips", {})
-                if len(owned) + amount > capacity:
+                if equipment_slots_after(p, self.equipment, [(eid, amount)]) > capacity:
                     self._fail("EquipCapacity", "Equipment inventory is full")
                 made = [self._new_equip(p, eid) for _ in range(amount)]
                 # ItemFragment.reService iterates response.data.get_equips and
@@ -2199,6 +2261,7 @@ class GameplayRosterEquipment:
             vip_level = max(0, int(p.get("vip_lv", 0)))
             cap = equipment_effective_cap(p.get("lv", 1), vip_level * 3)
             if old >= cap: self._fail("MaxLevel", "Equipment has reached the player-level upgrade limit")
+            paid = self._paid_rise_gold(target, cfg)
             if m == "user.equip_rise_max":
                 steps = crits = 0
                 cap = min(MAX_EQUIPMENT_LEVEL, cap)
@@ -2207,12 +2270,16 @@ class GameplayRosterEquipment:
                     if steps and p.get("gold", 0) < price:
                         break
                     self._cost(p, {"gold": price})
+                    paid += price
                     level = min(cap, equipment_upgrade_result(old, MAX_EQUIPMENT_LEVEL, vip_level, self.rng))
                     crits += int(level > old + 1)
                     steps += 1
                     target["lv"] = old = level
+                target["rise_gold_paid"] = paid
                 return [old, p.get("gold", 0), steps, crits]
-            self._cost(p, {"gold": self._equip_rise_price(target, cfg, old)})
+            price = self._equip_rise_price(target, cfg, old)
+            self._cost(p, {"gold": price})
+            target["rise_gold_paid"] = paid + price
             new_level = equipment_upgrade_result(old, MAX_EQUIPMENT_LEVEL, vip_level, self.rng)
             target["lv"] = new_level
             return [new_level, p.get("gold", 0)]
@@ -2397,9 +2464,8 @@ class GameplayRosterEquipment:
 
     def _new_equip(self, p, eid):
         if eid not in self.equipment: self._fail("UnknownEquipment", "Equipment does not exist in roster config")
-        eqs = p.setdefault("my_equips", {}); n = 0
-        while f"eq{n}" in eqs: n += 1
-        key = f"eq{n}"
+        eqs = p.setdefault("my_equips", {})
+        key = next(equipment_instance_ids(p))
         definition = self.equipment[eid]
         is_book = int(definition.get("type", 0)) == 6
         roll_policy = self.simple.get("equipment_roll_policy", {})

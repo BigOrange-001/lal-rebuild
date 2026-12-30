@@ -188,10 +188,14 @@ def serialize_player_team(config, profile, team_num, submitted_team, attributes_
         for iid in saved:
             if iid in roster:
                 ensure_available(config, roster[iid].get("aid", iid))
+    deployed = set()
     for slot,row in enumerate((submitted_team if isinstance(submitted_team,list) else [])[:6]):
         if not row or not isinstance(row,(list,tuple)) or len(row)<3: continue
         iid=str(row[0])
         if iid not in saved or iid not in roster: continue
+        if iid in deployed:
+            raise ValueError("同一张英雄卡不可重复出战。")
+        deployed.add(iid)
         instance=roster[iid]; aid=str(instance.get("aid",iid.split("|")[0]).split("|")[0])
         if len(row) >= 12:
             raw_line, pos = row[8], float(row[9])
@@ -1853,6 +1857,49 @@ class ReferenceBattle:
         target=context['six_followup_target']
         return [target] if target['hp']>0 else []
 
+    def _linked_area_targets(self, attacker, enemies, skill, index, context):
+        """SkillSet.applyActionTargetLinks for the ball and rally sequences.
+
+        Lock the damage groups before a push changes the frontmost enemy.
+        An empty group stays empty. Other policies keep their normal dispatch.
+        """
+        groups = skill.get("actionTargetGroups") or []
+        if index >= len(groups):
+            return None
+        group = groups[index]
+        if group not in ("ziggs_primary", "ziggs_neighbors", "cluster"):
+            return None
+        policies = skill.get("actionTargetPolicies") or []
+        if group == "cluster" and "enemy_lane_around_primary_300" not in policies:
+            return None
+        locked = context.setdefault("target_groups", {})
+        if group not in locked:
+            lane = [u for u in enemies if u["hp"] > 0 and u["line"] == attacker["line"]]
+            args = self._policy_args(skill, index) or {}
+            center = attacker
+            if group == "ziggs_neighbors":
+                center = context["targets"].get(args.get("centerActionIndex", 0))
+                if center is None:
+                    locked[group] = []
+                    return []
+                lane = [u for u in lane if u is not center
+                        and abs(u["pos"] - center["pos"]) <= args.get("radius", 250)]
+            else:
+                reach = args.get("maxRange", self._get_cast_range(attacker, skill))
+                pl = skill.get("pl") or []
+                lane = self._find_aim_list(attacker, lane, reach, len(pl) > 5 and pl[5] == 0)
+            if group == "cluster" and lane:
+                # SkillSet applies Avatar.sortOnPos before picking the cluster center.
+                lane.sort(key=lambda u: (self._buff(u, "taunt") is None,
+                                         abs(u["pos"] - attacker["pos"])))
+                primary = lane[0]
+                lane = [u for u in lane if abs(u["pos"] - primary["pos"]) <= args.get("radius", 300)]
+            else:
+                lane.sort(key=lambda u: abs(u["pos"] - center["pos"]))
+            cap = self._policy_max_targets(skill, index, -1)
+            locked[group] = lane if cap < 0 else lane[:cap]
+        return [u for u in locked[group] if u["hp"] > 0]
+
     def _apply_native_skill_steps(self, attacker, enemies, slot="skill"):
         """Execute a native action list, mirroring the client's dispatch switch.
 
@@ -1877,6 +1924,11 @@ class ReferenceBattle:
                    "precast_dot": {id(u) for u in enemies if any(
                        self._has_manual_dot_kind(u, kind) for kind in ("burn", "bleed", "poison", "phantasm"))},
                    "precast_burn": {id(u) for u in enemies if self._has_manual_dot_kind(u, "burn")}}
+        # The secondary area needs a primary hit. Being inside basic attack
+        # range alone should neither cast the ball nor start its cooldown.
+        if (skill.get("actionTargetGroups") or [None])[0] == "ziggs_primary":
+            if not self._linked_area_targets(attacker, enemies, skill, 0, context):
+                return False
         if self._six_star_setting(skill, 'Orb') and not self._skill_targets(
                 attacker, enemies, skill['pl'], skill=skill, index=0):
             return False
@@ -1964,7 +2016,9 @@ class ReferenceBattle:
         if len(action) < 3:
             raise ValueError("damage action needs a coefficient and a damage type")
         pl = skill.get("pl") or []
-        targets = self._six_locked_targets(context,self._skill_targets(attacker,enemies,pl,skill=skill,index=index))
+        targets = self._linked_area_targets(attacker, enemies, skill, index, context)
+        if targets is None:
+            targets = self._six_locked_targets(context,self._skill_targets(attacker,enemies,pl,skill=skill,index=index))
         if self._six_star_setting(skill,'KindredVolley') and index==2:
             direction=-1 if self._team_number(attacker)==1 else 1
             targets=sorted((u for u in enemies if u['hp']>0 and u['line']==attacker['line']
@@ -2101,7 +2155,10 @@ class ReferenceBattle:
         if len(action) < 4:
             raise ValueError("stun action needs a coefficient, damage type and rounds")
         pl = skill.get("pl") or []
-        if 'reaction_box' in context:
+        linked = self._linked_area_targets(attacker, enemies, skill, index, context)
+        if linked is not None:
+            targets = linked
+        elif 'reaction_box' in context:
             targets = [u for u in context['reaction_box'] if u['hp'] > 0]
         elif self._six_star_setting(skill,'NamiWave') and index==1:
             target=context.get('six_wave_primary')
@@ -3140,9 +3197,11 @@ class ReferenceBattle:
             raise ValueError("push_aoe needs a search radius and a push distance")
         radius = self._skill_area_radius(action[1])
         distance = _to_int(action[2])
-        candidates = self._living_opponents(attacker)
-        if skill.get('actionTargetPolicies'):
-            candidates = self._skill_targets(attacker, candidates, skill.get('pl') or [], skill=skill, index=index)
+        candidates = self._linked_area_targets(attacker, enemies, skill, index, context)
+        if candidates is None:
+            candidates = self._living_opponents(attacker)
+            if skill.get('actionTargetPolicies'):
+                candidates = self._skill_targets(attacker, candidates, skill.get('pl') or [], skill=skill, index=index)
         if self._six_star_setting(skill,'NamiWave') and index==2:
             target=context.get('six_wave_primary')
             candidates=[target] if target and target['hp']>0 else []

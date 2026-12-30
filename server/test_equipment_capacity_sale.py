@@ -8,6 +8,7 @@ from equipment_capacity import apply_equipment_capacity
 from gameplay_common import grant_reward
 from gateway import Backend
 from player_store import GameplayFault
+from squad_roster import mirror_equipment
 
 
 CONFIG = Path(__file__).resolve().parents[1] / "config" / "reconstruction" / "full-config.json"
@@ -63,7 +64,8 @@ class EquipmentCapacitySaleTests(unittest.TestCase):
                                                                "crit": 0, "tough": 0},
                                               "alchemy": [0, 0]}
                                     for i in range(4)}
-            profile["as_equips"] = [["eq0"], [], [], [], [], []]
+            profile["squad_equips"][0][0][0] = "eq0"
+            mirror_equipment(profile)
             profile["my_equips"]["eq2"]["lock"] = 1
             return profile, {}
         self.backend.players.atomic_update(self.uid, seed)

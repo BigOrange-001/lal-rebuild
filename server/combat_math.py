@@ -36,9 +36,10 @@ def opposed_crit_chance(delta):
         + t * (-0.113881973159351 + t * (-0.18760058259473933 + t * 0.12325384349962887)))))
 
 
-def miss_chance(hit, flee, attack, rules=None):
+def miss_chance(hit, flee, attack, rules=None, *, campaign_hit_bp=0):
     if ratio_enabled(rules):
-        return 100 * -math.expm1(-math.log(5) * math.log1p(max(0, flee-hit) / 4000) / math.log(26))
+        base = 100 * -math.expm1(-math.log(5) * math.log1p(max(0, flee-hit) / 4000) / math.log(26))
+        return base * (1 - campaign_hit_bp / 10000)
     return chance(flee, hit, attack[4], attack[6], attack[9])
 
 

@@ -30689,6 +30689,8 @@ package com.meng52.game.module.avatar
 
       public var hit:int;
 
+      public var campaignHitBP:int = 0;
+
       public var flee:int;
 
       public var crit:int;
@@ -32037,6 +32039,7 @@ package com.meng52.game.module.avatar
          talent = null;
          limitBreak = 0;
          cultureSchema = "";
+         campaignHitBP = 0;
          loadAbyssPassives104(param1 != null && !(param1 is Array) && param1.hp_max ? param1 : null);
          if(param1 == null)
          {
@@ -32146,6 +32149,7 @@ package com.meng52.game.module.avatar
                   crit = param1.new_4attrs.crit;
                   tough = param1.new_4attrs.tough;
                }
+               campaignHitBP = int(param1.campaign_hit_bp);
             }
             else
             {
@@ -32250,6 +32254,7 @@ package com.meng52.game.module.avatar
          _loc1_.new_4attrs.flee = flee;
          _loc1_.new_4attrs.crit = crit;
          _loc1_.new_4attrs.tough = tough;
+         if(campaignHitBP) _loc1_.campaign_hit_bp = campaignHitBP;
          _loc1_.pos = pos;
          _loc1_.slv = slv;
          _loc1_.tpl = [];
@@ -35887,6 +35892,9 @@ package com.meng52.game.module.avatar
          var delta:Number = ratioDamage104() ? Math.max(0,_loc6_) - Math.max(0,_loc7_) : Number(_loc6_) - _loc7_;
          var _loc5_:Number = ratioDamage104() ? opposedMissChance105(delta) :
              Tools.toInt(Math.min(_loc9_[6],Math.max(0,_loc9_[4]+100*delta/(_loc6_+_loc7_+_loc9_[9]))));
+         // Only stat-based evasion is opposed. Flat skill bonuses still apply in full.
+         if(param1.team == 2 && param1.campaignHitBP && ratioDamage104())
+            _loc5_ *= 1 - param1.campaignHitBP / 10000;
          if(param2.abilityState.djDodge) {_loc5_=Math.min(100,_loc5_+15);delete param2.abilityState.djDodge;}
          _loc5_=Math.min(100,_loc5_+param2.rakanDodgePoints()+param2.skinReworkDodge());
          GameMapTools.gameTrace("闪避判定",param1.id,param2.id);

@@ -115,6 +115,19 @@ class CombatRedesignTests(unittest.TestCase):
         self.assertAlmostEqual(critical_multiplier(116660,attack,16660,rules),3.2)
         self.assertEqual(chance(6000,3000,20,60,3000),45)
 
+    def test_campaign_accuracy_changes_only_the_enemy_stat_roll(self):
+        b, player, enemy = self.battle(SkillCompleteBattle)
+        player['new_4attrs']['flee'] = enemy['new_4attrs']['flee'] = 100_000
+        b.rng.get_random = lambda maximum: 75  # 75.00% is between 70.4% and 80%.
+        self.assertEqual(b._roll_attack(enemy, player, no_crit=True), 0)
+        enemy['campaign_hit_bp'] = 1200
+        self.assertEqual(b._roll_attack(enemy, player, no_crit=True), 1)
+        self.assertEqual(b._precision_recovery(enemy), 1)
+        self.assertEqual(b._roll_attack(player, enemy, no_crit=True), 0)
+        player['_dj_dodge'] = True
+        self.assertEqual(b._roll_attack(enemy, player, no_crit=True), 0)
+        self.assertNotIn('_dj_dodge', player)
+
     def test_opposed_toughness_applies_once(self):
         b,a,t=self.battle(SkillCompleteBattle)
         t['new_4attrs']['tough']=100000

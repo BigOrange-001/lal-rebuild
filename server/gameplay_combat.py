@@ -25,6 +25,17 @@ import weekly_dungeon
 from squad_roster import active_squad, hero_family
 
 
+def campaign_hit_bp(chapter):
+    """Share of stat-based dodges countered by mainline enemies, in basis points.
+
+    Keep the opening intact. At chapter 60, 91% dodge becomes about 80%.
+    Flat hit would erase lower investments and also boost enemy heals and power.
+    """
+    if chapter <= 5:
+        return 0
+    return round(1200 * (min(chapter, 60) / 60) ** 2)
+
+
 def _exploration_health(current, previous_max, new_max):
     """Carry HP across stat scales without killing a survivor or reviving a casualty."""
     if current <= 0:
@@ -265,6 +276,11 @@ class GameplayCombat:
                 unit["hp"] = hp
                 unit["hp_max"] = hp
                 unit["new_4attrs"] = affixes
+        if not is_activity and cid.startswith("M_"):
+            hit_bp = campaign_hit_bp(self._chapter_id(cid)[0])
+            if hit_bp:
+                for unit in enemy:
+                    unit["campaign_hit_bp"] = hit_bp
         client_team_a.extend(map_team_a)
 
         if not enemy:

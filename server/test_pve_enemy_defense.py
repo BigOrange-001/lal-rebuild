@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 from campaign_expansion_106 import HP_LIMIT
 from campaign_workbook_overlay import _power
-from combat_math import defense_damage
-from gameplay_combat import GameplayCombat
+from combat_math import defense_damage, miss_chance
+from gameplay_combat import GameplayCombat, campaign_hit_bp
 from gateway import build_static_config
 from prepared_config import SOURCE
 from pve_enemy_defense import (ACTIVITIES, SCHEMA, apply_pve_enemy_defense,
@@ -102,6 +102,33 @@ class DungeonDefenseTests(unittest.TestCase):
                 rebalance_enemy_rows(expected, wave['recommended_power_by_diff'][diff])
                 self.assertEqual(rows, expected)
                 self.check_battle(wave, stage['id'], diff, rows)
+
+    def test_campaign_accuracy_is_per_chapter_and_only_on_map_enemies(self):
+        rates = [campaign_hit_bp(chapter) for chapter in range(1, 61)]
+        self.assertEqual(rates[:5], [0] * 5)
+        self.assertTrue(all(a < b for a, b in zip(rates[4:], rates[5:])))
+        self.assertEqual((rates[29], rates[59]), (300, 1200))
+        combat = GameplayCombat(None, self.cfg)
+        for (cid, index, diff), (wave, rows) in encounters(self.cfg):
+            activity = cid.startswith('P_')
+            expected = 0 if activity else rates[int(cid.split('_')[1]) - 1]
+            own = [dict(line=i, hp=1) for i in range(wave['line'][0])]
+            _, allies, enemies = combat._battle_wave(wave, cid, int(diff), activity, own)
+            self.assertFalse(any('campaign_hit_bp' in unit for unit in allies))
+            for unit, row in zip(enemies, rows, strict=True):
+                self.assertEqual(unit.get('campaign_hit_bp', 0), expected, (cid, index, diff))
+                self.assertEqual(unit['new_4attrs'], {k: row[k] for k in ('hit', 'flee', 'crit', 'tough')})
+
+    def test_finale_preserves_evasion_investment_without_a_hard_cap(self):
+        def chance(flee):
+            return miss_chance(0, flee, None, self.cfg['combat_rules'], campaign_hit_bp=campaign_hit_bp(60))
+
+        self.assertEqual(chance(0), 0)
+        self.assertAlmostEqual(chance(100_000), 70.4)
+        # Elite 60-5, wave two, in the archived low-power lineup.
+        for flee in (530497, 588820, 594174, 591309, 576090):
+            self.assertTrue(80 < chance(flee) < 81)
+        self.assertGreater(chance(700_000), chance(594174))
 
     def test_rerolled_tower_uses_fresh_rows_without_rewriting_preview(self):
         stage = self.cfg['combat_ploy']['P_200_180']

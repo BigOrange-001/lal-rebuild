@@ -856,8 +856,10 @@ class ReferenceBattle:
         sure_hit = attacker.get('_champ_kaisa_sure_hit') or ctx and ctx.get('ranged_sure')
         from champion_rakan_battle import dodge_points
         forced_miss = bool(skin_rules and ctx and ctx.get('skin_blind'))
+        campaign_hit = attacker.get("campaign_hit_bp", 0) if not attacker.get("isme") else 0
         if forced_miss or not guaranteed_hit and (blind or not sure_hit and self._get_action_type(target) != 3 and roll_percent(
-                self.rng, min(100, miss_chance(hit, flee, attack, rules) + dodge_points(self, target)
+                self.rng, min(100, miss_chance(hit, flee, attack, rules, campaign_hit_bp=campaign_hit)
+                              + dodge_points(self, target)
                               + (15 if target.pop('_dj_dodge', False) else 0)
                               + (self.rework_dodge(target) if skin_rules else 0)), rules)):
             self._emit_mod_event(attacker, 'miss', attacker, target)

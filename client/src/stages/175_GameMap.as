@@ -1828,6 +1828,12 @@ package com.meng52.game.module.map
                      if(fighter == friendAvatar) continue;
                      fighter.loadAbyssPassives104(originsById[fighter.id] || null);
                   }
+                  // Manual play keeps the preview enemies instead of calling initByOrgin.
+                  for(var enemyIndex:int = 0; enemyIndex < team2List.length; enemyIndex++)
+                  {
+                     var enemyOrigin:Object = _loc3_.orgin_team_b ? _loc3_.orgin_team_b[enemyIndex] : null;
+                     team2List[enemyIndex].campaignHitBP = enemyOrigin ? int(enemyOrigin.campaign_hit_bp) : 0;
+                  }
                   addRandom();
                }
                if(!GlobalData.$currentGuide)

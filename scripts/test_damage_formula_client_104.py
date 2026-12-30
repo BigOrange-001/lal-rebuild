@@ -158,6 +158,36 @@ console.log('Actual client crit/miss boundaries and legacy critical multiplier p
 ''')
 
 
+    def test_campaign_accuracy_on_native_miss_boundaries(self):
+        rules = candidate_config(config())['combat_rules']
+        rows = [[bp, flee, round(100 * miss_chance(0, flee, None, rules, campaign_hit_bp=bp))]
+                for bp in (0, 300, 1200) for flee in (2500, 100000, 530497, 594174)]
+        self.run_js(runtime() + 'const rows=' + json.dumps(rows) + ';' + '''
+methods.beginDamageRules104();
+const a={team:2,abilityState:{},rangedKind106:()=>"",getHit:()=>0,checkTalent:()=>0,emitModEvent(){}};
+const b={team:1,abilityState:{},buffs:{},getEffectiveActionType:()=>1,checkTalent:()=>0,
+         rakanDodgePoints:()=>0,skinReworkDodge:()=>0,emitModEvent(){},abyssOnDodge104(){}};
+function boundary(cutoff) {
+    for (const bucket of [cutoff-1,cutoff]) {
+        roll=bucket%100*100+Math.floor(bucket/100);
+        assert.equal(methods.checkMiss(a,b),bucket<cutoff);
+    }
+}
+for (const [bp,flee,cutoff] of rows) {
+    a.campaignHitBP=bp;
+    b.getFlee=()=>flee;
+    boundary(cutoff);
+}
+b.getFlee=()=>100000;
+b.rakanDodgePoints=()=>10;
+boundary(8040);
+b.rakanDodgePoints=()=>0;
+a.team=1;boundary(8000);
+a.team=2;
+methods.setLegacyDamage104(true);methods.beginDamageRules104();
+roll=58;assert(methods.checkMiss(a,b));
+''')
+
     def test_curves_match_server_on_both_sides_of_each_join(self):
         rules = candidate_config(config())['combat_rules']
         rows = [[d,opposed_crit_chance(d),miss_chance(0,max(0,d),[],rules),

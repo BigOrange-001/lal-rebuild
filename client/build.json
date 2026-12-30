@@ -386,7 +386,7 @@
       "index": 64,
       "class": "com.meng52.game.ui.panel.PanelEquipAlchemyStart",
       "source": "client/src/stages/061_PanelEquipAlchemyStart.as",
-      "source_sha256": "733f3dda5549e892b51361e07041b56ee25fd2ea9e9ece1b2e545b6b02120d22"
+      "source_sha256": "24e812004bc89fe14921d6fb1f30b567411bad3bc02b8c567b1c5ea50a8ee016"
     },
     {
       "index": 65,
